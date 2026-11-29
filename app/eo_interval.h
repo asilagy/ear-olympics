@@ -233,6 +233,7 @@ static const char *const van_song[] = {
     "Mashed. Pot-a-toes.",
     "*Van opens his eyes. He seems surprised it's over.",
 };
+static const char *const van_song_yeah = "@Yeaaaaah. Duuuuude.";   /* the big slow drawl after the song, before "So. What do you think?" */
 #define VAN_NSONG ((uint32_t)(sizeof van_song / sizeof van_song[0]))
 static const char *const van_radio_down = "*Van turns the radio down.";
 static const char *const van_blink_after[3] = {"*Van blinked.", "...You win.", "I wasn't even trying. ...Okay, I was a little."};

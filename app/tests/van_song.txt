@@ -9,7 +9,7 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
-expect vansong 1682
+expect vansong 1782
 wait 300
 shot van_song0.png
 tap PLAY

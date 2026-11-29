@@ -105,6 +105,12 @@ static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* retu
     }
     return n;
 }
+static int32_t van_song_ix(const char *c);
+static void van_sing_start(const char *card, uint32_t now, uint32_t ms);
+static void van_sing_stop(void);
+static uint32_t van_sing_on;
+static int32_t van_song_cur = -1;
+#define VAN_SONG_CPS 12u                                             /* the song's cards type slowly, so there is time to sing them */
 static void van_card_start(uint32_t now)
 {
     van_cut++;                           /* every card is a cut: wide on the first, then medium and close, flipping sides */
@@ -130,14 +136,131 @@ static void van_card_start(uint32_t now)
     van_ln = (uint8_t)van_wrap_into(van_text(van_cd[van_ci]), van_ls, van_ll);
     van_t0 = now;
     van_typed_last = 0;
+    if (van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0)    /* a card of the song: he sings it */
+        van_sing_start(van_cd[van_ci], now, (uint32_t)eo_strlen(van_text(van_cd[van_ci])) * 1000u / VAN_SONG_CPS + 300u);
+    else if (van_song_cur >= 0)
+        van_sing_stop();
     ui.redraw = 1;
 }
 static uint32_t van_len(void)
 {
     return van_kind(van_cd[van_ci]) == 2u ? 26u : eo_strlen(van_text(van_cd[van_ci]));
 }
+/* ---- the song: Van sings the mashed-potatoes song, a bad singer: each song card has a phrase (MIDI note, weight; note 0 = a breath), stretched over the card's typing time */
+#define C4 60
+#define D4 62
+#define E4 64
+#define F4 65
+#define G4 67
+#define A4 69
+static const uint8_t van_ph_a[] = {G4, 2, G4, 2, E4, 2, E4, 2, C4, 4, 0, 2, G4, 2, G4, 2, E4, 2, E4, 2, C4, 4, 0, 2, E4, 3, G4, 1, A4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 0};
+static const uint8_t van_ph_b[] = {E4, 3, G4, 1, A4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 1, G4, 2, E4, 2, C4, 4, 0, 0};
+static const uint8_t van_ph_ab[] = {G4, 2, G4, 2, E4, 2, E4, 2, C4, 4, 0, 2, G4, 2, G4, 2, E4, 2, E4, 2, C4, 4, 0, 2, E4, 3, G4, 1, A4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 2,
+                                     E4, 3, G4, 1, A4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 1, G4, 2, E4, 2, C4, 4, 0, 0};
+static const uint8_t van_ph_soft[] = {C4, 2, D4, 2, E4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 2, E4, 2, D4, 2, C4, 4, 0, 0};
+static const uint8_t van_ph_night[] = {G4, 2, G4, 2, E4, 2, E4, 2, C4, 4, 0, 2, E4, 3, G4, 1, A4, 2, G4, 2, E4, 2, D4, 2, C4, 4, 0, 2, A4, 2, A4, 2, G4, 2, F4, 2, E4, 2, D4, 2, C4, 4, 0, 0};
+static const uint8_t van_ph_bridge[] = {0, 10, A4, 2, A4, 2, 0, 1, A4, 1, G4, 2, F4, 2, A4, 6, 0, 2, G4, 4, 0, 0};
+static const uint8_t van_ph_doot[] = {G4, 2, E4, 2, C4, 4, 0, 1, G4, 2, E4, 2, C4, 4, 0, 1, G4, 3, 0, 2, E4, 3, 0, 2, C4, 8, 0, 0};
+static const uint8_t van_ph_end[] = {G4, 4, 0, 2, E4, 2, C4, 2, C4, 6, 0, 0};
+static const uint8_t van_ph_long[] = {C4, 8, 0, 0};
+static const uint8_t *const van_phr[14] = {0, van_ph_a, van_ph_b, van_ph_ab, 0, van_ph_soft, van_ph_night, van_ph_ab, van_ph_bridge, van_ph_ab, van_ph_doot, van_ph_long, van_ph_end, 0};
+#undef C4
+#undef D4
+#undef E4
+#undef F4
+#undef G4
+#undef A4
+static int32_t van_song_ix(const char *c)       /* which card of the song this is, or -1 */
+{
+    uint32_t i;
+    for (i = 0; i < VAN_NSONG; i++)
+        if (c == van_song[i])
+            return (int32_t)i;
+    return -1;
+}
+/* The song is on a steady beat (104 bpm), so the text can be timed to it: every card gets a whole number of beats, its words type across them, the cards change by themselves
+ * on the beat (the song cannot be tapped through), and a plucked oompah bass keeps the beat. A phrase is notes in quarter-beats; its length rounds up to whole beats. */
+#define VAN_UNIT_MS 144u                                             /* a quarter of a beat at 104 bpm */
+static uint32_t van_song_units(int32_t ix)       /* a card's length in quarter-beats, rounded up to whole beats */
+{
+    uint32_t u = 0, i;
+    const uint8_t *p = van_phr[ix];
+    if (!p)
+        return 16u;                                  /* a stage direction: four beats */
+    for (i = 0; p[i + 1u]; i += 2u)
+        u += p[i + 1u];
+    if (ix == 11)
+        u = 24u;                                     /* the long note: six beats */
+    return (u + 3u) & ~3u;
+}
+static uint32_t van_song_t0, van_song_end[VAN_NSONG], van_song_bass_beat;
+static void van_song_plan(uint32_t now)
+{
+    uint32_t i, t = now;
+    for (i = 0; i < VAN_NSONG; i++) {
+        t += van_song_units((int32_t)i) * VAN_UNIT_MS;
+        van_song_end[i] = t;
+    }
+    van_song_t0 = now;
+    van_song_bass_beat = 0;
+}
+static const uint8_t *van_sing_p;
+static uint32_t van_sing_t0, van_sing_pos, van_sing_cum;
+static void van_sing_stop(void)
+{
+    van_sing_p = 0;
+    van_sing_on = 0;
+    van_song_cur = -1;
+    eo_sing_ms = 0;
+    eo_sing_trig++;
+}
+static void van_sing_start(const char *card, uint32_t now, uint32_t ms)   /* a new song card: the clock starts with the first, and its phrase begins */
+{
+    int32_t ix = van_song_ix(card);
+    (void)ms;
+    if (ix < 0)
+        return;
+    if (ix == 0 || van_song_cur < 0)
+        van_song_plan(now - (ix ? van_song_end[ix - 1] - van_song_t0 : 0u));
+    van_song_cur = ix;
+    van_sing_p = van_phr[ix];
+    van_sing_t0 = van_song_end[ix] - van_song_units(ix) * VAN_UNIT_MS;
+    van_sing_pos = 0;
+    van_sing_cum = 0;
+    van_sing_on = 1;
+}
+static void van_sing_tick(uint32_t now)
+{
+    if (van_song_cur >= 0) {             /* the bass keeps the beat: C, then G, then C, then G */
+        while (van_song_t0 + van_song_bass_beat * 4u * VAN_UNIT_MS <= now) {
+            eo_sbass_note = (van_song_bass_beat & 1u) ? 48 : 41;   /* F then C: the tune is in F */
+            eo_sbass_trig++;
+            van_song_bass_beat++;
+        }
+    }
+    while (van_sing_p && van_sing_p[van_sing_pos + 1u]) {
+        uint32_t start = van_sing_t0 + van_sing_cum * VAN_UNIT_MS, w = van_sing_p[van_sing_pos + 1u], end = start + w * VAN_UNIT_MS;
+        if (now < start)
+            return;
+        if (van_sing_p[van_sing_pos]) {
+            eo_sing_note = van_sing_p[van_sing_pos] + 5;     /* up to a singing register */
+            eo_sing_ms = (van_song_cur == 11) ? 3300u : (end - start) * 92u / 100u;
+            eo_sing_long = van_song_cur == 11;
+            eo_sing_trig++;
+        }
+        van_sing_cum += w;
+        van_sing_pos += 2u;
+    }
+}
 static uint32_t van_typed(uint32_t now)
 {
+    if (van_mode == VM_CARDS && van_ci < van_cn && van_song_cur >= 0 && van_song_ix(van_cd[van_ci]) == van_song_cur) {   /* a card of the song: the words type across its beats */
+        uint32_t l = van_len(), len_ms = van_song_units(van_song_cur) * VAN_UNIT_MS, st = van_song_end[van_song_cur] - len_ms, span = len_ms - 300u, el;
+        if (now <= st)
+            return 0;
+        el = now - st;
+        return (uint32_t)((uint64_t)l * (el > span ? span : el) / span);
+    }
     uint32_t n = (now - van_t0) * (van_ci < van_cn && van_kind(van_cd[van_ci]) == 3u ? 4u : (van_ci < van_cn && van_kind(van_cd[van_ci]) == 4u) ? 2u : VAN_CPS) / 1000u, l = van_len();
     return n > l ? l : n;
 }
@@ -1076,6 +1199,7 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
         cards[n++] = rb;
         for (i = 0; i < VAN_NSONG && n < VAN_CARDS - 1u; i++)
             cards[n++] = van_song[i];
+        cards[n++] = van_song_yeah;
         cards[n++] = van_beat[82].c[0];
         van_cur = 82;                    /* the ask that follows */
         van_say(P_TALK, VN_CHOICE, cards[0], cards[1], cards[2], cards[3]);
@@ -1164,6 +1288,7 @@ static void van_end(void)
     eo_noise_on = 0;
     eo_tv_hum = 0;
     eo_fridge_hum = 0;
+    van_sing_stop();
     eo_radio_on = 0;
     eo_voice_trim = 1.0f;
     van_cr_q = 0;
@@ -1209,6 +1334,8 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     }
     if (van_mode == VM_CARDS) {
         if (!(new_keys || new_btn))
+            return;
+        if (van_song_cur >= 0 && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0)   /* the song cannot be tapped through: it keeps the beat */
             return;
         if (van_typed(now) < van_len()) {
             van_t0 = now - 60000u;       /* finish the line */
@@ -1267,7 +1394,7 @@ static void van_level_step(int32_t d)    /* K1, on the title only: another level
 static void van_tick(uint32_t now)
 {
     {   /* the radio plays in the next room: quiet; turned down (never off) before every question, and off only for the long gags */
-        uint32_t gag = van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN;
+        uint32_t gag = van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
         uint32_t ask = van_mode == VM_ASK || van_chips || (van_mode == VM_CARDS && van_after == VN_ASK);
         uint32_t ceil = van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE);   /* the man upstairs: nearly off, so the thuds are heard */
         eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : gag ? 0.0f : ceil ? 0.06f : ask ? 0.30f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
@@ -1297,10 +1424,20 @@ static void van_tick(uint32_t now)
         van_cr_next = now + 12000u + van_rnd(9000u);
         van_cricket(0.007f);
     }
+    van_sing_tick(now);
+    if (van_mode == VM_CARDS && van_song_cur >= 0 && van_ci < van_cn && van_song_ix(van_cd[van_ci]) == van_song_cur && now >= van_song_end[van_song_cur]) {   /* the song's cards change by themselves, on the beat */
+        if (van_ci + 1u < van_cn) {
+            van_ci++;
+            van_card_start(now);
+        } else {
+            van_sing_stop();
+            van_done_cards();
+        }
+    }
     if (van_mode == VM_CARDS) {
         uint32_t n = van_typed(now);
         if (n != van_typed_last) {
-            if (n > van_typed_last && van_kind(van_cd[van_ci]) != 2u && van_text(van_cd[van_ci])[n - 1u] != ' ')
+            if (n > van_typed_last && van_kind(van_cd[van_ci]) != 2u && van_song_ix(van_cd[van_ci]) < 0 && van_text(van_cd[van_ci])[n - 1u] != ' ')
                 van_blip(n);
             van_typed_last = n;
         }
@@ -1383,16 +1520,37 @@ static int32_t van_tint_px(const void *s, int32_t x, int32_t y)
     uint32_t i = (uint32_t)y * EO_CAST_W + (uint32_t)x, b = ((const uint8_t *)s)[i >> 1], v = (i & 1u) ? b & 15u : b >> 4;
     return v ? (int32_t)van_tint[v] : -1;
 }
+static void van_song_squish(uint32_t now, int32_t *kx, int32_t *ky)   /* on each bass note he squashes (wider, shorter) and springs back a little past, like jelly: scales in thousandths */
+{
+    uint32_t ph;
+    int32_t u;
+    *kx = *ky = 1000;
+    if (van_song_cur < 0 || now < van_song_t0)
+        return;
+    ph = (now - van_song_t0) % (4u * VAN_UNIT_MS);
+    if (ph >= 360u)
+        return;
+    if (ph < 60u)                        /* squash in, fast */
+        u = (int32_t)(ph * 1000u / 60u);
+    else if (ph < 210u)                  /* spring back out */
+        u = 1000 - (int32_t)((ph - 60u) * 1000u / 150u);
+    else                                 /* a small stretch past upright, settling */
+        u = -220 + (int32_t)((ph - 210u) * 220u / 150u);
+    *kx = 1000 + u * 90 / 1000;
+    *ky = 1000 - u * 120 / 1000;
+}
 static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_t den, uint32_t now, uint32_t talking)
 {
     uint32_t alt = talking && ((now / 140u) & 1u);
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[2];
-    if (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH)
-        spr_paint(cast_px, EO_CAST[2][pose == P_LOUNGE ? 1u : alt ? 1u : 0u], EO_CAST_W, EO_CAST_H, ox, oy, num, den);
-    else
-        spr_paint(cast_px, EO_VAN[pose - P_TALK], EO_CAST_W, EO_CAST_H, ox, oy, num, den);
+    {
+        int32_t kx, ky, w0 = EO_CAST_W * num / den, h0 = EO_CAST_H * num / den;
+        const void *sp = (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH) ? (const void *)EO_CAST[2][pose == P_LOUNGE ? 1u : alt ? 1u : 0u] : (const void *)EO_VAN[pose - P_TALK];
+        van_song_squish(now, &kx, &ky);
+        spr_paint2(cast_px, sp, EO_CAST_W, EO_CAST_H, ox + w0 * (1000 - kx) / 2000, oy + h0 * (1000 - ky) / 1000, num * kx, den * 1000, num * ky, den * 1000);   /* squashed from the feet up, in the middle */
+    }
 }
 static void van_room(int32_t num, int32_t den, int32_t px, int32_t py)   /* the room, punched in: scale num/den, window starts at px,py */
 {

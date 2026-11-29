@@ -131,6 +131,12 @@ static volatile uint32_t eo_cricket_trig;   /* a cricket somewhere in the room: 
 static volatile float eo_cricket_vol;
 static volatile uint32_t eo_fb_trig;     /* the fish's bubbles: their own voice, so they sound under Van's typing and never cut or wait for a letter */
 static volatile int32_t eo_fb_note;
+static volatile uint32_t eo_sing_trig;   /* Van singing: a note (MIDI note, length in ms, 1 = the long wobbly one); a length of 0 lets the note in the air go */
+static volatile int32_t eo_sing_note;
+static volatile uint32_t eo_sing_ms;
+static volatile uint8_t eo_sing_long;
+static volatile uint32_t eo_sbass_trig;   /* the song's bass: a plucked note */
+static volatile int32_t eo_sbass_note;
 static volatile uint8_t eo_blub_soft;    /* Van's talk: rounder, longer bubbles with a Hann envelope, and a letter that comes while one is sounding waits (no cut, no click) */
 static volatile uint8_t eo_rev;          /* 1: the bell plays reversed: it swells in and stops, like a tape run backwards */
 static volatile float eo_bend_v = 1.0f;  /* the record's speed now (for the tests) */
@@ -296,6 +302,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t cr_seen;
     static uint32_t fb_seen;
     static float fr_lev, fr_p[5];
+    static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
+    static float sb_age = 9.0f, sb_ph, sb_inc;
+    static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
+    static uint8_t sg_long;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
@@ -355,6 +365,29 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         gong_ph[0] = gong_ph[1] = gong_ph[2] = gong_ph[3] = gong_ph[4] = 0.0f;
         gong_e[0] = gong_e[1] = gong_e[2] = gong_e[3] = gong_e[4] = 1.0f;
         gong_inc = eo_note_inc(eo_gong_note);
+    }
+    if (sg_seen != eo_sing_trig) {      /* Van sings a note: his own FM voice, held; a bad singer: scoops up into it, drifts flat, a wobbly vibrato that comes in late */
+        sg_seen = eo_sing_trig;
+        if (eo_sing_ms == 0u) {
+            if (sg_age + 0.07f < sg_dur)
+                sg_dur = sg_age + 0.07f;
+        } else {
+            sg_s ^= sg_s << 13;
+            sg_s ^= sg_s >> 17;
+            sg_s ^= sg_s << 5;
+            sg_det = ((float)(sg_s >> 8) * (1.0f / 16777216.0f) - 0.5f) * 0.7f;   /* each note a little off, up to a third of a semitone */
+            sg_note = (float)eo_sing_note;
+            sg_dur = (float)eo_sing_ms * 0.001f;
+            sg_long = eo_sing_long;
+            sg_age = 0.0f;
+            sg_ph = sg_pm = 0.0f;
+        }
+    }
+    if (sb_seen != eo_sbass_trig) {
+        sb_seen = eo_sbass_trig;
+        sb_inc = eo_note_inc(eo_sbass_note);
+        sb_age = 0.0f;
+        sb_ph = 0.0f;
     }
     if (fb_seen != eo_fb_trig) {
         fb_seen = eo_fb_trig;
@@ -635,6 +668,32 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         bl = fm_sinf(6.2831853f * blub_ph) * e * BLUB_GAIN;
                     }
                     blub_age += 1.0f / 44100.0f;
+                }
+                if (sg_age < sg_dur) {          /* the singing voice: a kazoo-ish reed (a square, a sine and its octave) with a small vibrato; the long last note wobbles like a bad singer */
+                    float u = sg_age / sg_dur, env = sg_age < 0.01f ? sg_age * 100.0f : 1.0f, rel = (sg_dur - sg_age) * 16.0f, x, ratio, vib, ph;
+                    if (rel < 1.0f)
+                        env *= rel;
+                    if (sg_long) {               /* a bad singer, not a synth: a modest, slightly uneven wobble and a little sag */
+                        vib = (0.16f + 0.18f * u) * fm_sinf(6.2831853f * (4.6f + 0.4f * fm_sinf(6.2831853f * 0.5f * sg_age)) * sg_age + 0.5f * fm_sinf(6.2831853f * 0.9f * sg_age));
+                        x = vib - 0.35f * u;
+                    } else {
+                        x = 0.2f * fm_sinf(6.2831853f * 5.0f * sg_age) + sg_det * 0.35f;
+                    }
+                    ratio = 1.0f + 0.057762f * x + 0.001668f * x * x;
+                    sg_ph += eo_note_inc((int32_t)sg_note) * ratio;
+                    if (sg_ph >= 1.0f)
+                        sg_ph -= 1.0f;
+                    ph = 6.2831853f * sg_ph;
+                    bl += (0.3f * (fm_sinf(ph) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph) + 0.25f * fm_sinf(2.0f * ph)) * env * BLUB_GAIN * 1.7f;
+                    sg_age += 1.0f / 44100.0f;
+                }
+                if (sb_age < 0.3f) {            /* the oompah bass under the song: a plucked low note */
+                    float e2 = 1.0f - sb_age * 3.3333f;
+                    sb_ph += sb_inc;
+                    if (sb_ph >= 1.0f)
+                        sb_ph -= 1.0f;
+                    bl += (fm_sinf(6.2831853f * sb_ph) + 0.3f * fm_sinf(12.566371f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.1f;
+                    sb_age += 1.0f / 44100.0f;
                 }
                 if (fb_age < fb_dur) {            /* a fish bubble: a quick sine chirping up, on its own voice */
                     float u = fb_age * (1.0f / fb_dur), e = fm_sinf(3.1415927f * u);
@@ -3832,11 +3891,11 @@ static int32_t dog_px(const void *s, int32_t x, int32_t y)
     return c == '.' ? -1 : (int32_t)eo_dog_col(c);
 }
 static uint8_t spr_flip;                 /* paint the sprite mirrored (facing the other way) */
-static void spr_paint(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t num, int32_t den)
+static void spr_paint2(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t nx, int32_t dx, int32_t ny, int32_t dy2)   /* a sprite at its own width and height scale (squash and stretch) */
 {
-    int32_t dh = h * num / den, dy;
+    int32_t dh = h * ny / dy2, dy;
     for (dy = 0; dy < dh; dy++) {
-        int32_t y = oy + dy - mv_oy, sy = dy * den / num, x = 0;
+        int32_t y = oy + dy - mv_oy, sy = dy * dy2 / ny, x = 0;
         if (y < 0 || y >= mv_h)
             continue;
         while (x < w) {
@@ -3844,10 +3903,14 @@ static void spr_paint(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t 
             while (e < w && px(s, spr_flip ? w - 1 - e : e, sy) == c)
                 e++;
             if (c >= 0)
-                cv_rect(ox + x * num / den, y, e * num / den - x * num / den, 1, (uint16_t)c);
+                cv_rect(ox + x * nx / dx, y, e * nx / dx - x * nx / dx, 1, (uint16_t)c);
             x = e;
         }
     }
+}
+static void spr_paint(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t num, int32_t den)
+{
+    spr_paint2(px, s, w, h, ox, oy, num, den, num, den);
 }
 static void cast_paint(uint32_t who, uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_t den)
 {
