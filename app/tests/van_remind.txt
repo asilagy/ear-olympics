@@ -1,0 +1,15 @@
+# Ten seconds without an answer: Van says to hit play; the question's notes are not replayed by it.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanask 0
+wait 11000
+expect vanmode 0
+shot van_remind.png

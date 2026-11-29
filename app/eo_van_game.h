@@ -36,6 +36,7 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
+static uint8_t van_reminded, van_noplay;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
 static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume, van_cmp, van_q_semi2, van_dir;   /* the thread now and where in it; a link back after a question; the compare question */
 static uint8_t van_ls[VAN_LINES], van_ll[VAN_LINES], van_ln;         /* the card, wrapped */
 static uint8_t van_q_semi, van_q_n, van_q_right, van_q_pick, van_last_semi;
@@ -260,6 +261,7 @@ static void van_question(void)
         van_q_right = (uint8_t)(van_dir == 0u ? (i1 > i2 ? 0u : 1u) : (i1 < i2 ? 0u : 1u));
         van_q_pick = 0xFFu;
         van_snacked = 0;
+    van_reminded = 0;
         van_nbuf[2][0] = 0;
         text_cat(van_nbuf[2], van_dir ? "Which gap is smaller?" : "Which gap is bigger?");
         van_say(P_TAPE, VN_ASK, van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : van_nbuf[2], van_first_q ? van_lead[1] : 0, van_first_q ? van_nbuf[2] : 0);
@@ -312,6 +314,7 @@ static void van_question(void)
     van_q_semi = (uint8_t)correct;
     van_q_pick = 0xFFu;
     van_snacked = 0;
+    van_reminded = 0;
     (void)root;
     van_say(P_TAPE, VN_ASK, van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : 0, van_first_q ? van_lead[3] : 0, 0);
     van_first_q = 0;
@@ -322,7 +325,9 @@ static void van_ask_now(void)            /* the cards are done: the question sta
     van_mode = VM_ASK;
     van_chips = 1;
     van_ask_t0 = plat_ms();
-    van_play_q();
+    if (!van_noplay)
+        van_play_q();
+    van_noplay = 0;
     ui.redraw = 1;
 }
 
@@ -1055,6 +1060,7 @@ static void van_enter(void)
             van_th_recent[k] = 0xFFu;
     }
     van_snacked = 0;
+    van_reminded = 0;
     pg_on = 0;
     pg_offers = van_qs = van_hum_seen = 0;
     van_cr_q = 0;
@@ -1239,6 +1245,18 @@ static void van_tick(uint32_t now)
         van_ev = 0;
         van_play_q();
     }
+    if (van_mode == VM_ASK && !van_reminded && !van_snacked && now - van_ask_t0 > 10000u && !seq_on) {   /* ten seconds with no answer: he says how to hear it again */
+        van_reminded = 1;
+        van_ev = 0;
+        van_noplay = 1;
+        van_cd[0] = van_remind;
+        van_cn = 1;
+        van_ci = 0;
+        van_mode = VM_CARDS;
+        van_after = VN_ASK;
+        van_chips = 1;
+        van_card_start(now);
+    }
     if (van_mode == VM_ASK && !van_snacked && now - van_ask_t0 > VAN_SNACK_MS && !seq_on) {
         van_snacked = 1;
         van_ev = 0;
@@ -1345,6 +1363,12 @@ static void van_chip_row(uint32_t now)
 {
     uint32_t i, n = van_q_n;
     int32_t w = n ? (232 - (int32_t)(n - 1u) * 4) / (int32_t)n : 0;
+    if (van_chips == 1u) {               /* the question stays up while you pick, even when Van says something else */
+        const char *q = van_cmp ? (van_dir ? "Which gap is smaller?" : "Which gap is bigger?") : "Which interval is it?";
+        int32_t qw = text_w(&FONT_S, q);
+        mrect(120 - qw / 2 - 4, 98, qw + 8, 14, C_BLACK);
+        mtext(120 - qw / 2, 100, &FONT_S, q, C_WHITE);
+    }
     for (i = 0; i < n; i++) {
         int32_t x = 4 + (int32_t)i * (w + 4), tw;
         uint16_t bg = EO_RGB(30, 30, 50), fg = C_WHITE, ed = EO_RGB(120, 120, 160);
