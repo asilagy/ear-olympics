@@ -46,7 +46,7 @@ typedef struct {
     uint8_t van_lvl;                     /* Name That Interval (Van): the level, from 1 */
     uint8_t van_prog;                    /* intervals named right at this level */
     uint8_t van_top;                     /* the highest level completed */
-    uint8_t van_seen;                    /* bit 0: Van has introduced himself; bit 1: the TV hum has played */
+    uint8_t van_seen;                    /* bit 0: Van has introduced himself; bit 1: the TV hum has played; bit 2: 10ish has been started once */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
 #define SET_OLD_SIZE 28u                 /* the record before Van's fields: its saved length (a shorter one still loads) */
@@ -2518,7 +2518,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.van_lvl = 1;
         set.van_prog = 0;
         set.van_top = 0;
-        set.van_seen &= 3u;
+        set.van_seen &= 7u;
     }
     if (set.speed < SPEED_MIN || set.speed > SPEED_MAX)
         set.speed = SPEED_DEF;

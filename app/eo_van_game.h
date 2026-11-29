@@ -625,6 +625,11 @@ static void van_ten_start(void)          /* the TV goes on and stays on; the cha
     pg_pp = pg_vp = PG_H * 8;
     pg_ms = pg_turn_ms = plat_ms();
     pg_serve(-1);
+    if (!(set.van_seen & 4u)) {          /* the first time ever: no cut to the fish (or any set piece) before you have seen the game; an ordinary topic comes next */
+        set.van_seen |= 4u;
+        set_dirty = 1;
+        van_norm = 0;
+    }
     van_next_beat();
 }
 static void van_tenish_turn(int32_t d)     /* knob 4: the right paddle; nothing else moves it */

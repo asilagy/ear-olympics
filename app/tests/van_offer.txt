@@ -78,3 +78,4 @@ tap PLAY
 wait 300
 expect vanpon 1
 shot van_offer2.png
+expect vanseen 7
