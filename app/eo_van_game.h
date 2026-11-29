@@ -2221,7 +2221,8 @@ static void van_scene(uint32_t now)
     else {
         int32_t big = van_chips || van_mode == VM_CHOICE;
         uint32_t talk = van_mode == VM_CARDS && van_typed(now) < van_len();
-        uint32_t cam = (van_chips || van_mode == VM_CHOICE || van_meow_cut(now)) ? 0u : van_cam;   /* the chips need the wide shot; so does Meow's cutaway */
+        uint32_t yeah = van_mode == VM_CARDS && van_ci < van_cn && van_cd[van_ci] == van_song_yeah;   /* "Yeaaaaah. Duuuuude.": he is lounging on the beanbag with a martini, in the wide shot */
+        uint32_t cam = (van_chips || van_mode == VM_CHOICE || van_meow_cut(now) || yeah) ? 0u : van_cam;   /* the chips need the wide shot; so does Meow's cutaway; so does the martini */
         spr_flip = cam && van_flip && van_pose != P_FISH;
         if (cam == 1u) {                 /* medium: the room punched in 1.5x, Van from the chest up at 2x */
             van_room(3, 2, van_flip ? 90 : 30, 40);
@@ -2238,7 +2239,7 @@ static void van_scene(uint32_t now)
                 spr_paint(cast_px, EO_MEOWX[3], EO_CAST_W, EO_CAST_H, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000);
             } else {
                 van_room(1, 1, 0, 0);
-                van_paint(van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
+                van_paint(yeah ? P_LOUNGE : van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
             }
         }
         spr_flip = 0;

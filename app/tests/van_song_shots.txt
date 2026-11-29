@@ -27,3 +27,5 @@ wait 8000
 expect vanbasscount 126
 wait 6000
 expect vanbasscount 126
+# "Yeaaaaah. Duuuuude." is the lounging pose with the martini, in the wide shot
+shot van_yeah.png
