@@ -171,7 +171,7 @@ static const van_beat_t van_beat[] = {
     {{"*Van stops. Tilts his head.", "...", "...Hey. Did you hear that?", 0}, K_ASK, P_COOKED, {"Yes", "No", 0},
      {"...Are you sure?|...Huh. Okay. Yeah. That's a cricket. He lives here now.", "Huh. Must be me.|...No. There it is. A cricket. Tiny. Brave. He lives here.", 0}},
     /* 88: moment: footsteps */
-    {{"*Van looks up at the ceiling.", "Hold on. Let me turn down the radio.", "...There. Listen.", 0}, K_MOM, P_IDLE, {0, 0, 0}, {0, 0, 0}, 0},
+    {{"*Van looks up at the ceiling.", "_Hold on. Let me turn down the radio.", "...There. Listen.", 0}, K_MOM, P_IDLE, {0, 0, 0}, {0, 0, 0}, 0},
     /* 89: moment: station */
     {{"*Van reaches over and turns the radio dial.", "I'm just seeing what's out there.", 0, 0}, K_MOM, P_LOUNGE, {0, 0, 0}, {0, 0, 0}, 1},
     /* 90: moment: asleep */

@@ -71,8 +71,8 @@ static uint32_t van_mask(uint32_t n)     /* the answer keys that are lit */
 }
 
 /* ---- the card: its words, wrapped to the dialogue box, typed out letter by letter */
-static const char *van_text(const char *c) { return (c[0] == '*' || c[0] == '#' || c[0] == '@' || c[0] == '%') ? c + 1 : c; }
-static uint32_t van_kind(const char *c) { return c[0] == '*' ? 1u : c[0] == '#' ? 2u : c[0] == '@' ? 3u : c[0] == '%' ? 4u : 0u; }   /* 1 stage direction (slanted), 2 his own symbols, 3 a drawl: big and slow */
+static const char *van_text(const char *c) { return (c[0] == '*' || c[0] == '#' || c[0] == '@' || c[0] == '%' || c[0] == '_') ? c + 1 : c; }
+static uint32_t van_kind(const char *c) { return c[0] == '*' ? 1u : c[0] == '#' ? 2u : c[0] == '@' ? 3u : c[0] == '%' ? 4u : c[0] == '_' ? 5u : 0u; }   /* 5: quiet speech, in the smaller font and a dimmer white */   /* 1 stage direction (slanted), 2 his own symbols, 3 a drawl: big and slow */
 static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* returns the line count (up to VAN_LINES) */
 {
     uint32_t len = eo_strlen(s), i = 0, n = 0;
@@ -2266,7 +2266,7 @@ static void van_scene(uint32_t now)
         uint32_t n = van_typed(now), k, kind = van_kind(c), li = 0, ws;
         int32_t ty = 146;
         const char *s = van_text(c);
-        uint16_t col = kind == 1u ? EO_RGB(150, 190, 235) : C_WHITE;
+        uint16_t col = kind == 1u ? EO_RGB(150, 190, 235) : kind == 5u ? EO_RGB(176, 178, 190) : C_WHITE;
         if (kind == 2u) {
             van_gibber(158, n, now);
         } else if (kind == 3u) {         /* a drawl: one line, big, a letter at a time, in the middle of the box */
@@ -2295,7 +2295,7 @@ static void van_scene(uint32_t now)
                 for (j = 0; j < len && m < 62u; j++)
                     buf[m++] = s[st + j] == '~' ? 'e' : s[st + j];
                 buf[m] = 0;
-                mtext(8, ty + (int32_t)k * 19, &FONT_V, buf, col);
+                mtext(8, ty + (int32_t)k * 19 + (kind == 5u ? 2 : 0), kind == 5u ? &FONT_S : &FONT_V, buf, col);
                 if (kind == 1u)
                     van_slant(ty + (int32_t)k * 19, 19);
                 for (j = 0; j < len; j++)        /* the e-acute: an e with its accent drawn by hand */

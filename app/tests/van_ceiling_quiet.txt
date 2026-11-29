@@ -12,6 +12,9 @@ wait 100
 expect vanfoot 0
 wait 400
 expect vanradio 6
+wait 1500
+wait 1200
+shot van_quiet_line.png
 expect vanmoment0 0
 wait 1500
 expect vanradio 5

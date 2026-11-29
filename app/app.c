@@ -5921,6 +5921,10 @@ int app_expect(const char *what, int *got)
         van_mode = VM_CARDS;
         van_ci = 1;
         van_cn = 3;
+        van_cd[0] = van_beat[88].c[0];
+        van_cd[1] = van_beat[88].c[1];
+        van_cd[2] = van_beat[88].c[2];
+        van_card_start(plat_ms());
         *got = 0;
     }
     else if (!strcmp(what, "vannext")) {    /* a test hook: on to the next beat now */
