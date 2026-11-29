@@ -112,7 +112,6 @@ static volatile float eo_bass_vel = 1.0f;
 #define BASS_GAIN 0.28f
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
-static volatile uint8_t eo_step_rev;     /* 1 = the ceiling footsteps are heard in a room: a reverb on the thumps, with the dry sound still there (it rings out about a second and a half after) */
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
@@ -310,8 +309,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
-    static uint32_t rv_hold;
-    static float rv_lp;
+    static float rv_a = 0.0f, rv_b = 1.0f, rv_n1, rv_n2;   /* a footstep's room: the tail's fall and rise, and its low-passed noise */
     static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
@@ -426,6 +424,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         step_seen = eo_step_trig;
         step_age = 0.0f;
         step_ph = 0.0f;
+        rv_a = 1.0f;
+        rv_b = 1.0f;
     }
     if (beep_seen != eo_beep_trig) {
         beep_seen = eo_beep_trig;
@@ -693,6 +693,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
                     step_age += 1.0f / 44100.0f;
                 }
+                if (rv_a > 0.0005f) {            /* the floor above: after each step a dull rumble blooms and fades (low-passed noise, 20 ms rise, about 0.35 s fall): a diffuse room, not echoes (echo taps rang like a pipe) */
+                    float w;
+                    nz_s ^= nz_s << 13;
+                    nz_s ^= nz_s >> 17;
+                    nz_s ^= nz_s << 5;
+                    w = (float)(nz_s >> 8) * (1.0f / 8388608.0f) - 1.0f;
+                    rv_n1 += 0.045f * (w - rv_n1);
+                    rv_n2 += 0.06f * (rv_n1 - rv_n2);
+                    bl += rv_n2 * rv_a * (1.0f - rv_b) * BLUB_GAIN * 6.0f;
+                    rv_a *= 0.999935f;
+                    rv_b *= 0.99887f;
+                }
                 if (sg_age < sg_dur) {          /* the singing voice: a kazoo-ish reed (a square, a sine and its octave) with a small vibrato; the long last note wobbles like a bad singer */
                     float u = sg_age / sg_dur, env = sg_age < 0.01f ? sg_age * 100.0f : 1.0f, rel = (sg_dur - sg_age) * 16.0f, x, ratio, vib, ph;
                     if (rel < 1.0f)
@@ -720,19 +732,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sv += sb_lp * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.7f;
                     sb_age += 1.0f / 44100.0f;
                 }
-                if (eo_step_rev)
-                    rv_hold = 66150u;
-                else if (rv_hold)
-                    rv_hold--;
-                if (rv_hold) {                     /* the footsteps' room: three taps of the shared delay line fed back through a low-pass (so it rings round and dark, not metallic), added to the dry thumps */
-                    float r1 = (float)mf_buf[(mf_i - 1499u) & 2047u] * (1.0f / 16384.0f), r2 = (float)mf_buf[(mf_i - 947u) & 2047u] * (1.0f / 16384.0f), r3 = (float)mf_buf[(mf_i - 1873u) & 2047u] * (1.0f / 16384.0f), w;
-                    rv_lp += ((0.45f * r1 + 0.32f * r2 + 0.30f * r3) - rv_lp) * 0.30f;
-                    w = bl * 0.9f + rv_lp * 0.72f;
-                    w = w > 1.9f ? 1.9f : w < -1.9f ? -1.9f : w;
-                    mf_buf[mf_i & 2047u] = (int16_t)(w * 16384.0f);
-                    mf_i++;
-                    bl += (0.55f * r1 + 0.45f * r2 + 0.40f * r3) * 0.9f;
-                } else
                 {                                  /* the song, dry; or, in Meow's cutaway, heard from across the room: dulled, quieter, with a short echo tail */
                     float wet, tgt = eo_sing_muffle ? 1.0f : 0.0f, e1, e2;
                     mf_lev += (tgt - mf_lev) * 0.0004f;

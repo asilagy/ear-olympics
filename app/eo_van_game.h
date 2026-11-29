@@ -572,7 +572,6 @@ static void van_mom_start(uint32_t m)
     van_mode = VM_MOMENT;
     van_mom = (uint8_t)m;
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
-    eo_step_rev = m == 0u;               /* the ceiling footsteps: heard in a room, with a reverb */
     van_mom_ev = 0;
     van_mom_t0 = plat_ms();
     van_chips = 0;
@@ -584,7 +583,6 @@ static void van_mom_end(void)
     eo_noise_on = 0;
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
-    eo_step_rev = 0;
     eo_fb_vol = 1.0f;
     eo_fridge_vol = 1.0f;
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
