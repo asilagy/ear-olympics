@@ -1754,7 +1754,7 @@ static void van_scene(uint32_t now)
         spr_flip = cam && van_flip && van_pose != P_FISH;
         if (cam == 1u) {                 /* medium: the room punched in 1.5x, Van from the chest up at 2x */
             van_room(3, 2, van_flip ? 90 : 30, 40);
-            van_paint(van_pose, van_flip ? 20 : 32, -34, 2, 1, now, talk);
+            van_paint(van_pose, van_flip ? 20 : 32, -2, 2, 1, now, talk);   /* medium: head and antennae whole, from the chest up */
         } else if (cam == 2u) {          /* close-up: the wall 2x behind, his face 3x */
             van_room(2, 1, van_flip ? 200 : 40, 60);
             van_paint(van_pose, -24 + (van_flip ? 12 : 0), 6, 3, 1, now, talk);

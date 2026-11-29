@@ -1,0 +1,25 @@
+# Camera audit: shots across several cards (medium, close, flipped).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 2500
+shot crop1.png
+tap PLAY
+wait 2500
+shot crop2.png
+tap PLAY
+wait 2500
+shot crop3.png
+tap PLAY
+wait 2500
+shot crop4.png
+tap PLAY
+wait 2500
+shot crop5.png
+tap PLAY
+wait 2500
+shot crop6.png
