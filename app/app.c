@@ -112,6 +112,7 @@ static volatile float eo_bass_vel = 1.0f;
 #define BASS_GAIN 0.28f
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
+static volatile uint32_t eo_step_trig;   /* a footstep's top layer: a short tick and a scuff a small speaker can play (the thump alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
 static volatile float eo_blub_glide;     /* Van: the chirp's pitch glide (-0.5 down .. +0.8 up) */
@@ -310,6 +311,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
+    static uint32_t step_seen;
+    static float step_age = 1.0f, step_ph, step_lp;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
     static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
@@ -413,6 +416,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             blub_up = eo_blub_soft ? eo_blub_glide : 0.9f;
             blub_pm = 0.0f;
         }
+    }
+    if (step_seen != eo_step_trig) {
+        step_seen = eo_step_trig;
+        step_age = 0.0f;
+        step_ph = 0.0f;
     }
     if (beep_seen != eo_beep_trig) {
         beep_seen = eo_beep_trig;
@@ -671,6 +679,19 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         bl = fm_sinf(6.2831853f * blub_ph) * e * BLUB_GAIN;
                     }
                     blub_age += 1.0f / 44100.0f;
+                }
+                if (step_age < 0.09f) {          /* a footstep's top layer: a tick (260 Hz and its 2nd and 3rd) falling fast, and a scuff of noise around 1.5 kHz */
+                    float u = step_age * (1.0f / 0.09f), e = (1.0f - u) * (1.0f - u), w;
+                    nz_s ^= nz_s << 13;
+                    nz_s ^= nz_s >> 17;
+                    nz_s ^= nz_s << 5;
+                    w = (float)(nz_s >> 8) * (1.0f / 8388608.0f) - 1.0f;
+                    step_lp += 0.45f * (w - step_lp);
+                    step_ph += (260.0f - 80.0f * u) / 44100.0f;
+                    if (step_ph >= 1.0f)
+                        step_ph -= 1.0f;
+                    bl += (fm_sinf(6.2831853f * step_ph) + 0.6f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.35f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f))) + 1.1f * (w - step_lp)) * e * BLUB_GAIN * 0.9f * (step_age < 0.002f ? step_age * 500.0f : 1.0f);
+                    step_age += 1.0f / 44100.0f;
                 }
                 if (sg_age < sg_dur) {          /* the singing voice: a kazoo-ish reed (a square, a sine and its octave) with a small vibrato; the long last note wobbles like a bad singer */
                     float u = sg_age / sg_dur, env = sg_age < 0.01f ? sg_age * 100.0f : 1.0f, rel = (sg_dur - sg_age) * 16.0f, x, ratio, vib, ph;
@@ -5914,6 +5935,8 @@ int app_expect(const char *what, int *got)
         van_mom_start((uint32_t)(what[9] - '0'));
         *got = 0;
     }
+    else if (!strcmp(what, "vanstep"))      /* footsteps' top layers so far */
+        *got = (int)eo_step_trig;
     else if (!strcmp(what, "vanfridgeon"))  /* 1 while the real fridge hum is on */
         *got = (int)eo_fridge_hum;
     else if (!strcmp(what, "vanfoot")) {    /* a test hook: the footsteps beat, on its second card ("Hold on. Let me turn down the radio.") */

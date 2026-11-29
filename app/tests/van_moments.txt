@@ -20,6 +20,7 @@ expect vanmode 9
 wait 7000
 expect vanmode 0
 expect vancards 2
+expect vanstep 16
 expect vanmoment1 0
 wait 900
 shot van_mom1.png

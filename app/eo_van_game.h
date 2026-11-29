@@ -614,6 +614,7 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         if ((n < 8u || (n >= 11u && n < 19u)) && van_mom_ev <= n) {
             van_mom_ev = (uint8_t)(n + 1u);
             van_mblip(26 + (int32_t)(n & 1u) * 2, 0, -0.5f);
+            eo_step_trig++;              /* and its top layer, for a small speaker */
         }
         break;
     case 1:                              /* the dial: static, a talk show, a polka, and back to the bossa */
