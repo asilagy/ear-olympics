@@ -214,6 +214,7 @@ static uint32_t van_meow_cut(uint32_t now)        /* in the disco build-up Van i
     return van_song_cur == 10 && now >= st && now < st + 16u * VAN_UNIT_MS;
 }
 static const uint8_t *van_sing_p;
+static uint32_t van_sing_onset;      /* when the last sung note began: the last bars squash to his singing, not to the bass */
 static uint32_t van_sing_t0, van_sing_pos, van_sing_cum;
 static void van_sing_stop(void)
 {
@@ -241,9 +242,9 @@ static void van_sing_start(const char *card, uint32_t now, uint32_t ms)   /* a n
 static void van_sing_tick(uint32_t now)
 {
     eo_sing_muffle = van_song_cur >= 0 && van_meow_cut(now);
-    if (van_song_cur >= 0) {             /* the bass keeps the beat: C, then G, then C, then G */
+    if (van_song_cur >= 0 && now < van_song_end[12]) {   /* the bass keeps the beat and stops with the last sung word: not on the beat where he opens his eyes, the song is over */
         while (van_song_t0 + van_song_bass_beat * 4u * VAN_UNIT_MS <= now) {
-            eo_sbass_note = (van_song_bass_beat & 1u) ? 48 : 41;   /* F then C: the tune is in F */
+            eo_sbass_note = (van_song_bass_beat & 1u) ? 60 : 53;   /* F then C: the tune is in F. An octave up from the bottom, so a small speaker can play it */
             eo_sbass_trig++;
             van_song_bass_beat++;
         }
@@ -253,6 +254,7 @@ static void van_sing_tick(uint32_t now)
         if (now < start)
             return;
         if (van_sing_p[van_sing_pos]) {
+            van_sing_onset = start;
             eo_sing_note = van_sing_p[van_sing_pos] + 5;     /* up to a singing register */
             eo_sing_ms = (van_song_cur == 11) ? 3300u : (end - start) * 92u / 100u;
             eo_sing_long = van_song_cur == 11;
@@ -1748,7 +1750,19 @@ static void van_song_squish(uint32_t now, int32_t *kx, int32_t *ky)   /* on each
     *kx = *ky = 1000;
     if (van_song_cur < 0 || now < van_song_t0)
         return;
-    ph = (now - van_song_t0) % (4u * VAN_UNIT_MS);
+    if (van_song_cur >= 11) {            /* the long note and the last word: he squashes to his own singing (the bass has stopped), not to the beat */
+        if (van_song_cur == 11) {        /* one held note: a slow soft breathing in time with its wobble */
+            float s = fm_sinf(6.2831853f * 4.6f * (float)(now - van_sing_onset) * 0.001f);
+            *kx = 1000 + (int32_t)(28.0f * s);
+            *ky = 1000 - (int32_t)(40.0f * s);
+            return;
+        }
+        if (now < van_sing_onset)
+            return;
+        ph = now - van_sing_onset;
+    } else {
+        ph = (now - van_song_t0) % (4u * VAN_UNIT_MS);
+    }
     if (ph >= 360u)
         return;
     if (ph < 60u)                        /* squash in, fast */

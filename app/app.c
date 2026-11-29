@@ -695,7 +695,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sb_ph += sb_inc;
                     if (sb_ph >= 1.0f)
                         sb_ph -= 1.0f;
-                    sv += (fm_sinf(6.2831853f * sb_ph) + 0.3f * fm_sinf(12.566371f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.1f;
+                    sv += (fm_sinf(6.2831853f * sb_ph) + 0.8f * fm_sinf(12.566371f * sb_ph) + 0.6f * fm_sinf(18.849556f * sb_ph) + 0.3f * fm_sinf(25.132741f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.5f;   /* rich in upper harmonics: a small speaker plays those even when it cannot play the low note */
                     sb_age += 1.0f / 44100.0f;
                 }
                 {                                  /* the song, dry; or, in Meow's cutaway, heard from across the room: dulled, quieter, with a short echo tail */
@@ -5820,6 +5820,8 @@ int app_expect(const char *what, int *got)
         van_card_start(plat_ms());
         *got = 0;
     }
+    else if (!strcmp(what, "vanbasscount"))   /* bass notes played so far (it stops when the song ends) */
+        *got = (int)eo_sbass_trig;
     else if (!strcmp(what, "vansongcur"))    /* the card of the song now (-1 when it is not playing) */
         *got = van_song_cur;
     else if (!strcmp(what, "vannight"))      /* 1 while the red tilted shot is on (the second verse) */

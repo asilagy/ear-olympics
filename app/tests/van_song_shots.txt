@@ -22,3 +22,8 @@ wait 24000
 expect vanmeow 1
 wait 4100
 expect vanmeow 0
+# the bass stops with the last sung word, not on the beat where he opens his eyes (127 would mean one more note after it)
+wait 8000
+expect vanbasscount 126
+wait 6000
+expect vanbasscount 126
