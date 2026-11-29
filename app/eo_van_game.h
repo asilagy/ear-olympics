@@ -584,6 +584,7 @@ static void van_mom_end(void)
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
     eo_fb_vol = 1.0f;
+    eo_fb_send = 0.0f;
     eo_fridge_vol = 1.0f;
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
@@ -684,7 +685,8 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
     case 8:                              /* nothing at all, but for two low bubbles from her bowl, very quietly */
         eo_fridge_vol = 0.10f + 0.90f * (float)t / (float)van_mom_ms[8];   /* the fridge comes up slowly as the room swells: barely there at first */
         if ((van_mom_ev == 0u && t >= 5200u) || (van_mom_ev == 1u && t >= 11800u)) {
-            eo_fb_vol = 0.30f;
+            eo_fb_vol = 0.18f;
+            eo_fb_send = 3.0f;               /* into the long reverb */
             eo_fb_note = van_mom_ev == 0u ? 58 : 55;
             eo_fb_trig++;
             van_mom_ev++;

@@ -133,6 +133,7 @@ static volatile uint32_t eo_cricket_trig;   /* a cricket somewhere in the room: 
 static volatile float eo_cricket_vol;
 static volatile uint32_t eo_fb_trig;     /* the fish's bubbles: their own voice, so they sound under Van's typing and never cut or wait for a letter */
 static volatile int32_t eo_fb_note;
+static volatile float eo_fb_send;        /* how much of the fish's bubbles go into the (long) reverb: 0 normally; Van's quiet time sends them in */
 static volatile float eo_fb_vol = 1.0f;  /* the fish's bubble level: 1 normally; Van's quiet time asks for them very soft */
 static volatile uint32_t eo_sing_trig;   /* Van singing: a note (MIDI note, length in ms, 1 = the long wobbly one); a length of 0 lets the note in the air go */
 static volatile int32_t eo_sing_note;
@@ -309,6 +310,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
+    static float fb_prev;                                  /* the last bubble sample, sent into the reverb one sample late */
     static float rv_env, rv_tgt, rv_p[3];                  /* a footstep's floor: the gliding level, its target, and three tones' phases */
     static uint32_t rv_par;
     static const float RV_F[3] = {82.0f, 131.0f, 196.0f}, RV_A[3] = {1.0f, 0.7f, 0.45f};
@@ -602,7 +604,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = eo_soft_env ? vo : 0.0f, wet = 0.0f;
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send, wet = 0.0f;
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -757,8 +759,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     fb_ph += fb_inc * (1.0f + fb_up * u);
                     if (fb_ph >= 1.0f)
                         fb_ph -= 1.0f;
-                    bl += fm_sinf(6.2831853f * fb_ph) * e * BLUB_GAIN * fb_gain;
+                    fb_prev = fm_sinf(6.2831853f * fb_ph) * e * BLUB_GAIN * fb_gain;
+                    bl += fb_prev;
                     fb_age += 1.0f / 44100.0f;
+                } else {
+                    fb_prev = 0.0f;
                 }
                 if (eo_noise_on || nz_lev > 0.0001f) {   /* the TV: noise, a little pinked, ramped so it never clicks */
                     float w;
