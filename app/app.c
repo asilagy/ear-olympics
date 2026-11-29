@@ -132,6 +132,7 @@ static volatile uint32_t eo_cricket_trig;   /* a cricket somewhere in the room: 
 static volatile float eo_cricket_vol;
 static volatile uint32_t eo_fb_trig;     /* the fish's bubbles: their own voice, so they sound under Van's typing and never cut or wait for a letter */
 static volatile int32_t eo_fb_note;
+static volatile float eo_fb_vol = 1.0f;  /* the fish's bubble level: 1 normally; Van's quiet time asks for them very soft */
 static volatile uint32_t eo_sing_trig;   /* Van singing: a note (MIDI note, length in ms, 1 = the long wobbly one); a length of 0 lets the note in the air go */
 static volatile int32_t eo_sing_note;
 static volatile uint32_t eo_sing_muffle;   /* 1: the song is heard from across the room (Meow's cutaway): dark, echoing, far away */
@@ -303,7 +304,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
     static uint32_t cr_seen;
     static uint32_t fb_seen;
-    static float fr_lev, fr_p[5];
+    static float fr_lev, fr_p[16];
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
@@ -402,7 +403,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fb_inc = eo_note_inc(eo_fb_note);
         fb_dur = eo_fb_note < 70 ? 0.14f : 0.07f;   /* a low note is a rounder, slower plop; a high one a quick blip */
         fb_up = eo_fb_note < 70 ? 0.45f : 0.9f;
-        fb_gain = eo_fb_note < 70 ? 1.7f : 0.5f;     /* the low plops come up, the high blips go down */
+        fb_gain = (eo_fb_note < 70 ? 1.7f : 0.5f) * eo_fb_vol;     /* the low plops come up, the high blips go down */
     }
     if (blub_seen != eo_blub_trig) {
         blub_seen = eo_blub_trig;
@@ -766,11 +767,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     nz += hm_lev * (0.030f * fm_sinf(6.2831853f * hm_p1) + 0.022f * fm_sinf(6.2831853f * hm_p2) + 0.004f * fm_sinf(6.2831853f * hm_p3));
                 }
                 if (eo_fridge_hum || fr_lev > 0.0001f) {   /* the fridge: a real mains hum, 60 Hz and its harmonics, faded in and out so nothing clicks */
-                    static const float FA[5] = {1.0f, 0.35f, 0.18f, 0.12f, 0.07f};
+                    /* 60 Hz and its low harmonics (the hum, for headphones), and up to the 16th (960 Hz): the compressor's buzz, which a small speaker can play */
+                    static const float FA[16] = {1.0f, 0.35f, 0.18f, 0.12f, 0.07f, 0.30f, 0.38f, 0.38f, 0.34f, 0.30f, 0.26f, 0.24f, 0.20f, 0.18f, 0.15f, 0.12f};
                     uint32_t q;
                     float fs = 0.0f;
                     fr_lev += ((eo_fridge_hum ? 1.0f : 0.0f) - fr_lev) * 0.0003f;
-                    for (q = 0; q < 5u; q++) {
+                    for (q = 0; q < 16u; q++) {
                         fr_p[q] += 60.0f * (float)(q + 1u) / 44100.0f;
                         if (fr_p[q] >= 1.0f)
                             fr_p[q] -= 1.0f;
@@ -5937,6 +5939,8 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "vanstep"))      /* footsteps' top layers so far */
         *got = (int)eo_step_trig;
+    else if (!strcmp(what, "vanplops"))     /* the quiet time's soft bubbles so far */
+        *got = (int)eo_fb_trig;
     else if (!strcmp(what, "vanfridgeon"))  /* 1 while the real fridge hum is on */
         *got = (int)eo_fridge_hum;
     else if (!strcmp(what, "vanfoot")) {    /* a test hook: the footsteps beat, on its second card ("Hold on. Let me turn down the radio.") */

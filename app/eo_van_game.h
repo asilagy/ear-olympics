@@ -583,6 +583,7 @@ static void van_mom_end(void)
     eo_noise_on = 0;
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
+    eo_fb_vol = 1.0f;
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
 static float van_mom_radio(uint32_t now)   /* the radio's level in each moment */
@@ -597,7 +598,7 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     case 5: return 0.0f;
     case 6: return 0.2f;
     case 7: return 0.4f;
-    case 8: return 0.45f;                /* quiet time: the music lowers a little, and the fridge is heard */
+    case 8: return 0.30f;                /* quiet time: the music has eased down, and the fridge is heard */
     default: return 0.4f;
     }
 }
@@ -679,7 +680,13 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
             van_noise((((t - 2200u) % 600u) < 120u) ? 0.1f : 0.0f, 1);
         }
         break;
-    case 8:                              /* nothing at all */
+    case 8:                              /* nothing at all, but for two low bubbles from her bowl, very quietly */
+        if ((van_mom_ev == 0u && t >= 5200u) || (van_mom_ev == 1u && t >= 11800u)) {
+            eo_fb_vol = 0.30f;
+            eo_fb_note = van_mom_ev == 0u ? 58 : 55;
+            eo_fb_trig++;
+            van_mom_ev++;
+        }
         break;
     default:                             /* the tape: a zip out, a snap back */
         if (van_mom_ev == 0u && t > 300u) {
@@ -731,6 +738,49 @@ static void van_mom_scene(uint32_t now)
     }
     if (m == 0u && ((t / 380u) < 8u || ((t / 380u) >= 11u && (t / 380u) < 19u)) && (t % 380u) < 70u)
         shake = 1;                       /* each step shakes the room a pixel */
+    if (m == 8u) {                       /* quiet time: a very slow dolly zoom (the vertigo shot): Van stays the same size while the room swells behind him */
+        uint32_t tm = t > van_mom_ms[8] ? van_mom_ms[8] : t, u = (uint32_t)((uint64_t)tm * 1000u / van_mom_ms[8]), e = u * u * (3000u - 2u * u) / 1000000u * 370u / 1000u;   /* smoothstep, but it only goes as far as the 7-second look (370 of 1000), so the whole 17 seconds is slow and smooth */
+        int32_t num = 64 + (int32_t)(e * 72u / 1000u), fx = 120, fy = 80;     /* the room goes 1.0x to 2.1x about the point behind him */
+        van_room(num, 64, fx * (num - 64) / 64, fy * (num - 64) / 64);
+        van_paint(P_IDLE, 48, 4, 3, 2, now, 0);
+        {   /* and the lens bulges as it goes: a fish-eye (each row's pixels pulled in from further out toward the edges, so the middle swells and the walls bow) */
+            static uint16_t tmp[240];
+            int32_t k = (int32_t)(e * 700u / 1000u), y, x;
+            for (y = 0; y < 144; y++) {
+                int32_t py = y - mv_oy, ry = (y - 72) * 1000 / 72, ry2 = ry * ry / 1000;
+                uint16_t *row;
+                if (py < 0 || py >= mv_h || k == 0)
+                    continue;
+                row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+                for (x = 0; x < 240; x++) {
+                    int32_t dx = x - 120, rx = dx * 1000 / 120, r2 = (rx * rx / 1000 + ry2), sx = 120 + dx * (1000 + k * r2 / 1000) / (1000 + k);
+                    sx = sx < 0 ? 0 : sx > 239 ? 239 : sx;
+                    tmp[x] = row[sx];
+                }
+                for (x = 0; x < 240; x++)
+                    row[x] = tmp[x];
+            }
+            {   /* and the whole picture goes slowly blue, the way a room does at night with the fridge the only sound */
+                int32_t a = (int32_t)(u * 78u / 1000u);      /* of 256: up to about 30 percent */
+                for (y = 0; y < 144; y++) {
+                    int32_t py = y - mv_oy;
+                    uint16_t *row;
+                    if (py < 0 || py >= mv_h)
+                        continue;
+                    row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+                    for (x = 0; x < 240; x++) {
+                        uint32_t c = swap16(row[x]);
+                        int32_t r = (int32_t)((c >> 11) & 31u), g = (int32_t)((c >> 5) & 63u), b = (int32_t)(c & 31u);
+                        r += (6 - r) * a / 256;
+                        g += (24 - g) * a / 256;
+                        b += (28 - b) * a / 256;
+                        row[x] = swap16((uint16_t)((r << 11) | (g << 5) | b));
+                    }
+                }
+            }
+        }
+        return;
+    }
     if (m == 6u) {                       /* close on Van, not moving */
         van_room(2, 1, 40, 60);
         van_paint(P_IDLE, -24, 6, 3, 1, now, 0);
@@ -1446,6 +1496,23 @@ static void van_tick(uint32_t now)
         uint32_t foot = van_cur == 88u && van_mode == VM_CARDS && van_ci >= 1u;             /* "Hold on. Let me turn down the radio.": it goes nearly off as he says it, and comes back after the footsteps */
         eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : gag ? 0.0f : (ceil || foot) ? 0.06f : ask ? 0.30f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
         eo_radio_duck = (ask && !gag) || ceil || foot ? 1.0f : 0.0f;
+        {   /* quiet time: the music eases down slowly (about 3 seconds), from the first line of it to the silence itself */
+            static uint32_t qt_last;
+            static float qv = 1.0f;
+            uint32_t dt = now - qt_last;
+            qt_last = now;
+            if (dt > 100u)
+                dt = 100u;
+            if (van_cur == 96u && (van_mode == VM_CARDS || van_mode == VM_MOMENT)) {
+                float tg = van_mode == VM_MOMENT ? van_mom_radio(now) : 0.30f;
+                qv -= 0.00023f * (float)dt;
+                if (qv < tg)
+                    qv = tg;
+                eo_radio_vol = qv;
+            } else {
+                qv = eo_radio_vol;
+            }
+        }
         eo_radio_on = 1;
     }
     if (van_mode == VM_BLINK) {
