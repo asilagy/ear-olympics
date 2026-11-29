@@ -572,6 +572,7 @@ static void van_mom_start(uint32_t m)
     van_mode = VM_MOMENT;
     van_mom = (uint8_t)m;
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
+    eo_step_rev = m == 0u;               /* the ceiling footsteps: heard in a room, with a reverb */
     van_mom_ev = 0;
     van_mom_t0 = plat_ms();
     van_chips = 0;
@@ -583,7 +584,9 @@ static void van_mom_end(void)
     eo_noise_on = 0;
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
+    eo_step_rev = 0;
     eo_fb_vol = 1.0f;
+    eo_fridge_vol = 1.0f;
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
 static float van_mom_radio(uint32_t now)   /* the radio's level in each moment */
@@ -681,6 +684,7 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         }
         break;
     case 8:                              /* nothing at all, but for two low bubbles from her bowl, very quietly */
+        eo_fridge_vol = 0.10f + 0.90f * (float)t / (float)van_mom_ms[8];   /* the fridge comes up slowly as the room swells: barely there at first */
         if ((van_mom_ev == 0u && t >= 5200u) || (van_mom_ev == 1u && t >= 11800u)) {
             eo_fb_vol = 0.30f;
             eo_fb_note = van_mom_ev == 0u ? 58 : 55;

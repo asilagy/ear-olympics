@@ -112,12 +112,14 @@ static volatile float eo_bass_vel = 1.0f;
 #define BASS_GAIN 0.28f
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
+static volatile uint8_t eo_step_rev;     /* 1 = the ceiling footsteps are heard in a room: a reverb on the thumps, with the dry sound still there (it rings out about a second and a half after) */
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
 static volatile float eo_blub_glide;     /* Van: the chirp's pitch glide (-0.5 down .. +0.8 up) */
 static volatile uint8_t eo_noise_on;     /* the TV: white-ish noise, faded in and out (eo_noise_vol is its level) */
 static volatile float eo_noise_vol;
+static volatile float eo_fridge_vol = 1.0f;   /* the fridge's level, 0..1: Van's quiet time brings it up slowly from barely there */
 static volatile uint8_t eo_fridge_hum;   /* 1 = the fridge: 60 Hz and its harmonics (120, 180, 240, 300) at 100, 35, 18, 12 and 7 percent */
 static volatile uint8_t eo_tv_hum;       /* 1 = the old TV's hum: 60 Hz, 120 Hz and the 15.7 kHz line whine */
 static volatile uint8_t eo_noise_dark;   /* 1 = the TV static is muffled (a second low-pass), for the long static gag */
@@ -308,6 +310,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
+    static uint32_t rv_hold;
+    static float rv_lp;
     static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
@@ -716,6 +720,19 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sv += sb_lp * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.7f;
                     sb_age += 1.0f / 44100.0f;
                 }
+                if (eo_step_rev)
+                    rv_hold = 66150u;
+                else if (rv_hold)
+                    rv_hold--;
+                if (rv_hold) {                     /* the footsteps' room: three taps of the shared delay line fed back through a low-pass (so it rings round and dark, not metallic), added to the dry thumps */
+                    float r1 = (float)mf_buf[(mf_i - 1499u) & 2047u] * (1.0f / 16384.0f), r2 = (float)mf_buf[(mf_i - 947u) & 2047u] * (1.0f / 16384.0f), r3 = (float)mf_buf[(mf_i - 1873u) & 2047u] * (1.0f / 16384.0f), w;
+                    rv_lp += ((0.45f * r1 + 0.32f * r2 + 0.30f * r3) - rv_lp) * 0.30f;
+                    w = bl * 0.9f + rv_lp * 0.72f;
+                    w = w > 1.9f ? 1.9f : w < -1.9f ? -1.9f : w;
+                    mf_buf[mf_i & 2047u] = (int16_t)(w * 16384.0f);
+                    mf_i++;
+                    bl += (0.55f * r1 + 0.45f * r2 + 0.40f * r3) * 0.9f;
+                } else
                 {                                  /* the song, dry; or, in Meow's cutaway, heard from across the room: dulled, quieter, with a short echo tail */
                     float wet, tgt = eo_sing_muffle ? 1.0f : 0.0f, e1, e2;
                     mf_lev += (tgt - mf_lev) * 0.0004f;
@@ -763,7 +780,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
                 if (eo_fridge_hum || fr_lev > 0.0001f) {   /* the fridge: a real mains hum, 60 Hz and its harmonics, faded in and out so nothing clicks */
                     /* 60 Hz and its low harmonics (the hum, for headphones), and up to the 16th (960 Hz): the compressor's buzz, which a small speaker can play */
-                    static const float FA[16] = {1.0f, 0.35f, 0.18f, 0.12f, 0.07f, 0.30f, 0.38f, 0.38f, 0.34f, 0.30f, 0.26f, 0.24f, 0.20f, 0.18f, 0.15f, 0.12f};
+                    static const float FA[16] = {1.0f, 0.35f, 0.18f, 0.12f, 0.07f, 0.10f, 0.14f, 0.14f, 0.12f, 0.10f, 0.08f, 0.07f, 0.06f, 0.05f, 0.04f, 0.03f};
                     uint32_t q;
                     float fs = 0.0f;
                     fr_lev += ((eo_fridge_hum ? 1.0f : 0.0f) - fr_lev) * 0.0003f;
@@ -773,7 +790,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             fr_p[q] -= 1.0f;
                         fs += FA[q] * fm_sinf(6.2831853f * fr_p[q]);
                     }
-                    nz += fr_lev * 0.07f * fs;
+                    nz += fr_lev * 0.05f * eo_fridge_vol * fs;
                 }
                 if (eo_radio_on || rd_lev > 0.0001f) {   /* the radio: Dm7, G7, Cmaj7, A7, on a bossa pattern; plucks, softened, like a wall is in the way */
                     /* four stock jazz turnarounds (in C), and now and then it moves on: another progression, and another key, the way a standard would */
@@ -5936,6 +5953,8 @@ int app_expect(const char *what, int *got)
         *got = (int)eo_step_trig;
     else if (!strcmp(what, "vanplops"))     /* the quiet time's soft bubbles so far */
         *got = (int)eo_fb_trig;
+    else if (!strcmp(what, "vanfridgevol")) /* the fridge level in tenths */
+        *got = (int)(eo_fridge_vol * 10.0f);
     else if (!strcmp(what, "vanfridgeon"))  /* 1 while the real fridge hum is on */
         *got = (int)eo_fridge_hum;
     else if (!strcmp(what, "vanfoot")) {    /* a test hook: the footsteps beat, on its second card ("Hold on. Let me turn down the radio.") */
