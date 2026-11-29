@@ -304,7 +304,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t fb_seen;
     static float fr_lev, fr_p[5];
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
-    static float sb_age = 9.0f, sb_ph, sb_inc, mf_lev, mf_lp;
+    static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
     static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
@@ -695,7 +695,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sb_ph += sb_inc;
                     if (sb_ph >= 1.0f)
                         sb_ph -= 1.0f;
-                    sv += (fm_sinf(6.2831853f * sb_ph) + 0.8f * fm_sinf(12.566371f * sb_ph) + 0.6f * fm_sinf(18.849556f * sb_ph) + 0.3f * fm_sinf(25.132741f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.5f;   /* rich in upper harmonics: a small speaker plays those even when it cannot play the low note */
+                    sb_lp += ((fm_sinf(6.2831853f * sb_ph) + 0.5f * fm_sinf(12.566371f * sb_ph) + 0.2f * fm_sinf(18.849556f * sb_ph)) - sb_lp) * 0.14f;   /* a soft pluck: a little second and third harmonic so a small speaker still carries it, then a low-pass to keep it round, not buzzy */
+                    sv += sb_lp * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.7f;
                     sb_age += 1.0f / 44100.0f;
                 }
                 {                                  /* the song, dry; or, in Meow's cutaway, heard from across the room: dulled, quieter, with a short echo tail */
