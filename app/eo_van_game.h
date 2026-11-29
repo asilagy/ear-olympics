@@ -213,10 +213,6 @@ static uint32_t van_meow_cut(uint32_t now)        /* in the disco build-up Van i
     uint32_t st = van_song_end[9] + 14u * VAN_UNIT_MS;
     return van_song_cur == 10 && now >= st && now < st + 16u * VAN_UNIT_MS;
 }
-static uint32_t van_nightmare_trit(uint32_t now)  /* the tritone layer lasts only the first four beats of it */
-{
-    return van_nightmare(now) && now < van_song_end[5] + 16u * VAN_UNIT_MS;
-}
 static const uint8_t *van_sing_p;
 static uint32_t van_sing_t0, van_sing_pos, van_sing_cum;
 static void van_sing_stop(void)
@@ -260,7 +256,6 @@ static void van_sing_tick(uint32_t now)
             eo_sing_note = van_sing_p[van_sing_pos] + 5;     /* up to a singing register */
             eo_sing_ms = (van_song_cur == 11) ? 3300u : (end - start) * 92u / 100u;
             eo_sing_long = van_song_cur == 11;
-            eo_sing_trit = van_nightmare_trit(now);
             eo_sing_trig++;
         }
         van_sing_cum += w;

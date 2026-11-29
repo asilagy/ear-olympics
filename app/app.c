@@ -134,7 +134,6 @@ static volatile int32_t eo_fb_note;
 static volatile uint32_t eo_sing_trig;   /* Van singing: a note (MIDI note, length in ms, 1 = the long wobbly one); a length of 0 lets the note in the air go */
 static volatile int32_t eo_sing_note;
 static volatile uint32_t eo_sing_muffle;   /* 1: the song is heard from across the room (Meow's cutaway): dark, echoing, far away */
-static volatile uint32_t eo_sing_trit;   /* 1: this note is doubled a tritone above (the nightmare shot) */
 static volatile uint32_t eo_sing_ms;
 static volatile uint8_t eo_sing_long;
 static volatile uint32_t eo_sbass_trig;   /* the song's bass: a plucked note */
@@ -309,8 +308,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static int16_t mf_buf[2048];
     static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
-    static uint8_t sg_long, sg_trit;
-    static float sg_ph2;
+    static uint8_t sg_long;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
@@ -384,9 +382,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             sg_note = (float)eo_sing_note;
             sg_dur = (float)eo_sing_ms * 0.001f;
             sg_long = eo_sing_long;
-            sg_trit = (uint8_t)eo_sing_trit;
             sg_age = 0.0f;
-            sg_ph = sg_pm = sg_ph2 = 0.0f;
+            sg_ph = sg_pm = 0.0f;
         }
     }
     if (sb_seen != eo_sbass_trig) {
@@ -691,14 +688,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         sg_ph -= 1.0f;
                     ph = 6.2831853f * sg_ph;
                     sv += (0.3f * (fm_sinf(ph) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph) + 0.25f * fm_sinf(2.0f * ph)) * env * BLUB_GAIN * 1.7f;
-                    if (sg_trit) {               /* the nightmare shot: the tune doubled a tritone above (a ratio of the square root of two), a little quieter */
-                        float ph2;
-                        sg_ph2 += eo_note_inc((int32_t)sg_note) * ratio * 1.4142136f;
-                        if (sg_ph2 >= 1.0f)
-                            sg_ph2 -= 1.0f;
-                        ph2 = 6.2831853f * sg_ph2;
-                        sv += (0.3f * (fm_sinf(ph2) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph2) + 0.25f * fm_sinf(2.0f * ph2)) * env * BLUB_GAIN * 1.2f;
-                    }
                     sg_age += 1.0f / 44100.0f;
                 }
                 if (sb_age < 0.3f) {            /* the oompah bass under the song: a plucked low note */
