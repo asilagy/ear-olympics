@@ -1077,7 +1077,7 @@ static void van_enter(void)
 }
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
-    uint32_t seen = set.van_seen & 1u;
+    uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;   /* on level 1 he introduces himself every time */
     if (seen) {
         van_say(P_TALK, VN_BEAT, van_again, 0, 0, 0);
     } else {

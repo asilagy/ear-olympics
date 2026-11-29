@@ -655,8 +655,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         {{36, 43}, {33, 40}, {38, 45}, {43, 50}}, {{38, 45}, {43, 50}, {36, 43}, {41, 48}}};
                     uint32_t k;
                     float sum = 0.0f;
-                    rd_lev += ((eo_radio_on ? eo_radio_vol : 0.0f) - rd_lev) * 0.00004f;
-                    rd_duck += (eo_radio_duck - rd_duck) * 0.00004f;
+                    {   /* it dips in about half a second but comes back slowly (a couple of seconds), so the return is never felt as a jump */
+                        float tl = eo_radio_on ? eo_radio_vol : 0.0f;
+                        rd_lev += (tl - rd_lev) * (tl > rd_lev ? 0.000012f : 0.00004f);
+                        rd_duck += (eo_radio_duck - rd_duck) * (eo_radio_duck > rd_duck ? 0.00004f : 0.000012f);
+                    }
                     if (++rd_t >= 10176u) {
                         uint32_t stt = rd_step++, st = stt & 31u, bar = (st >> 3) & 3u;
                         rd_t = 0;
