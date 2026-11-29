@@ -682,14 +682,19 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
             van_noise((((t - 2200u) % 600u) < 120u) ? 0.1f : 0.0f, 1);
         }
         break;
-    case 8:                              /* nothing at all, but for two low bubbles from her bowl, very quietly */
+    case 8:                              /* nothing at all, but for four low bubbles from her bowl, each louder than the last */
         eo_fridge_vol = 0.10f + 0.90f * (float)t / (float)van_mom_ms[8];   /* the fridge comes up slowly as the room swells: barely there at first */
-        if ((van_mom_ev == 0u && t >= 5200u) || (van_mom_ev == 1u && t >= 11800u)) {
-            eo_fb_vol = 0.18f;
-            eo_fb_send = 3.0f;               /* into the long reverb */
-            eo_fb_note = van_mom_ev == 0u ? 58 : 55;
-            eo_fb_trig++;
-            van_mom_ev++;
+        {   /* four low bubbles from her bowl, each one louder than the last, into the long reverb */
+            static const uint16_t BT[4] = {5000, 10500, 15500, 20200};
+            static const uint8_t BN[4] = {58, 55, 60, 52};
+            static const float BV[4] = {0.22f, 0.38f, 0.60f, 0.90f};
+            if (van_mom_ev < 4u && t >= BT[van_mom_ev]) {
+                eo_fb_vol = BV[van_mom_ev];
+                eo_fb_send = 3.0f;           /* into the long reverb */
+                eo_fb_note = BN[van_mom_ev];
+                eo_fb_trig++;
+                van_mom_ev++;
+            }
         }
         break;
     default:                             /* the tape: a zip out, a snap back */

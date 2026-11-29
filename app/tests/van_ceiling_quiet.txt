@@ -32,10 +32,11 @@ expect vanfridgeon 1
 expect vanfridgevol 3
 shot van_dolly_a.png
 wait 6000
-expect vanfridgevol 7
+expect vanfridgevol 5
 shot van_dolly_b.png
-wait 5600
+wait 6000
 shot van_dolly_c.png
+wait 6700
 expect vanmode 0
 expect vanfridgeon 0
-expect vanplops 2
+expect vanplops 4

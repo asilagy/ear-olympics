@@ -98,7 +98,7 @@ expect vanmode 9
 tap PLAY
 wait 50
 expect vanmode 9
-wait 16900
+wait 23900
 expect vanmode 0
 expect vancards 2
 expect vanmoment9 0
