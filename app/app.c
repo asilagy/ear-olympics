@@ -124,6 +124,7 @@ static volatile uint8_t eo_tv_hum;       /* 1 = the old TV's hum: 60 Hz, 120 Hz 
 static volatile uint8_t eo_noise_dark;   /* 1 = the TV static is muffled (a second low-pass), for the long static gag */
 static volatile uint8_t eo_radio_on;    /* Van's radio, in the next room: a slow bossa loop, quiet, ducked before every question */
 static volatile float eo_radio_vol;
+static volatile float eo_radio_wash;   /* 0..1: the radio drifting away: a darker low-pass still, and more and more of it washed into the long reverb */
 static volatile float eo_radio_duck;   /* 0..1: how far the radio is turned down for a question: a softer level and a darker low-pass, like a wall (never silent) */
 static volatile float eo_voice_trim = 1.0f;   /* Van's question notes sit under his voice: this scales the note voice */
 static volatile float eo_rd_bend = 1.0f;   /* the radio's pitch: a power flicker sags it */
@@ -310,6 +311,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
+    static float rd_prev;                                  /* the radio's last sample, sent into the reverb one sample late (the drifting-away wash) */
     static float fb_prev;                                  /* the last bubble sample, sent into the reverb one sample late */
     static float rv_env, rv_tgt, rv_p[3];                  /* a footstep's floor: the gliding level, its target, and three tones' phases */
     static uint32_t rv_par;
@@ -604,7 +606,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send, wet = 0.0f;
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f, wet = 0.0f;
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -859,9 +861,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         sum += (fm_sinf(6.2831853f * rd_ph[k]) + 0.3f * fm_sinf(12.566371f * rd_ph[k])) * rd_e[k] * (k == 4u ? 0.9f : 0.3f);
                         rd_e[k] *= k == 4u ? 0.99985f : 0.99991f;
                     }
-                    rd_lp += (0.16f - 0.11f * rd_duck) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
+                    rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
                     rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
                 }
+                rd_prev = rd;
                 if (cr_seen != eo_cricket_trig) {   /* a cricket: a high trill, three or four little pulses, ducking in and out */
                     cr_seen = eo_cricket_trig;
                     cr_age = 0.0f;

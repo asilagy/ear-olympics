@@ -600,7 +600,10 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     case 5: return 0.0f;
     case 6: return 0.2f;
     case 7: return 0.4f;
-    case 8: return 0.30f;                /* quiet time: the music has eased down, and the fridge is heard */
+    case 8: {                            /* quiet time: the music drifts away: from 30% down to 4% between 3 s and 30 s */
+        float u = t < 3000u ? 0.0f : t > 30000u ? 1.0f : (float)(t - 3000u) / 27000.0f;
+        return 0.30f - 0.26f * u;
+    }
     default: return 0.4f;
     }
 }
@@ -1523,6 +1526,12 @@ static void van_tick(uint32_t now)
             }
         }
         eo_radio_on = 1;
+        if (van_mode == VM_MOMENT && van_mom == 8u) {     /* quiet time: the music washes away into the long reverb, duller and duller */
+            uint32_t tw = now - van_mom_t0;
+            eo_radio_wash = tw < 2000u ? 0.0f : tw > 20000u ? 1.0f : (float)(tw - 2000u) / 18000.0f;
+        } else {
+            eo_radio_wash = 0.0f;
+        }
     }
     if (van_mode == VM_BLINK) {
         if (now - van_blink_t0 >= VAN_BLINK_MS) {
