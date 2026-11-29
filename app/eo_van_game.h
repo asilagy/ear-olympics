@@ -368,15 +368,12 @@ static void van_fridge_start(void)       /* he stops and listens: the fridge rea
     van_mode = VM_LISTEN;
     van_chips = 0;
     van_lis_t0 = plat_ms();
-    eo_drone_set(KEY_NOTE0 + (int32_t)ROOT_MIN - 12 + 2, 0.10f);
-    eo_noise_vol = 0.02f;
-    eo_noise_on = 1;
+    eo_fridge_hum = 1;                   /* the real hum: 60 Hz and its harmonics, no hiss */
     ui.redraw = 1;
 }
 static void van_fridge_stop(void)
 {
-    eo_noise_on = 0;
-    eo_drone_set(-1, 0.0f);
+    eo_fridge_hum = 0;
     van_say(P_IDLE, VN_BEAT, van_fridge_after[0], van_fridge_after[1], van_fridge_after[2], 0);
 }
 static void van_cricket(float vol)       /* one trill, this faint */
@@ -1107,6 +1104,7 @@ static void van_end(void)
     eo_blub_soft = 0;
     eo_noise_on = 0;
     eo_tv_hum = 0;
+    eo_fridge_hum = 0;
     eo_radio_on = 0;
     eo_voice_trim = 1.0f;
     van_cr_q = 0;

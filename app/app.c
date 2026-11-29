@@ -117,6 +117,7 @@ static volatile int32_t eo_blub_note;
 static volatile float eo_blub_glide;     /* Van: the chirp's pitch glide (-0.5 down .. +0.8 up) */
 static volatile uint8_t eo_noise_on;     /* the TV: white-ish noise, faded in and out (eo_noise_vol is its level) */
 static volatile float eo_noise_vol;
+static volatile uint8_t eo_fridge_hum;   /* 1 = the fridge: 60 Hz and its harmonics (120, 180, 240, 300) at 100, 35, 18, 12 and 7 percent */
 static volatile uint8_t eo_tv_hum;       /* 1 = the old TV's hum: 60 Hz, 120 Hz and the 15.7 kHz line whine */
 static volatile uint8_t eo_noise_dark;   /* 1 = the TV static is muffled (a second low-pass), for the long static gag */
 static volatile uint8_t eo_radio_on;    /* Van's radio, in the next room: a slow bossa loop, quiet, ducked before every question */
@@ -294,6 +295,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
     static uint32_t cr_seen;
     static uint32_t fb_seen;
+    static float fr_lev, fr_p[5];
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
@@ -663,6 +665,19 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (hm_p2 >= 1.0f) hm_p2 -= 1.0f;
                     if (hm_p3 >= 1.0f) hm_p3 -= 1.0f;
                     nz += hm_lev * (0.030f * fm_sinf(6.2831853f * hm_p1) + 0.022f * fm_sinf(6.2831853f * hm_p2) + 0.004f * fm_sinf(6.2831853f * hm_p3));
+                }
+                if (eo_fridge_hum || fr_lev > 0.0001f) {   /* the fridge: a real mains hum, 60 Hz and its harmonics, faded in and out so nothing clicks */
+                    static const float FA[5] = {1.0f, 0.35f, 0.18f, 0.12f, 0.07f};
+                    uint32_t q;
+                    float fs = 0.0f;
+                    fr_lev += ((eo_fridge_hum ? 1.0f : 0.0f) - fr_lev) * 0.0003f;
+                    for (q = 0; q < 5u; q++) {
+                        fr_p[q] += 60.0f * (float)(q + 1u) / 44100.0f;
+                        if (fr_p[q] >= 1.0f)
+                            fr_p[q] -= 1.0f;
+                        fs += FA[q] * fm_sinf(6.2831853f * fr_p[q]);
+                    }
+                    nz += fr_lev * 0.07f * fs;
                 }
                 if (eo_radio_on || rd_lev > 0.0001f) {   /* the radio: Dm7, G7, Cmaj7, A7, on a bossa pattern; plucks, softened, like a wall is in the way */
                     /* four stock jazz turnarounds (in C), and now and then it moves on: another progression, and another key, the way a standard would */
