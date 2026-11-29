@@ -1,0 +1,27 @@
+# After the song, "So. What do you think?" and then a held silence: the choices wait for the cricket and a pause. Taps do not skip it.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vansong 1782
+expect vanlastcard 0
+wait 1500
+expect vanmode 0
+tap PLAY
+wait 200
+tap PLAY
+wait 2000
+expect vanmode 0
+wait 2500
+expect vanmode 0
+wait 2000
+expect vanmode 0
+wait 3000
+expect vanmode 2
+shot van_silence.png

@@ -133,6 +133,8 @@ static volatile uint32_t eo_fb_trig;     /* the fish's bubbles: their own voice,
 static volatile int32_t eo_fb_note;
 static volatile uint32_t eo_sing_trig;   /* Van singing: a note (MIDI note, length in ms, 1 = the long wobbly one); a length of 0 lets the note in the air go */
 static volatile int32_t eo_sing_note;
+static volatile uint32_t eo_sing_muffle;   /* 1: the song is heard from across the room (Meow's cutaway): dark, echoing, far away */
+static volatile uint32_t eo_sing_trit;   /* 1: this note is doubled a tritone above (the nightmare shot) */
 static volatile uint32_t eo_sing_ms;
 static volatile uint8_t eo_sing_long;
 static volatile uint32_t eo_sbass_trig;   /* the song's bass: a plucked note */
@@ -303,9 +305,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t fb_seen;
     static float fr_lev, fr_p[5];
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
-    static float sb_age = 9.0f, sb_ph, sb_inc;
+    static float sb_age = 9.0f, sb_ph, sb_inc, mf_lev, mf_lp;
+    static int16_t mf_buf[2048];
+    static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
-    static uint8_t sg_long;
+    static uint8_t sg_long, sg_trit;
+    static float sg_ph2;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
@@ -379,8 +384,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             sg_note = (float)eo_sing_note;
             sg_dur = (float)eo_sing_ms * 0.001f;
             sg_long = eo_sing_long;
+            sg_trit = (uint8_t)eo_sing_trit;
             sg_age = 0.0f;
-            sg_ph = sg_pm = 0.0f;
+            sg_ph = sg_pm = sg_ph2 = 0.0f;
         }
     }
     if (sb_seen != eo_sbass_trig) {
@@ -593,7 +599,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         eo_rv_i[j] = 0;
                     wet += y;
                 }
-                float bl = 0.0f, bs = 0.0f, nz = 0.0f, rd = 0.0f, cr = 0.0f;
+                float bl = 0.0f, bs = 0.0f, nz = 0.0f, rd = 0.0f, cr = 0.0f, sv = 0.0f;
                 if (bass_age < 0.30f) {          /* a plucked bass: a saw whose brightness closes as it decays, over a sub sine; 4 ms in, then a fall */
                     float env = (bass_age < 0.004f ? bass_age * 250.0f : 1.0f) * (1.0f - bass_age * (1.0f / 0.30f)) * (1.0f - bass_age * (1.0f / 0.30f));
                     float sw = eo_lookup(eo_wt_saw, bass_ph);
@@ -684,7 +690,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (sg_ph >= 1.0f)
                         sg_ph -= 1.0f;
                     ph = 6.2831853f * sg_ph;
-                    bl += (0.3f * (fm_sinf(ph) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph) + 0.25f * fm_sinf(2.0f * ph)) * env * BLUB_GAIN * 1.7f;
+                    sv += (0.3f * (fm_sinf(ph) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph) + 0.25f * fm_sinf(2.0f * ph)) * env * BLUB_GAIN * 1.7f;
+                    if (sg_trit) {               /* the nightmare shot: the tune doubled a tritone above (a ratio of the square root of two), a little quieter */
+                        float ph2;
+                        sg_ph2 += eo_note_inc((int32_t)sg_note) * ratio * 1.4142136f;
+                        if (sg_ph2 >= 1.0f)
+                            sg_ph2 -= 1.0f;
+                        ph2 = 6.2831853f * sg_ph2;
+                        sv += (0.3f * (fm_sinf(ph2) > 0.0f ? 1.0f : -1.0f) + 0.5f * fm_sinf(ph2) + 0.25f * fm_sinf(2.0f * ph2)) * env * BLUB_GAIN * 1.2f;
+                    }
                     sg_age += 1.0f / 44100.0f;
                 }
                 if (sb_age < 0.3f) {            /* the oompah bass under the song: a plucked low note */
@@ -692,8 +706,23 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sb_ph += sb_inc;
                     if (sb_ph >= 1.0f)
                         sb_ph -= 1.0f;
-                    bl += (fm_sinf(6.2831853f * sb_ph) + 0.3f * fm_sinf(12.566371f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.1f;
+                    sv += (fm_sinf(6.2831853f * sb_ph) + 0.3f * fm_sinf(12.566371f * sb_ph)) * e2 * e2 * (sb_age < 0.005f ? sb_age * 200.0f : 1.0f) * BLUB_GAIN * 1.1f;
                     sb_age += 1.0f / 44100.0f;
+                }
+                {                                  /* the song, dry; or, in Meow's cutaway, heard from across the room: dulled, quieter, with a short echo tail */
+                    float wet, tgt = eo_sing_muffle ? 1.0f : 0.0f, e1, e2;
+                    mf_lev += (tgt - mf_lev) * 0.0004f;
+                    mf_lp += (sv - mf_lp) * 0.1f;
+                    e1 = (float)mf_buf[(mf_i - 1499u) & 2047u] * (1.0f / 16384.0f);
+                    e2 = (float)mf_buf[(mf_i - 947u) & 2047u] * (1.0f / 16384.0f);
+                    wet = mf_lp * 0.7f + 0.5f * e1 + 0.35f * e2;
+                    {
+                        float w = mf_lp + 0.5f * e1;
+                        w = w > 1.9f ? 1.9f : w < -1.9f ? -1.9f : w;
+                        mf_buf[mf_i & 2047u] = (int16_t)(w * 16384.0f);
+                    }
+                    mf_i++;
+                    bl += sv * (1.0f - mf_lev) + wet * mf_lev;
                 }
                 if (fb_age < fb_dur) {            /* a fish bubble: a quick sine chirping up, on its own voice */
                     float u = fb_age * (1.0f / fb_dur), e = fm_sinf(3.1415927f * u);
@@ -3891,11 +3920,13 @@ static int32_t dog_px(const void *s, int32_t x, int32_t y)
     return c == '.' ? -1 : (int32_t)eo_dog_col(c);
 }
 static uint8_t spr_flip;                 /* paint the sprite mirrored (facing the other way) */
+static int32_t spr_jit;          /* a sprite shiver: how far each row may shake, in tenths of a pixel (0 = none) */
+static float spr_jit_t;
 static void spr_paint2(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t nx, int32_t dx, int32_t ny, int32_t dy2)   /* a sprite at its own width and height scale (squash and stretch) */
 {
     int32_t dh = h * ny / dy2, dy;
     for (dy = 0; dy < dh; dy++) {
-        int32_t y = oy + dy - mv_oy, sy = dy * dy2 / ny, x = 0;
+        int32_t y = oy + dy - mv_oy, sy = dy * dy2 / ny, x = 0, jx = spr_jit ? (int32_t)((float)spr_jit * (fm_sinf((float)dy * 1.7f + spr_jit_t * 0.11f) + 0.6f * fm_sinf(spr_jit_t * 0.083f)) * 0.1f) : 0;
         if (y < 0 || y >= mv_h)
             continue;
         while (x < w) {
@@ -3903,7 +3934,7 @@ static void spr_paint2(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t
             while (e < w && px(s, spr_flip ? w - 1 - e : e, sy) == c)
                 e++;
             if (c >= 0)
-                cv_rect(ox + x * nx / dx, y, e * nx / dx - x * nx / dx, 1, (uint16_t)c);
+                cv_rect(ox + jx + x * nx / dx, y, e * nx / dx - x * nx / dx, 1, (uint16_t)c);
             x = e;
         }
     }
@@ -5794,6 +5825,18 @@ int app_expect(const char *what, int *got)
         van_choose(0);
         *got = (int)van_cn * 100 + (int)van_cur;
     }
+    else if (!strcmp(what, "vanlastcard")) {   /* a test hook: jump to the last card of the cards now ("So. What do you think?") */
+        van_sing_stop();
+        van_ci = (uint8_t)(van_cn - 1u);
+        van_card_start(plat_ms());
+        *got = 0;
+    }
+    else if (!strcmp(what, "vansongcur"))    /* the card of the song now (-1 when it is not playing) */
+        *got = van_song_cur;
+    else if (!strcmp(what, "vannight"))      /* 1 while the red tilted shot is on (the second verse) */
+        *got = (int)van_nightmare(plat_ms());
+    else if (!strcmp(what, "vanmeow"))      /* 1 while the song cuts away to Meow (the disco build-up) */
+        *got = (int)van_meow_cut(plat_ms());
     else if (!strcmp(what, "vanradio"))     /* the radio's level, in percent */
         *got = (int)(eo_radio_on ? eo_radio_vol * 100.0f + 0.5f : 0.0f);
     else if (!strcmp(what, "vanblink")) {   /* a test hook: the staring contest now */

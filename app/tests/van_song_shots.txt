@@ -1,0 +1,24 @@
+# The song's special shots: the red tilted shot at the second verse, and the cutaway to Meow in the disco build-up. Each is on for its beats and off after.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vansong 1782
+expect vannight 0
+expect vanmeow 0
+wait 2600
+tap PLAY
+wait 30450
+expect vannight 1
+wait 10000
+expect vannight 0
+wait 24000
+expect vanmeow 1
+wait 4100
+expect vanmeow 0

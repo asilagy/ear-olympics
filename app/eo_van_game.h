@@ -204,6 +204,19 @@ static void van_song_plan(uint32_t now)
     van_song_t0 = now;
     van_song_bass_beat = 0;
 }
+static uint32_t van_nightmare(uint32_t now)       /* the one tilted shot at the second verse: from the cut in until the cut away. Used by the picture and the voice */
+{
+    return van_song_cur == 6 && now >= van_song_end[5] && now < van_song_end[6];
+}
+static uint32_t van_meow_cut(uint32_t now)        /* in the disco build-up Van is cut away from: Meow, on the sofa, hearing it through the wall. Four beats. Used by the picture and the sound */
+{
+    uint32_t st = van_song_end[9] + 14u * VAN_UNIT_MS;
+    return van_song_cur == 10 && now >= st && now < st + 16u * VAN_UNIT_MS;
+}
+static uint32_t van_nightmare_trit(uint32_t now)  /* the tritone layer lasts only the first four beats of it */
+{
+    return van_nightmare(now) && now < van_song_end[5] + 16u * VAN_UNIT_MS;
+}
 static const uint8_t *van_sing_p;
 static uint32_t van_sing_t0, van_sing_pos, van_sing_cum;
 static void van_sing_stop(void)
@@ -231,6 +244,7 @@ static void van_sing_start(const char *card, uint32_t now, uint32_t ms)   /* a n
 }
 static void van_sing_tick(uint32_t now)
 {
+    eo_sing_muffle = van_song_cur >= 0 && van_meow_cut(now);
     if (van_song_cur >= 0) {             /* the bass keeps the beat: C, then G, then C, then G */
         while (van_song_t0 + van_song_bass_beat * 4u * VAN_UNIT_MS <= now) {
             eo_sbass_note = (van_song_bass_beat & 1u) ? 48 : 41;   /* F then C: the tune is in F */
@@ -246,6 +260,7 @@ static void van_sing_tick(uint32_t now)
             eo_sing_note = van_sing_p[van_sing_pos] + 5;     /* up to a singing register */
             eo_sing_ms = (van_song_cur == 11) ? 3300u : (end - start) * 92u / 100u;
             eo_sing_long = van_song_cur == 11;
+            eo_sing_trit = van_nightmare_trit(now);
             eo_sing_trig++;
         }
         van_sing_cum += w;
@@ -260,6 +275,11 @@ static uint32_t van_typed(uint32_t now)
             return 0;
         el = now - st;
         return (uint32_t)((uint64_t)l * (el > span ? span : el) / span);
+    }
+    if (van_cur == 82u && van_mode == VM_CARDS && van_ci < van_cn && van_cd[van_ci] == van_beat[82].c[0]) {   /* "So." and then a medium pause before "What do you think?" */
+        uint32_t el = now - van_t0, t3 = 3u * 1000u / VAN_CPS, l = van_len(), n;
+        n = el < t3 + 1300u ? (el * VAN_CPS / 1000u > 3u ? 3u : el * VAN_CPS / 1000u) : (el - 1300u) * VAN_CPS / 1000u;
+        return n > l ? l : n;
     }
     uint32_t n = (now - van_t0) * (van_ci < van_cn && van_kind(van_cd[van_ci]) == 3u ? 4u : (van_ci < van_cn && van_kind(van_cd[van_ci]) == 4u) ? 2u : VAN_CPS) / 1000u, l = van_len();
     return n > l ? l : n;
@@ -517,6 +537,25 @@ static void van_cricket(float vol)       /* one trill, this faint */
     eo_cricket_trig++;
 }
 static void van_room(int32_t num, int32_t den, int32_t px, int32_t py);
+static uint16_t van_devil_pal[16];
+static void van_devil_init(void)       /* his greens go the red of the beanbag; his yellows (belt, eyes) go the orange of the console */
+{
+    uint32_t i;
+    if (van_devil_pal[1] || !eo_res_ok())
+        return;
+    for (i = 1; i < 16u; i++) {
+        uint32_t c = EO_CAST_PAL[2][i], r = ((c >> 11) & 31u) * 255u / 31u, g = ((c >> 5) & 63u) * 255u / 63u, b = (c & 31u) * 255u / 31u, k = g;
+        if (g > r + 12u && g > b) {                      /* green */
+            r = 175u * k / 190u; g = 62u * k / 190u; b = 78u * k / 190u;
+        } else if (r > 150u && g > 150u && b < 130u) {   /* yellow */
+            r = 235u * (k + 40u) / 255u; g = 120u * (k + 40u) / 255u; b = 30u * (k + 40u) / 255u;
+        } else {
+            van_devil_pal[i] = (uint16_t)c;
+            continue;
+        }
+        van_devil_pal[i] = (uint16_t)(((r > 255u ? 31u : r * 31u / 255u) << 11) | ((g * 63u / 255u) << 5) | (b > 255u ? 31u : b * 31u / 255u));
+    }
+}
 static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_t den, uint32_t now, uint32_t talking);
 /* ---- little moments: a few seconds of sound and picture between two topics, with a line before and a line after */
 static void van_mblip(int32_t note, uint32_t soft, float glide)
@@ -1304,6 +1343,11 @@ static void van_end(void)
     sel_cur = 3;
 }
 
+static uint32_t van_sil_t0, van_sil_cr;
+static uint32_t van_silence_card(void)    /* the card "So. What do you think?" after the song: he asks, and then nothing, until the cricket, and only then the choices */
+{
+    return van_cur == 82u && van_mode == VM_CARDS && van_after == VN_CHOICE && van_ci + 1u == van_cn && van_cd[van_ci] == van_beat[82].c[0];
+}
 static void van_key(uint32_t new_keys, uint32_t new_btn)
 {
     uint32_t now = plat_ms(), i;
@@ -1336,6 +1380,8 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
         if (!(new_keys || new_btn))
             return;
         if (van_song_cur >= 0 && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0)   /* the song cannot be tapped through: it keeps the beat */
+            return;
+        if (van_silence_card())            /* the silence cannot be tapped through either */
             return;
         if (van_typed(now) < van_len()) {
             van_t0 = now - 60000u;       /* finish the line */
@@ -1425,6 +1471,24 @@ static void van_tick(uint32_t now)
         van_cricket(0.007f);
     }
     van_sing_tick(now);
+    if (van_silence_card() && van_typed(now) >= van_len()) {   /* three and a half seconds of nothing; a cricket; the pause lingers; a second cricket; then the choices */
+        if (!van_sil_t0) {
+            van_sil_t0 = now;
+            van_sil_cr = 0;
+        }
+        if (van_sil_cr == 0u && now - van_sil_t0 >= 3500u) {
+            van_sil_cr = 1;
+            van_cricket(0.03f);
+        } else if (van_sil_cr == 1u && now - van_sil_t0 >= 5600u) {
+            van_sil_cr = 2;
+            van_cricket(0.02f);
+        } else if (van_sil_cr == 2u && now - van_sil_t0 >= 8000u) {
+            van_sil_t0 = 0;
+            van_done_cards();
+        }
+    } else if (!van_silence_card()) {
+        van_sil_t0 = 0;
+    }
     if (van_mode == VM_CARDS && van_song_cur >= 0 && van_ci < van_cn && van_song_ix(van_cd[van_ci]) == van_song_cur && now >= van_song_end[van_song_cur]) {   /* the song's cards change by themselves, on the beat */
         if (van_ci + 1u < van_cn) {
             van_ci++;
@@ -1487,10 +1551,115 @@ static void van_tick(uint32_t now)
 }
 
 /* ---- the screen */
+static uint16_t van_screen(uint16_t p, uint16_t c, int32_t a)   /* a colour screened over a pixel, a of 256: the light adds, never darkens */
+{
+    int32_t pr = (p >> 11) & 31, pg = (p >> 5) & 63, pb = p & 31, cr = (c >> 11) & 31, cg = (c >> 5) & 63, cb = c & 31;
+    pr = 31 - ((31 - pr) * (256 - cr * a / 31) >> 8);
+    pg = 63 - ((63 - pg) * (256 - cg * a / 63) >> 8);
+    pb = 31 - ((31 - pb) * (256 - cb * a / 31) >> 8);
+    return (uint16_t)((pr << 11) | (pg << 5) | pb);
+}
+static void van_light(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t a)   /* a see-through rectangle of light */
+{
+    int32_t j, i;
+    for (j = 0; j < h; j++) {
+        int32_t py = y + j - mv_oy;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h || y + j < 0 || y + j >= 144)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (i = 0; i < w; i++)
+            if (x + i >= 0 && x + i < 240)
+                row[x + i] = swap16(van_screen(swap16(row[x + i]), c, a));
+    }
+}
+static const uint16_t VAN_COL[5] = {EO_RGB(255, 80, 200), EO_RGB(80, 230, 255), EO_RGB(255, 230, 90), EO_RGB(120, 255, 130), EO_RGB(255, 255, 255)};
+/* Mode-7 on the whole picture (the scene, not the words): each row is resampled with its own width and sideways shift, so the room leans, swells like a floor in perspective and ripples,
+ * and the beat's colour washes over everything as light. Used for the two dutch angles before the finale (a lean) and in the finale itself. Row by row, so it never needs another row. */
+static void van_scene_fx(uint32_t now)
+{
+    uint32_t tm, ph;
+    int32_t lean = 0, persp = 0, wave = 0, ta = 0, y;
+    uint16_t tc = 0;
+    static uint16_t tmp[240];
+    if (van_mode != VM_CARDS || van_song_cur < 0 || now < van_song_t0)
+        return;
+    tm = now - van_song_t0;
+    ph = tm % (4u * VAN_UNIT_MS);
+    if (van_song_cur == 6) {      /* the first dutch angle: the cut into the second verse is tilted and from low down, held still until the cut away. The moment the room asks why this is happening. When the tritone leaves, the whole picture trembles */
+        uint32_t st = van_song_end[5];
+        int32_t e = 1000;
+        if (!van_nightmare(now))
+            return;
+        if (now - st < 100u)
+            e = (int32_t)((now - st) * 10u);               /* it lands on the cut, almost at once */
+        lean = e * 500 / 1000;
+        persp = e * 320 / 1000;                           /* looking up at him: the floor swells, the ceiling shrinks away */
+    } else if (van_song_cur >= 7 && van_song_cur <= 9) {      /* the two dutch angles: the bridge leans one way, the second half of the verse after it the other */
+        uint32_t st, en;
+        int32_t u, sgn = 1;
+        if (van_song_cur == 8) {
+            st = van_song_end[7];
+            en = van_song_end[8];
+        } else if (van_song_cur == 9) {
+            st = (van_song_end[8] + van_song_end[9]) / 2u;
+            en = van_song_end[9];
+            sgn = -1;
+        } else {
+            return;
+        }
+        if (now < st || now >= en)
+            return;
+        u = (int32_t)((now - st) * 1000u / (en - st));
+        lean = sgn * (int32_t)(320.0f * fm_sinf(3.1415927f * (float)u * 0.001f));   /* eased in and back out */
+    } else if (van_song_cur == 10 || van_song_cur == 11) {   /* the finale */
+        uint32_t st = van_song_end[9], en = van_song_end[11];
+        int32_t e = 1000, pulse;
+        float t = (float)tm;
+        if (now - st < 500u)
+            e = (int32_t)((now - st) * 2u);
+        if (en - now < 700u && now < en)
+            e = e < (int32_t)((en - now) * 1000u / 700u) ? e : (int32_t)((en - now) * 1000u / 700u);
+        if (now >= en)
+            return;
+        pulse = ph < 260u ? (int32_t)(1000u - ph * 1000u / 260u) : 0;
+        persp = (int32_t)((float)e * 0.35f * fm_sinf(t * 0.0012f));
+        lean = (int32_t)((float)e * 0.12f * fm_sinf(t * 0.0009f + 1.0f));
+        wave = e * 7 / 1000;
+        ta = (e * (30 + pulse * 100 / 1000)) / 1000;     /* of 256 */
+        tc = VAN_COL[(tm / (4u * VAN_UNIT_MS)) % 5u];
+        if (van_meow_cut(now))              /* Meow's shot is a steady, slow push-in: the light still shifts over her, but nothing wobbles */
+            persp = lean = wave = 0;
+    } else {
+        return;
+    }
+    for (y = 0; y < 144; y++) {
+        int32_t py = y - mv_oy, s1000 = 1000 + persp * (y - 72) / 72, shift, x;
+        uint16_t *row;
+        float wv;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        wv = (float)wave * fm_sinf((float)y * 0.08f + (float)tm * 0.005f);
+        shift = lean * (y - 72) / 1000 + (int32_t)wv;
+        if (s1000 != 1000 || shift != 0) {
+            for (x = 0; x < 240; x++) {
+                int32_t sx = 120 + (x - 120) * 1000 / s1000 - shift;
+                sx = sx < 0 ? 0 : sx > 239 ? 239 : sx;
+                tmp[x] = row[sx];
+            }
+            for (x = 0; x < 240; x++)
+                row[x] = tmp[x];
+        }
+        if (ta > 0)
+            for (x = 0; x < 240; x++)
+                row[x] = swap16(van_screen(swap16(row[x]), tc, ta));
+    }
+}
 /* The song's finale (the "Doot doo doo" build-up and the long note): a disco ball and a mode-7 floor of coloured light, spots on a rotating plane in perspective, floor and ceiling, pulsing on the bass. */
 static void van_disco(uint32_t now)
 {
-    static const uint16_t COL[5] = {EO_RGB(255, 80, 200), EO_RGB(80, 230, 255), EO_RGB(255, 230, 90), EO_RGB(120, 255, 130), EO_RGB(255, 255, 255)};
+#define COL VAN_COL
     uint32_t i, ph, tm;
     int32_t pulse, by;
     if (van_mode != VM_CARDS || (van_song_cur != 10 && van_song_cur != 11) || van_song_t0 == 0u)
@@ -1506,7 +1675,7 @@ static void van_disco(uint32_t now)
             for (off = -half; off <= half; off += 4) {
                 int32_t px = 120 + (int32_t)(cs * (float)d - sn * (float)off), py = 6 + (int32_t)(sn * (float)d + cs * (float)off);
                 if ((((d / 3) + (off / 4) + (int32_t)i) & 1) == 0 && px >= 0 && px < 238 && py >= 0 && py < 142)
-                    mrect(px, py, 2, 2, COL[i % 5u]);
+                    van_light(px, py + mv_oy * 0, 2, 2, COL[i % 5u], 150);
             }
         }
     }
@@ -1524,9 +1693,9 @@ static void van_disco(uint32_t now)
         if (sx < -8 || sx > 248)
             continue;
         if (sf >= 0 && sf + sz < 144)
-            mrect(sx - sz / 2, sf, sz, (sz + 1) / 2, COL[i % 5u]);
+            van_light(sx - sz / 2, sf, sz, (sz + 1) / 2, COL[i % 5u], 190);
         if (sc >= 0 && sc + sz < 144 && (i & 1u))
-            mrect(sx - sz / 2, sc, sz, (sz + 1) / 2, COL[(i + 2u) % 5u]);
+            van_light(sx - sz / 2, sc, sz, (sz + 1) / 2, COL[(i + 2u) % 5u], 190);
     }
     by = 2 + (pulse > 2 ? 1 : 0);                                      /* the ball, hanging from the top, turning */
     mrect(119, 0, 2, by + 6, EO_RGB(150, 150, 170));
@@ -1543,6 +1712,7 @@ static void van_disco(uint32_t now)
         }
     }
 }
+#undef COL
 static void van_slant(int32_t y, int32_t h)   /* italics, by a shear: the top of the line leans right (the font has no italic) */
 {
     int32_t j, x;
@@ -1601,11 +1771,25 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[2];
+    if (van_nightmare(now)) {
+        van_devil_init();
+        spr_pal = van_devil_pal;
+    }
     {
         int32_t kx, ky, w0 = EO_CAST_W * num / den, h0 = EO_CAST_H * num / den;
         const void *sp = (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH) ? (const void *)EO_CAST[2][pose == P_LOUNGE ? 1u : alt ? 1u : 0u] : (const void *)EO_VAN[pose - P_TALK];
         van_song_squish(now, &kx, &ky);
+        spr_jit = 0;
+        if (van_nightmare(now) && now >= van_song_end[5] + 34u * VAN_UNIT_MS) {     /* from the last line's "potatoes": only Van shivers, and slowly goes flat, running out of air */
+            uint32_t el = now - (van_song_end[5] + 34u * VAN_UNIT_MS), full = van_song_end[6] - (van_song_end[5] + 34u * VAN_UNIT_MS);
+            int32_t ramp = el < 250u ? (int32_t)(el * 1000u / 250u) : 1000;
+            spr_jit = 20 + 10 * ramp / 1000;
+            spr_jit_t = (float)now;
+            ky -= (int32_t)(el * 70u / (full ? full : 1u));      /* deflating: a little shorter by the end */
+            kx += (int32_t)(el * 30u / (full ? full : 1u));
+        }
         spr_paint2(cast_px, sp, EO_CAST_W, EO_CAST_H, ox + w0 * (1000 - kx) / 2000, oy + h0 * (1000 - ky) / 1000, num * kx, den * 1000, num * ky, den * 1000);   /* squashed from the feet up, in the middle */
+        spr_jit = 0;
     }
 }
 static void van_room(int32_t num, int32_t den, int32_t px, int32_t py)   /* the room, punched in: scale num/den, window starts at px,py */
@@ -2028,7 +2212,7 @@ static void van_scene(uint32_t now)
     else {
         int32_t big = van_chips || van_mode == VM_CHOICE;
         uint32_t talk = van_mode == VM_CARDS && van_typed(now) < van_len();
-        uint32_t cam = (van_chips || van_mode == VM_CHOICE) ? 0u : van_cam;   /* the chips need the wide shot */
+        uint32_t cam = (van_chips || van_mode == VM_CHOICE || van_meow_cut(now)) ? 0u : van_cam;   /* the chips need the wide shot; so does Meow's cutaway */
         spr_flip = cam && van_flip && van_pose != P_FISH;
         if (cam == 1u) {                 /* medium: the room punched in 1.5x, Van from the chest up at 2x */
             van_room(3, 2, van_flip ? 90 : 30, 40);
@@ -2037,8 +2221,16 @@ static void van_scene(uint32_t now)
             van_room(2, 1, van_flip ? 200 : 40, 60);
             van_paint(van_pose, -24 + (van_flip ? 12 : 0), 6, 3, 1, now, talk);
         } else {                         /* wide: the whole room, Van on the couch */
-            van_room(1, 1, 0, 0);
-            van_paint(van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
+            if (van_meow_cut(now) && eo_res_ok()) {      /* the cutaway: Meow, sitting, deadpan. A slow, steady push in on her face over the four beats; the disco light still washes over her */
+                uint32_t st = van_song_end[9] + 14u * VAN_UNIT_MS;
+                int32_t z = 1000 + (int32_t)((now - st) * 420u / (16u * VAN_UNIT_MS)), px = 120 * z / 1000 - 120, py = 52 * z / 1000 - 52;   /* 1.0x to 1.42x, about her face */
+                van_room(z, 1000, px, py);
+                spr_pal = EO_CAST_PAL[10];
+                spr_paint(cast_px, EO_MEOWX[3], EO_CAST_W, EO_CAST_H, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000);
+            } else {
+                van_room(1, 1, 0, 0);
+                van_paint(van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
+            }
         }
         spr_flip = 0;
         if (van_pose == P_FISH) {        /* Simone, in her bowl, on the sill (her sprite from her own game) */
@@ -2053,6 +2245,7 @@ static void van_scene(uint32_t now)
             van_chip_row(now);
     }
     van_disco(now);
+    van_scene_fx(now);
     /* the dialogue box: five lines of the bigger font */
     mrect(0, 144, 240, 96, C_BLACK);
     mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
