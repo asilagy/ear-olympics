@@ -571,6 +571,7 @@ static void van_mom_start(uint32_t m)
 {
     van_mode = VM_MOMENT;
     van_mom = (uint8_t)m;
+    eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
     van_mom_ev = 0;
     van_mom_t0 = plat_ms();
     van_chips = 0;
@@ -581,13 +582,14 @@ static void van_mom_end(void)
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
     eo_noise_on = 0;
     eo_rd_bend = 1.0f;
+    eo_fridge_hum = 0;
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
 static float van_mom_radio(uint32_t now)   /* the radio's level in each moment */
 {
     uint32_t t = now - van_mom_t0;
     switch (van_mom) {
-    case 0: return 0.35f;
+    case 0: return 0.05f;                /* the man upstairs: the radio nearly off, so every step is clear */
     case 1: return (t < 1200u || t > 5200u) ? 1.0f : 0.0f;
     case 2: return 0.5f;
     case 3: return 1.0f;
@@ -595,7 +597,7 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     case 5: return 0.0f;
     case 6: return 0.2f;
     case 7: return 0.4f;
-    case 8: return 0.0f;
+    case 8: return 0.45f;                /* quiet time: the music lowers a little, and the fridge is heard */
     default: return 0.4f;
     }
 }
@@ -1440,8 +1442,9 @@ static void van_tick(uint32_t now)
         uint32_t gag = van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
         uint32_t ask = van_mode == VM_ASK || van_chips || (van_mode == VM_CARDS && van_after == VN_ASK);
         uint32_t ceil = van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE);   /* the man upstairs: nearly off, so the thuds are heard */
-        eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : gag ? 0.0f : ceil ? 0.06f : ask ? 0.30f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
-        eo_radio_duck = (ask && !gag) || ceil ? 1.0f : 0.0f;
+        uint32_t foot = van_cur == 88u && van_mode == VM_CARDS && van_ci >= 1u;             /* "Hold on. Let me turn down the radio.": it goes nearly off as he says it, and comes back after the footsteps */
+        eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : gag ? 0.0f : (ceil || foot) ? 0.06f : ask ? 0.30f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
+        eo_radio_duck = (ask && !gag) || ceil || foot ? 1.0f : 0.0f;
         eo_radio_on = 1;
     }
     if (van_mode == VM_BLINK) {

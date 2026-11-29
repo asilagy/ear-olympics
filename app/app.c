@@ -5914,6 +5914,15 @@ int app_expect(const char *what, int *got)
         van_mom_start((uint32_t)(what[9] - '0'));
         *got = 0;
     }
+    else if (!strcmp(what, "vanfridgeon"))  /* 1 while the real fridge hum is on */
+        *got = (int)eo_fridge_hum;
+    else if (!strcmp(what, "vanfoot")) {    /* a test hook: the footsteps beat, on its second card ("Hold on. Let me turn down the radio.") */
+        van_cur = 88;
+        van_mode = VM_CARDS;
+        van_ci = 1;
+        van_cn = 3;
+        *got = 0;
+    }
     else if (!strcmp(what, "vannext")) {    /* a test hook: on to the next beat now */
         van_next_beat();
         *got = 0;

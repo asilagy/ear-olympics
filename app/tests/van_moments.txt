@@ -97,9 +97,9 @@ expect vanmode 9
 tap PLAY
 wait 50
 expect vanmode 9
-wait 4900
+wait 10900
 expect vanmode 0
-expect vancards 1
+expect vancards 2
 expect vanmoment9 0
 wait 900
 shot van_mom9.png

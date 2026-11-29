@@ -1,0 +1,30 @@
+# The man upstairs: the radio goes nearly off as Van says so, and the steps are clear. Quiet time: the music lowers a little, the fridge hum comes up, it is long, and it ends cleanly.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanfoot 0
+wait 400
+expect vanradio 6
+expect vanmoment0 0
+wait 1500
+expect vanradio 5
+wait 8000
+expect vanmode 0
+expect vanfridgeon 0
+expect vanmoment8 0
+wait 1500
+expect vanradio 45
+expect vanfridgeon 1
+wait 4000
+expect vanmode 9
+expect vanfridgeon 1
+wait 6000
+expect vanmode 0
+expect vanfridgeon 0
