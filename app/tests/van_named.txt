@@ -1,0 +1,61 @@
+# On level 1 the first fifth and the first octave he measures get their proper names.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+expect vanskipopener 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+wait 100
+expect vanwin 0
+wait 100
+expect vannamed 3

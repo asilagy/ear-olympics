@@ -36,7 +36,7 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
-static uint8_t van_reminded, van_noplay, van_cake, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
+static uint8_t van_reminded, van_noplay, van_cake, van_named5, van_named8, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
 static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
 static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume, van_cmp, van_q_semi2, van_dir;   /* the thread now and where in it; a link back after a question; the compare question */
 static uint8_t van_ls[VAN_LINES], van_ll[VAN_LINES], van_ln;         /* the card, wrapped */
@@ -971,7 +971,17 @@ static void van_answer(uint32_t ix)
     } else {
         van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right[van_pick(3u, 12u)], van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     }
-    if (van_cmp && van_cn <= 3u && (van_drop_force || van_rnd(3u) == 0u)) {   /* now and then (not every time): the real name of the gap you picked, cheekily */
+    if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 7u || van_q_semi2 == 7u) && !van_named5)) {   /* the first fifth he has measured on the bigger/smaller levels is named, properly */
+        van_named5 = 1;
+        van_cd[van_cn++] = van_name_fifth[0];
+        van_cd[van_cn++] = van_name_fifth[1];
+        van_drop_force = 0;
+    } else if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 12u || van_q_semi2 == 12u) && !van_named8)) {
+        van_named8 = 1;
+        van_cd[van_cn++] = van_name_octave[0];
+        van_cd[van_cn++] = van_name_octave[1];
+        van_drop_force = 0;
+    } else if (van_cmp && van_cn <= 3u && (van_drop_force || van_rnd(3u) == 0u)) {   /* now and then (not every time): the real name of the gap you picked, cheekily */
         static char dn[112];
         uint32_t semi = van_q_right ? van_q_semi2 : van_q_semi, t = van_pick(5u, 6u);
         const char *nm = van_name_lc[semi - 1u];
@@ -1127,6 +1137,7 @@ static void van_enter(void)
 }
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
+    van_named5 = van_named8 = 0;
     van_cake = van_brunched = van_joked = van_again2 = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
     if (set.van_lvl <= 1u)

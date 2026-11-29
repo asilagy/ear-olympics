@@ -5757,6 +5757,8 @@ int app_expect(const char *what, int *got)
         van_drop_force = 1;
         *got = 1;
     }
+    else if (!strcmp(what, "vannamed"))     /* 1: the fifth was named, 2: the octave */
+        *got = van_named5 + 2 * van_named8;
     else if (!strcmp(what, "vandrops"))     /* how many name-drops so far */
         *got = van_drops;
     else if (!strcmp(what, "vanpacing")) {  /* a test hook: run 60 beats; the topic count at which the fish and Meow first came, as fish*10+meow */
