@@ -128,6 +128,8 @@ static volatile int32_t eo_rd_tr;        /* the radio: which key it is in now (s
 static volatile uint32_t eo_rd_changes;
 static volatile uint32_t eo_cricket_trig;   /* a cricket somewhere in the room: each trigger is one short trill (eo_cricket_vol is how faint) */
 static volatile float eo_cricket_vol;
+static volatile uint32_t eo_fb_trig;     /* the fish's bubbles: their own voice, so they sound under Van's typing and never cut or wait for a letter */
+static volatile int32_t eo_fb_note;
 static volatile uint8_t eo_blub_soft;    /* Van's talk: rounder, longer bubbles with a Hann envelope, and a letter that comes while one is sounding waits (no cut, no click) */
 static volatile uint8_t eo_rev;          /* 1: the bell plays reversed: it swells in and stops, like a tape run backwards */
 static volatile float eo_bend_v = 1.0f;  /* the record's speed now (for the tests) */
@@ -291,6 +293,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static int32_t rd_tr;
     static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
     static uint32_t cr_seen;
+    static uint32_t fb_seen;
+    static float fb_age = 1.0f, fb_ph, fb_inc;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
     static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
@@ -349,6 +353,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         gong_ph[0] = gong_ph[1] = gong_ph[2] = gong_ph[3] = gong_ph[4] = 0.0f;
         gong_e[0] = gong_e[1] = gong_e[2] = gong_e[3] = gong_e[4] = 1.0f;
         gong_inc = eo_note_inc(eo_gong_note);
+    }
+    if (fb_seen != eo_fb_trig) {
+        fb_seen = eo_fb_trig;
+        fb_age = 0.0f;
+        fb_ph = 0.0f;
+        fb_inc = eo_note_inc(eo_fb_note);
     }
     if (blub_seen != eo_blub_trig) {
         blub_seen = eo_blub_trig;
@@ -620,6 +630,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         bl = fm_sinf(6.2831853f * blub_ph) * e * BLUB_GAIN;
                     }
                     blub_age += 1.0f / 44100.0f;
+                }
+                if (fb_age < 0.07f) {            /* a fish bubble: a quick sine chirping up, on its own voice */
+                    float u = fb_age * (1.0f / 0.07f), e = fm_sinf(3.1415927f * u);
+                    fb_ph += fb_inc * (1.0f + 0.9f * u);
+                    if (fb_ph >= 1.0f)
+                        fb_ph -= 1.0f;
+                    bl += fm_sinf(6.2831853f * fb_ph) * e * BLUB_GAIN;
+                    fb_age += 1.0f / 44100.0f;
                 }
                 if (eo_noise_on || nz_lev > 0.0001f) {   /* the TV: noise, a little pinked, ramped so it never clicks */
                     float w;
