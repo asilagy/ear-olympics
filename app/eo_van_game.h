@@ -36,7 +36,8 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
-static uint8_t van_reminded, van_noplay;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
+static uint8_t van_reminded, van_noplay, van_cake, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
+static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
 static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume, van_cmp, van_q_semi2, van_dir;   /* the thread now and where in it; a link back after a question; the compare question */
 static uint8_t van_ls[VAN_LINES], van_ll[VAN_LINES], van_ln;         /* the card, wrapped */
 static uint8_t van_q_semi, van_q_n, van_q_right, van_q_pick, van_last_semi;
@@ -264,8 +265,9 @@ static void van_question(void)
     van_reminded = 0;
         van_nbuf[2][0] = 0;
         text_cat(van_nbuf[2], van_dir ? "Which gap is smaller?" : "Which gap is bigger?");
-        van_say(P_TAPE, VN_ASK, van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : van_nbuf[2], van_first_q ? van_lead[1] : 0, van_first_q ? van_nbuf[2] : 0);
+        van_say(P_TAPE, VN_ASK, van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : van_nbuf[2], van_first_q ? van_lead[1] : 0, van_first_q ? van_nbuf[2] : 0);
         van_first_q = 0;
+        van_lead_ov = 0;
         (void)root;
         return;
     }
@@ -316,8 +318,9 @@ static void van_question(void)
     van_snacked = 0;
     van_reminded = 0;
     (void)root;
-    van_say(P_TAPE, VN_ASK, van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : 0, van_first_q ? van_lead[3] : 0, 0);
+    van_say(P_TAPE, VN_ASK, van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : 0, van_first_q ? van_lead[3] : 0, 0);
     van_first_q = 0;
+    van_lead_ov = 0;
 }
 
 static void van_ask_now(void)            /* the cards are done: the question stands, the keys are lit, the notes sound */
@@ -704,6 +707,16 @@ static void van_next_beat(void)
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
     }
+    if (van_again2 && !pg_on) {          /* a second measurement, right after the first */
+        van_again2 = 0;
+        van_since = 0;
+        van_lead_ov = van_again_lead[van_rnd(2u)];
+        van_question();
+        return;
+    }
+    van_again2 = 0;
+    if (van_cur == 8u)                   /* the birthday-cake beat has been told */
+        van_cake = 1;
     if (van_force != 0xFFu) {            /* the hidden shortcut (and the opener): straight into that set piece */
         van_th = van_force;
         van_force = 0xFFu;
@@ -889,7 +902,12 @@ static void van_answer(uint32_t ix)
         eo_blub_glide = -0.7f;
         eo_blub_note = 57;
         eo_blub_trig++;
-        van_say(P_COOKED, VN_ASK, van_wrong[van_pick(1u, 10u)], van_retry[van_pick(2u, 8u)], 0, 0);
+        if (!van_cmp && van_q_semi >= 10u && !van_brunched && van_rnd(2u) == 0u) {   /* wrong on a 7th: almost an octave, like brunch (once a visit) */
+            van_brunched = 1;
+            van_say(P_COOKED, VN_ASK, van_brunch, van_retry[van_pick(2u, 8u)], 0, 0);
+        } else {
+            van_say(P_COOKED, VN_ASK, van_wrong[van_pick(1u, 10u)], van_retry[van_pick(2u, 8u)], 0, 0);
+        }
         van_chips = 3;
         return;
     }
@@ -960,6 +978,16 @@ static void van_answer(uint32_t ix)
         van_drops++;
         van_drop_force = 0;
     }
+    if (!van_cmp && count && van_cake && van_q_semi == 2u && van_cn < 5u && van_rnd(2u) == 0u) {   /* a right Major 2nd, after the cake beat: the cake line (the Second joke stays) */
+        van_cake = 0;
+        van_cd[van_cn++] = van_cake_lines[van_rnd(2u)];
+    }
+    if (van_again_cd)
+        van_again_cd--;
+    if (count && set.van_prog != 0u && !van_again_cd && van_rnd(6u) == 0u) {   /* now and then, a second measurement soon after the first (never twice in a row) */
+        van_again2 = 1;
+        van_again_cd = 4;
+    }
     if (van_cr_gone) {                   /* the cricket's last question: he notices it has gone */
         van_cr_gone = 0;
         if (van_cn < 6u)
@@ -984,7 +1012,12 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
         for (k = 0; bar[1u + k] && k < 78u; k++)
             rb[1][k] = bar[1u + k];
         rb[1][k] = 0;
-        van_say(P_LOUNGE, VN_TEN, rb[0], rb[1], 0, 0);
+        if (!van_joked && van_rnd(2u) == 0u) {   /* the 10ish joke, now and then (once a visit) */
+            van_joked = 1;
+            van_say(P_LOUNGE, VN_TEN, rb[0], rb[1], van_tenjoke[0], van_tenjoke[1u + van_rnd(2u)]);
+        } else {
+            van_say(P_LOUNGE, VN_TEN, rb[0], rb[1], 0, 0);
+        }
         return;
     }
     if (van_cur == 87u) {               /* the cricket: yes, he squints ("are you sure?"); no, it gets a little louder. Then it lives on for a couple of questions */
@@ -1085,6 +1118,7 @@ static void van_enter(void)
 }
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
+    van_cake = van_brunched = van_joked = van_again2 = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
     if (set.van_lvl <= 1u)
         van_estab = (set.van_seen & 1u) ? 1u : 2u;   /* on level 1 he introduces himself every time */
@@ -1855,6 +1889,23 @@ static uint32_t van_check_lines(void)    /* a test hook: the most lines any card
                 uint32_t n = van_wrap_into(van_beat[b].re[k], ls, ll);
                 mx = n > mx ? n : mx;
             }
+    {   /* the stand-alone lines: the cake, brunch, 10ish joke, second measurement and nudge lines */
+        const char *ex[9];
+        uint32_t q;
+        ex[0] = van_cake_lines[0];
+        ex[1] = van_cake_lines[1];
+        ex[2] = van_brunch;
+        ex[3] = van_tenjoke[0];
+        ex[4] = van_tenjoke[1];
+        ex[5] = van_tenjoke[2];
+        ex[6] = van_again_lead[0];
+        ex[7] = van_again_lead[1];
+        ex[8] = van_remind;
+        for (q = 0; q < 9u; q++) {
+            uint32_t n = van_wrap_into(ex[q], ls, ll);
+            mx = n > mx ? n : mx;
+        }
+    }
     van_maxlines = (uint8_t)mx;
     return mx;
 }

@@ -141,7 +141,7 @@ static const van_beat_t van_beat[] = {
      {"Music. On purpose? ...Respect. That's basically my job, but with feelings.|Mine's measuring. Yours sounds better.", "Not much. That's a real answer. I'm going to think about it for a week.", "This? Hanging out with me? ...Best job I've heard."}},
     {{"What do you do when nobody's around?", 0, 0, 0}, K_ASK, P_TALK, {"Sing.", "Nap.", "Talk to myself."},
      {"Sing. Sure. I'd listen. ...From another room.", "A nap. Good. Great. Honestly the dream.", "Talking to yourself. I do it too. ...I'm in the room when I do it, so it counts."}},
-    {{"I like sounds that come before you notice them. Like a fridge.", "Do you have a favorite sound?", 0, 0}, K_ASK, P_TALK, {"Rain.", "A chord.", "Silence."},
+    {{"I like sounds that come before you notice them. Like a fridge.", "Or an ice cream truck in the distance, getting closer. Nice.", "Do you have a favorite sound?", 0}, K_ASK, P_TALK, {"Rain.", "A chord.", "Silence."},
      {"Rain. Water falling on purpose. Classic.", "A chord. Of course. That's why you're here.|It's why I'm here too. Kind of. Mostly the snacks.", "Silence. I keep that one in the drawer with the spoons."}},
     {{"Are you more of a morning person or a night person?", 0, 0, 0}, K_ASK, P_ASLEEP, {"Morning.", "Night.", "Neither."},
      {"Morning. Wow. So you're up when it's bright. That sounds loud.", "Night. Same. The dark has better light.", "Neither. A third thing. A secret afternoon person. I see you."}},
@@ -209,6 +209,10 @@ static const char *const van_cricket_bye = "...The cricket stopped. I think he m
 static const char *const van_mom_after[10][2] = {{"Eight. ...Always eight.", "I think he's writing something."}, {"...Same station. It's always this one.", "I don't mind."}, {"...I was listening. Totally.", "What were we doing?"}, {"That's the building clearing its throat.", "It does that."}, {"Water, falling on purpose. Classic.", 0}, {"Nothing's on. ...Good nothing, though.", 0}, {"...That's the other Ivan.", "We don't answer. It's a whole thing."}, {"Want one? ...Right. You can't. I forget.", 0}, {"...That was nice. I didn't do anything. Best one yet.", 0}, {"Eleven-ish. ...Good screen.", 0}};
 static const uint16_t van_mom_ms[10] = {7600, 6500, 6500, 3200, 6500, 6000, 3500, 4500, 5500, 3000};
 static const char *const van_hum_after[3] = {"...", "@...yeeaaaa, dude.", "If I touch it, I can feel the static electricity. ...Like a tiny handshake."};
+static const char *const van_cake_lines[2] = {"Major 2nd, reminds me of that cake day song. Crazy.", "Maybe I'm hungry again."};   /* after the birthday-cake beat, now and then, on a right Major 2nd */
+static const char *const van_brunch = "Almost an octave but not quite. Like brunch. Technically breakfast, but...";   /* wrong on a 7th */
+static const char *const van_tenjoke[3] = {"...10ish. Tennish. Tennis-ish.", "...The dev really wanted that joke to land.", "The dev asked me to say that."};
+static const char *const van_again_lead[2] = {"Just a sec, one more...", "Hold on. Gotta measure something again."};   /* a second measurement, soon after the first */
 static const char *const van_remind = "Hit play if you wanna hear that again.";
 static const char *const van_snack = "Wait, was that your snack break? ...Oh. Cool. Cool cool cool.";
 static const char *const van_song[] = {
