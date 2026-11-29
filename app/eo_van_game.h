@@ -1168,10 +1168,12 @@ static void van_level_step(int32_t d)    /* K1, on the title only: another level
 
 static void van_tick(uint32_t now)
 {
-    {   /* the radio plays in the next room: quiet, and turned down before every question and for the long gags */
-        uint32_t quiet = van_mode == VM_ASK || van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || van_chips || (van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE)) ||
-                         (van_mode == VM_CARDS && van_after == VN_ASK);
-        eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : quiet ? 0.0f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
+    {   /* the radio plays in the next room: quiet; turned down (never off) before every question, and off only for the long gags */
+        uint32_t gag = van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN;
+        uint32_t ask = van_mode == VM_ASK || van_chips || (van_mode == VM_CARDS && van_after == VN_ASK);
+        uint32_t ceil = van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE);   /* the man upstairs: nearly off, so the thuds are heard */
+        eo_radio_vol = van_mode == VM_MOMENT ? van_mom_radio(now) : gag ? 0.0f : ceil ? 0.06f : ask ? 0.30f : (pg_on && van_on_tv(now)) ? 0.3f : 1.0f;   /* ducked under the game while it plays, not gone */
+        eo_radio_duck = (ask && !gag) || ceil ? 1.0f : 0.0f;
         eo_radio_on = 1;
     }
     if (van_mode == VM_BLINK) {
@@ -1224,7 +1226,7 @@ static void van_tick(uint32_t now)
         if (van_mode == VM_FISH && now - van_fish_t0 > VAN_FISH_MS) {
             van_fish_stop();
         } else if (now - van_fish_t0 >= van_fish_next) {     /* a bubble comes up now and then: a small plip, never on a beat */
-            eo_blub_soft = 0;
+            eo_blub_soft = 2;                /* the plain bubble, but one that waits for a sounding letter instead of cutting it (no click) */
             eo_blub_glide = 0.9f;
             eo_blub_note = 72 + (int32_t)van_rnd(13u);
             eo_blub_trig++;

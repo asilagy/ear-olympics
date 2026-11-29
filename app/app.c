@@ -121,6 +121,7 @@ static volatile uint8_t eo_tv_hum;       /* 1 = the old TV's hum: 60 Hz, 120 Hz 
 static volatile uint8_t eo_noise_dark;   /* 1 = the TV static is muffled (a second low-pass), for the long static gag */
 static volatile uint8_t eo_radio_on;    /* Van's radio, in the next room: a slow bossa loop, quiet, ducked before every question */
 static volatile float eo_radio_vol;
+static volatile float eo_radio_duck;   /* 0..1: how far the radio is turned down for a question: a softer level and a darker low-pass, like a wall (never silent) */
 static volatile float eo_voice_trim = 1.0f;   /* Van's question notes sit under his voice: this scales the note voice */
 static volatile float eo_rd_bend = 1.0f;   /* the radio's pitch: a power flicker sags it */
 static volatile int32_t eo_rd_tr;        /* the radio: which key it is in now (semitones from C), and how many times it has moved on (for the tests) */
@@ -285,10 +286,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;   /* MASTER, read once a block */
     float f1 = 0.0f, f2 = 0.0f, mamp = 1.0f, inc_m = inc;
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
-    static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3;
+    static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
-    static float rd_lev, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
+    static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
     static uint32_t cr_seen;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
@@ -356,7 +357,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             blub_age = 0.0f;
             blub_ph = 0.0f;
             blub_inc = eo_note_inc(eo_blub_note);
-            blub_dur = eo_blub_soft ? 0.11f : 0.07f;
+            blub_mode = (float)eo_blub_soft;   /* latched: the voice never flips in the middle of a bubble (that was a click) */
+            blub_dur = eo_blub_soft == 1 ? 0.11f : 0.07f;
             blub_up = eo_blub_soft ? eo_blub_glide : 0.9f;
             blub_pm = 0.0f;
         }
@@ -607,7 +609,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     blub_ph += blub_inc * (1.0f + blub_up * u);
                     if (blub_ph >= 1.0f)
                         blub_ph -= 1.0f;
-                    if (eo_blub_soft) {          /* Van's alien chirp: two-operator FM with a wobble, a Hann envelope (no corner, no click) */
+                    if (blub_mode == 1.0f) {     /* Van's alien chirp: two-operator FM with a wobble, a Hann envelope (no corner, no click) */
                         float wob = fm_sinf(6.2831853f * 21.0f * blub_age);
                         blub_pm += blub_inc * (1.0f + blub_up * u) * 2.41f * (1.0f + 0.04f * wob);
                         if (blub_pm >= 1.0f)
@@ -654,6 +656,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     uint32_t k;
                     float sum = 0.0f;
                     rd_lev += ((eo_radio_on ? eo_radio_vol : 0.0f) - rd_lev) * 0.00004f;
+                    rd_duck += (eo_radio_duck - rd_duck) * 0.00004f;
                     if (++rd_t >= 10176u) {
                         uint32_t stt = rd_step++, st = stt & 31u, bar = (st >> 3) & 3u;
                         rd_t = 0;
@@ -695,8 +698,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         sum += (fm_sinf(6.2831853f * rd_ph[k]) + 0.3f * fm_sinf(12.566371f * rd_ph[k])) * rd_e[k] * (k == 4u ? 0.9f : 0.3f);
                         rd_e[k] *= k == 4u ? 0.99985f : 0.99991f;
                     }
-                    rd_lp += 0.16f * (sum - rd_lp);
-                    rd = rd_lp * rd_lev * 0.058f;
+                    rd_lp += (0.16f - 0.11f * rd_duck) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
+                    rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
                 }
                 if (cr_seen != eo_cricket_trig) {   /* a cricket: a high trill, three or four little pulses, ducking in and out */
                     cr_seen = eo_cricket_trig;

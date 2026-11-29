@@ -12,15 +12,18 @@ wait 600
 expect vanradio 100
 expect vanask 0
 wait 100
-expect vanradio 0
+expect vanradio 30
 # the staring contest
 expect vanblink 0
 expect vanmode 5
+wait 100
+expect vanradio 0
 wait 3000
 shot van_blink0.png
 tap PLAY
 wait 50
 expect vanmode 5
+expect vanradio 0
 wait 3800
 shot van_blink1.png
 wait 600

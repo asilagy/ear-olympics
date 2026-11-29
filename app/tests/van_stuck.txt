@@ -16,4 +16,5 @@ expect vanmiss 0
 wait 2500
 peakreset
 wait 1500
-expect peak_db_max -60
+# the radio now stays faintly audible under a question (about -33 dBFS); a stuck held note would be far louder
+expect peak_db_max -25
