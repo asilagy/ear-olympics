@@ -25,6 +25,8 @@ static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the la
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
+static int32_t fz_und = 0;   /* how far Van's reflection breathes in and out, in permille of its size */
+static int32_t fz_zoom = 1000, fz_kmin = 450;   /* the bowl shot's extra zoom in permille (1000 = as is; the opening look starts closer and pulls out) and the lens's strength at its centre (450 = as is, lower bulges more) */
 static int32_t fz_s = 4, fz_cx = 120, fz_cy = 122;   /* the fish bowl's size (4 = full screen, 3 = in the top band over the words), and its centre */
 static uint8_t van_tvshot, van_tv_arm;      /* tvshot 1: the static gag's after-cards keep the TV shot (and its hiss); 2: the fish look's after-cards keep the bowl; arm = the very next van_say is such a set */
 static uint8_t van_tvshot_dummy_unused;                  /* 1: the cards after the static gag stay on the static's picture (the TV shot) until the drawl is done */
@@ -1623,7 +1625,7 @@ static void van_tick(uint32_t now)
         if (van_mode == VM_FISH && now - van_fish_t0 > VAN_FISH_MS) {
             van_fish_stop();
         } else if (now - van_fish_t0 >= van_fish_next) {     /* a bubble comes up now and then: a small plip, never on a beat */
-            eo_fb_note = van_rnd(3u) == 0u ? 55 + (int32_t)van_rnd(10u) : 72 + (int32_t)van_rnd(13u);   /* now and then a low plop under the high blips */   /* her bubbles have their own voice: they sound under his typing */
+            eo_fb_note = van_rnd(3u) != 0u ? 55 + (int32_t)van_rnd(10u) : 72 + (int32_t)van_rnd(13u);   /* two in three are low plops, one in three a high blip */   /* her bubbles have their own voice: they sound under his typing */
             eo_fb_trig++;
             van_fish_bub++;
             van_fish_next = (now - van_fish_t0) + 450u + van_rnd(1200u);
@@ -2082,7 +2084,7 @@ static int32_t van_lens_px(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_
 {
     int32_t dx = x - fx, dy = y - fy, r2 = dx * dx + dy * dy, k = 1000, sx, sy, X, Y, R2 = R * R;
     if (r2 < R2)
-        k = 450 + 550 * r2 / R2;         /* strongest magnification at the centre, easing to none at the lens edge */
+        k = fz_kmin + (1000 - fz_kmin) * r2 / R2;         /* strongest magnification at the centre, easing to none at the lens edge */
     X = fx + dx * k / 1000 - (fx - 34 * sc / 10);        /* in his picture, in screen pixels from its left */
     Y = fy + dy * k / 1000 - (fy - 264 * sc / 100);
     if (X < 0 || Y < 0)
@@ -2107,7 +2109,7 @@ static void van_lens(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t blk,
             if (((x / blk + y / bh) % m) != 0 && dark != 2)
                 continue;
             if (clip) {
-                int32_t ex = x - fz_cx, ey = y - fz_cy, rx = 26 * fz_s, ry = 22 * fz_s;
+                int32_t ex = x - fz_cx, ey = y - fz_cy, rx = 26 * fz_s * fz_zoom / 1000, ry = 22 * fz_s * fz_zoom / 1000;
                 if (ex * ex * ry * ry + ey * ey * rx * rx >= rx * rx * ry * ry)    /* only inside the bowl's round */
                     continue;
             }
@@ -2129,38 +2131,87 @@ static void van_lens(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t blk,
         }
     }
 }
-static void van_fish_reflect(uint32_t now)   /* Van at the bowl: big, off to the left, seen through a dither so the fish shows */
+static void van_fish_reflect(uint32_t now)   /* Van at the bowl: his face, fisheyed by the round glass, blended softly over Simone~ (she stays the main picture) */
 {
-    van_lens(fz_cx - 52 * fz_s / 4 + (int32_t)((now / 90u) % 20u > 10u ? 1 : 0) * 2, fz_cy - 28 * fz_s / 4, 26 * fz_s * 95 / 100, 27 * fz_s / 4, 3, 2, 8, 1, 1);
+    int32_t zs = fz_s * fz_zoom, x, y;
+    int32_t fx = fz_cx - 13 * zs / 1000 + (int32_t)((now / 90u) % 20u > 10u ? 1 : 0) * 2, fy = fz_cy - 7 * zs / 1000;
+    int32_t zr = 1000 + (fz_zoom - 1000) * 40 / 100, und = (int32_t)((float)fz_und * fm_sinf((float)(now - van_fish_t0) * 0.0021f)), zq = zr * (1000 + und) / 1000;
+    int32_t R = 26 * fz_s * zq * 95 / 100000, sc = 27 * fz_s * zq / 4000, R2 = R * R;    /* his face: its own size (it comes in less steeply than the bowl) and it breathes closer and further */
+    int32_t rx = 26 * zs / 1000, ry = 22 * zs / 1000, base = 40 + 45 * (fz_zoom - 1000) / 1500;
+    if (base < 40)
+        base = 40;
+    if (!eo_res_ok())
+        return;
+    spr_pal = EO_CAST_PAL[2];
+    for (y = 0; y < 240; y++) {
+        int32_t py = y - mv_oy;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (x = 0; x < 240; x++) {
+            int32_t ex = x - fz_cx, ey = y - fz_cy, dx = x - fx, dy = y - fy, r2 = dx * dx + dy * dy, c, a;
+            uint32_t bg, r, g, b;
+            if ((float)ex * (float)ex / ((float)rx * (float)rx) + (float)ey * (float)ey / ((float)ry * (float)ry) >= 1.0f)    /* only inside the bowl's round (in floats: the squares overflow when we are zoomed in) */
+                continue;
+            c = van_lens_px(fx, fy, R, sc, x, y);
+            if (c < 0)
+                continue;
+            {   /* his dark outline (and its grey-blue edge pixels) is left out so Simone~'s outline stays clean and no flecks land on the shine */
+                int32_t cr = ((c >> 11) & 31) * 255 / 31, cg = ((c >> 5) & 63) * 255 / 63, cb = (c & 31) * 255 / 31, cm = cr > cg ? cr : cg;
+                cm = cb > cm ? cb : cm;
+                if (cm < 120)
+                    continue;
+            }
+            a = r2 < R2 ? base : 0;                  /* Van in the middle: 60% at the start of the pull-out, easing to 40% ... */
+            a = a * (R2 * 2 - (r2 < R2 ? r2 : R2)) / (R2 * 2);    /* ... fading to about half of that at the lens edge */
+            if (a <= 0)
+                continue;
+            bg = swap16(row[x]);
+            {   /* the glass's whitish shine stays on top of him: where what is underneath is near white, he is let through less (120 and under: not at all, 170 and up: fully) */
+                int32_t lo = (int32_t)(((bg >> 11) & 31u) * 255u / 31u), mg = (int32_t)(((bg >> 5) & 63u) * 255u / 63u), mb = (int32_t)((bg & 31u) * 255u / 31u), wh;
+                lo = mg < lo ? mg : lo;
+                lo = mb < lo ? mb : lo;
+                wh = lo <= 120 ? 0 : lo >= 170 ? 100 : (lo - 120) * 100 / 50;
+                a = a * (100 - wh) / 100;
+                if (a <= 0)
+                    continue;
+            }
+            r = ((((uint32_t)c >> 11) & 31u) * (uint32_t)a + ((bg >> 11) & 31u) * (uint32_t)(100 - a)) / 100u;
+            g = ((((uint32_t)c >> 5) & 63u) * (uint32_t)a + ((bg >> 5) & 63u) * (uint32_t)(100 - a)) / 100u;
+            b = (((uint32_t)c & 31u) * (uint32_t)a + (bg & 31u) * (uint32_t)(100 - a)) / 100u;
+            row[x] = swap16((r << 11) | (g << 5) | b);
+        }
+    }
 }
 static void van_fish_scene(uint32_t now)   /* the room behind (soft, out of focus), then Simon~'s bowl right up close, bubbles inside it, Van's face on the glass */
 {
     uint32_t i, t = now - van_fish_t0;
-    int32_t y, cx = fz_cx, cy = fz_cy, S = fz_s, rx = 26 * S, ry = 22 * S;
+    int32_t y, cx = fz_cx, cy = fz_cy, zs = fz_s * fz_zoom, rx = 26 * zs / 1000, ry = 22 * zs / 1000, zm = fz_zoom;
     for (y = 0; y < 240; y += 8)         /* a dim wall and a sill */
         mrect(0, y, 240, 8, EO_RGB(46 + (uint32_t)y / 14u, 56 + (uint32_t)y / 16u, 80 + (uint32_t)y / 18u));
     mrect(150, 18, 76, 92, EO_RGB(120, 150, 185));     /* the window, a soft glow */
-    mrect(0, cy + 82, 240, 240 - (cy + 82), EO_RGB(86, 62, 48));
-    mrect(0, cy + 78, 240, 6, EO_RGB(120, 90, 66));
-    mdisc(cx, cy + 110, 70, EO_RGB(50, 38, 32));       /* her shadow on the sill */
+    mrect(0, cy + 82 * zm / 1000, 240, 240, EO_RGB(86, 62, 48));
+    mrect(0, cy + 78 * zm / 1000, 240, 6, EO_RGB(120, 90, 66));
+    mdisc(cx, cy + 110 * zm / 1000, 70 * zm / 1000, EO_RGB(50, 38, 32));       /* her shadow on the sill */
     if (eo_res_ok()) {                   /* her bowl, big */
         spr_pal = EO_CAST_PAL[0];
-        spr_paint(cast_px, EO_CAST[0][((now / 900u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, cx - 475 * S / 10, cy - 47 * S + (int32_t)((now / 700u) & 1u) * 2, S, 1);
+        spr_paint(cast_px, EO_CAST[0][((now / 900u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, cx - 475 * zs / 10000, cy - 47 * zs / 1000 + (int32_t)((now / 700u) & 1u) * 2, zs, 1000);
     }
     for (i = 0; i < 9u; i++) {           /* bubbles inside the bowl only */
         uint32_t h = (i + 1u) * 2654435761u;
-        int32_t r = 2 + (int32_t)((h >> 20) % 4u) * S / 4, bx = cx + ((int32_t)((h >> 8) % 150u) - 75) * S / 4 + (int32_t)((t / 160u + i * 3u) % 6u) - 3;
-        int32_t by = cy + ry - (int32_t)(((t * (14u + (h >> 12) % 16u)) / 100u + (h >> 4) % 180u * (uint32_t)S / 4u) % (uint32_t)(2 * ry + 14)), ex = bx - cx, ey = by - cy;
+        int32_t r = 2 + (int32_t)((h >> 20) % 4u) * zs / 4000, bx = cx + ((int32_t)((h >> 8) % 150u) - 75) * zs / 4000 + (int32_t)((t / 160u + i * 3u) % 6u) - 3;
+        int32_t by = cy + ry - (int32_t)(((t * (14u + (h >> 12) % 16u)) / 100u + (h >> 4) % 180u * (uint32_t)zs / 4000u) % (uint32_t)(2 * ry + 14)), ex = bx - cx, ey = by - cy;
         int32_t ax = rx - 4, ay = ry - 4;
-        if (ex * ex * ay * ay + ey * ey * ax * ax >= ax * ax * ay * ay)
+        if ((float)ex * (float)ex / ((float)ax * (float)ax) + (float)ey * (float)ey / ((float)ay * (float)ay) >= 1.0f)
             continue;
         mdisc(bx, by, r, EO_RGB(150, 210, 240));
         mdisc(bx, by, r - 1 > 0 ? r - 1 : 1, EO_RGB(90, 165, 215));
         mrect(bx - r / 2, by - r / 2, 2, 2, EO_RGB(235, 250, 255));
     }
     van_fish_reflect(now);
-    mrect(cx - 82 * S / 4, cy - 70 * S / 4, 4, 14, EO_RGB(235, 250, 255));       /* a glint on the glass */
-    mrect(cx - 76 * S / 4, cy - 78 * S / 4, 10, 3, EO_RGB(235, 250, 255));
+    mrect(cx - 82 * zs / 4000, cy - 70 * zs / 4000, 4, 14, EO_RGB(235, 250, 255));       /* a glint on the glass */
+    mrect(cx - 76 * zs / 4000, cy - 78 * zs / 4000, 10, 3, EO_RGB(235, 250, 255));
 }
 
 static void van_bands(uint32_t now)      /* the room and the box under it (no header: the words are the game); the TV gag takes the whole glass */
@@ -2343,10 +2394,22 @@ static void van_scene(uint32_t now)
         return;
     }
     if (van_mode == VM_FISH) {
+        uint32_t tf = now - van_fish_t0;     /* the opening: very close on his face in the glass, the bowl cropped and the lens bulging hard, then a slow pull out to the shot as it was (3.6 s) */
+        int32_t w = 0;                       /* 1000 = at the start, 0 = pulled out */
+        if (tf < 3600u) {
+            uint32_t u = tf * 1000u / 3600u, e = u * u * (3000u - 2u * u) / 1000000u;
+            w = (int32_t)(1000u - e);
+        }
         fz_s = 4;
-        fz_cx = 120;
-        fz_cy = 122;
+        fz_zoom = 1000 + 1500 * w / 1000;
+        fz_kmin = 450 - 130 * w / 1000;
+        fz_und = 30 + 50 * (1000 - w) / 1000;               /* the breathing grows as the shot settles on the fish */
+        fz_cx = 120 + 13 * 4 * fz_zoom / 1000 * w / 1000;      /* his face sits in the middle of the screen at the start */
+        fz_cy = 122 + 7 * 4 * fz_zoom / 1000 * w / 1000;
         van_fish_scene(now);
+        fz_zoom = 1000;
+        fz_kmin = 450;
+        fz_und = 0;
         return;
     }
     if (van_mode == VM_BLINK) {          /* full screen on his face, the whole time, until he gives */
