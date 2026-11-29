@@ -5697,7 +5697,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
@@ -5760,6 +5760,10 @@ int app_expect(const char *what, int *got)
             }
         }
         *got = (int)(fish * 10u + meow);
+    }
+    else if (!strcmp(what, "vanskipopener")) {   /* a test hook: no level-1 opener this visit */
+        van_estab = 0;
+        *got = 0;
     }
     else if (!strcmp(what, "vanfridge")) {  /* a test hook: the fridge, listening, now */
         van_fridge_start();

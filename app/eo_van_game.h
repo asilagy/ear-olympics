@@ -693,6 +693,7 @@ static void van_hum_stop(void)
 }
 
 static const char *van_pick_link(const char *const *pool, uint32_t n) { return pool[van_rnd(n)]; }
+static uint8_t van_estab;                /* 1 or 2 after the level-1 intro: the opener comes next (2: the very first visit ever, always the guy upstairs) */
 static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
 static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
 static void van_next_beat(void)
@@ -702,7 +703,11 @@ static void van_next_beat(void)
     uint32_t i, tries, nc = 0, fresh = 0;
     if (set_dirty && !seq_on)
         (void)store_now();
-    if (van_force != 0xFFu) {            /* the hidden shortcut: straight into that set piece */
+    if (van_estab) {                     /* right after the intro: one setup, then "That's what I do" */
+        van_force = (uint8_t)(van_estab == 2u ? VAN_PLAIN : VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));
+        van_estab = 0;
+    }
+    if (van_force != 0xFFu) {            /* the hidden shortcut (and the opener): straight into that set piece */
         van_th = van_force;
         van_force = 0xFFu;
         van_tp = 0;
@@ -773,7 +778,7 @@ static void van_next_beat(void)
             } else {
                 for (tries = 0; tries < 20u; tries++) {
                     uint32_t ok = 1;
-                    th = van_rnd(VAN_THREADS);
+                    th = van_rnd(VAN_PLAIN);
                     if (van_thread[th][0] == 37u && (set.van_seen & 2u))
                         ok = 0;
                     for (k = 0; k < VAN_NSET; k++)     /* the set pieces come on the schedule, not by chance */
@@ -1083,7 +1088,9 @@ static void van_enter(void)
 }
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
-    uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;   /* on level 1 he introduces himself every time */
+    uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
+    if (set.van_lvl <= 1u)
+        van_estab = (set.van_seen & 1u) ? 1u : 2u;   /* on level 1 he introduces himself every time */
     if (seen) {
         van_say(P_TALK, VN_BEAT, van_again, 0, 0, 0);
     } else {

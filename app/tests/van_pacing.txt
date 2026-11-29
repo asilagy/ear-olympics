@@ -1,4 +1,4 @@
-# Pacing: after two ordinary topics comes a set piece. The fish tank is the first (topic 3), Meow the next (topic 6, after two more).
+# Pacing: the level-1 opener comes first, then after two ordinary topics a set piece. The fish tank is the first (topic 4 counting the opener), Meow the next (topic 7).
 wait 600
 tap HOME
 turn PRESET 1
@@ -9,4 +9,4 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
-expect vanpacing 36
+expect vanpacing 47

@@ -106,7 +106,7 @@ static const van_beat_t van_beat[] = {
     /* more of him: neighbours, clothes, sleep, music, time, the kitchen, names, a pigeon */
     VAN_SAY(P_TALK, "There's a guy upstairs who walks the same eight steps every night. I think it's a song."),
     VAN_SAY(P_TALK, "I've started counting them. Eight. Then a pause. Then eight."),
-    VAN_SAY(P_TALK, "I think he's a drummer. Or lost. Either way, we get along."),
+    VAN_SAY(P_TALK, "I think the guy upstairs is a drummer. Or lost. Either way, we get along."),
     VAN_SAY(P_SNACK, "I left a snack outside his door once. It was gone by morning. No note. Perfect."),
     VAN_SAY(P_TALK, "(retired)"),   /* beats 45-48: the socks thread, cut 28 Nov; kept as placeholders so the later beat numbers do not move */
     VAN_SAY(P_COOKED, "(retired)"),
@@ -190,6 +190,14 @@ static const van_beat_t van_beat[] = {
     {{"Okay. Quiet time.", "...Everyone. Just. Quiet.", 0, 0}, K_MOM, P_IDLE, {0, 0, 0}, {0, 0, 0}, 8},
     /* 97: moment: tape */
     {{"*Van pulls out the tape measure.", "Hold still. I'm measuring your screen.", 0, 0}, K_MOM, P_TAPE, {0, 0, 0}, {0, 0, 0}, 9},
+    /* the establishing beats (98-104): right after he introduces himself on level 1, one setup and then the tag (98): "That's what I do." The tag is shared, so beat 98 is in all seven of these threads */
+    VAN_SAY(P_TALK, "That's what I do. I measure things.", "...And eat snacks.", "...And talk.", "@All day long."),
+    VAN_SAY(P_TALK, "This couch is exactly four of my feet wide. Five if I'm being generous."),
+    VAN_SAY(P_SNACK, "There are eleven snacks left. Yesterday it was fourteen. I'm not saying anything. I'm just counting."),
+    VAN_SAY(P_TALK, "Simoné blinks about once a minute. Give or take. I've been watching."),
+    VAN_SAY(P_TAPE, "The distance from the couch to the TV is nine of my steps. I walked it. Twice."),
+    VAN_SAY(P_TALK, "The sink drips every four seconds. It used to be five. Something's changing."),
+    VAN_SAY(P_TALK, "The clock in here is four minutes slow. It's been four minutes slow since I moved in."),
 };
 #define VAN_NBEATS ((uint32_t)(sizeof van_beat / sizeof van_beat[0]))
 
@@ -240,7 +248,8 @@ static const char *const van_up[2] = {"New level, bro. Bigger gaps.", "You got b
 
 /* ---- conversation: beats come in threads (a few that follow from one another), with a link between threads, so it talks
  * like a person who wanders but does not just list facts. Each number is an index into van_beat[]; 255 ends a thread. */
-#define VAN_THREADS 37u
+#define VAN_THREADS 44u
+#define VAN_PLAIN 37u                         /* the first 37 threads are the ordinary chat; the last seven are the level-1 openers */
 #define VAN_FIRST_INNER 82u                  /* beat 82 is only reached from the song, not from a thread */
 static const uint8_t van_thread[VAN_THREADS][6] = {
     {0, 7, 1, 8, 3, 9},                  /* humans, and their habits */
@@ -255,7 +264,7 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {30, 31, 32, 255, 0, 0},             /* feet, meters, approximately */
     {13, 14, 20, 255, 0, 0},             /* small odd things in the room */
     {37, 255, 0, 0, 0, 0},               /* the TV (once, ever) */
-    {41, 42, 43, 44, 255, 0},            /* the guy upstairs */
+    {43, 44, 255, 0, 0, 0},              /* the guy upstairs, later (the first two lines are the opener) */
         {49, 50, 51, 52, 255, 0},            /* sleep */
     {53, 54, 55, 56, 255, 0},            /* music, from outside */
     {57, 58, 59, 60, 255, 0},            /* later, and soon, and now */
@@ -280,6 +289,13 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {96, 255, 0, 0, 0, 0},               /* moment: silence */
     {97, 255, 0, 0, 0, 0},               /* moment: tape */
     {69, 70, 71, 72, 255, 0},            /* the pigeon */
+    {41, 42, 98, 255, 0, 0},             /* opener: the guy upstairs, then the tag */
+    {99, 98, 255, 0, 0, 0},              /* opener: the couch */
+    {100, 98, 255, 0, 0, 0},             /* opener: the snacks */
+    {101, 98, 255, 0, 0, 0},             /* opener: the goldfish blinking */
+    {102, 98, 255, 0, 0, 0},             /* opener: the steps to the TV */
+    {103, 98, 255, 0, 0, 0},             /* opener: the drip */
+    {104, 98, 255, 0, 0, 0},             /* opener: the clock */
 };
 static const char *const van_link_new[8] = {"Anyway.", "Okay, different thing.", "Oh. Unrelated.", "Hm. Random.", "So. Update.",
                                             "Wait. Thought of something.", "Where was I? ...Doesn't matter.", "Okay. New topic. Same couch."};
