@@ -29,13 +29,17 @@ expect vanfridgevol 1
 wait 4000
 expect vanmode 9
 expect vanfridgeon 1
-expect vanfridgevol 3
+expect vanfridgevol 2
 shot van_dolly_a.png
 wait 6000
-expect vanfridgevol 5
+expect vanfridgevol 4
 shot van_dolly_b.png
 wait 6000
 shot van_dolly_c.png
+wait 4000
+shot van_relax_a.png
+wait 4000
+shot van_relax_b.png
 wait 6700
 expect vanmode 0
 expect vanfridgeon 0

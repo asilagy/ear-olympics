@@ -685,7 +685,7 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
     case 8:                              /* nothing at all, but for four low bubbles from her bowl, each louder than the last */
         eo_fridge_vol = 0.10f + 0.90f * (float)t / (float)van_mom_ms[8];   /* the fridge comes up slowly as the room swells: barely there at first */
         {   /* four low bubbles from her bowl, each one louder than the last, into the long reverb */
-            static const uint16_t BT[4] = {5000, 10500, 15500, 20200};
+            static const uint16_t BT[4] = {6500, 14000, 21500, 27500};
             static const uint8_t BN[4] = {58, 55, 60, 52};
             static const float BV[4] = {0.22f, 0.38f, 0.60f, 0.90f};
             if (van_mom_ev < 4u && t >= BT[van_mom_ev]) {
@@ -2243,6 +2243,60 @@ static void van_title_scene(uint32_t now)   /* before the chat: Van on his couch
     mtext(8, 228, &FONT_XS, "K1 LEVEL      PLAY START", C_GRAY);
 }
 
+/* quiet time, after his words are gone: a big, faint "...R.E.L.A.X..." comes up one letter at a time in the black box, each letter bobbing on its own slow sine, and the whole band swaying sideways row by row like a mode-7 floor: dreamlike */
+static void van_relax(uint32_t t)
+{
+    static const char TXT[] = "...R.E.L.A.X...";
+    static uint16_t tmp[240];
+    const felucca_font_t *ft = &FONT_L;
+    uint32_t i, n = (uint32_t)sizeof(TXT) - 1u, any = 0;
+    int32_t y, x, x0, g = 1000;
+    if (t < 14500u)
+        return;
+    if (text_w(ft, TXT) > 226)
+        ft = &FONT_M;
+    x0 = (240 - text_w(ft, TXT)) / 2;
+    if (t > 28000u)
+        g = t >= 32000u ? 0 : (int32_t)((32000u - t) / 4u);      /* all of it fades away over the last 4 seconds */
+    for (i = 0; i < n; i++) {
+        char pre[24], one[2];
+        uint32_t st = 14500u + i * 700u;
+        int32_t a, bob, lum;
+        uint32_t k;
+        if (t < st || g <= 0)
+            continue;
+        a = t - st >= 1800u ? 1000 : (int32_t)((t - st) * 1000u / 1800u);
+        a = a * (800 + (int32_t)(200.0f * fm_sinf((float)t * 0.0015f + (float)i * 0.8f))) / 1000 * g / 1000;       /* a slow breath in each letter's glow */
+        lum = a;
+        for (k = 0; k < i; k++)
+            pre[k] = TXT[k];
+        pre[k] = 0;
+        one[0] = TXT[i];
+        one[1] = 0;
+        bob = (int32_t)(9.0f * fm_sinf((float)t * 0.0017f + (float)i * 0.75f));
+        mtext(x0 + text_w(ft, pre), 178 + bob - (ft == &FONT_L ? 0 : 4), ft, one, EO_RGB(78 * lum / 1000, 104 * lum / 1000, 176 * lum / 1000));
+        any = 1;
+    }
+    if (!any)
+        return;
+    for (y = 146; y < 240; y++) {          /* the whole band sways sideways, a different amount on every row: a sine floor */
+        int32_t py = y - mv_oy, sh;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        sh = (int32_t)(7.0f * fm_sinf((float)y * 0.11f + (float)t * 0.0014f));
+        if (sh == 0)
+            continue;
+        for (x = 0; x < 240; x++) {
+            int32_t sx = x - sh;
+            sx = sx < 0 ? 0 : sx > 239 ? 239 : sx;
+            tmp[x] = row[sx];
+        }
+        for (x = 0; x < 240; x++)
+            row[x] = tmp[x];
+    }
+}
 static void van_scene(uint32_t now)
 {
     uint32_t i;
@@ -2256,8 +2310,16 @@ static void van_scene(uint32_t now)
         van_mom_scene(now);
         mrect(0, 144, 240, 96, C_BLACK);
         mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
-        if (van_cn)
-            mtext(8, 150, &FONT_S, van_text(van_cd[van_ci]), van_kind(van_cd[van_ci]) == 1u ? EO_RGB(150, 190, 235) : C_WHITE);
+        if (van_cn) {
+            uint32_t tt = now - van_mom_t0;
+            int32_t lum = 255;
+            if (van_mom == 8u)           /* quiet time: his words slowly fade away (from 8 s, gone by 14 s) */
+                lum = tt < 8000u ? 255 : tt >= 14000u ? 0 : (int32_t)(255u - (tt - 8000u) * 255u / 6000u);
+            if (lum > 0)
+                mtext(8, 150, &FONT_S, van_text(van_cd[van_ci]), van_kind(van_cd[van_ci]) == 1u ? EO_RGB(150 * lum / 255, 190 * lum / 255, 235 * lum / 255) : EO_RGB(lum, lum, lum));
+        }
+        if (van_mom == 8u)
+            van_relax(now - van_mom_t0);
         return;
     }
     if (van_mode == VM_LISTEN) {          /* the room punched in on the fridge, trembling a pixel with the hum */
