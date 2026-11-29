@@ -191,7 +191,7 @@ static const van_beat_t van_beat[] = {
     /* 97: moment: tape */
     {{"*Van pulls out the tape measure.", "Hold still. I'm measuring your screen.", 0, 0}, K_MOM, P_TAPE, {0, 0, 0}, {0, 0, 0}, 9},
     /* the establishing beats (98-104): right after he introduces himself on level 1, one setup and then the tag (98): "That's what I do." The tag is shared, so beat 98 is in all seven of these threads */
-    VAN_SAY(P_TALK, "That's what I do. I measure things.", "...And eat snacks.", "...And talk.", "@All day long."),
+    VAN_SAY(P_TALK, "That's what I do. I measure things.", "...And eat snacks.", "...And talk.", "%All day long."),
     VAN_SAY(P_TALK, "This couch is exactly four of my feet wide. Five if I'm being generous."),
     VAN_SAY(P_SNACK, "There are eleven snacks left. Yesterday it was fourteen. I'm not saying anything. I'm just counting."),
     VAN_SAY(P_TALK, "Simoné blinks about once a minute. Give or take. I've been watching."),
