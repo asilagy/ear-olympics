@@ -1487,6 +1487,62 @@ static void van_tick(uint32_t now)
 }
 
 /* ---- the screen */
+/* The song's finale (the "Doot doo doo" build-up and the long note): a disco ball and a mode-7 floor of coloured light, spots on a rotating plane in perspective, floor and ceiling, pulsing on the bass. */
+static void van_disco(uint32_t now)
+{
+    static const uint16_t COL[5] = {EO_RGB(255, 80, 200), EO_RGB(80, 230, 255), EO_RGB(255, 230, 90), EO_RGB(120, 255, 130), EO_RGB(255, 255, 255)};
+    uint32_t i, ph, tm;
+    int32_t pulse, by;
+    if (van_mode != VM_CARDS || (van_song_cur != 10 && van_song_cur != 11) || van_song_t0 == 0u)
+        return;
+    tm = now - van_song_t0;
+    ph = tm % (4u * VAN_UNIT_MS);
+    pulse = ph < 200u ? (int32_t)(200u - ph) / 50 : 0;                 /* 0 to 4: a flash of size on the beat */
+    for (i = 0; i < 6u; i++) {           /* beams from the ball, swinging, in stippled colour so the room shows through */
+        float an = 1.5707963f + 0.95f * fm_sinf((float)tm * 0.0011f + (float)i * 1.05f), cs = fm_sinf(an + 1.5707963f), sn = fm_sinf(an);
+        int32_t d, off, half;
+        for (d = 14; d < 170; d += 3) {
+            half = d / 14;
+            for (off = -half; off <= half; off += 4) {
+                int32_t px = 120 + (int32_t)(cs * (float)d - sn * (float)off), py = 6 + (int32_t)(sn * (float)d + cs * (float)off);
+                if ((((d / 3) + (off / 4) + (int32_t)i) & 1) == 0 && px >= 0 && px < 238 && py >= 0 && py < 142)
+                    mrect(px, py, 2, 2, COL[i % 5u]);
+            }
+        }
+    }
+    for (i = 0; i < 36u; i++) {
+        float th = (float)i * 0.1745329f + (float)tm * 0.00075f + (float)tm * 0.00075f;       /* the plane turns */
+        float rr = 1.15f + 0.9f * (float)(i % 3u) * 0.5f;
+        float xw = rr * fm_sinf(th + 1.5707963f), zw = 2.3f + rr * fm_sinf(th);   /* world x and depth */
+        int32_t sx, sf, sc, sz;
+        if (zw < 0.7f)
+            continue;
+        sx = 120 + (int32_t)(xw * 96.0f / zw);
+        sf = 70 + (int32_t)(54.0f / zw);                               /* the floor, nearer = lower */
+        sc = 70 - (int32_t)(54.0f / zw);                               /* the ceiling, the same mirrored */
+        sz = 3 + (int32_t)(11.0f / zw) + (int32_t)(i % 5u == (tm / (VAN_UNIT_MS * 4u)) % 5u ? pulse : 0);
+        if (sx < -8 || sx > 248)
+            continue;
+        if (sf >= 0 && sf + sz < 144)
+            mrect(sx - sz / 2, sf, sz, (sz + 1) / 2, COL[i % 5u]);
+        if (sc >= 0 && sc + sz < 144 && (i & 1u))
+            mrect(sx - sz / 2, sc, sz, (sz + 1) / 2, COL[(i + 2u) % 5u]);
+    }
+    by = 2 + (pulse > 2 ? 1 : 0);                                      /* the ball, hanging from the top, turning */
+    mrect(119, 0, 2, by + 6, EO_RGB(150, 150, 170));
+    for (i = 0; i < 11u; i++) {
+        int32_t yy = by + 6 + (int32_t)i * 2, hw = (int32_t)(5.0f * fm_sinf(0.2856f * (float)(i + 1u) * 1.0f) * 2.2f);
+        uint32_t k;
+        if (hw < 2)
+            hw = 2;
+        if (hw > 11)
+            hw = 11;
+        for (k = 0; k < (uint32_t)hw * 2u; k += 3u) {
+            uint32_t chk = (k / 3u + i + tm / 140u) & 1u;
+            mrect(120 - hw + (int32_t)k, yy, 3, 2, chk ? EO_RGB(235, 240, 255) : EO_RGB(120, 130, 160));
+        }
+    }
+}
 static void van_slant(int32_t y, int32_t h)   /* italics, by a shear: the top of the line leans right (the font has no italic) */
 {
     int32_t j, x;
@@ -1996,6 +2052,7 @@ static void van_scene(uint32_t now)
         if (van_chips || van_mode == VM_CHOICE)
             van_chip_row(now);
     }
+    van_disco(now);
     /* the dialogue box: five lines of the bigger font */
     mrect(0, 144, 240, 96, C_BLACK);
     mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
