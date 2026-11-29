@@ -294,7 +294,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
     static uint32_t cr_seen;
     static uint32_t fb_seen;
-    static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f;
+    static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
     static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
@@ -361,6 +361,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         fb_inc = eo_note_inc(eo_fb_note);
         fb_dur = eo_fb_note < 70 ? 0.14f : 0.07f;   /* a low note is a rounder, slower plop; a high one a quick blip */
         fb_up = eo_fb_note < 70 ? 0.45f : 0.9f;
+        fb_gain = eo_fb_note < 70 ? 1.7f : 0.5f;     /* the low plops come up, the high blips go down */
     }
     if (blub_seen != eo_blub_trig) {
         blub_seen = eo_blub_trig;
@@ -638,7 +639,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     fb_ph += fb_inc * (1.0f + fb_up * u);
                     if (fb_ph >= 1.0f)
                         fb_ph -= 1.0f;
-                    bl += fm_sinf(6.2831853f * fb_ph) * e * BLUB_GAIN;
+                    bl += fm_sinf(6.2831853f * fb_ph) * e * BLUB_GAIN * fb_gain;
                     fb_age += 1.0f / 44100.0f;
                 }
                 if (eo_noise_on || nz_lev > 0.0001f) {   /* the TV: noise, a little pinked, ramped so it never clicks */
