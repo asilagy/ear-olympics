@@ -1,0 +1,10 @@
+# The hidden shortcut: on the title, key 1 jumps straight to the fish.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+key 0
+wait 3000
+expect vanmode 0

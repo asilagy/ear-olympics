@@ -688,6 +688,8 @@ static void van_hum_stop(void)
 }
 
 static const char *van_pick_link(const char *const *pool, uint32_t n) { return pool[van_rnd(n)]; }
+static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
+static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
 static void van_next_beat(void)
 {
     const van_beat_t *b;
@@ -695,6 +697,15 @@ static void van_next_beat(void)
     uint32_t i, tries, nc = 0, fresh = 0;
     if (set_dirty && !seq_on)
         (void)store_now();
+    if (van_force != 0xFFu) {            /* the hidden shortcut: straight into that set piece */
+        van_th = van_force;
+        van_force = 0xFFu;
+        van_tp = 0;
+        van_first_beat = 1;
+        van_since = 0;
+        van_resume = 0;
+        goto have_beat;
+    }
     if (pg_on && !pg_turned && pg_hint < 3u && pg_run > 6000u + pg_hint * 8000u) {   /* he tells you how, after a while, between two beats */
         van_say(P_LOUNGE, VN_BEAT, van_tenish_hint[pg_hint++], 0, 0, 0);
         return;
@@ -781,6 +792,7 @@ static void van_next_beat(void)
         van_tp = 0;
         fresh = 1;
     }
+have_beat:
     van_cur = van_thread[van_th][van_tp];
     van_since++;
     b = &van_beat[van_cur];
@@ -1107,6 +1119,22 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     if (van_mode == VM_TITLE) {
         if (new_btn & (1u << B_PLAY))
             van_begin();
+        else {                           /* hidden: a key on the title jumps straight to a set piece (key 1 the fish, 2 Meow, then the rest in order) */
+            for (i = 0; i < VAN_NSET; i++) {
+                if (new_keys & (1u << i)) {
+                    uint32_t th;
+                    for (th = 0; th < VAN_THREADS; th++) {
+                        if (van_thread[th][0] == van_set_first[i]) {
+                            set.van_seen |= 1u;
+                            van_force = (uint8_t)th;
+                            van_next_beat();
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
         return;
     }
     if (van_mode == VM_CARDS) {
