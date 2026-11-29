@@ -108,10 +108,10 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "I've started counting them. Eight. Then a pause. Then eight."),
     VAN_SAY(P_TALK, "I think he's a drummer. Or lost. Either way, we get along."),
     VAN_SAY(P_SNACK, "I left a snack outside his door once. It was gone by morning. No note. Perfect."),
-    VAN_SAY(P_TALK, "Humans put a second skin on their feet. Then another over that. For the floor."),
-    VAN_SAY(P_COOKED, "I tried socks. They don't fit my feet. I have, like, extra foot."),
-    VAN_SAY(P_TALK, "So now I wear one sock. On the antenna. It's cozy."),
-    VAN_SAY(P_TALK, "Don't tell Mom. She'll say that's a hat."),
+    VAN_SAY(P_TALK, "(retired)"),   /* beats 45-48: the socks thread, cut 28 Nov; kept as placeholders so the later beat numbers do not move */
+    VAN_SAY(P_COOKED, "(retired)"),
+    VAN_SAY(P_TALK, "(retired)"),
+    VAN_SAY(P_TALK, "(retired)"),
     VAN_SAY(P_TALK, "You lie down, close your eyes, and just leave for eight hours. Every night. Brave."),
     VAN_SAY(P_TALK, "I sleep standing up. It's less to explain."),
     VAN_SAY(P_ASLEEP, "I had a dream I was awake. Then I woke up and was also awake. Confusing day."),
@@ -128,7 +128,7 @@ static const van_beat_t van_beat[] = {
     {{"I thanked it. It hummed.", "Shh. Listen. ...Right now.", 0, 0}, K_FRIDGE, P_IDLE, {0, 0, 0}, {0, 0, 0}},   /* the fridge, really humming */
     VAN_SAY(P_TALK, "Then I opened it to say thanks again and the light came on. We're good."),
     VAN_SAY(P_TALK, "There's a drawer with only spoons. I respect that level of commitment."),
-    VAN_SAY(P_TALK, "Everyone here has two names. One for friends, one for forms."),
+    VAN_SAY(P_TALK, "Seems like a lot of people here have two names. One for friends, one for forms.", "The hedgehog makes me fill out lots of forms."),
     VAN_SAY(P_TALK, "I'm Van for friends. Ivan for forms. Terval for the cousins."),
     VAN_SAY(P_TALK, "There's an Ivan down the hall. Different Ivan. We nod. It's weird. It's nice."),
     VAN_SAY(P_TALK, "Mom says a name is just a sound that got lucky. ...She's good at lunches."),
@@ -148,7 +148,7 @@ static const van_beat_t van_beat[] = {
     {{"If I learned one human thing, what should it be?", 0, 0, 0}, K_ASK, P_TALK, {"Whistling.", "Small talk.", "Napping."},
      {"Whistling. You make air go in a shape. I've been practicing. It's just air.", "Small talk. Like, 'so, weather.' ...Weather's great. We do it already.", "Napping. I'll be bad at it. I'll do it on purpose."}},
     {{"What's the weirdest thing about being human?", 0, 0, 0}, K_ASK, P_TALK, {"Feet.", "Alarms.", "Lunch."},
-     {"Feet. Yeah. Two of them, in the dark, in shoes. Every day.", "Alarms. You choose a time to be woken up and then get mad at it. I love that.", "Needing lunch. Every day. Like, it keeps coming back. Honestly? Relatable."}},
+     {"Feet. Yeah. Two of them, in the dark, in socks, in shoes. Every day.", "Alarms. You choose a time to be woken up and then get mad at it. I love that.", "Needing lunch. Every day. Like, it keeps coming back. Honestly? Relatable."}},
     {{"Be honest. Do I talk too much about the measuring?", 0, 0, 0}, K_ASK, P_TAPE, {"Not at all.", "A little.", "Love it."},
      {"Good. That's my job. I'm here to measure stuff. It's the whole deal.", "Fair. I'll keep it short. ...No promises. Mom says I rehearse.", "Same. It's the best part of my day. Don't tell the couch."}},
     {{"Do you like snacks?", 0, 0, 0}, K_ASK, P_SNACK, {"Yes.", "Always.", "Define snack."},
@@ -159,7 +159,7 @@ static const van_beat_t van_beat[] = {
     {{"So. What do you think?", 0, 0, 0}, K_ASK, P_TALK, {"Love it.", "It's long.", "Encore."},
      {"Really? ...Okay. I'm putting it in the fridge. For later.", "Yeah. It's a draft. A long draft. I'll cut it. ...Probably not.", "Encore? ...Okay. I only know this one. ...Mashed potatoes."}},
     /* 83: after the cat (thread 2): the petting */
-    VAN_SAY(P_TALK, "Meow lets me pet him. That reminds me. I petted a human once.", "I asked first. He said, 'Dude, I'm a person.'", "I felt really bad. Then he gave me a pretzel, so it worked out."),
+    VAN_SAY(P_TALK, "Meow lets me pet him. That reminds me. I pet a human once.", "I asked first. He said, 'Dude, I'm a person.'", "I felt really bad. Then he gave me a pretzel, so it worked out."),
     /* 84: the staring contest (he loses, on purpose or not) */
     {{"*Van stares at you. He is not blinking.", "Staring contest. Go. Don't blink.", 0, 0}, K_BLINK, P_TALK, {0, 0, 0}, {0, 0, 0}},
     /* 85: the invitation to 10-ISH (inner: Van offers it after two interval questions, it is in no thread) */
@@ -239,7 +239,7 @@ static const char *const van_up[2] = {"New level, bro. Bigger gaps.", "You got b
 
 /* ---- conversation: beats come in threads (a few that follow from one another), with a link between threads, so it talks
  * like a person who wanders but does not just list facts. Each number is an index into van_beat[]; 255 ends a thread. */
-#define VAN_THREADS 38u
+#define VAN_THREADS 37u
 #define VAN_FIRST_INNER 82u                  /* beat 82 is only reached from the song, not from a thread */
 static const uint8_t van_thread[VAN_THREADS][6] = {
     {0, 7, 1, 8, 3, 9},                  /* humans, and their habits */
@@ -255,8 +255,7 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {13, 14, 20, 255, 0, 0},             /* small odd things in the room */
     {37, 255, 0, 0, 0, 0},               /* the TV (once, ever) */
     {41, 42, 43, 44, 255, 0},            /* the guy upstairs */
-    {45, 46, 47, 48, 255, 0},            /* socks */
-    {49, 50, 51, 52, 255, 0},            /* sleep */
+        {49, 50, 51, 52, 255, 0},            /* sleep */
     {53, 54, 55, 56, 255, 0},            /* music, from outside */
     {57, 58, 59, 60, 255, 0},            /* later, and soon, and now */
     {61, 62, 63, 64, 255, 0},            /* the fridge, the drawer */

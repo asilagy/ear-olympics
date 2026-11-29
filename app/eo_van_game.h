@@ -1025,11 +1025,7 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
             van_say(P_TALK, VN_BEAT, r, 0, 0, 0);
         }
     }
-    van_stop_sound();
-    mv_sfx(0, 0, 180, 12u + ix * 2u, V_TRI);
-    seq_n = 1;
-    seq_end = 260;
-    eo_seq_start(0, 0);
+    van_stop_sound();                    /* no beep for the pick (taken out 28 Nov): Van just answers */
 }
 
 static void van_enter(void)
@@ -1731,6 +1727,7 @@ static void van_scene(uint32_t now)
     mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
     {
         uint32_t n = van_typed(now), k, kind = van_kind(c), li = 0, ws;
+        int32_t ty = 146;
         const char *s = van_text(c);
         uint16_t col = kind == 1u ? EO_RGB(150, 190, 235) : C_WHITE;
         if (kind == 2u) {
@@ -1750,6 +1747,7 @@ static void van_scene(uint32_t now)
                 if (n >= van_ls[k])
                     li = k;
             ws = li >= 5u ? li - 4u : 0u;     /* five lines show; more lines scroll up as he types */
+            ty = van_ln <= 4u ? 152 : 146;    /* breathing room above the words, unless the card fills all five lines */
             for (k = 0; k < 5u && ws + k < van_ln; k++) {
                 char buf[64];
                 uint32_t st = van_ls[ws + k], len = van_ll[ws + k], m = 0, j;
@@ -1760,9 +1758,9 @@ static void van_scene(uint32_t now)
                 for (j = 0; j < len && m < 62u; j++)
                     buf[m++] = s[st + j] == '~' ? 'e' : s[st + j];
                 buf[m] = 0;
-                mtext(8, 146 + (int32_t)k * 19, &FONT_V, buf, col);
+                mtext(8, ty + (int32_t)k * 19, &FONT_V, buf, col);
                 if (kind == 1u)
-                    van_slant(146 + (int32_t)k * 19, 19);
+                    van_slant(ty + (int32_t)k * 19, 19);
                 for (j = 0; j < len; j++)        /* the e-acute: an e with its accent drawn by hand */
                     if (s[st + j] == '~') {
                         char pre[64];
@@ -1770,8 +1768,8 @@ static void van_scene(uint32_t now)
                         for (q = 0; q < j; q++)
                             pre[q] = buf[q];
                         pre[q] = 0;
-                        mrect(8 + text_w(&FONT_V, pre) + text_w(&FONT_V, "e") / 2, 146 + (int32_t)k * 19, 3, 2, col);
-                        mrect(8 + text_w(&FONT_V, pre) + text_w(&FONT_V, "e") / 2- 2, 148 + (int32_t)k * 19, 3, 2, col);
+                        mrect(8 + text_w(&FONT_V, pre) + text_w(&FONT_V, "e") / 2, ty + (int32_t)k * 19, 3, 2, col);
+                        mrect(8 + text_w(&FONT_V, pre) + text_w(&FONT_V, "e") / 2- 2, ty + 2 + (int32_t)k * 19, 3, 2, col);
                     }
             }
         }
