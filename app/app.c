@@ -309,7 +309,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
     static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
     static int16_t mf_buf[2048];
-    static float rv_a = 0.0f, rv_b = 1.0f, rv_n1, rv_n2;   /* a footstep's room: the tail's fall and rise, and its low-passed noise */
+    static float rv_env, rv_tgt, rv_p[3];                  /* a footstep's floor: the gliding level, its target, and three tones' phases */
+    static uint32_t rv_par;
+    static const float RV_F[3] = {82.0f, 131.0f, 196.0f}, RV_A[3] = {1.0f, 0.7f, 0.45f};
     static uint32_t mf_i;
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
@@ -424,8 +426,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         step_seen = eo_step_trig;
         step_age = 0.0f;
         step_ph = 0.0f;
-        rv_a = 1.0f;
-        rv_b = 1.0f;
+        rv_tgt = 1.0f;
+        rv_par = eo_step_trig & 1u;
     }
     if (beep_seen != eo_beep_trig) {
         beep_seen = eo_beep_trig;
@@ -693,17 +695,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
                     step_age += 1.0f / 44100.0f;
                 }
-                if (rv_a > 0.0005f) {            /* the floor above: after each step a dull rumble blooms and fades (low-passed noise, 20 ms rise, about 0.35 s fall): a diffuse room, not echoes (echo taps rang like a pipe) */
-                    float w;
-                    nz_s ^= nz_s << 13;
-                    nz_s ^= nz_s >> 17;
-                    nz_s ^= nz_s << 5;
-                    w = (float)(nz_s >> 8) * (1.0f / 8388608.0f) - 1.0f;
-                    rv_n1 += 0.045f * (w - rv_n1);
-                    rv_n2 += 0.06f * (rv_n1 - rv_n2);
-                    bl += rv_n2 * rv_a * (1.0f - rv_b) * BLUB_GAIN * 6.0f;
-                    rv_a *= 0.999935f;
-                    rv_b *= 0.99887f;
+                {                                /* the floor above: each step rings three soft low tones (a floor's body, 80 to 200 Hz) that fade over about a third of a second. The envelope only ever glides (a new step lifts its target, nothing is cut), so there are no clicks */
+                    rv_env += (rv_tgt - rv_env) * 0.0012f;
+                    rv_tgt *= 0.999925f;
+                    if (rv_env > 0.0004f) {
+                        uint32_t q;
+                        float fs = 0.0f;
+                        for (q = 0; q < 3u; q++) {
+                            rv_p[q] += RV_F[q] * (rv_par ? 1.07f : 1.0f) / 44100.0f;
+                            if (rv_p[q] >= 1.0f)
+                                rv_p[q] -= 1.0f;
+                            fs += RV_A[q] * fm_sinf(6.2831853f * rv_p[q]);
+                        }
+                        bl += fs * rv_env * BLUB_GAIN * 0.8f;
+                    }
                 }
                 if (sg_age < sg_dur) {          /* the singing voice: a kazoo-ish reed (a square, a sine and its octave) with a small vibrato; the long last note wobbles like a bad singer */
                     float u = sg_age / sg_dur, env = sg_age < 0.01f ? sg_age * 100.0f : 1.0f, rel = (sg_dur - sg_age) * 16.0f, x, ratio, vib, ph;
