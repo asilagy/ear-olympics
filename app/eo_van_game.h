@@ -1254,7 +1254,7 @@ static void van_tick(uint32_t now)
         if (van_mode == VM_FISH && now - van_fish_t0 > VAN_FISH_MS) {
             van_fish_stop();
         } else if (now - van_fish_t0 >= van_fish_next) {     /* a bubble comes up now and then: a small plip, never on a beat */
-            eo_fb_note = 72 + (int32_t)van_rnd(13u);   /* her bubbles have their own voice: they sound under his typing */
+            eo_fb_note = van_rnd(3u) == 0u ? 55 + (int32_t)van_rnd(10u) : 72 + (int32_t)van_rnd(13u);   /* now and then a low plop under the high blips */   /* her bubbles have their own voice: they sound under his typing */
             eo_fb_trig++;
             van_fish_bub++;
             van_fish_next = (now - van_fish_t0) + 450u + van_rnd(1200u);
