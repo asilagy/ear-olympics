@@ -1,0 +1,19 @@
+# A new level opens with its new intervals one by one: level 6 is MAJOR 6TH (9) then MINOR 7TH (10), never left to chance.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+expect vanlvl6 0
+wait 100
+expect vanask 0
+expect vansemi 9
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+expect vansemi 10

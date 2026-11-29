@@ -271,9 +271,18 @@ static void van_question(void)
         (void)root;
         return;
     }
-    do
-        correct = lv->pool[van_rnd(pn)];
-    while (correct == van_last_semi && pn > 1u && van_rnd(4u));   /* mostly not the same one twice */
+    {   /* a new level starts with its new intervals, one by one, until each is first heard and got right: they never sit unheard in a pool of eight */
+        const van_level_t *pv = set.van_lvl > 1u ? van_level(set.van_lvl - 1u) : lv;
+        uint32_t first_new = pv->cmp ? 0u : pv->pn, nnew = pn - first_new;
+        if (set.van_lvl > 1u && !pv->cmp && nnew > 0u && set.van_prog < nnew)
+            correct = lv->pool[first_new + set.van_prog];
+        else if (set.van_lvl > 1u && pv->cmp && set.van_prog < pn)   /* level 3: octave first, then fifth */
+            correct = lv->pool[set.van_prog];
+        else
+            do
+                correct = lv->pool[van_rnd(pn)];
+            while (correct == van_last_semi && pn > 1u && van_rnd(4u));   /* mostly not the same one twice */
+    }
     van_last_semi = (uint8_t)correct;
     for (i = 0; i < pn; i++)
         if (lv->pool[i] != correct)

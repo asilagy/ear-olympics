@@ -5776,6 +5776,11 @@ int app_expect(const char *what, int *got)
         }
         *got = (int)(fish * 10u + meow);
     }
+    else if (!strcmp(what, "vanlvl6")) {      /* a test hook: level 6, no progress */
+        set.van_lvl = 6;
+        set.van_prog = 0;
+        *got = 0;
+    }
     else if (!strcmp(what, "vanopener"))      /* 1 when the thread now is one of the level-1 openers */
         *got = van_th >= VAN_PLAIN && van_th < VAN_THREADS;
     else if (!strcmp(what, "vanskipopener")) {   /* a test hook: no level-1 opener this visit */
