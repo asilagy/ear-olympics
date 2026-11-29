@@ -693,7 +693,7 @@ static void van_hum_stop(void)
 }
 
 static const char *van_pick_link(const char *const *pool, uint32_t n) { return pool[van_rnd(n)]; }
-static uint8_t van_estab;                /* 1 or 2 after the level-1 intro: the opener comes next (2: the very first visit ever, always the guy upstairs) */
+static uint8_t van_estab;                /* set after the level-1 intro: the opener comes next */
 static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
 static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
 static void van_next_beat(void)
@@ -704,7 +704,7 @@ static void van_next_beat(void)
     if (set_dirty && !seq_on)
         (void)store_now();
     if (van_estab) {                     /* right after the intro: one setup, then "That's what I do" */
-        van_force = (uint8_t)(van_estab == 2u ? VAN_PLAIN : VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));
+        van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
     }
     if (van_force != 0xFFu) {            /* the hidden shortcut (and the opener): straight into that set piece */

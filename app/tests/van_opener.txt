@@ -1,4 +1,4 @@
-# After the level-1 intro the opener comes: a setup, then the tag (beat 98). The very first visit is always the guy upstairs (thread 37).
+# After the level-1 intro the opener comes: any one of seven setups, then the tag (beat 98).
 wait 600
 tap HOME
 turn PRESET 1
@@ -36,6 +36,6 @@ wait 1500
 tap PLAY
 wait 1500
 expect vanbeat 98
-expect vanth 37
+expect vanopener 1
 expect vancover 1
 shot van_opener.png
