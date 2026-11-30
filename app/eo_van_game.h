@@ -64,6 +64,7 @@ static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume,
 static uint8_t van_ls[VAN_LINES], van_ll[VAN_LINES], van_ln;         /* the card, wrapped */
 static uint8_t van_q_semi, van_q_n, van_q_right, van_q_pick, van_last_semi;
 static uint8_t van_q_semis[VAN_MAX_KEYS];
+static uint8_t van_joke_ix = 0xFFu, van_joke_force;   /* which chip is the joke answer (none: 0xFF); a test hook that forces one */
 static const char *van_lbl[VAN_MAX_KEYS];                            /* the chips' names */
 static char van_nbuf[3][44];
 static uint8_t van_maxlines;
@@ -530,6 +531,27 @@ static void van_question(void)
             van_q_right = (uint8_t)i;
     }
     van_q_semi = (uint8_t)correct;
+    van_joke_ix = 0xFFu;
+    {   /* now and then a made-up name stands in for a wrong answer; each interval's joke shows at least once, then rarely */
+        const char *jn = van_joke_name((uint32_t)correct);
+        uint32_t seen = (set.van_joke >> correct) & 1u, r = (uint32_t)(plat_ms() / 7u) % 100u;
+        if (jn && n > 1u && (van_joke_force || (!seen && r < 50u) || (seen && r < 7u))) {
+            uint32_t k = (uint32_t)(plat_ms() / 13u) % (n - 1u), c = 0;
+            van_joke_force = 0;
+            for (i = 0; i < n; i++)
+                if (i != van_q_right) {
+                    if (c == k) {
+                        van_joke_ix = (uint8_t)i;
+                        van_lbl[i] = jn;
+                    }
+                    c++;
+                }
+            if (!seen) {
+                set.van_joke |= (uint16_t)(1u << correct);
+                set_dirty = 1;
+            }
+        }
+    }
     van_q_pick = 0xFFu;
     van_snacked = 0;
     van_reminded = 0;
@@ -1418,6 +1440,16 @@ static void van_answer(uint32_t ix)
         eo_blub_glide = -0.7f;
         eo_blub_note = 57;
         eo_blub_trig++;
+        if (!van_cmp && ix == van_joke_ix) {   /* the joke answer: no scolding, a remark, and try again */
+            uint32_t m, g = 0;
+            const char *jn = van_lbl[ix];
+            do
+                m = van_bag(4u, 4u);
+            while (++g < 12u && ((m == 2u && !van_joke_food(jn)) || (m == 3u && !van_joke_fries(jn))));
+            if ((m == 2u && !van_joke_food(jn)) || (m == 3u && !van_joke_fries(jn)))
+                m = 0;
+            van_say(P_COOKED, VN_ASK, van_joke_say[m], van_retry[van_pick(2u, 8u)], 0, 0);
+        } else
         if (!van_cmp && van_q_semi >= 10u && !van_brunched && van_rnd(2u) == 0u) {   /* wrong on a 7th: almost an octave, like brunch (once a visit) */
             van_brunched = 1;
             van_say(P_COOKED, VN_ASK, van_brunch, van_retry[van_pick(2u, 8u)], 0, 0);

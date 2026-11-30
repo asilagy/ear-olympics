@@ -1,0 +1,25 @@
+# #23: now and then a made-up name stands in for a wrong answer. Picking it is a wrong answer with a remark; the joke is remembered per interval.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanjokemask 0
+expect vanjokeforce 1
+wait 300
+expect vanjokeix 1
+expect vancards 3
+expect vanjokemask 8
+shot van_joke0.png
+expect vanjokepick 0
+expect vanchips 3
+expect vanprog 1
+wait 200
+shot van_joke1.png
+# a save with the joke mask loads back, and the record from before the jokes still loads (progress not wiped)
+expect vanjokeold 0
