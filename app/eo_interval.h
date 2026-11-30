@@ -324,6 +324,8 @@ static const char *const van_right[VAN_RIGHT_N] = {"Sick.", "Nice ears, dude.", 
     "Respect. Want a chip? ...Never mind, I ate it.", "You ate.", "Nice.", "Yea, yea yea."};
 static const char *const van_right_gap[2] = {"You found the gap. Nice.", "That's the gap. Dude knows the gap."};   /* only on the two "which gap is bigger" levels */
 static const char *const van_right_num[1] = {"Right on the number."};   /* only once the intervals have names */
+static const char *const van_score_van[4] = {"Point. Me.", "That's one for the guy on the left.", "I'm not good. I'm just consistent.", "Oh. I scored? Cool."};   /* 10-ISH: said now and then when Van scores (reviewed 29 Nov) */
+static const char *const van_score_you[4] = {"Okay, that one's yours.", "Point you. Respect.", "Huh. I blinked.", "I let that one through. Totally."};   /* ...and when you score */
 static const char *const van_wrong[10] = {"Eh, close-ish.", "Not that one. No worries.", "Huh. Okay.", "Ooh. That was a different one.", "Hm. Bold. I respect the confidence.",
                                            "Nope. But a good nope.", "Close. Or far. I wasn't measuring.", "That one was a different one.", "Interesting choice.", "Mm. Not quite."};
 static const char *const van_up[7] = {   /* one for each level-up, by the level just finished */

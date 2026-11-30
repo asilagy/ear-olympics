@@ -38,3 +38,8 @@ expect vanquietnow 10
 tap PLAY
 wait 200
 expect vanmode 0
+# A score remark: one line about who scored, and then the next bit follows (not another quiet stretch).
+expect vanremark 1
+wait 100
+expect vanmode 0
+expect vanafterremark 1

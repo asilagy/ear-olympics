@@ -26,7 +26,8 @@ static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, va
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
-static uint32_t pg_q_t0, pg_q_pts;       /* the quiet stretch: when it began and the score then */
+static uint8_t pg_after_remark;          /* the card just said was a score remark: the next bit follows it, not another quiet stretch */
+static uint32_t pg_q_t0, pg_q_pts, pg_q_sv;       /* the quiet stretch: when it began and the score then */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
 static void van_next_beat(void);
 static void van_fisheye(uint32_t now);
@@ -1386,9 +1387,14 @@ static void van_done_cards(void)
         van_fridge_start();
     else if (a == VN_MOMENT)
         van_mom_start(van_mom);
+    else if (pg_on && a == VN_BEAT && pg_after_remark) {   /* a score remark, and then the next bit */
+        pg_after_remark = 0;
+        van_next_beat();
+    }
     else if (pg_on && a == VN_BEAT) {    /* 10-ISH is on: after a bit, nobody talks until a point is scored (the game, on the TV, running on its own) */
         pg_q_t0 = plat_ms();
         pg_q_pts = pg_sp + pg_sv;
+        pg_q_sv = pg_sv;
         van_cd[0] = "";
         van_cn = 1;
         van_ci = 0;
@@ -1882,8 +1888,15 @@ static void van_tick(uint32_t now)
     }
     if (pg_on)
         van_tenish_step(now);
-    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 45000u))   /* a point (or a long wait): he speaks again */
-        van_next_beat();
+    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 45000u)) {   /* a point (or a long wait): he speaks again */
+        if (pg_on && pg_sp + pg_sv != pg_q_pts && van_rnd(3u) == 0u) {   /* now and then, a word about who scored (only while the game is on the TV), and then the next bit */
+            const char *r = pg_sv != pg_q_sv ? van_score_van[van_bag(1u, 4u)] : van_score_you[van_bag(2u, 4u)];
+            pg_after_remark = 1;
+            van_say(P_TALK, VN_BEAT, r, 0, 0, 0);
+        } else {
+            van_next_beat();
+        }
+    }
     if (van_mode == VM_MOMENT)
         van_mom_step(now);
     if (van_mode == VM_LISTEN && now - van_lis_t0 > 5500u)

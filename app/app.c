@@ -6194,6 +6194,20 @@ int app_expect(const char *what, int *got)
         van_scan_hold = 0;
         *got = 0;
     }
+    else if (!strcmp(what, "vanremark")) {   /* a test hook: a quiet stretch, then Van scores and says a score line (forced). Returns the card count (1) */
+        van_after = VN_BEAT;
+        pg_after_remark = 0;
+        van_done_cards();
+        pg_sv++;
+        pg_after_remark = 1;
+        van_say(P_TALK, VN_BEAT, van_score_van[van_bag(1u, 4u)], 0, 0, 0);
+        *got = (int)van_cn;
+    }
+    else if (!strcmp(what, "vanafterremark")) {   /* the remark's card is done: 1 if the next bit came (not another quiet stretch) */
+        van_after = VN_BEAT;
+        van_done_cards();
+        *got = van_mode == VM_CARDS;
+    }
     else if (!strcmp(what, "vanquietnow")) {   /* a test hook: a bit has just ended while 10-ISH is on */
         van_after = VN_BEAT;
         van_done_cards();
