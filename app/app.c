@@ -310,7 +310,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static int32_t rd_tr;
     static float rd_lev, rd_duck, rd_lp, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
     static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
-    static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_r1, sc_r2, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_slow, sc_ci[3], sc_cenv, sc_cph, sc_wl;
+    static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
     static uint32_t sc_cseen, sc_s = 0x1F2E3D4Cu, sc_t, sc_syl, sc_nsyl, sc_pst, sc_ptick;
     static uint32_t rd_len = 10176u;
     static uint32_t cr_seen;

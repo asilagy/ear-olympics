@@ -21,7 +21,7 @@ static uint8_t van_cr_q, van_cr_gone, van_force_close;     /* the cricket lives 
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
-static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix;   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
+static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
@@ -577,6 +577,8 @@ static void van_mom_start(uint32_t m)
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
     van_mom_ev = 0;
     van_scan_done = 0;
+    if (m == 1u)                         /* the first scan of a visit is the whole gag; the ones after it are just the hunting whistle */
+        van_mom_long = van_scan_n++ == 0u;
     van_mom_t0 = plat_ms();
     van_chips = 0;
     ui.redraw = 1;
@@ -609,7 +611,7 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     uint32_t t = now - van_mom_t0;
     switch (van_mom) {
     case 0: return 0.05f;                /* the man upstairs: the radio nearly off, so every step is clear */
-    case 1: return (t < 1000u || t > 13100u) ? 1.0f : 0.0f;
+    case 1: return (t < 1000u || t > (van_mom_long ? 13100u : 3400u)) ? 1.0f : 0.0f;
     case 2: return 0.5f;
     case 3: return 1.0f;
     case 4: return 0.25f;
@@ -623,10 +625,36 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     default: return 0.4f;
     }
 }
+static void van_pick_station(void)       /* where the dial lands: a station that has not been heard yet, and the home bossa last (it has been playing all along); then the round starts again */
+{
+    uint32_t un = ~(uint32_t)van_st_heard & 0xEu, n = 0, k, pick;
+    if (van_stn_force < 4u) {
+        van_station = van_stn_force;
+        van_stn_force = 0xFFu;
+        van_st_heard = van_station ? (uint8_t)(van_st_heard | (1u << van_station)) : 0u;
+        return;
+    }
+    if (un == 0u) {
+        van_station = 0;
+        van_st_heard = 0;
+        return;
+    }
+    for (k = 1; k < 4u; k++)
+        n += (un >> k) & 1u;
+    pick = van_rnd(n);
+    for (k = 1; k < 4u; k++)
+        if ((un >> k) & 1u) {
+            if (pick == 0u)
+                break;
+            pick--;
+        }
+    van_station = (uint8_t)k;
+    van_st_heard = (uint8_t)(van_st_heard | (1u << k));
+}
 static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time */
 {
     uint32_t t = now - van_mom_t0, m = van_mom, n;
-    if (t >= van_mom_ms[m]) {
+    if (t >= (m == 1u && !van_mom_long ? 5600u : (uint32_t)van_mom_ms[m])) {
         van_mom_end();
         return;
     }
@@ -640,38 +668,37 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         }
         break;
     case 1: {                            /* the dial, as an AM radio being tuned: each part is slow and starts with a press on the dial (a click): static and a whistle falling toward a station, a talk show, a whistle again as it leaves, a polka, and then a station (never the one that was on) */
-        static const uint16_t CK[5] = {1000, 3200, 7500, 9900, 12900};
+        static const uint16_t CK[5] = {1000, 3200, 7500, 9900, 12900}, CS[2] = {1000, 3200};
         float x;
-        uint32_t md = 0;
+        uint32_t md = 0, land = van_mom_long ? 13100u : 3400u;
         float vol = 0.0f, f = 0.0f, st = 0.0f;
-        if (van_mom_ev < 5u && t >= CK[van_mom_ev]) {
+        if (van_mom_long ? (van_mom_ev < 5u && t >= CK[van_mom_ev]) : (van_mom_ev < 2u && t >= CS[van_mom_ev])) {
             van_mom_ev++;
             eo_scan_click++;
         }
-        if (t >= 13100u && !van_scan_done) {
+        if (t >= land && !van_scan_done) {
             van_scan_done = 1;
-            van_station = van_stn_force < 4u ? van_stn_force : (uint8_t)((van_station + 1u + van_rnd(3u)) & 3u);
-            van_stn_force = 0xFFu;
+            van_pick_station();
             eo_radio_st = van_station;
         }
-        if (t >= 1200u && t < 3200u) {   /* hunting: hiss, and a whistle falling toward a station */
+        if (t >= 1200u && t < 3200u) {   /* hunting: hiss, and a whistle falling toward a station (the whole scan, after the first time) */
             x = (float)(t - 1200u) / 2000.0f;
             md = 1;
             vol = x < 0.1f ? x * 10.0f : 1.0f;
             f = 90.0f + 3000.0f * (1.0f - x) * (1.0f - x);
             st = 0.30f - 0.14f * x;
-        } else if (t >= 3400u && t < 7400u) {   /* the talk show, fading a little in and out, with static under it */
+        } else if (van_mom_long && t >= 3400u && t < 7400u) {   /* the talk show, fading a little in and out, with static under it */
             x = (float)(t - 3400u) / 4000.0f;
             md = 2;
             vol = (x < 0.12f ? x / 0.12f : x > 0.9f ? (1.0f - x) * 10.0f : 1.0f) * (0.85f + 0.15f * fm_sinf(x * 19.0f));
             st = 0.22f + 0.1f * fm_sinf(x * 31.0f);
-        } else if (t >= 7700u && t < 9700u) {   /* off it, and hunting again: the whistle rising now */
+        } else if (van_mom_long && t >= 7700u && t < 9700u) {   /* off it, and hunting again: the whistle rising now */
             x = (float)(t - 7700u) / 2000.0f;
             md = 1;
             vol = x < 0.1f ? x * 10.0f : x > 0.85f ? (1.0f - x) * 6.6f : 1.0f;
             f = 90.0f + 2600.0f * x * x;
             st = 0.25f;
-        } else if (t >= 10100u && t < 13500u) {   /* the polka, a bit tinny */
+        } else if (van_mom_long && t >= 10100u && t < 13500u) {   /* the polka, a bit tinny */
             x = (float)(t - 10100u) / 3400.0f;
             md = 3;
             vol = x < 0.1f ? x * 10.0f : x > 0.8f ? (1.0f - x) * 5.0f : 1.0f;
@@ -1441,6 +1468,8 @@ static void van_end(void)
     van_sing_stop();
     eo_radio_on = 0;
     van_station = 0;                     /* a new visit starts on the bossa again: the chosen station is not saved */
+    van_scan_n = 0;
+    van_st_heard = 0;
     eo_radio_st = 0;
     eo_voice_trim = 1.0f;
     van_cr_q = 0;
@@ -2424,7 +2453,7 @@ static void van_scene(uint32_t now)
             int32_t lum = 255;
             if (van_mom == 8u)           /* quiet time: his words slowly fade away (from 8 s, gone by 14 s) */
                 lum = tt < 8000u ? 255 : tt >= 14000u ? 0 : (int32_t)(255u - (tt - 8000u) * 255u / 6000u);
-            if (van_mom == 1u && tt >= 3400u) {   /* the dial passes things, and he talks about them: the talk show ("Talk radio...", a small pause, his line), then the polka */
+            if (van_mom == 1u && van_mom_long && tt >= 3400u) {   /* the dial passes things, and he talks about them: the talk show ("Talk radio...", a small pause, his line), then the polka */
                 const char *l1 = 0, *l2 = 0;
                 if (tt < 4000u)
                     l1 = "Talk radio...";

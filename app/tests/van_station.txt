@@ -38,7 +38,19 @@ wait 2500
 tap PLAY
 wait 2500
 expect vanmode 9
-wait 15500
+wait 6500
 expect vanmode 0
 expect vancards 2
 expect vanstation 3
+
+# after the first scan the next ones are a short hunt (5.6 s); each lands on a station not heard yet, and the bossa comes last, then the round starts over
+# (2 and 3 have been heard above, so the next lands on 1, then the bossa)
+expect vanmoment1 0
+wait 6000
+expect vanstation 1
+expect vanmoment1 0
+wait 6000
+expect vanstation 0
+expect vanmoment1 0
+wait 6000
+expect vanmode 0
