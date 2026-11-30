@@ -1,5 +1,5 @@
 # The radio (quiet, ducked before a question), the staring contest (unskippable, Van loses), ten-ish (a count, no win), italics.
-wait 600
+wait 1000
 tap HOME
 turn PRESET 1
 turn PRESET 1
@@ -8,7 +8,7 @@ wait 30
 tap PLAY
 wait 100
 tap PLAY
-wait 600
+wait 1000
 expect vanradio 100
 expect vanask 0
 wait 100
@@ -24,9 +24,9 @@ tap PLAY
 wait 50
 expect vanmode 5
 expect vanradio 0
-wait 3800
+wait 12000
 shot van_blink1.png
-wait 600
+wait 1000
 expect vanmode 0
 expect vancards 3
 shot van_blink2.png

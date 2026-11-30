@@ -118,6 +118,7 @@ static volatile int32_t eo_blub_note;
 static volatile float eo_blub_glide;     /* Van: the chirp's pitch glide (-0.5 down .. +0.8 up) */
 static volatile uint8_t eo_noise_on;     /* the TV: white-ish noise, faded in and out (eo_noise_vol is its level) */
 static volatile float eo_noise_vol;
+static volatile float eo_tin_vol;      /* tinnitus: a high thin ringing, 0 (silent) to 1 (loud) */
 static volatile float eo_fridge_vol = 1.0f;   /* the fridge's level, 0..1: Van's quiet time brings it up slowly from barely there */
 static volatile uint8_t eo_fridge_hum;   /* 1 = the fridge: 60 Hz and its harmonics (120, 180, 240, 300) at 100, 35, 18, 12 and 7 percent */
 static volatile uint8_t eo_tv_hum;       /* 1 = the old TV's hum: 60 Hz, 120 Hz and the 15.7 kHz line whine */
@@ -305,7 +306,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;   /* MASTER, read once a block */
     float f1 = 0.0f, f2 = 0.0f, mamp = 1.0f, inc_m = inc;
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
-    static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3;
+    static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
     static float rd_lev, rd_duck, rd_lp, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
@@ -796,6 +797,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (hm_p2 >= 1.0f) hm_p2 -= 1.0f;
                     if (hm_p3 >= 1.0f) hm_p3 -= 1.0f;
                     nz += hm_lev * (0.030f * fm_sinf(6.2831853f * hm_p1) + 0.022f * fm_sinf(6.2831853f * hm_p2) + 0.004f * fm_sinf(6.2831853f * hm_p3));
+                }
+                if (eo_tin_vol > 0.0f || tn_lev > 0.0001f) {   /* tinnitus: two near pitches that beat slowly, high and thin, riding the level it is given */
+                    tn_lev += (eo_tin_vol - tn_lev) * 0.0006f;
+                    tn_p1 += 5900.0f / 44100.0f;
+                    tn_p2 += 6020.0f / 44100.0f;
+                    if (tn_p1 >= 1.0f) tn_p1 -= 1.0f;
+                    if (tn_p2 >= 1.0f) tn_p2 -= 1.0f;
+                    nz += tn_lev * 0.30f * (fm_sinf(6.2831853f * tn_p1) + 0.7f * fm_sinf(6.2831853f * tn_p2));
                 }
                 if (eo_fridge_hum || fr_lev > 0.0001f) {   /* the fridge: a real mains hum, 60 Hz and its harmonics, faded in and out so nothing clicks */
                     /* 60 Hz and its low harmonics (the hum, for headphones), and up to the 16th (960 Hz): the compressor's buzz, which a small speaker can play */
@@ -6123,6 +6132,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanradio"))     /* the radio's level, in percent */
         *got = (int)(eo_radio_on ? eo_radio_vol * 100.0f + 0.5f : 0.0f);
     else if (!strcmp(what, "vanblink")) {   /* a test hook: the staring contest now */
+        van_blink_start();
+        *got = 0;
+    }
+    else if (!strncmp(what, "vanblinkfx", 10)) {   /* a test hook: the staring contest now, with look 0 to 4 */
+        van_blink_fx = (uint8_t)(what[10] - '0');
         van_blink_start();
         *got = 0;
     }

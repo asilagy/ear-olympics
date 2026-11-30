@@ -13,7 +13,7 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
 #define VAN_HUM_MS 15000u
 #define VAN_FISH_MS 10000u                                            /* the long look at the fish: a quiet moment, not skippable */
-#define VAN_BLINK_MS 7000u                                           /* the staring contest: he loses at the end, unskippably */
+#define VAN_BLINK_MS 16000u                                           /* the staring contest: he loses at the end, unskippably */
 #define VAN_SNACK_MS 40000u                                          /* this long on a question: Van wonders if it is a snack break */
 
 #define VAN_NSET 17u
@@ -43,6 +43,7 @@ static uint8_t van_tvshot_dummy_unused;                  /* 1: the cards after t
 static uint8_t van_cam, van_flip, van_cut;   /* the multicam: which camera is live (3 is the TV) */   /* the multicam: which camera is live */
 static uint8_t van_mode, van_after, van_chips, van_cn, van_ci, van_pose;
 static const char *van_cd[VAN_CARDS];
+static uint8_t van_blink_fx = 2;             /* how the staring contest goes strange: 0 speed lines only, 1 tunnel, 2 rolling room, 3 floor plane, 4 spirals */
 static uint32_t van_fish_t0, van_fish_bub, van_fish_next, van_blink_t0, van_blink_tk;
 static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
@@ -1680,6 +1681,11 @@ static void van_tick(uint32_t now)
             eo_radio_wash = 0.0f;
         }
     }
+    eo_tin_vol = 0.0f;
+    if (van_mode == VM_BLINK && now - van_blink_t0 >= 6000u && now - van_blink_t0 + 250u < VAN_BLINK_MS) {   /* silent for the first part, then rising to loud */
+        float u = (float)(now - van_blink_t0 - 6000u) / 9500.0f;
+        eo_tin_vol = u > 1.0f ? 1.0f : u * u;
+    }
     if (van_mode == VM_BLINK) {
         if (now - van_blink_t0 >= VAN_BLINK_MS) {
             van_blink_stop();
@@ -2035,6 +2041,169 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
         }
         spr_paint2(cast_px, sp, EO_CAST_W, EO_CAST_H, ox + w0 * (1000 - kx) / 2000, oy + h0 * (1000 - ky) / 1000, num * kx, den * 1000, num * ky, den * 1000);   /* squashed from the feet up, in the middle */
         spr_jit = 0;
+    }
+}
+static uint8_t van_room_ix[240 * 144];   /* the room as palette numbers, so the warps can look any pixel up (34 KB: to check on the real unit) */
+static uint8_t van_room_ix_ok;
+static void van_room_ix_build(void)
+{
+    int32_t y, x;
+    const uint8_t *rle = EO_ROOM_RLE;
+    const uint16_t *row = EO_ROOM_ROW;
+    if (van_room_ix_ok || !eo_res_ok())
+        return;
+    for (y = 0; y < 144; y++) {
+        const uint8_t *p = rle + row[y], *e = rle + row[y + 1];
+        x = 0;
+        while (p < e) {
+            int32_t k;
+            for (k = 0; k < p[1] && x + k < 240; k++)
+                van_room_ix[y * 240 + x + k] = p[0];
+            x += p[1];
+            p += 2;
+        }
+    }
+    van_room_ix_ok = 1;
+}
+static float van_atan2f(float y, float x)   /* good to about a third of a degree */
+{
+    float ax = x < 0.0f ? -x : x, ay = y < 0.0f ? -y : y, mn = ax < ay ? ax : ay, mx = ax < ay ? ay : ax, a, s;
+    if (mx < 0.0001f)
+        return 0.0f;
+    a = mn / mx;
+    s = a * a;
+    a = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * a + a;
+    if (ay > ax)
+        a = 1.5707963f - a;
+    if (x < 0.0f)
+        a = 3.1415927f - a;
+    return y < 0.0f ? -a : a;
+}
+static int32_t van_pp(float v, int32_t len)   /* a position folded back and forth into 0..len-1 (mirrored tiling) */
+{
+    int32_t i = (int32_t)v, m = 2 * len;
+    i %= m;
+    if (i < 0)
+        i += m;
+    return i < len ? i : m - 1 - i;
+}
+static void van_room_warp(uint32_t mode, uint32_t t, float u, int32_t z, int32_t px, int32_t py)   /* the room bent: 1 a tunnel rushing at his face, 2 the room rolling, 3 the floor stretched out like a mode-7 ground */
+{
+    const uint16_t *pal = EO_ROOM_PAL;
+    int32_t x, y;
+    float zf = (float)z / 1000.0f, th = u * (0.25f + 0.3f * fm_sinf((float)t / 900.0f)), cs = fm_sinf(th + 1.5707963f), sn = fm_sinf(th), r0 = 130.0f - 95.0f * u, yh = 144.0f - 110.0f * u, ts = (float)t;
+    van_room_ix_build();
+    if (!van_room_ix_ok)
+        return;
+    for (y = 0; y < 144; y++) {
+        int32_t dy = y - mv_oy, run = 0, rs = 0, rc = -1;
+        if (dy < 0 || dy >= mv_h)
+            continue;
+        for (x = 0; x <= 240; x++) {
+            int32_t c = -1;
+            if (x < 240) {
+                float wx = ((float)(x + px)) / zf, wy = ((float)(y + py)) / zf;
+                if (mode == 1u) {
+                    float ddx = (float)x - 120.0f, ddy = (float)y - 66.0f, r = fm_sqrtf(ddx * ddx + ddy * ddy);
+                    if (r > r0) {
+                        float a = van_atan2f(ddy, ddx);
+                        wx = (a + 3.1415927f) * 76.4f;
+                        wy = 2600.0f / (r + 6.0f) - ts * 0.03f;
+                    }
+                } else if (mode == 2u) {
+                    float ddx = (float)x - 120.0f, ddy = (float)y - 66.0f, xr = ddx * cs - ddy * sn + 120.0f, yr = ddx * sn + ddy * cs + 66.0f;
+                    wx = (xr + (float)px) / zf;
+                    wy = (yr + (float)py) / zf;
+                } else if (mode == 3u && (float)y > yh) {
+                    float k = 28.0f / ((float)y - yh + 3.0f);
+                    wx = 120.0f + ((float)x - 120.0f) * k;
+                    wy = ts * 0.02f + 150.0f * k;
+                }
+                c = van_room_ix[van_pp(wy, 144) * 240 + van_pp(wx, 240)];
+                c = c ? (int32_t)pal[c] : (int32_t)C_BLACK;
+            }
+            if (x == 0) {
+                rs = 0;
+                rc = c;
+                run = 1;
+                continue;
+            }
+            if (c == rc && x < 240) {
+                run++;
+                continue;
+            }
+            cv_rect(rs, dy, run, 1, (uint16_t)rc);
+            rs = x;
+            rc = c;
+            run = 1;
+        }
+    }
+}
+static void van_eye_spirals(uint32_t t, int32_t z, int32_t sx, int32_t sy)   /* a slow spiral over each eye that wakes up, turns, and spins faster the longer it goes */
+{
+    int32_t side, n;
+    float u = t < 8000u ? 0.0f : (float)(t - 8000u) / 7000.0f, ph = (float)t * (0.002f + 0.006f * u * u), rad = (11.0f + 8.0f * u) * (float)z / 2100.0f;
+    if (u > 1.0f)
+        u = 1.0f;
+    for (side = 0; side < 2; side++) {
+        int32_t cx = sx + (side ? 31 : -31) * z / 3400, cy = sy;
+        for (n = 0; n < 2; n++) {
+            float th;
+            for (th = 0.0f; th < 18.0f; th += 0.07f) {
+                float r = th * rad / 18.0f, a = th + ph + (float)n * 3.1415927f;
+                int32_t x = cx + (int32_t)(r * fm_sinf(a + 1.5707963f)), y = cy + (int32_t)(r * fm_sinf(a)), w = 2, xx, yy;
+                for (yy = y; yy < y + w; yy++) {
+                    int32_t py = yy - mv_oy;
+                    if (yy < 0 || yy >= 144 || py < 0 || py >= mv_h)
+                        continue;
+                    for (xx = x; xx < x + w; xx++)
+                        if (xx >= 0 && xx < 240)
+                            cv_rect(xx, py, 1, 1, n ? EO_RGB(250, 250, 250) : EO_RGB(30, 20, 50));
+                }
+            }
+        }
+    }
+}
+static uint32_t van_hash(uint32_t n)
+{
+    n ^= n >> 15;
+    n *= 0x2C1B3C6Du;
+    n ^= n >> 12;
+    n *= 0x297A2D39u;
+    n ^= n >> 15;
+    return n;
+}
+static void van_speedlines(uint32_t t, float u)   /* anime speed lines from every edge in towards his face, half see-through, redrawn a dozen times a second so they flicker */
+{
+    int32_t n;
+    uint32_t step = t / 80u;
+    for (n = 0; n < 44; n++) {
+        uint32_t h = van_hash(step * 64u + (uint32_t)n);
+        float a = 6.2831853f * ((float)n + (float)(h & 255u) / 512.0f) / 44.0f, ca = fm_sinf(a + 1.5707963f), sa = fm_sinf(a);
+        float r0 = 165.0f - 75.0f * u - (float)((h >> 8) & 31u), r;
+        for (r = r0; r < 190.0f; r += 1.0f) {
+            int32_t x = 120 + (int32_t)(ca * r), y = 66 + (int32_t)(sa * r), w = 1 + (int32_t)((r - r0) / 22.0f), xx, yy;
+            for (yy = y; yy < y + w; yy++) {
+                int32_t py = yy - mv_oy;
+                uint16_t *row;
+                if (yy < 0 || yy >= 144 || py < 0 || py >= mv_h)
+                    continue;
+                row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+                for (xx = x; xx < x + w; xx++) {
+                    uint32_t bg, rr, gg, bb;
+                    if (xx < 0 || xx >= 240)
+                        continue;
+                    bg = swap16(row[xx]);
+                    rr = ((bg >> 11) & 31u) * 255u / 31u;
+                    gg = ((bg >> 5) & 63u) * 255u / 63u;
+                    bb = (bg & 31u) * 255u / 31u;
+                    rr += (240u - rr) * 170u / 255u;
+                    gg += (244u - gg) * 170u / 255u;
+                    bb += (255u - bb) * 170u / 255u;
+                    row[xx] = swap16((uint32_t)(EO_RGB(rr, gg, bb)));
+                }
+            }
+        }
     }
 }
 static void van_fisheye(uint32_t now)   /* his face through a fish-eye lens: the middle bulges out and the edges curl away (sprite at 4x, bulged up to about 6x in the middle) */
@@ -2766,10 +2935,36 @@ static void van_scene(uint32_t now)
         fz_und = 0;
         return;
     }
-    if (van_mode == VM_BLINK) {          /* full screen on his face, the whole time, until he gives */
+    if (van_mode == VM_BLINK) {          /* the staring contest: his room, wide, then a very slow push in on a face that does not blink; after ten seconds speed lines, a shake, and a ring in your ears */
         uint32_t t = now - van_blink_t0;
-        mrect(0, 0, 240, 240, EO_RGB(20, 36, 44));
-        van_paint(P_TALK, -24, -22, 3, 1, now, 0);
+        float u = t > 10000u ? (t - 10000u) / 6000.0f : 0.0f, k = (float)t / 15000.0f, e;
+        int32_t z, px, py, sx, sy, shx = 0, shy = 0;
+        if (u > 1.0f)
+            u = 1.0f;
+        if (k > 1.0f)
+            k = 1.0f;
+        e = k * k * (3.0f - 2.0f * k);
+        if (t >= 10000u) {
+            int32_t amp = 1 + (int32_t)(u * 2.5f);
+            shx = (int32_t)(van_hash(t / 45u) % (uint32_t)(2 * amp + 1)) - amp;
+            shy = (int32_t)(van_hash(t / 45u + 77u) % (uint32_t)(2 * amp + 1)) - amp;
+        }
+        z = 1000 + (int32_t)(e * 1100.0f);
+        sx = 118 + (int32_t)(e * 2.0f);
+        sy = 40 + (int32_t)(e * 22.0f);
+        px = 118 * z / 1000 - sx + shx;
+        py = 40 * z / 1000 - sy + shy;
+        if (van_blink_fx >= 1u && van_blink_fx <= 3u && t >= 10000u)
+            van_room_warp(van_blink_fx, t, u, z, px, py);
+        else
+            van_room(z, 1000, px, py);
+        van_paint(P_TALK, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000, now, 0);
+        if (van_blink_fx == 4u && t >= 8000u)
+            van_eye_spirals(t, z, sx, sy);
+        if (t >= 10000u)
+            van_speedlines(t, u);
+        mrect(0, 144, 240, 96, C_BLACK);
+        mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
         if (t + 220u >= VAN_BLINK_MS)    /* the blink: the whole screen goes dark for a moment */
             mrect(0, 0, 240, 240, C_BLACK);
         return;
