@@ -195,7 +195,7 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "That's what I do. I measure things.", "...And eat snacks.", "...And talk.", "%All day long."),
     VAN_SAY(P_TALK, "This couch is exactly four of my feet wide. Five if I'm being generous."),
     VAN_SAY(P_SNACK, "There are eleven snacks left. Yesterday it was fourteen. I'm not saying anything. I'm just counting."),
-    VAN_SAY(P_TALK, "Simoné blinks about once a minute. Give or take. I've been watching."),
+    VAN_SAY(P_TALK, "Simon~ blinks about once a minute. Give or take. I've been watching."),
     VAN_SAY(P_TAPE, "The distance from the couch to the TV is nine of my steps. I walked it. Twice."),
     VAN_SAY(P_TALK, "The sink drips every four seconds. It used to be five. Something's changing."),
     VAN_SAY(P_TALK, "The clock in here is four minutes slow. It's been four minutes slow since I moved in."),
@@ -273,7 +273,7 @@ static const char *const van_brunch = "Almost an octave but not quite. Like brun
 static const char *const van_tenjoke[3] = {"...10ish. Tennish. Tennis-ish.", "...The dev really wanted that joke to land.", "The dev asked me to say that."};
 static const char *const van_again_lead[2] = {"Just a sec, one more...", "Hold on. Gotta measure something again."};   /* a second measurement, soon after the first */
 static const char *const van_name_fifth[2] = {"That one was a Perfect Fifth.", "What makes it perfect? I dunno. ...Anyways."};   /* on the bigger/smaller levels, the first time a fifth or an octave turns up */
-static const char *const van_name_octave[2] = {"And that one was an Octave.", "Same note. Different. In my way of putting it."};
+static const char *const van_name_octave[2] = {"And that one was an Octave.", "Same note, but different. Big gap."};
 static const char *const van_remind = "Hit play if you wanna hear that again.";
 static const char *const van_snack = "Wait, was that your snack break? ...Oh. Cool. Cool cool cool.";
 static const char *const van_song[] = {
@@ -329,7 +329,7 @@ static const char *const van_score_you[4] = {"Okay, that one's yours.", "Point y
 static const char *const van_wrong[10] = {"Eh, close-ish.", "Not that one. No worries.", "Huh. Okay.", "Ooh. That was a different one.", "Hm. Bold. I respect the confidence.",
                                            "Nope. But a good nope.", "Close. Or far. I wasn't measuring.", "That one was a different one.", "Interesting choice.", "Mm. Not quite."};
 static const char *const van_up[7] = {   /* one for each level-up, by the level just finished */
-    "Okay, the gaps closer now. Lowkey harder. Respect.", "Some intervals have names now. Don't tell the gaps. They're sensitive.",
+    "Okay, the gaps are closer now. Lowkey harder. Respect.", "Some intervals have names now. Don't tell the gaps. They're sensitive.",
     "Thirds. Like a snack and a backup snack.", "Fourths. Seconds. The time kind and the other kind. I get them mixed up.",
     "Sixths and sevenths. We're getting into the weird part of town.", "Half steps. Tritone. Tritone's the odd one. I said what I said. Love you tritone!",
     "That's all twelve. Every gap there is. ...I think. I haven't checked the whole universe."};

@@ -6241,6 +6241,19 @@ int app_expect(const char *what, int *got)
         *got = set.van_joke;
     else if (!strcmp(what, "vanjokeold"))   /* a test hook: save as the record from before the jokes */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V1_SIZE);
+    else if (!strcmp(what, "vanquietforce")) {   /* a test hook: the next end of a topic while 10-ISH is on is a quiet stretch */
+        van_quiet_force = 1;
+        van_th = 0xFFu;                  /* (and the topic now told is the last of its thread) */
+        *got = 1;
+    }
+    else if (!strcmp(what, "vanhit")) {   /* a test hook: the ball reaches your paddle dead centre; the new ball speed (a thousandth of a pixel a second; sign: towards Van is negative) */
+        pg_vx = pg_vx < 0 ? -pg_vx : pg_vx;
+        pg_bx = (PG_W - 14) * 16;
+        pg_by = pg_pp;
+        pg_ms = plat_ms() - 10u;
+        van_tenish_step(plat_ms());
+        *got = pg_vx;
+    }
     else if (!strcmp(what, "vannamed"))     /* 1: the fifth was named, 2: the octave */
         *got = van_named5 + 2 * van_named8;
     else if (!strcmp(what, "vannamedoff")) {   /* a test hook: pretend the fifth and the octave were already named, so no naming card turns up by chance */

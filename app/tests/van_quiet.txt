@@ -13,6 +13,7 @@ expect vanten 0
 wait 400
 expect vanpon 1
 # a bit ends: the TV stays up, nobody talks
+expect vanquietforce 1
 expect vanquietnow 10
 expect vanmode 10
 expect vanontv 1
@@ -34,6 +35,7 @@ tap PLAY
 wait 3500
 tap PLAY
 wait 3500
+expect vanquietforce 1
 expect vanquietnow 10
 tap PLAY
 wait 200

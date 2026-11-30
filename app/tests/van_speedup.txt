@@ -1,0 +1,16 @@
+# 10-ISH: each return of yours makes the ball a little faster (6%); a serve starts it again at the normal speed.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanhit -1060
+expect vanhit -1123

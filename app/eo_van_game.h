@@ -64,6 +64,7 @@ static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume,
 static uint8_t van_ls[VAN_LINES], van_ll[VAN_LINES], van_ln;         /* the card, wrapped */
 static uint8_t van_q_semi, van_q_n, van_q_right, van_q_pick, van_last_semi;
 static uint8_t van_q_semis[VAN_MAX_KEYS];
+static uint8_t van_quiet_force;   /* a test hook: the next topic's end is a quiet stretch for sure */
 static uint8_t van_joke_ix = 0xFFu, van_joke_force;   /* which chip is the joke answer (none: 0xFF); a test hook that forces one */
 static const char *van_lbl[VAN_MAX_KEYS];                            /* the chips' names */
 static char van_nbuf[3][44];
@@ -141,7 +142,7 @@ static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* retu
     uint32_t len = eo_strlen(s), i = 0, n = 0;
     while (i < len && n < VAN_LINES) {
         uint32_t st, j, best = 0;
-        while (i < len && s[i] == ' ')
+        while (i < len && (s[i] == ' ' || s[i] == '\n'))
             i++;
         if (i >= len)
             break;
@@ -149,7 +150,7 @@ static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* retu
         while (j < len) {
             uint32_t e = j, m = 0, k;
             char buf[64];
-            while (e < len && s[e] != ' ')
+            while (e < len && s[e] != ' ' && s[e] != '\n')
                 e++;
             for (k = st; k < e && m < 62u; k++)
                 buf[m++] = s[k] == '~' ? 'e' : s[k];
@@ -158,6 +159,8 @@ static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* retu
                 break;
             best = e;
             j = e;
+            if (j < len && s[j] == '\n')     /* a forced line break (a nudge, then the question on its own line) */
+                break;
             while (j < len && s[j] == ' ')
                 j++;
         }
@@ -566,6 +569,15 @@ static void van_question(void)
     van_lead_ov = 0;
 }
 
+static const char *van_with_prompt(const char *nudge)   /* a line that interrupts an open question keeps the question with it, on the same card */
+{
+    static char b[128];
+    b[0] = 0;
+    text_cat(b, nudge);
+    text_cat(b, "\n");
+    text_cat(b, van_cmp ? (van_dir ? "Which gap is smaller?" : "Which gap is bigger?") : "Which interval is it?");
+    return b;
+}
 static void van_ask_now(void)            /* the cards are done: the question stands, the keys are lit, the notes sound */
 {
     van_mode = VM_ASK;
@@ -1144,7 +1156,7 @@ static void van_tenish_step(uint32_t now)
             pg_vx = -pg_vx;
             pg_vy += (pg_by - pg_vp) * 4;
             pg_vy = clamp(pg_vy, -520, 520);
-            pg_aim = ((int32_t)van_rnd(31) - 15) * 16;       /* "okay": sometimes he is off */
+            pg_aim = ((int32_t)van_rnd(37) - 18) * 16;       /* "okay": sometimes he is off, and now and then a lot */
             pg_blip(55);
         } else if (pg_bx <= 0) {
             pg_sp++;
@@ -1153,7 +1165,9 @@ static void van_tenish_step(uint32_t now)
         }
     } else if (pg_vx > 0 && pg_bx >= (PG_W - 14) * 16) {      /* the right paddle: yours */
         if (pg_by >= pg_pp - half - 40 && pg_by <= pg_pp + half + 40) {
-            pg_vx = -pg_vx;
+            pg_vx = -pg_vx * 106 / 100;                      /* each return of yours makes the ball a little faster (until the next serve) */
+            if (pg_vx < -2200)
+                pg_vx = -2200;
             pg_vy += (pg_by - pg_pp) * 4;
             pg_vy = clamp(pg_vy, -520, 520);
             pg_blip(62);
@@ -1413,7 +1427,12 @@ static void van_done_cards(void)
         pg_after_remark = 0;
         van_next_beat();
     }
-    else if (pg_on && a == VN_BEAT) {    /* 10-ISH is on: after a bit, nobody talks until a point is scored (the game, on the TV, running on its own) */
+    else if (pg_on && a == VN_BEAT && (van_th != 0xFFu && van_tp < 6u && van_thread[van_th][van_tp] != 255u)) {   /* a topic is half told: it goes straight on, nothing breaks into it */
+        van_next_beat();
+    } else if (pg_on && a == VN_BEAT && !van_quiet_force && (plat_ms() / 11u) % 4u != 0u) {   /* a topic is done: only now and then a quiet stretch (about one time in four) */
+        van_next_beat();
+    } else if (pg_on && a == VN_BEAT) {    /* 10-ISH is on: after a topic, now and then nobody talks until a point is scored (the game, on the TV, running on its own) */
+        van_quiet_force = 0;
         pg_q_t0 = plat_ms();
         pg_q_pts = pg_sp + pg_sv;
         pg_q_sv = pg_sv;
@@ -1920,7 +1939,7 @@ static void van_tick(uint32_t now)
     }
     if (pg_on)
         van_tenish_step(now);
-    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 45000u)) {   /* a point (or a long wait): he speaks again */
+    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u)) {   /* a point (or a long wait): he speaks again */
         if (pg_on && pg_sp + pg_sv != pg_q_pts && van_rnd(3u) == 0u) {   /* now and then, a word about who scored (only while the game is on the TV), and then the next bit */
             const char *r = pg_sv != pg_q_sv ? van_score_van[van_bag(1u, 4u)] : van_score_you[van_bag(2u, 4u)];
             pg_after_remark = 1;
@@ -1984,7 +2003,7 @@ static void van_tick(uint32_t now)
         van_reminded = 1;
         van_ev = 0;
         van_noplay = 1;
-        van_cd[0] = van_remind;
+        van_cd[0] = van_with_prompt(van_remind);
         van_cn = 1;
         van_ci = 0;
         van_mode = VM_CARDS;
@@ -1995,7 +2014,7 @@ static void van_tick(uint32_t now)
     if (van_mode == VM_ASK && !van_snacked && now - van_ask_t0 > VAN_SNACK_MS && !seq_on) {
         van_snacked = 1;
         van_ev = 0;
-        van_cd[0] = van_snack;
+        van_cd[0] = van_with_prompt(van_snack);
         van_cn = 1;
         van_ci = 0;
         van_mode = VM_CARDS;
@@ -2594,12 +2613,6 @@ static void van_chip_row(uint32_t now)
 {
     uint32_t i, n = van_q_n;
     int32_t w = n ? (232 - (int32_t)(n - 1u) * 4) / (int32_t)n : 0;
-    if (van_chips == 1u) {               /* the question stays up while you pick, even when Van says something else */
-        const char *q = van_cmp ? (van_dir ? "Which gap is smaller?" : "Which gap is bigger?") : "Which interval is it?";
-        int32_t qw = text_w(&FONT_S, q);
-        mrect(120 - qw / 2 - 4, 98, qw + 8, 14, C_BLACK);
-        mtext(120 - qw / 2, 100, &FONT_S, q, C_WHITE);
-    }
     for (i = 0; i < n; i++) {
         int32_t x = 4 + (int32_t)i * (w + 4), tw;
         uint16_t bg = EO_RGB(30, 30, 50), fg = C_WHITE, ed = EO_RGB(120, 120, 160);
@@ -3051,6 +3064,9 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
         }
     }
     tv_kmin = 450;
+    mrect(0, 0, 240, 8, EO_RGB(22, 26, 38));                                /* nothing of his reflection (the antennae) outside the TV */
+    mrect(0, 0, 18, 144, EO_RGB(22, 26, 38));
+    mrect(222, 0, 18, 144, EO_RGB(22, 26, 38));
     mrect(18, 8, 204, fy - bz - 8, frame);                                  /* the bezel, over anything that spilled */
     mrect(18, fy + PG_H + bz, 204, 144 - (fy + PG_H + bz), frame);      /* the frame goes all the way down to the text box, so none of his reflection shows below it */
     mrect(18, 8, fx - bz - 18, 136, frame);

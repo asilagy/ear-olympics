@@ -13,3 +13,6 @@ expect vanask 0
 wait 11000
 expect vanmode 0
 shot van_remind.png
+# the nudge keeps the question on its card, and there is no second copy of the question over the picture
+wait 2500
+shot van_remind2.png
