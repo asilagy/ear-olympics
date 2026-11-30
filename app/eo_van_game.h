@@ -2274,7 +2274,7 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
         spr_jit = 0;
     }
 }
-static uint8_t van_room_ix[240 * 144];   /* the room as palette numbers, so the warps can look any pixel up (34 KB: to check on the real unit) */
+static uint8_t van_room_ix[240 * 144] PLAT_POOL;   /* the room as palette numbers, so the warps can look any pixel up (34 KB: kept in the big-buffer pool so it does not use the 96 KB of ordinary RAM) */
 static uint8_t van_room_ix_ok;
 static void van_room_ix_build(void)
 {
