@@ -18,6 +18,7 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 
 #define VAN_NSET 17u
 static uint8_t van_cr_q, van_cr_gone, van_force_close;     /* the cricket lives on for this many more questions; the next cards are a close-up (a squint) */
+static uint32_t van_ten_t0;               /* when the 10ish TV went on: his reflection's distance undulates from there, ten seconds each way, as the game is played and he talks */
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
@@ -916,6 +917,7 @@ static void van_next_beat(void);
 static void van_ten_start(void)          /* the TV goes on and stays on; the chat goes on around it */
 {
     pg_on = 1;
+    van_ten_t0 = plat_ms();
     pg_sp = pg_sv = pg_hint = pg_turned = pg_run = pg_cut = 0;
     pg_pp = pg_vp = PG_H * 8;
     pg_ms = pg_turn_ms = plat_ms();
@@ -2037,6 +2039,54 @@ static void van_chip_row(uint32_t now)
     }
 }
 static void van_lens(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t blk, int32_t m, int32_t dim, int32_t dark, int32_t clip);
+static void van_tv_curve(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt)   /* the glass is a little round: every row is a little wider in the middle of the picture than at the top and bottom (amt in thousandths) */
+{
+    static uint16_t tmp[240];
+    int32_t y, x, cx = x0 + w / 2;
+    for (y = y0; y < y0 + h; y++) {
+        int32_t py = y - mv_oy, d = (2 * (y - y0 - h / 2)) * 1000 / h, a;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        a = amt * (1000 - d * d / 1000) / 1000;
+        for (x = x0; x < x0 + w; x++) {
+            int32_t sx = cx + (x - cx) * (1000 - a) / 1000;
+            tmp[x] = row[sx < x0 ? x0 : sx >= x0 + w ? x0 + w - 1 : sx];
+        }
+        for (x = x0; x < x0 + w; x++)
+            row[x] = tmp[x];
+    }
+}
+static void van_tv_glare(int32_t x0, int32_t y0)   /* light on the glass in one (the top left) corner: a soft glow, blended over what is there */
+{
+    int32_t x, y;
+    for (y = 0; y < 60; y++) {
+        int32_t py = y0 + y - mv_oy;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (x = 0; x < 70; x++) {
+            int32_t dx = x - 4, dy = y - 4;
+            float d = fm_sqrtf((float)(dx * dx + dy * dy));
+            float a = d < 60.0f ? 0.26f * (1.0f - d / 60.0f) * (1.0f - d / 60.0f) + 0.06f * (1.0f - d / 60.0f) : 0.0f;   /* a soft glow that falls off smoothly */
+            uint32_t bg, r, g, b, ai;
+            if (a <= 0.01f)
+                continue;
+            ai = (uint32_t)(a * 255.0f);
+            bg = swap16(row[x0 + x]);
+            r = ((bg >> 11) & 31u) * 255u / 31u;
+            g = ((bg >> 5) & 63u) * 255u / 63u;
+            b = (bg & 31u) * 255u / 31u;
+            r += (235u - r) * ai / 255u;
+            g += (245u - g) * ai / 255u;
+            b += (255u - b) * ai / 255u;
+            row[x0 + x] = swap16((uint32_t)(EO_RGB(r, g, b)));
+        }
+    }
+}
+static int32_t tv_kmin = 450;            /* the TV glass lens's strength at its centre (450 = the static shot; lower bulges more) */
 static int32_t van_lens_px(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t x, int32_t y);
 /* The TV's glass, pixel by pixel (the approved preview): the dark glass (18, 24, 36), his face in it as 55% of his own light (screen blend), his face bulged by a lens
  * (a fisheye, strongest in the middle), a dimmer scanline on every even row, then the static (5 px blocks, 18% of them lit, grey 30 to 90, never darkening anything,
@@ -2060,7 +2110,7 @@ static void van_tv_glass(uint32_t now, int32_t fy, uint32_t f, int32_t sc0, int3
                 uint32_t r = 18, g = 24, b = 36, h5;
                 int32_t c = -1;
                 if (face) {
-                    int32_t dx = x - fx, dy = y - fy, r2 = dx * dx + dy * dy, k = r2 < R2 ? 450 + 550 * r2 / R2 : 1000;
+                    int32_t dx = x - fx, dy = y - fy, r2 = dx * dx + dy * dy, k = r2 < R2 ? tv_kmin + (1000 - tv_kmin) * r2 / R2 : 1000;
                     int32_t lx = fx + dx * k / 1000 - ox, ly = fy + dy * k / 1000 - oy;
                     if (lx >= 0 && ly >= 0 && lx * 68 / w < 68 && ly * 66 / h < 66)
                         c = cast_px(EO_VAN[0], 95 - (14 + lx * 68 / w), ly * 66 / h);
@@ -2330,12 +2380,18 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
     mrect(fx - bz, fy - bz, PG_W + 2 * bz, PG_H + 2 * bz, EO_RGB(14, 22, 30));
     if (eo_res_ok()) {
         van_tint_init();
-        van_tv_glass(now, 66, 0u, 230, 85, 20, 0);     /* the same glass as the static gag, but he is further back (smaller), and no static: it is just the game on the screen */
+        {   /* his reflection in the curved glass: a big swell, its opacity breathing (the most opaque is 20%), and the distance undulating: from further back (185) to nearer (230) and back, ten seconds each way */
+            float cs = fm_sinf((float)((now - van_ten_t0) % 20000u) * 0.000314159f + 1.5707963f);
+            int32_t sc0 = 185 + (int32_t)(45.0f * (0.5f - 0.5f * cs));
+            tv_kmin = 210;
+            van_tv_glass(now, 66, 0u, sc0, 135 * sc0 / 230, 20 - (int32_t)(9.0f * (0.5f - 0.5f * fm_sinf((float)(now % 12566u) * 0.0007f))), 0);
+        }
     }
+    tv_kmin = 450;
     mrect(18, 8, 204, fy - bz - 8, frame);                                  /* the bezel, over anything that spilled */
-    mrect(18, fy + PG_H + bz, 204, 136 - (fy + PG_H + bz), frame);
-    mrect(18, 8, fx - bz - 18, 128, frame);
-    mrect(fx + PG_W + bz, 8, 222 - (fx + PG_W + bz), 128, frame);
+    mrect(18, fy + PG_H + bz, 204, 144 - (fy + PG_H + bz), frame);      /* the frame goes all the way down to the text box, so none of his reflection shows below it */
+    mrect(18, 8, fx - bz - 18, 136, frame);
+    mrect(fx + PG_W + bz, 8, 222 - (fx + PG_W + bz), 136, frame);
     for (i = 0; i < 4; i++) {            /* rounded glass: a stepped corner at each end */
         int32_t cx = (i & 1) ? fx + PG_W + bz - 1 : fx - bz, cy = (i & 2) ? fy + PG_H + bz - 1 : fy - bz;
         int32_t sx = (i & 1) ? -1 : 1, sy = (i & 2) ? -1 : 1, k;
@@ -2347,6 +2403,8 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
     mrect(fx + 6, fy + pg_vp / 16 - PG_PH / 2, 4, PG_PH, lit);                 /* Van's */
     mrect(fx + PG_W - 10, fy + pg_pp / 16 - PG_PH / 2, 4, PG_PH, lit);         /* yours */
     mrect(fx + pg_bx / 16 - 2, fy + pg_by / 16 - 2, 5, 5, lit);
+    van_tv_curve(fx - bz + 2, fy - bz + 2, PG_W + 2 * bz - 4, PG_H + 2 * bz - 4, 45);    /* the glass is a little round, and catches a light in its corner */
+    van_tv_glare(fx - bz + 2, fy - bz + 2);
     sc[0] = (char)('0' + (pg_sv > 9u ? 9u : pg_sv));
     sc[1] = 0;
     mtext(fx + PG_W / 2 - 20, fy - 2, &FONT_XS, sc, dim);                       /* the score, quiet: Van's, then yours */
