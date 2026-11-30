@@ -6254,6 +6254,32 @@ int app_expect(const char *what, int *got)
         van_tenish_step(plat_ms());
         *got = pg_vx;
     }
+    else if (!strcmp(what, "vansweeptv")) {   /* a test hook: with 10-ISH on, which beats (and cards) would show the TV? one line each on stderr */
+        uint32_t k, c, hits = 0;
+        pg_on = 1;
+        for (k = 1; k < VAN_NBEATS; k++) {
+            const van_beat_t *b = &van_beat[k];
+            const char *cards[4] = {0, 0, 0, 0};
+            uint32_t n = 0;
+            if (!b->c[0])
+                continue;
+            for (c = 0; c < 4u && b->c[c]; c++)
+                cards[n++] = b->c[c];
+            van_cur = (uint8_t)k;
+            van_special_next = (b->kind == K_PHONE || b->kind == K_FRIDGE || b->kind == K_MOM || b->kind == K_BLINK || b->kind == K_HUM);
+            van_say(b->pose, b->kind == K_ASK ? VN_CHOICE : b->kind == K_HUM ? VN_HUM : b->kind == K_FISH ? VN_FISH : b->kind == K_BLINK ? VN_BLINK : b->kind == K_FRIDGE ? VN_LISTEN : b->kind == K_MOM ? VN_MOMENT : VN_BEAT, cards[0], cards[1], n > 2u ? cards[2] : 0, n > 3u ? cards[3] : 0);
+            for (c = 0; c < van_cn; c++) {
+                van_ci = (uint8_t)c;
+                van_card_start(plat_ms());
+                if (van_on_tv(plat_ms()) && (van_special || b->pose == P_PHONE || b->pose == P_ASLEEP)) {   /* only the ones whose picture is the point */
+                    fprintf(stderr, "TVBEAT %u kind %u pose %u card %u: %.50s\n", k, b->kind, b->pose, c, van_cd[c]);
+                    hits++;
+                }
+            }
+        }
+        pg_on = 0;
+        *got = (int)hits;
+    }
     else if (!strcmp(what, "vannamed"))     /* 1: the fifth was named, 2: the octave */
         *got = van_named5 + 2 * van_named8;
     else if (!strcmp(what, "vannamedoff")) {   /* a test hook: pretend the fifth and the octave were already named, so no naming card turns up by chance */

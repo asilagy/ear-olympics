@@ -1,0 +1,24 @@
+# The asleep moment fades to near-black and back (no scanlines); the rain is only on the window glass.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanmoment2 0
+wait 1000
+shot van_fade1.png
+wait 1800
+shot van_fade2.png
+wait 8000
+shot van_fade3.png
+wait 6000
+expect vanmode 0
+expect vanmoment4 0
+wait 1500
+shot van_rain.png
+wait 6000

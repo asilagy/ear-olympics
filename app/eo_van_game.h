@@ -177,6 +177,7 @@ static void van_sing_stop(void);
 static uint32_t van_sing_on;
 static int32_t van_song_cur = -1;
 #define VAN_SONG_CPS 12u                                             /* the song's cards type slowly, so there is time to sing them */
+static uint8_t van_special, van_special_next;   /* a beat whose picture is the point (the phone call, the fridge, a moment, the blink, the hum): never the TV */
 static int van_beat_sings(void)          /* the cards now hold the song: the whole song is a cutaway on Van, never the TV */
 {
     uint32_t i;
@@ -192,7 +193,7 @@ static void van_card_start(uint32_t now)
         uint32_t cam, last = (van_cn > 1u && (uint32_t)van_ci + 1u == van_cn);
         if (van_pose == P_FISH)
             cam = 0u;
-        else if (pg_on && !van_beat_sings())                  /* with the game on: the talk stays on the TV, the game running under it */
+        else if (pg_on && !van_beat_sings() && !van_special && van_pose != P_PHONE && van_pose != P_ASLEEP)                  /* with the game on: the talk stays on the TV, the game running under it */
             cam = (van_cut % 5u == 0u) ? ((van_cut & 1u) ? 1u : 2u) : 3u;   /* mostly the TV, the talk carries on over the game; a cutaway on Van only now and then */
         else if (van_ci == 0u)
             cam = 0u;
@@ -359,6 +360,8 @@ static void van_say(uint32_t pose, uint32_t after, const char *a, const char *b,
 {
     const char *l[4] = {a, b, c, d};
     uint32_t i;
+    van_special = van_special_next;
+    van_special_next = 0;
     if (van_tv_arm) {
         van_tvshot = van_tv_arm;
         van_tv_arm = 0;
@@ -938,16 +941,40 @@ static void van_dither(int32_t lvl)      /* darkens the picture with black rows 
         if ((y & 3) < lvl)
             mrect(0, y, 240, 1, C_BLACK);
 }
+static void van_fade(int32_t a)          /* the whole picture fades towards near-black: a of 256 (0 none, 256 is the near-black itself) */
+{
+    int32_t x, y;
+    if (a <= 0)
+        return;
+    for (y = 0; y < 144; y++) {
+        int32_t py = y - mv_oy;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (x = 0; x < 240; x++) {
+            uint32_t c = swap16(row[x]);
+            int32_t r = (int32_t)((c >> 11) & 31u), g = (int32_t)((c >> 5) & 63u), b = (int32_t)(c & 31u);
+            r += (1 - r) * a / 256;
+            g += (2 - g) * a / 256;
+            b += (2 - b) * a / 256;
+            row[x] = swap16((uint16_t)((r << 11) | (g << 5) | b));
+        }
+    }
+}
 static void van_mom_scene(uint32_t now)
 {
     uint32_t t = now - van_mom_t0, m = van_mom;
     int32_t shake = 0, i;
     if (m == 4u) {                       /* the window, close: the room punched in, and rain */
         van_room(2, 1, 60, 0);
-        for (i = 0; i < 70; i++) {
+        for (i = 0; i < 34; i++) {       /* rain, only on the glass (the pane is x 86..179, y 14..81 in this shot): outside, not in the room */
             uint32_t h = (uint32_t)(i + 1) * 2654435761u;
-            int32_t x = (int32_t)((h >> 8) % 240u), y = (int32_t)((h >> 18) % 160u + t / 5u * (2u + (h >> 28) % 3u) / 2u) % 150 - 6;
-            mrect(x, y, 1, 9, EO_RGB(190, 220, 250));
+            int32_t x = 86 + (int32_t)((h >> 8) % 94u), y = 14 + (int32_t)((h >> 18) % 68u + t / 5u * (2u + (h >> 28) % 3u) / 2u) % 68, len = 6;
+            if (y + len > 82)
+                len = 82 - y;
+            if (len > 0)
+                mrect(x, y, 1, len, EO_RGB(150, 185, 225));
         }
         return;
     }
@@ -1068,8 +1095,11 @@ static void van_mom_scene(uint32_t now)
     van_room(1, 1, 0, shake);
     van_paint(m == 2u ? P_ASLEEP : m == 7u ? P_SNACK : m == 9u ? P_TAPE : m == 1u ? P_LOUNGE : P_IDLE, 48, 4 + shake, 3, 2, now, 0);
     if (m == 2u) {                       /* the lights go out as he nods off, and come back as he wakes */
-        uint32_t u = t < 2000u ? t : t > 4500u ? (van_mom_ms[2] > t ? van_mom_ms[2] - t : 0u) * 2u : 2000u;
-        van_dither((int32_t)(u / 500u > 3u ? 3u : u / 500u));
+        uint32_t u = t < 2000u ? t : t > 4500u ? (van_mom_ms[2] > t ? van_mom_ms[2] - t : 0u) * 2u : 2000u;   /* 0..2000: how far into the dark */
+        uint32_t x;
+        u = u > 2000u ? 2000u : u;
+        x = u / 2u;                      /* 0..1000, then a smooth curve (slow, quick, slow) up to nearly black (235 of 256) */
+        van_fade((int32_t)(x * x * (3000u - 2u * x) / 1000000u * 235u / 1000u));
     }
     if (m == 3u && t < 2400u && ((t / 110u) & 1u))   /* the flicker */
         van_dither(3);
@@ -1392,6 +1422,7 @@ have_beat:
         eo_blub_note = 88;
         eo_blub_trig++;
     }
+    van_special_next = (b->kind == K_PHONE || b->kind == K_FRIDGE || b->kind == K_MOM || b->kind == K_BLINK || b->kind == K_HUM);
     van_say(b->pose, b->kind == K_ASK ? VN_CHOICE : b->kind == K_HUM ? VN_HUM : b->kind == K_FISH ? VN_FISH : b->kind == K_BLINK ? VN_BLINK : (b->kind == K_TEN && !pg_on) ? VN_TEN : b->kind == K_FRIDGE ? VN_LISTEN : b->kind == K_MOM ? VN_MOMENT : VN_BEAT, cards[0], cards[1], nc > 2u ? cards[2] : 0, nc > 3u ? cards[3] : 0);
     for (i = 4; i < nc; i++)
         van_cd[van_cn++] = cards[i];
