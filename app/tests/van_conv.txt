@@ -1,0 +1,103 @@
+# Longer conversations: once or twice a visit, Van stays on one topic for a few back-and-forths.
+# The report: a question, your pick, a second question, your pick, then three closing cards.
+# Then the other three are each started and answered once (screenshots show the buttons fit).
+wait 600
+expect vanconvok 1
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanconvn 0
+expect vanconvdue0 0
+expect vanconvn 1
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+expect vancur 107
+shot van_conv_a.png
+expect vanpick0 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+expect vancur 108
+shot van_conv_b.png
+expect vanpick1 0
+wait 100
+expect vancur 109
+expect vancards 4
+shot van_conv_c.png
+expect vanconvdue1 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vancur 110
+shot van_conv_couch_a.png
+expect vanpick2 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vancur 111
+shot van_conv_couch_b.png
+expect vanpick2 0
+wait 100
+expect vancur 112
+expect vanconvdue2 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vancur 113
+shot van_conv_you_a.png
+expect vanpick2 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vancur 114
+shot van_conv_you_b.png
+expect vanpick2 0
+wait 100
+expect vancur 115
+expect vanconvdue3 0
+wait 3000
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vancur 116
+shot van_conv_food_a.png
+expect vanpick2 0
+wait 100
+expect vancur 117
+shot van_conv_food_b.png

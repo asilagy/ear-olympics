@@ -49,6 +49,7 @@ typedef struct {
     const char *ch[3];                   /* an ask: the choices (short) ... */
     const char *re[3];                   /* ... and Van's reply to each */
     uint8_t arg;                         /* a moment: which one */
+    uint8_t nx;                          /* an ask: after the reply, this beat follows (a longer conversation); 0 = none */
 } van_beat_t;
 
 #define VAN_SAY(p, ...) {{__VA_ARGS__}, K_SAY, p, {0, 0, 0}, {0, 0, 0}}
@@ -204,7 +205,27 @@ static const van_beat_t van_beat[] = {
     /* 106: now and then, between questions, he offers (DRAFT wording, not yet approved). Sure: a short scan; Surprise me: the whole dial gag */
     {{"Should we try a different station?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Sure", "Nah", "Surprise me"},
      {"On it. Turning the dial.", "Okay. Same station. Respect.", "Ooh. Okay. Hold on to something."}},
+    /* 107-117: the four longer conversations (DRAFT wording, reviewed by you 29 Nov). Each is an ask whose reply leads on to a second ask or straight to the closer; they are in no thread: a schedule brings them (once or twice a visit) */
+    {{"I gotta file a report on this planet.", "I've got one line so far.", 0, 0}, K_ASK, P_TAPE, {"What's it say?", "Who reads it?", "Want help?"},
+     {"'Humans: lots of gaps. Snacks: unclear.'|Strong start, I think.", "The hedgehog. He reads everything. Never says anything.|Just reads. ...I assume that's a yes.", "Yes. Okay. Hold the tape.|No, the other end."}, 0, 108},
+    {{"What should I add?", 0, 0, 0}, K_ASK, P_TAPE, {"Snacks are good", "Couches and Beanbags", "Nothing"},
+     {"Writing that down. Underlining it.", "Couches and beanbags. Bold. Underlined. That's the real data.", "Minimalist. Respect."}, 0, 109},
+    VAN_SAY(P_TALK, "What do you even write about a whole planet? ...Honestly it's just 'I looked.'", "That's most of the job. You look. Then you write down that you looked.", "...Filed. Under 'later'."),
+    {{"Meow took the couch spot. Again.", "I need a ruling.", 0, 0}, K_ASK, P_LOUNGE, {"Meow's a cat", "You were first", "It's not worth it."},
+     {"Sure. But I'm the dude that measures things, comfortably.", "Thank you. Finally someone.", "...Yeah. Probably.|...It's a really good couch though."}, 0, 111},
+    {{"*Meow looks at you. Slowly.", "He heard. He's deciding.", "Should I sit on him?", 0}, K_ASK, P_LOUNGE, {"Yes", "No", "Offer a snack"},
+     {"Bold. No. I love him.", "Right. Diplomacy. I hate it.", "That's actually smart.|...I'm gonna go get a snack."}, 0, 112},
+    VAN_SAY(P_LOUNGE, "He moves one inch. I move one inch. We've done this for years.", "I don't think anybody wins the couch. You just keep sitting near each other.", "...Okay. Measuring."),
+    {{"I never asked.", "Do you play something?", 0, 0}, K_ASK, P_TALK, {"Keys", "Guitar", "Mostly voice"},
+     {"Like a snack machine, but sound comes out.|No snack. Still cool.", "Strings. You pull one and it goes wow. Respect.", "You carry it with you, wherever you go. No batteries. Easy."}, 0, 114},
+    {{"Do you practice?", 0, 0, 0}, K_ASK, P_TALK, {"Every day", "Sometimes", "Define practice"},
+     {"Inspiring. I've been practicing a nap since Tuesday.", "Same. That's balance.", "...I'll look it up. Later. Not now."}, 0, 115},
+    VAN_SAY(P_TALK, "So you do a thing, and then you do it again, and it gets a little better, and nobody asked you to?", "That's the best thing I've heard all week.", "Writing that down. Under 'important'. Right below snacks. But close."),
+    {{"On my planet you can't eat a thing until it's been introduced.", 0, 0, 0}, K_ASK, P_SNACK, {"To what?", "Introduced how?", "What about chips?"},
+     {"To the other food. Politely.", "A handshake. Sometimes two. It takes forever.", "Chips don't get introduced. They're too fast. Lawless.... Crispy."}, 0, 117},
+    VAN_SAY(P_SNACK, "Maybe that's why the other food tastes better. Somebody slowed down and said hi first.", "Everything's better if you say hi first.", "...Okay. Now I want chips."),
 };
+#define VAN_CONV_FIRST 107u                  /* the first beat of each longer conversation: 107, 110, 113, 116 */
 #define VAN_DIFQ 106u                    /* the "different station?" question's beat */
 #define VAN_STQ 105u                     /* the radio question's beat */
 #define VAN_NBEATS ((uint32_t)(sizeof van_beat / sizeof van_beat[0]))

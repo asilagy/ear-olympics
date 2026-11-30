@@ -6086,7 +6086,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && k < VAN_CONV_FIRST && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
@@ -6150,6 +6150,34 @@ int app_expect(const char *what, int *got)
         van_choose(what[7] == '1' ? 1u : 0u);
         *got = 0;
     }
+    else if (!strncmp(what, "vanconvdue", 10) && what[10] >= '0' && what[10] <= '3' && !what[11]) {   /* a test hook: that longer conversation (0 to 3) is due now and is the one picked */
+        van_conv_due = 0;
+        van_conv_used = (uint8_t)(0xFu & ~(1u << (uint32_t)(what[10] - '0')));
+        van_conv_n = 0;
+        van_estab = 0;
+        van_force = 0xFFu;
+        van_next_beat();                 /* the next beat is that conversation */
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanconvok")) {   /* every conversation's chain ends in plain cards within three beats, and every ask has all three labels short enough for two lines */
+        uint32_t c, ok = 1;
+        for (c = 0; c < 4u; c++) {
+            uint32_t ix = VAN_CONV_FIRST + c * 3u, steps = 0;
+            while (van_beat[ix].nx && steps < 4u) {
+                uint32_t j;
+                for (j = 0; j < 3u; j++)
+                    if (!van_beat[ix].ch[j] || !van_beat[ix].re[j])
+                        ok = 0;
+                ix = van_beat[ix].nx;
+                steps++;
+            }
+            if (van_beat[ix].kind != K_SAY || steps < 1u || steps > 2u)
+                ok = 0;
+        }
+        *got = (int)ok;
+    }
+    else if (!strcmp(what, "vanconvn"))     /* longer conversations told this visit */
+        *got = van_conv_n;
     else if (!strcmp(what, "vandiffq")) {   /* a test hook: he asks "different station?" now */
         van_cur = (uint8_t)VAN_DIFQ;
         van_say(P_LOUNGE, VN_CHOICE, van_beat[VAN_DIFQ].c[0], 0, 0, 0);

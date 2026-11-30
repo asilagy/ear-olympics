@@ -45,6 +45,8 @@ static uint8_t van_cam, van_flip, van_cut;   /* the multicam: which camera is li
 static uint8_t van_mode, van_after, van_chips, van_cn, van_ci, van_pose;
 static const char *van_cd[VAN_CARDS];
 static uint32_t van_scan_due;            /* the question count at which he next changes the station on his own (first around the 8th, then every 15 to 25 questions) */
+static uint8_t van_conv_n, van_conv_used;   /* longer conversations this visit (at most two), and which of the four have been told */
+static uint32_t van_conv_due;            /* the question count at which the next one starts */
 static uint8_t van_scan_hold;            /* after quiet time he leaves the dial alone for a couple of turns */
 static uint8_t van_purr_on;              /* Meow's purr, in the asleep moment, is sounding */
 static uint8_t van_blink_fx = 2;             /* how the staring contest goes strange: 0 speed lines only, 1 tunnel, 2 rolling room, 3 floor plane, 4 spirals */
@@ -1216,6 +1218,23 @@ static void van_next_beat(void)
             return;
         }
     }
+    if (!pg_on && van_conv_n < 2u && van_qs >= van_conv_due) {   /* once or twice a visit: a longer conversation (a few back-and-forths) instead of a stretch of one-liners */
+        uint32_t k, n = 0, c[4], pk;
+        for (k = 0; k < 4u; k++)
+            if (!(van_conv_used & (1u << k)))
+                c[n++] = k;
+        van_conv_n++;
+        van_conv_due = van_conv_n < 2u ? van_qs + 10u + (plat_ms() / 13u) % 8u : 255u;   /* the clock, not the dice: the rest of the chat keeps its own order */
+        if (n) {
+            pk = c[(plat_ms() / 17u) % n];
+            van_conv_used |= (uint8_t)(1u << pk);
+            van_cur = (uint8_t)(VAN_CONV_FIRST + pk * 3u);
+            b = &van_beat[van_cur];
+            van_since = VAN_BEATS;       /* a question comes right after */
+            van_say(b->pose, VN_CHOICE, van_pick_link(van_link_new, 16u, 6u), b->c[0], b->c[1], b->c[2]);
+            return;
+        }
+    }
     if (van_since >= VAN_BEATS) {
         van_since = 0;
         van_question();
@@ -1552,6 +1571,32 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
             van_cd[van_cn++] = cards[i];
         return;
     }
+    if (b->nx) {                        /* a longer conversation: the reply, then the next beat (a second ask, or the closing cards) */
+        static char rb[2][112];
+        const char *r = b->re[ix], *bar = r, *cards[8];
+        const van_beat_t *nb = &van_beat[b->nx];
+        uint32_t k = 0, n = 0, i;
+        while (*bar && *bar != '|')
+            bar++;
+        for (; r + k < bar && k < 110u; k++)
+            rb[0][k] = r[k];
+        rb[0][k] = 0;
+        cards[n++] = rb[0];
+        if (*bar == '|') {
+            for (k = 0; bar[1u + k] && k < 110u; k++)
+                rb[1][k] = bar[1u + k];
+            rb[1][k] = 0;
+            cards[n++] = rb[1];
+        }
+        for (i = 0; i < 4u && nb->c[i]; i++)
+            cards[n++] = nb->c[i];
+        van_cur = b->nx;
+        van_say(nb->pose, nb->kind == K_ASK ? VN_CHOICE : VN_BEAT, cards[0], cards[1], n > 2u ? cards[2] : 0, n > 3u ? cards[3] : 0);
+        for (i = 4; i < n; i++)
+            van_cd[van_cn++] = cards[i];
+        van_stop_sound();
+        return;
+    }
     {
         static char rb[2][112];
         const char *r = b->re[ix], *bar = r;
@@ -1593,6 +1638,8 @@ static void van_enter(void)
     pg_offers = van_qs = van_hum_seen = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
+    van_conv_n = van_conv_used = 0;
+    van_conv_due = 6u + (plat_ms() / 11u) % 5u;
     {
         uint32_t s, k;
         for (s = 0; s < 9u; s++)
@@ -2501,6 +2548,27 @@ static void van_chip_row(uint32_t now)
         tw = text_w(&FONT_S, van_lbl[i]);
         if (tw > w - 6)
             tw = text_w(&FONT_XS, van_lbl[i]);
+        if (text_w(&FONT_XS, van_lbl[i]) > w - 6) {   /* too long even small: two lines, split at the space nearest the middle */
+            static char l1[24], l2[24];
+            const char *t = van_lbl[i];
+            uint32_t len = 0, sp = 0, k, best = 99;
+            while (t[len] && len < 40u)
+                len++;
+            for (k = 0; k < len; k++)
+                if (t[k] == ' ' && (k * 2u > len ? k * 2u - len : len - k * 2u) < best) {
+                    best = k * 2u > len ? k * 2u - len : len - k * 2u;
+                    sp = k;
+                }
+            for (k = 0; k < sp && k < 22u; k++)
+                l1[k] = t[k];
+            l1[k] = 0;
+            for (k = 0; t[sp + 1u + k] && k < 22u; k++)
+                l2[k] = t[sp + 1u + k];
+            l2[k] = 0;
+            mtext(x + (w - text_w(&FONT_XS, l1)) / 2, 117, &FONT_XS, l1, fg);
+            mtext(x + (w - text_w(&FONT_XS, l2)) / 2, 128, &FONT_XS, l2, fg);
+            continue;
+        }
         mtext(x + (w - tw) / 2, 120, tw > w - 6 || text_w(&FONT_S, van_lbl[i]) > w - 6 ? &FONT_XS : &FONT_S, van_lbl[i], fg);
     }
 }
