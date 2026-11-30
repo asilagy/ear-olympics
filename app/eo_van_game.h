@@ -27,6 +27,10 @@ static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the la
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
+static void van_tv_curve(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt);
+static void van_tv_glare(int32_t x0, int32_t y0);
+static void van_tv_reflect(uint32_t now, int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t cx, int32_t cy, int32_t sc0, int32_t R, int32_t blend);
+static void van_tv_vignette(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt);
 static int32_t fz_und = 0;   /* how far Van's reflection breathes in and out, in permille of its size */
 static int32_t fz_zoom = 1000, fz_kmin = 450;   /* the bowl shot's extra zoom in permille (1000 = as is; the opening look starts closer and pulls out) and the lens's strength at its centre (450 = as is, lower bulges more) */
 static int32_t fz_s = 4, fz_cx = 120, fz_cy = 122;   /* the fish bowl's size (4 = full screen, 3 = in the top band over the words), and its centre */
@@ -735,13 +739,15 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
             van_mblip(86 + (int32_t)((n * 7u) % 5u), 1, 0.0f);
         }
         break;
-    case 5:                              /* channels: a burst of static and a beep for each */
+    case 5:                              /* channels: a click and a burst of static for each */
         n = t / 1000u;
+        if (n > 5u)
+            n = 5u;
         if (van_mom_ev <= n) {
             van_mom_ev = (uint8_t)(n + 1u);
-            van_mblip(55 + (int32_t)(n % 5u) * 6, 1, 0.3f);
+            eo_scan_click++;             /* the knob: a short click and a low knock from the synth, not his voice */
         }
-        van_noise(((t % 1000u) < 180u) ? 0.07f : 0.0f, 1);
+        van_noise(((t % 1000u) < 180u) ? 0.07f : (t >= 5000u ? 0.05f : 0.0f), 1);   /* a burst of static at each change, and a steady hiss on the static channel */
         break;
     case 6:                              /* two knocks */
         if ((van_mom_ev == 0u && t >= 700u) || (van_mom_ev == 1u && t >= 1100u)) {
@@ -806,18 +812,39 @@ static void van_mom_scene(uint32_t now)
         }
         return;
     }
-    if (m == 5u) {                       /* the TV, changing channels */
-        uint32_t ch = t / 1000u;
+    if (m == 5u) {                       /* the TV, changing channels: round CRT glass (bars bowed out, edges darker, a corner glow), his reflection in it, and a static channel among them */
+        uint32_t ch = t < 5000u ? t / 1000u : 5u;      /* five bar channels, a second each, and then the static one, for a long time */
         static const uint16_t BAR[5][4] = {{0xF800, 0x07E0, 0x001F, 0xFFE0}, {0x07FF, 0xF81F, 0xFFFF, 0x4208}, {0x2104, 0xA514, 0x2104, 0xA514}, {0xFD20, 0x0400, 0x780F, 0x07E0}, {0x8410, 0x8410, 0x2104, 0xFFFF}};
+        const int32_t gx = 32, gy = 14, gw = 176, gh = 108;
+        int32_t x;
         mrect(0, 0, 240, 144, EO_RGB(22, 26, 38));
-        mrect(18, 8, 204, 128, EO_RGB(64, 58, 74));
-        for (i = 0; i < 4; i++)
-            mrect(32 + i * 44, 16, 44, 96, BAR[ch % 5u][i]);
-        if ((t % 1000u) < 180u)          /* the change: static */
-            for (i = 0; i < 60; i++) {
-                uint32_t h = ((uint32_t)i * 2654435761u ^ (t / 40u) * 40503u) * 2246822519u;
-                mrect(32 + (int32_t)((h >> 8) % 176u), 16 + (int32_t)((h >> 20) % 96u), 3, 2, EO_RGB(220, 220, 230));
+        mrect(18, 8, 204, 136, EO_RGB(64, 58, 74));
+        mrect(gx, gy, gw, gh, EO_RGB(10, 14, 20));
+        if (ch < 5u) {                   /* flat bars, their top and bottom edges bowed out in the middle (the row warp below bows the sides) */
+            for (x = 0; x < gw; x++) {
+                int32_t u = (2 * x - gw) * 1000 / gw, bow = 8 * (1000 - u * u / 1000) / 1000, bi = x * 4 / gw;
+                mrect(gx + x, gy + 10 - bow, 1, gh - 20 + 2 * bow, BAR[ch][bi]);
             }
+        } else {                         /* the static channel: grey blocks, changing all the time */
+            for (i = 0; i < 380; i++) {
+                uint32_t h = ((uint32_t)i * 2654435761u ^ (t / 50u) * 40503u) * 2246822519u, n = 40u + ((h >> 24) & 255u) * 130u / 255u;
+                mrect(gx + (int32_t)((h >> 4) % 174u), gy + 4 + (int32_t)((h >> 14) % 100u), 3, 2, EO_RGB(n, n, n + 8u));
+            }
+        }
+        if (ch < 5u && (t % 1000u) < 160u)   /* the change: a burst of static over the picture */
+            for (i = 0; i < 70; i++) {
+                uint32_t h = ((uint32_t)i * 2654435761u ^ (t / 40u) * 40503u) * 2246822519u;
+                mrect(gx + (int32_t)((h >> 8) % 174u), gy + 4 + (int32_t)((h >> 20) % 100u), 3, 2, EO_RGB(220, 220, 230));
+            }
+        van_tv_reflect(now, gx, gy, gw, gh, 120, 66, 255, 135, 40);
+        van_tv_vignette(gx, gy, gw, gh, 45);
+        van_tv_curve(gx, gy, gw, gh, 45);
+        van_tv_glare(gx, gy);
+        for (i = 0; i < 4; i++) {        /* rounded glass: a stepped corner at each end */
+            int32_t cx = (i & 1) ? gx + gw - 1 : gx, cy = (i & 2) ? gy + gh - 1 : gy, sx = (i & 1) ? -1 : 1, sy = (i & 2) ? -1 : 1, k;
+            for (k = 0; k < 5; k++)
+                mrect(sx > 0 ? cx : cx - (4 - k), sy > 0 ? cy + k : cy - k, 5 - k, 1, EO_RGB(64, 58, 74));
+        }
         return;
     }
     if (m == 0u && ((t / 380u) < 8u || ((t / 380u) >= 11u && (t / 380u) < 19u)) && (t % 380u) < 70u)
@@ -2083,6 +2110,59 @@ static void van_tv_glare(int32_t x0, int32_t y0)   /* light on the glass in one 
             g += (245u - g) * ai / 255u;
             b += (255u - b) * ai / 255u;
             row[x0 + x] = swap16((uint32_t)(EO_RGB(r, g, b)));
+        }
+    }
+}
+static void van_tv_reflect(uint32_t now, int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t cx, int32_t cy, int32_t sc0, int32_t R, int32_t blend)   /* his face in the glass, screen-blended over whatever is there (blend in percent of his own light), bulged by the lens and breathing */
+{
+    float br = fm_sinf((float)(now % 10472u) * 0.0006f);
+    int32_t sc = sc0 + (int32_t)((float)sc0 * 0.03f * br), fw = 68 * sc / 100, fh = 66 * sc / 100, ox = cx - fw / 2, oy = cy - fh * 4 / 10, R2 = R * R, x, y;
+    if (!eo_res_ok())
+        return;
+    spr_pal = EO_CAST_PAL[2];
+    for (y = y0; y < y0 + h; y++) {
+        int32_t py = y - mv_oy;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (x = x0; x < x0 + w; x++) {
+            int32_t dx = x - cx, dy = y - cy, r2 = dx * dx + dy * dy, k = r2 < R2 ? 300 + 700 * r2 / R2 : 1000, lx = cx + dx * k / 1000 - ox, ly = cy + dy * k / 1000 - oy, c;
+            uint32_t bg, fr, fg, fb, r, g, b;
+            if (lx < 0 || ly < 0 || lx * 68 / fw >= 68 || ly * 66 / fh >= 66)
+                continue;
+            c = cast_px(EO_VAN[0], 95 - (14 + lx * 68 / fw), ly * 66 / fh);
+            if (c < 0)
+                continue;
+            fr = (((uint32_t)c >> 11) & 31u) * 255u / 31u * (uint32_t)blend / 100u;
+            fg = (((uint32_t)c >> 5) & 63u) * 255u / 63u * (uint32_t)blend / 100u;
+            fb = ((uint32_t)c & 31u) * 255u / 31u * (uint32_t)blend / 100u;
+            bg = swap16(row[x]);
+            r = ((bg >> 11) & 31u) * 255u / 31u;
+            g = ((bg >> 5) & 63u) * 255u / 63u;
+            b = (bg & 31u) * 255u / 31u;
+            r = 255u - (255u - r) * (255u - fr) / 255u;
+            g = 255u - (255u - g) * (255u - fg) / 255u;
+            b = 255u - (255u - b) * (255u - fb) / 255u;
+            row[x] = swap16((uint32_t)(EO_RGB(r, g, b)));
+        }
+    }
+}
+static void van_tv_vignette(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt)   /* the glass darkens toward its edges (amt in percent at the corners), so it reads as round */
+{
+    int32_t x, y;
+    for (y = y0; y < y0 + h; y++) {
+        int32_t py = y - mv_oy, ey = (2 * (y - y0) - h) * 1000 / h;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        for (x = x0; x < x0 + w; x++) {
+            int32_t ex = (2 * (x - x0) - w) * 1000 / w, r2 = (ex * ex + ey * ey) / 1000, f = 1000 - amt * 10 * r2 / 2000;   /* r2 reaches 2000 at a corner */
+            uint32_t bg = swap16(row[x]), r = ((bg >> 11) & 31u) * 255u / 31u, g = ((bg >> 5) & 63u) * 255u / 63u, b = (bg & 31u) * 255u / 31u;
+            if (f > 1000)
+                f = 1000;
+            row[x] = swap16((uint32_t)(EO_RGB(r * (uint32_t)f / 1000u, g * (uint32_t)f / 1000u, b * (uint32_t)f / 1000u)));
         }
     }
 }
