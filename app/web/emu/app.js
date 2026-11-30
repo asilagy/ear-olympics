@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // Ear Olympics' part of the emulator page: the keyboard shortcuts and the MIDI keyboard, listed under the controls.
 export function attach() {
+  const head = document.querySelector("header");   // a way from the emulator to the installer, under the title
+  if (head && !head.querySelector(".install-link")) {
+    const a = document.createElement("a");
+    a.className = "install-link";
+    a.href = "../install/";
+    a.textContent = "Install on your FM-1";
+    a.style.cssText = "display:inline-block;margin:.4rem 0 .2rem;padding:.45rem .9rem;border-radius:.5rem;background:#c23a22;color:#fff;font-weight:600;text-decoration:none";
+    head.appendChild(a);
+  }
   const bar = document.querySelector(".bar");
   if (!bar) return;
   const d = document.createElement("details");
