@@ -6194,6 +6194,11 @@ int app_expect(const char *what, int *got)
         van_scan_hold = 0;
         *got = 0;
     }
+    else if (!strcmp(what, "vanquietnow")) {   /* a test hook: a bit has just ended while 10-ISH is on */
+        van_after = VN_BEAT;
+        van_done_cards();
+        *got = van_mode;
+    }
     else if (!strcmp(what, "vanpon"))       /* 1 when 10-ISH is on the TV */
         *got = pg_on;
     else if (!strcmp(what, "vanqsset4")) {  /* a test hook: pretend four questions are done */

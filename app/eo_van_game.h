@@ -6,7 +6,7 @@
 #include "eo_font_v.h"                 /* FONT_V: Van's dialogue font, 19 px with lower case (made by gen_vfont.py) */
 #include "eo_interval.h"
 
-enum { VM_CARDS, VM_ASK, VM_CHOICE, VM_HUM, VM_FISH, VM_BLINK, VM_TEN, VM_TITLE, VM_LISTEN, VM_MOMENT };   /* VM_TITLE: before the chat, where the level is picked */                        /* what the keys do now */
+enum { VM_CARDS, VM_ASK, VM_CHOICE, VM_HUM, VM_FISH, VM_BLINK, VM_TEN, VM_TITLE, VM_LISTEN, VM_MOMENT, VM_TVQ };   /* VM_TVQ: the game on the TV and nobody talking, until a point is scored */   /* VM_TITLE: before the chat, where the level is picked */                        /* what the keys do now */
 enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN, VN_MOMENT };                         /* what comes when the cards run out */
 #define VAN_CARDS 24u
 #define VAN_LINES 10u
@@ -26,6 +26,7 @@ static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, va
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
+static uint32_t pg_q_t0, pg_q_pts;       /* the quiet stretch: when it began and the score then */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
 static void van_next_beat(void);
 static void van_fisheye(uint32_t now);
@@ -1385,7 +1386,17 @@ static void van_done_cards(void)
         van_fridge_start();
     else if (a == VN_MOMENT)
         van_mom_start(van_mom);
-    else
+    else if (pg_on && a == VN_BEAT) {    /* 10-ISH is on: after a bit, nobody talks until a point is scored (the game, on the TV, running on its own) */
+        pg_q_t0 = plat_ms();
+        pg_q_pts = pg_sp + pg_sv;
+        van_cd[0] = "";
+        van_cn = 1;
+        van_ci = 0;
+        van_ln = 0;                      /* no lines to draw: the box stays empty */
+        van_chips = 0;
+        van_mode = VM_TVQ;
+        ui.redraw = 1;
+    } else
         van_next_beat();
 }
 
@@ -1786,6 +1797,9 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 van_choose(i);
                 return;
             }
+    } else if (van_mode == VM_TVQ) {
+        if (new_btn & (1u << B_PLAY))     /* impatient: PLAY brings him back */
+            van_next_beat();
     } else if (van_mode == VM_BLINK) {
         (void)new_keys;                  /* a staring contest: you cannot skip it (HOME leaves) */
     } else if (van_mode == VM_MOMENT) {
@@ -1868,6 +1882,8 @@ static void van_tick(uint32_t now)
     }
     if (pg_on)
         van_tenish_step(now);
+    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 45000u))   /* a point (or a long wait): he speaks again */
+        van_next_beat();
     if (van_mode == VM_MOMENT)
         van_mom_step(now);
     if (van_mode == VM_LISTEN && now - van_lis_t0 > 5500u)
@@ -2970,7 +2986,7 @@ static void van_bands(uint32_t now)      /* the room and the box under it (no he
 static uint32_t van_on_tv(uint32_t now)   /* the TV shot: the game runs. Any other shot is a cutaway on Van and the game waits */
 {
     (void)now;
-    return pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u));
+    return pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u)) || (pg_on && van_mode == VM_TVQ);
 }
 static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass with Van's face faint in it (like the static), then the game on top */
 {
