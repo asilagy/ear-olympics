@@ -128,6 +128,10 @@ static volatile float eo_radio_wash;   /* 0..1: the radio drifting away: a darke
 static volatile float eo_radio_duck;   /* 0..1: how far the radio is turned down for a question: a softer level and a darker low-pass, like a wall (never silent) */
 static volatile float eo_voice_trim = 1.0f;   /* Van's question notes sit under his voice: this scales the note voice */
 static volatile float eo_rd_bend = 1.0f;   /* the radio's pitch: a power flicker sags it */
+static volatile uint32_t eo_scan_click;  /* a press on the dial: a click, counted up */
+static volatile uint8_t eo_scan_mode;    /* the dial: 0 off, 1 a tuning whistle (a station's carrier beating with the radio's own), 2 a talk show, 3 a polka */
+static volatile float eo_scan_vol, eo_scan_f, eo_scan_static;   /* its level, the whistle's pitch (Hz), the static's level */
+static volatile uint8_t eo_radio_st;     /* which station the radio is on: 0 the bossa (home), 1 ambient drift, 2 music-box waltz, 3 brush groove */
 static volatile int32_t eo_rd_tr;        /* the radio: which key it is in now (semitones from C), and how many times it has moved on (for the tests) */
 static volatile uint32_t eo_rd_changes;
 static volatile uint32_t eo_cricket_trig;   /* a cricket somewhere in the room: each trigger is one short trill (eo_cricket_vol is how faint) */
@@ -304,7 +308,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
-    static float rd_lev, rd_duck, rd_lp, rd_ph[5], rd_inc[5], rd_e[5], cr_age = 9.0f, cr_ph;
+    static float rd_lev, rd_duck, rd_lp, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
+    static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
+    static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_r1, sc_r2, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_slow, sc_ci[3], sc_cenv, sc_cph, sc_wl;
+    static uint32_t sc_cseen, sc_s = 0x1F2E3D4Cu, sc_t, sc_syl, sc_nsyl, sc_pst, sc_ptick;
+    static uint32_t rd_len = 10176u;
     static uint32_t cr_seen;
     static uint32_t fb_seen;
     static float fr_lev, fr_p[16];
@@ -820,9 +828,78 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         rd_lev += (tl - rd_lev) * (tl > rd_lev ? 0.000012f : 0.00004f);
                         rd_duck += (eo_radio_duck - rd_duck) * (eo_radio_duck > rd_duck ? 0.00004f : 0.000012f);
                     }
-                    if (++rd_t >= 10176u) {
+                    if (rd_cur != eo_radio_st) {         /* a new station: the old notes stop, and the new one starts on its first step */
+                        rd_cur = eo_radio_st;
+                        rd_step = 0;
+                        for (k = 0; k < 9u; k++) {
+                            rd_e[k] = 0.0f;
+                            rd_g[k] = 1.0f;
+                            rd_ac[k] = 1.0f;
+                            rd_dc[k] = 0.99991f;
+                            rd_w[k] = 0;
+                        }
+                        rd_len = rd_cur == 1u ? 22050u : rd_cur == 2u ? 12348u : rd_cur == 3u ? 15876u : 10176u;   /* the step: bossa 130 bpm eighths, drift half a second, waltz 107 bpm eighths, groove 83 bpm eighths */
+                        rd_t = rd_len;
+                    }
+                    if (++rd_t >= rd_len) {
                         uint32_t stt = rd_step++, st = stt & 31u, bar = (st >> 3) & 3u;
                         rd_t = 0;
+                        if (rd_cur == 1u) {              /* ambient drift: a slow pad, a new chord every 5 seconds, each swelling in as the last one fades */
+                            static const uint8_t PAD[5][4] = {{53, 57, 60, 64}, {57, 60, 64, 67}, {55, 60, 64, 67}, {50, 57, 60, 65}, {58, 62, 65, 69}};   /* Fmaj7, Am7, C/G, Dm7, Bbmaj7 */
+                            uint32_t pc = (stt / 10u) % 5u, g0 = ((stt / 10u) & 1u) ? 4u : 0u;
+                            if (stt % 10u == 0u)
+                                for (k = 0; k < 4u; k++) {
+                                    rd_inc[g0 + k] = eo_note_inc((int32_t)PAD[pc][k]);
+                                    rd_e[g0 + k] = 1.0f;
+                                    rd_g[g0 + k] = 0.0f;
+                                    rd_ac[g0 + k] = 0.00005f;
+                                    rd_dc[g0 + k] = 0.999975f;
+                                    rd_w[g0 + k] = 2;
+                                }
+                            if (stt % 10u == 5u) {       /* and the chord before it lets go */
+                                uint32_t o = g0 ? 0u : 4u;
+                                for (k = 0; k < 4u; k++)
+                                    rd_dc[o + k] = 0.99992f;
+                            }
+                        } else if (rd_cur == 2u) {       /* music-box waltz: C Am F G C Am Dm G, one bar of 3/4 (six eighths) each; a low note, then two high plucks */
+                            static const uint8_t TRI[5][3] = {{60, 64, 67}, {57, 60, 64}, {53, 57, 60}, {55, 59, 62}, {50, 53, 57}};
+                            static const uint8_t SEQ[8] = {0, 1, 2, 3, 0, 1, 4, 3};
+                            uint32_t wb = (stt / 6u) & 7u, ws = stt % 6u;
+                            const uint8_t *tr = TRI[SEQ[wb]];
+                            if (ws == 0u) {
+                                rd_inc[8] = eo_note_inc((int32_t)tr[0] - 12);
+                                rd_e[8] = 1.0f;
+                                rd_w[8] = 0;
+                                rd_dc[8] = 0.99990f;
+                            }
+                            if (ws == 2u || ws == 4u || (ws == 5u && (wb & 1u))) {
+                                uint32_t v = rd_rr++ & 3u;
+                                rd_inc[v] = eo_note_inc((int32_t)tr[ws == 2u ? 1u : ws == 4u ? 2u : 0u] + 12);
+                                rd_e[v] = 1.0f;
+                                rd_g[v] = 1.0f;
+                                rd_w[v] = 1;
+                                rd_dc[v] = 0.99996f;
+                            }
+                        } else if (rd_cur == 3u) {       /* brush groove: a walking bass on the beats, soft chord stabs, brushes on every eighth */
+                            static const uint8_t WB[4][4] = {{43, 47, 50, 47}, {40, 43, 47, 45}, {45, 48, 52, 49}, {38, 42, 45, 42}};   /* Gmaj7, Em7, Am7, D7 */
+                            static const uint8_t WC[4][4] = {{59, 62, 66, 69}, {59, 62, 67, 71}, {60, 64, 67, 71}, {60, 64, 66, 69}};
+                            uint32_t gb = (stt >> 3) & 3u, gs = stt & 7u;
+                            if ((gs & 1u) == 0u) {
+                                rd_inc[8] = eo_note_inc((int32_t)WB[gb][gs >> 1]);
+                                rd_e[8] = 1.0f;
+                                rd_w[8] = 0;
+                                rd_dc[8] = 0.99988f;
+                            }
+                            if (gs == 3u || gs == 6u)
+                                for (k = 0; k < 4u; k++) {
+                                    rd_inc[k] = eo_note_inc((int32_t)WC[gb][k]);
+                                    rd_e[k] = 0.8f;
+                                    rd_g[k] = 1.0f;
+                                    rd_w[k] = 0;
+                                    rd_dc[k] = 0.99985f;
+                                }
+                            rd_br = (gs == 2u || gs == 6u) ? 1.0f : 0.55f;
+                        } else {
                         if (st == 0u && stt) {           /* a whole 4-bar chorus has gone round: after two or three, a change */
                             rd_loops++;
                             if (rd_loops >= rd_hold) {
@@ -848,21 +925,178 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             for (k = 0; k < 4u; k++) {
                                 rd_inc[k] = eo_note_inc((int32_t)CH[rd_prog][bar][k] + rd_tr);
                                 rd_e[k] = 1.0f;
+                                rd_dc[k] = 0.99991f;
                             }
                         if (st == 0u || st == 4u) {
-                            rd_inc[4] = eo_note_inc((int32_t)BS[rd_prog][bar][st == 4u ? 1u : 0u] + rd_tr);
-                            rd_e[4] = 1.0f;
+                            rd_inc[8] = eo_note_inc((int32_t)BS[rd_prog][bar][st == 4u ? 1u : 0u] + rd_tr);
+                            rd_e[8] = 1.0f;
+                            rd_dc[8] = 0.99985f;
+                        }
                         }
                     }
-                    for (k = 0; k < 5u; k++) {
+                    for (k = 0; k < 9u; k++) {
+                        float ph, o;
+                        if (rd_e[k] < 0.0003f)
+                            continue;
                         rd_ph[k] += rd_inc[k] * eo_rd_bend;
                         if (rd_ph[k] >= 1.0f)
                             rd_ph[k] -= 1.0f;
-                        sum += (fm_sinf(6.2831853f * rd_ph[k]) + 0.3f * fm_sinf(12.566371f * rd_ph[k])) * rd_e[k] * (k == 4u ? 0.9f : 0.3f);
-                        rd_e[k] *= k == 4u ? 0.99985f : 0.99991f;
+                        ph = 6.2831853f * rd_ph[k];
+                        if (rd_w[k] == 1u)               /* a music box: a bright tine, then its overtone dying faster */
+                            o = fm_sinf(ph) + 0.35f * fm_sinf(3.0f * ph) * rd_e[k];
+                        else if (rd_w[k] == 2u)          /* a pad: plain and soft */
+                            o = fm_sinf(ph) + 0.12f * fm_sinf(2.0f * ph);
+                        else
+                            o = fm_sinf(ph) + 0.3f * fm_sinf(2.0f * ph);
+                        rd_g[k] += (1.0f - rd_g[k]) * rd_ac[k];
+                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? 0.5f : rd_cur == 1u ? 0.9f : 0.3f);
+                        rd_e[k] *= rd_dc[k];
+                    }
+                    if (rd_br > 0.001f) {                /* the brushes: a soft hiss that dies away fast */
+                        rd_s ^= rd_s << 13;
+                        rd_s ^= rd_s >> 17;
+                        rd_s ^= rd_s << 5;
+                        sum += ((float)(int32_t)(rd_s >> 8) / 8388608.0f - 1.0f) * rd_br * 0.22f;
+                        rd_br *= 0.9993f;
                     }
                     rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
                     rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
+                }
+                if (eo_scan_mode || sc_lev > 0.0005f) {   /* the dial: a model of an AM radio being tuned. What you hear is not the carrier itself but what a receiver makes of it:
+                    * a tuning whistle (the station's carrier beating against the receiver's own oscillator, so it falls through zero as you reach the station),
+                    * the speech or music in a narrow band (about 300 Hz to 3 kHz), and static: hiss and crackle that is loudest between stations. */
+                    uint32_t md = eo_scan_mode;
+                    float nz2, hiss, sg = 0.0f, tgt = md ? eo_scan_vol : 0.0f, ph2;
+                    sc_lev += (tgt - sc_lev) * 0.003f;
+                    sc_s ^= sc_s << 13;
+                    sc_s ^= sc_s >> 17;
+                    sc_s ^= sc_s << 5;
+                    nz2 = (float)(int32_t)(sc_s >> 8) / 8388608.0f - 1.0f;
+                    hiss = nz2 - sc_n1;                      /* white noise, high-passed: a hiss */
+                    sc_n1 += 0.5f * (nz2 - sc_n1);
+                    if (((sc_s >> 3) & 0x7FFu) == 0u)
+                        sc_crk = ((sc_s >> 20) & 1u) ? 1.0f : -1.0f;      /* now and then a crackle */
+                    sc_crk *= 0.93f;
+                    if (md == 1u) {
+                        sc_ph += eo_scan_f / 44100.0f;
+                        if (sc_ph >= 1.0f)
+                            sc_ph -= 1.0f;
+                        sg = 0.45f * fm_sinf(6.2831853f * sc_ph);
+                    } else if (md == 2u) {                   /* a talk show: a voice by rule: a buzzing larynx through two formants (the vowel's resonances), syllable by syllable, with words and breaths between */
+                        static const uint16_t FV[6][2] = {{700, 1220}, {530, 1840}, {270, 2290}, {570, 840}, {300, 870}, {660, 1720}};
+                        float ex, y0;
+                        uint32_t q;
+                        if (sc_t >= sc_syl) {                // a new syllable
+                            uint32_t vw = (sc_s >> 9) % 6u, rest = (sc_nsyl >= 2u + ((sc_s >> 14) & 3u));
+                            for (q = 0; q < 2u; q++) {
+                                float th = 6.2831853f * (float)FV[vw][q] / 44100.0f, rr = q ? 0.965f : 0.975f;
+                                sc_a1[q] = 2.0f * rr * fm_sinf(th + 1.5707963f);
+                                sc_a2[q] = -rr * rr;
+                            }
+                            sc_f0 = 98.0f + (float)((sc_s >> 13) % 40u) - 2.0f * (float)sc_nsyl;   /* the pitch wanders, and sinks along a phrase */
+                            sc_syl = sc_t + 7500u + ((sc_s >> 5) % 7500u);         /* 170 to 340 ms: a slow talker */
+                            sc_env = rest ? 0.0f : 1.0f;
+                            if (rest) {
+                                sc_nsyl = 0;
+                                sc_syl += 14000u + ((sc_s >> 8) % 10000u);         /* a pause between sentences */
+                            } else
+                                sc_nsyl++;
+                            sc_g = 0.9f;                          /* a consonant: a puff of noise at the start */
+                        }
+                        {
+                            float a = (float)(sc_syl - sc_t);
+                            ex = a > 5000.0f ? 1.0f : a / 5000.0f;       /* each syllable swells and dies away */
+                            ex *= sc_env;
+                        }
+                        sc_vp += sc_f0 / 44100.0f;
+                        if (sc_vp >= 1.0f)
+                            sc_vp -= 1.0f;
+                        y0 = (1.0f - sc_vp) * (1.0f - sc_vp) * 2.0f - 0.66f;        /* a glottal pulse */
+                        sg = 0.0f;
+                        for (q = 0; q < 2u; q++) {
+                            float y = 0.0035f * y0 + sc_a1[q] * sc_y1[q] + sc_a2[q] * sc_y2[q];
+                            sc_y2[q] = sc_y1[q];
+                            sc_y1[q] = y;
+                            sg += y * (q ? 0.8f : 1.0f);
+                        }
+                        sg = sg * ex + sc_g * hiss * 0.25f * ex;
+                        sc_g *= 0.9992f;
+                        sc_t++;
+                    } else if (md == 3u) {                    // a polka: an accordion, oom-pah in 2/4 at 120 bpm: a bass note, a chord, over a little tune
+                        static const uint8_t PB[4] = {48, 41, 43, 48}, PC[4][3] = {{60, 64, 67}, {60, 65, 69}, {62, 65, 71}, {60, 64, 67}}, PM[8] = {64, 67, 69, 65, 71, 67, 72, 67};
+                        float o;
+                        uint32_t q;
+                        if (++sc_ptick >= 11025u) {
+                            uint32_t e = sc_pst++, pb = (e >> 2) & 3u;
+                            sc_ptick = 0;
+                            if ((e & 1u) == 0u) {
+                                sc_pp[0] = 0.0f;
+                                sc_pe[0] = 1.0f;
+                                sc_pc = (float)eo_note_inc((int32_t)PB[pb]);
+                            } else {
+                                for (q = 0; q < 3u; q++) {
+                                    sc_pe[1u + q] = 1.0f;
+                                    sc_ci[q] = (float)eo_note_inc((int32_t)PC[pb][q]);
+                                }
+                            }
+                            if ((e & 1u) == 0u) {
+                                sc_pe[4] = 1.0f;
+                                sc_pe[5] = (float)eo_note_inc((int32_t)PM[(e >> 1) & 7u]);
+                            }
+                        }
+                        o = 0.0f;
+                        sc_pp[0] += sc_pc;
+                        if (sc_pp[0] >= 1.0f)
+                            sc_pp[0] -= 1.0f;
+                        o += (sc_pp[0] * 2.0f - 1.0f) * sc_pe[0] * 0.7f;
+                        sc_pe[0] *= 0.99985f;
+                        for (q = 0; q < 3u; q++) {                // the chord: three saws, a short stab
+                            static float cp[3];
+                            cp[q] += sc_ci[q];
+                            if (cp[q] >= 1.0f)
+                                cp[q] -= 1.0f;
+                            o += (cp[q] * 2.0f - 1.0f) * sc_pe[1u + q] * 0.22f;
+                            sc_pe[1u + q] *= 0.99975f;
+                        }
+                        {                                         // the tune: two reeds a hair apart (a musette)
+                            static float mp1, mp2;
+                            mp1 += sc_pe[5];
+                            mp2 += sc_pe[5] * 1.006f;
+                            if (mp1 >= 1.0f)
+                                mp1 -= 1.0f;
+                            if (mp2 >= 1.0f)
+                                mp2 -= 1.0f;
+                            o += ((mp1 + mp2) - 1.0f) * sc_pe[4] * 0.3f;
+                            sc_pe[4] *= 0.99992f;
+                        }
+                        sg = o * 0.6f;
+                    }
+                    ph2 = (md == 2u ? 1.0f : md == 3u ? 1.0f : 0.8f);
+                    sg = sg * ph2 + (0.55f * hiss + 0.9f * sc_crk) * eo_scan_static;
+                    if (md == 1u) {                          // the whistle's highs shaved a little, so it is not so sharp
+                        sc_wl += 0.22f * (sg - sc_wl);
+                        sg = sc_wl;
+                    }
+                    sc_lp += 0.34f * (sg - sc_lp);           // a narrow band, like an AM speaker: about 300 Hz to 3 kHz
+                    sc_hp += 0.04f * (sc_lp - sc_hp);
+                    rd += (sc_lp - sc_hp) * sc_lev * 0.25f;
+                }
+                if (sc_cseen != eo_scan_click) {         /* a click: the dial's detent, a short tick and a low knock */
+                    sc_cseen = eo_scan_click;
+                    sc_cenv = 1.0f;
+                    sc_cph = 0.0f;
+                }
+                if (sc_cenv > 0.001f) {
+                    float cn;
+                    sc_s ^= sc_s << 13;
+                    sc_s ^= sc_s >> 17;
+                    sc_s ^= sc_s << 5;
+                    cn = (float)(int32_t)(sc_s >> 8) / 8388608.0f - 1.0f;
+                    sc_cph += 420.0f / 44100.0f;
+                    if (sc_cph >= 1.0f)
+                        sc_cph -= 1.0f;
+                    rd += (0.55f * cn * sc_cenv * sc_cenv + 0.9f * fm_sinf(6.2831853f * sc_cph) * sc_cenv) * 0.16f;
+                    sc_cenv *= 0.9988f;
                 }
                 rd_prev = rd;
                 if (cr_seen != eo_cricket_trig) {   /* a cricket: a high trill, three or four little pulses, ducking in and out */
@@ -5843,7 +6077,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && k != 98u && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
@@ -5876,6 +6110,16 @@ int app_expect(const char *what, int *got)
         *got = (int)van_nightmare(plat_ms());
     else if (!strcmp(what, "vanmeow"))      /* 1 while the song cuts away to Meow (the disco build-up) */
         *got = (int)van_meow_cut(plat_ms());
+    else if (!strcmp(what, "vanstation"))   /* which radio station is on: 0 bossa, 1 drift, 2 waltz, 3 groove */
+        *got = (int)van_station;
+    else if (!strcmp(what, "vanstnext0"))
+        { van_stn_force = 0u; *got = 0; }
+    else if (!strcmp(what, "vanstnext1"))   /* test hooks: the next scan lands on drift, the waltz or the groove */
+        { van_stn_force = 1u; *got = 0; }
+    else if (!strcmp(what, "vanstnext2"))
+        { van_stn_force = 2u; *got = 0; }
+    else if (!strcmp(what, "vanstnext3"))
+        { van_stn_force = 3u; *got = 0; }
     else if (!strcmp(what, "vanradio"))     /* the radio's level, in percent */
         *got = (int)(eo_radio_on ? eo_radio_vol * 100.0f + 0.5f : 0.0f);
     else if (!strcmp(what, "vanblink")) {   /* a test hook: the staring contest now */

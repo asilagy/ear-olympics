@@ -1,0 +1,44 @@
+# Van's radio stations: the dial (station moment, key 9 on the title) lands on a station that is never the one that was on, he comments,
+# then asks Keep or Next. Next turns the dial again. The stations are the bossa (0), drift (1), waltz (2) and groove (3).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanstation 0
+expect vanstnext2 0
+expect vanmoment1 0
+wait 900
+expect vanmode 9
+wait 14500
+expect vanstation 2
+expect vanmode 0
+expect vancards 2
+shot van_station_q.png
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+shot van_station_choice.png
+expect vanstnext3 0
+key 14 down
+wait 30
+key 14 up
+wait 1500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 9
+wait 15500
+expect vanmode 0
+expect vancards 2
+expect vanstation 3

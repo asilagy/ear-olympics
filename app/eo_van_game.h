@@ -21,6 +21,7 @@ static uint8_t van_cr_q, van_cr_gone, van_force_close;     /* the cricket lives 
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
+static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix;   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
@@ -575,6 +576,7 @@ static void van_mom_start(uint32_t m)
     van_mom = (uint8_t)m;
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
     van_mom_ev = 0;
+    van_scan_done = 0;
     van_mom_t0 = plat_ms();
     van_chips = 0;
     ui.redraw = 1;
@@ -583,11 +585,23 @@ static void van_mom_end(void)
 {
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
     eo_noise_on = 0;
+    eo_scan_mode = 0;
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
     eo_fb_vol = 1.0f;
     eo_fb_send = 0.0f;
     eo_fridge_vol = 1.0f;
+    if (van_mom == 1u) {                 /* the dial has landed: he comments on what he found, then asks */
+        static const char *const ARR[4][4] = {
+            {"Same station. Good vibes.", "Same station. Good reception.", "Same station. It's my favorite one.", 0},
+            {"I bet this is what wallpaper sounds like.", "Woah. I feel like I'm on a cloud.", "Creamy mix. I feel like I'm surfing on a smoothie.", 0},
+            {"That's a music box. Someone's winding it somewhere.", "Cozy tune. Milk and cookies energy, for sure.", "I feel like I'm in a very small box.", 0},
+            {"Someone's brushing a drum. Gently. Like it might wake up.", "This one walks. Slowly.", "Somebody here knows how to take their time.", "Jazzy. Listen to that groove. Yeaaaa."}};
+        uint32_t n = van_station == 3u ? 4u : 3u;
+        van_cur = VAN_STQ;
+        van_say(P_LOUNGE, VN_CHOICE, ARR[van_station & 3u][van_arr_ix++ % n], van_beat[VAN_STQ].c[0], 0, 0);
+        return;
+    }
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
 static float van_mom_radio(uint32_t now)   /* the radio's level in each moment */
@@ -595,7 +609,7 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     uint32_t t = now - van_mom_t0;
     switch (van_mom) {
     case 0: return 0.05f;                /* the man upstairs: the radio nearly off, so every step is clear */
-    case 1: return (t < 1200u || t > 5200u) ? 1.0f : 0.0f;
+    case 1: return (t < 1000u || t > 13100u) ? 1.0f : 0.0f;
     case 2: return 0.5f;
     case 3: return 1.0f;
     case 4: return 0.25f;
@@ -625,23 +639,51 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
             eo_step_trig++;              /* and its midrange layer, for a small speaker */
         }
         break;
-    case 1:                              /* the dial: static, a talk show, a polka, and back to the bossa */
-        n = t / 150u;
-        if (t >= 1200u && t < 5200u) {
-            van_noise(t < 2400u ? 0.06f : 0.012f, 1);
-            if (van_mom_ev <= n) {
-                van_mom_ev = (uint8_t)(n + 1u);
-                if (t < 2400u)
-                    van_mblip(60 + (int32_t)(n % 8u) * 5, 1, 0.8f);
-                else if (t < 3800u)
-                    van_mblip((n & 1u) ? 68 : 73, 1, 0.1f);
-                else
-                    van_mblip((n & 1u) ? 64 : 40, (n & 1u) ? 1u : 0u, 0.0f);
-            }
-        } else {
-            van_noise(0.0f, 0);
+    case 1: {                            /* the dial, as an AM radio being tuned: each part is slow and starts with a press on the dial (a click): static and a whistle falling toward a station, a talk show, a whistle again as it leaves, a polka, and then a station (never the one that was on) */
+        static const uint16_t CK[5] = {1000, 3200, 7500, 9900, 12900};
+        float x;
+        uint32_t md = 0;
+        float vol = 0.0f, f = 0.0f, st = 0.0f;
+        if (van_mom_ev < 5u && t >= CK[van_mom_ev]) {
+            van_mom_ev++;
+            eo_scan_click++;
         }
+        if (t >= 13100u && !van_scan_done) {
+            van_scan_done = 1;
+            van_station = van_stn_force < 4u ? van_stn_force : (uint8_t)((van_station + 1u + van_rnd(3u)) & 3u);
+            van_stn_force = 0xFFu;
+            eo_radio_st = van_station;
+        }
+        if (t >= 1200u && t < 3200u) {   /* hunting: hiss, and a whistle falling toward a station */
+            x = (float)(t - 1200u) / 2000.0f;
+            md = 1;
+            vol = x < 0.1f ? x * 10.0f : 1.0f;
+            f = 90.0f + 3000.0f * (1.0f - x) * (1.0f - x);
+            st = 0.30f - 0.14f * x;
+        } else if (t >= 3400u && t < 7400u) {   /* the talk show, fading a little in and out, with static under it */
+            x = (float)(t - 3400u) / 4000.0f;
+            md = 2;
+            vol = (x < 0.12f ? x / 0.12f : x > 0.9f ? (1.0f - x) * 10.0f : 1.0f) * (0.85f + 0.15f * fm_sinf(x * 19.0f));
+            st = 0.22f + 0.1f * fm_sinf(x * 31.0f);
+        } else if (t >= 7700u && t < 9700u) {   /* off it, and hunting again: the whistle rising now */
+            x = (float)(t - 7700u) / 2000.0f;
+            md = 1;
+            vol = x < 0.1f ? x * 10.0f : x > 0.85f ? (1.0f - x) * 6.6f : 1.0f;
+            f = 90.0f + 2600.0f * x * x;
+            st = 0.25f;
+        } else if (t >= 10100u && t < 13500u) {   /* the polka, a bit tinny */
+            x = (float)(t - 10100u) / 3400.0f;
+            md = 3;
+            vol = x < 0.1f ? x * 10.0f : x > 0.8f ? (1.0f - x) * 5.0f : 1.0f;
+            st = 0.2f + 0.15f * x;
+        }
+        eo_scan_f = f;
+        eo_scan_static = st;
+        eo_scan_vol = vol * (md == 1u ? 0.34f : 1.3f);   /* the sweeps are the loud part: kept well under the voice and the polka */
+        eo_scan_mode = (uint8_t)md;
+        van_noise(0.0f, 0);
         break;
+    }
     case 2:                              /* a slow snore */
         n = t / 1400u;
         if (van_mom_ev <= n && t > 600u) {
@@ -1250,6 +1292,11 @@ static void van_answer(uint32_t ix)
 static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply */
 {
     const van_beat_t *b = &van_beat[van_cur];
+    if (van_cur == VAN_STQ && ix == 1u) {   /* next: the dial again */
+        van_mom = 1;
+        van_say(P_LOUNGE, VN_MOMENT, b->re[1], 0, 0, 0);
+        return;
+    }
     if (van_cur == 85u && ix == 0u) {   /* yes: two lines, and the TV goes on */
         static char rb[2][80];
         const char *r = b->re[0], *bar = r;
@@ -1393,6 +1440,8 @@ static void van_end(void)
     eo_fridge_hum = 0;
     van_sing_stop();
     eo_radio_on = 0;
+    van_station = 0;                     /* a new visit starts on the bossa again: the chosen station is not saved */
+    eo_radio_st = 0;
     eo_voice_trim = 1.0f;
     van_cr_q = 0;
     van_cr_once = 0;
@@ -2375,6 +2424,24 @@ static void van_scene(uint32_t now)
             int32_t lum = 255;
             if (van_mom == 8u)           /* quiet time: his words slowly fade away (from 8 s, gone by 14 s) */
                 lum = tt < 8000u ? 255 : tt >= 14000u ? 0 : (int32_t)(255u - (tt - 8000u) * 255u / 6000u);
+            if (van_mom == 1u && tt >= 3400u) {   /* the dial passes things, and he talks about them: the talk show ("Talk radio...", a small pause, his line), then the polka */
+                const char *l1 = 0, *l2 = 0;
+                if (tt < 4000u)
+                    l1 = "Talk radio...";
+                else if (tt >= 4300u && tt < 7200u) {
+                    l1 = "That man sounds very sure of themself,";
+                    l2 = "huh? Next...";
+                } else if (tt >= 10300u && tt < 12900u) {
+                    l1 = "Polka! Somebody in there";
+                    l2 = "is having a great time.";
+                }
+                if (l1) {
+                    mtext(8, 150, &FONT_S, l1, C_WHITE);
+                    if (l2)
+                        mtext(8, 166, &FONT_S, l2, C_WHITE);
+                }
+                return;
+            }
             if (lum > 0)
                 mtext(8, 150, &FONT_S, van_text(van_cd[van_ci]), van_kind(van_cd[van_ci]) == 1u ? EO_RGB(150 * lum / 255, 190 * lum / 255, 235 * lum / 255) : EO_RGB(lum, lum, lum));
         }

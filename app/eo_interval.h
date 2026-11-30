@@ -198,7 +198,11 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TAPE, "The distance from the couch to the TV is nine of my steps. I walked it. Twice."),
     VAN_SAY(P_TALK, "The sink drips every four seconds. It used to be five. Something's changing."),
     VAN_SAY(P_TALK, "The clock in here is four minutes slow. It's been four minutes slow since I moved in."),
+    /* 105: the radio: after a scan he comments (the arrival line, set in code) and asks. Keep leaves it on; Next scans again (DRAFT wording, not yet approved) */
+    {{"Keep this one, or check out the others?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Keep", "Next", 0},
+     {"Cool. Loyal. I respect that.", "On it. Turning the dial.", 0}},
 };
+#define VAN_STQ 105u                     /* the radio question's beat */
 #define VAN_NBEATS ((uint32_t)(sizeof van_beat / sizeof van_beat[0]))
 
 static const char *const van_intro[4] = {"#", "...Hold on. Decoder was off.", "Sup duude, the name's Ivan Terval, but my bro-bros call me Van.",
@@ -207,7 +211,7 @@ static const char *const van_again = "Oh. Hey. You're back. Cool.";
 static const char *const van_fridge_after[3] = {"There. ...You hear it?", "It's a B. A little flat. Every fridge. Same B.", "I'm counting that as a thank you."};
 static const char *const van_cricket_bye = "...The cricket stopped. I think he moved out. ...I'll miss him.";
 static const char *const van_mom_after[10][2] = {{"Eight. ...Always eight.", "I think he's writing something."}, {"...Same station. It's always this one.", "I don't mind."}, {"...I was listening. Totally.", "What were we doing?"}, {"That's the building clearing its throat.", "It does that."}, {"Water, falling on purpose. Classic.", 0}, {"Nothing's on. ...Good nothing, though.", 0}, {"...That's the other Ivan.", "We don't answer. It's a whole thing."}, {"Want one? ...Right. You can't. I forget.", 0}, {"...That was nice. I didn't do anything. Best one yet.", "The fridge hum decided to join in. We made space for it, and it just... happened."}, {"Eleven-ish. ...Good screen.", 0}};
-static const uint16_t van_mom_ms[10] = {7600, 6500, 6500, 3200, 6500, 6000, 3500, 4500, 32000, 3000};   /* the quiet time is the long one */
+static const uint16_t van_mom_ms[10] = {7600, 15000, 6500, 3200, 6500, 6000, 3500, 4500, 32000, 3000};   /* the quiet time is the long one */
 static const char *const van_hum_after[3] = {"...", "@...yeeaaaa, dude.", "If I touch it, I can feel the static electricity. ...Like a tiny handshake."};
 static const char *const van_cake_lines[2] = {"Major 2nd, reminds me of that cake day song. Crazy.", "Maybe I'm hungry again."};   /* after the birthday-cake beat, now and then, on a right Major 2nd */
 static const char *const van_brunch = "Almost an octave but not quite. Like brunch. Technically breakfast, but...";   /* wrong on a 7th */
