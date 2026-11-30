@@ -224,6 +224,21 @@ static const van_beat_t van_beat[] = {
     {{"On my planet you can't eat a thing until it's been introduced.", 0, 0, 0}, K_ASK, P_SNACK, {"To what?", "Introduced how?", "What about chips?"},
      {"To the other food. Politely.", "A handshake. Sometimes two. It takes forever.", "Chips don't get introduced. They're too fast. Lawless.... Crispy."}, 0, 117},
     VAN_SAY(P_SNACK, "Maybe that's why the other food tastes better. Somebody slowed down and said hi first.", "Everything's better if you say hi first.", "...Okay. Now I want chips."),
+    /* 118-131: new chat beats, reviewed by you 29 Nov (the "New chat beats (draft)" tab): six standalone, then four two-beat chains */
+    VAN_SAY(P_TALK, "Stairs are a hill that somebody organized."),
+    VAN_SAY(P_TALK, "I tried an umbrella. A tiny roof you carry. I get it now. I get everything now."),
+    VAN_SAY(P_TALK, "Mirrors. A guy looks at you, you look at him, nobody says anything. Respect."),
+    VAN_SAY(P_TALK, "You put a number on the day, and then tomorrow it's a different number, and everyone's fine with it."),
+    VAN_SAY(P_TALK, "An elevator is a tiny room that goes places. Nobody talks. It's the best thing you built."),
+    VAN_SAY(P_TALK, "Wi-Fi. Air with a password. You guys are wild."),
+    VAN_SAY(P_TALK, "There's a plant in the corner. I think it's mine."),
+    VAN_SAY(P_TALK, "I water it when I remember. It grows when I forget. ...I'm not sure who's in charge."),
+    VAN_SAY(P_TALK, "I tried to learn the shoe knot."),
+    VAN_SAY(P_TALK, "I did it twice. Both times a different knot. I'm calling it jazz."),
+    VAN_SAY(P_TALK, "Keys are a tiny set of rules you carry around."),
+    VAN_SAY(P_TALK, "Each one opens one thing. That's its whole life. ...I respect the grind."),
+    VAN_SAY(P_TALK, "I joined a line once. I didn't know what it was for."),
+    VAN_SAY(P_SNACK, "It was for ice cream. They let me try all the flavors. Twice."),
 };
 #define VAN_CONV_FIRST 107u                  /* the first beat of each longer conversation: 107, 110, 113, 116 */
 #define VAN_DIFQ 106u                    /* the "different station?" question's beat */
@@ -304,8 +319,8 @@ static const char *const van_up[7] = {   /* one for each level-up, by the level 
 
 /* ---- conversation: beats come in threads (a few that follow from one another), with a link between threads, so it talks
  * like a person who wanders but does not just list facts. Each number is an index into van_beat[]; 255 ends a thread. */
-#define VAN_THREADS 44u
-#define VAN_PLAIN 37u                         /* the first 37 threads are the ordinary chat; the last seven are the level-1 openers */
+#define VAN_THREADS 54u
+#define VAN_PLAIN 47u                         /* the first 47 threads are the ordinary chat; the last seven are the level-1 openers */
 #define VAN_FIRST_INNER 82u                  /* beat 82 is only reached from the song, not from a thread */
 static const uint8_t van_thread[VAN_THREADS][6] = {
     {0, 7, 1, 8, 3, 9},                  /* humans, and their habits */
@@ -344,6 +359,16 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {95, 255, 0, 0, 0, 0},               /* moment: snack */
     {96, 255, 0, 0, 0, 0},               /* moment: silence */
     {97, 255, 0, 0, 0, 0},               /* moment: tape */
+    {118, 255, 0, 0, 0, 0},              /* stairs */
+    {119, 255, 0, 0, 0, 0},              /* umbrella */
+    {120, 255, 0, 0, 0, 0},              /* mirrors */
+    {121, 255, 0, 0, 0, 0},              /* the calendar */
+    {122, 255, 0, 0, 0, 0},              /* elevators */
+    {123, 255, 0, 0, 0, 0},              /* Wi-Fi */
+    {124, 125, 255, 0, 0, 0},            /* the plant */
+    {126, 127, 255, 0, 0, 0},            /* the shoe knot */
+    {128, 129, 255, 0, 0, 0},            /* keys */
+    {130, 131, 255, 0, 0, 0},            /* the line */
     {69, 70, 71, 72, 255, 0},            /* the pigeon */
     {41, 42, 98, 255, 0, 0},             /* opener: the guy upstairs, then the tag */
     {99, 98, 255, 0, 0, 0},              /* opener: the couch */

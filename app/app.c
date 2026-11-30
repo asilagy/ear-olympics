@@ -6077,7 +6077,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "blubtrig"))
         *got = (int)eo_blub_trig;
     else if (!strcmp(what, "vancover")) {  /* every beat is in exactly one thread, and no thread names a beat that is not there */
-        uint32_t cnt[128] = {0}, th, k, ok = 1;
+        uint32_t cnt[160] = {0}, th, k, ok = 1;
         for (th = 0; th < VAN_THREADS; th++)
             for (k = 0; k < 6u && van_thread[th][k] != 255u; k++) {
                 if (van_thread[th][k] >= VAN_NBEATS)
@@ -6086,7 +6086,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && k < VAN_CONV_FIRST && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && (k < VAN_CONV_FIRST || k >= 118u) && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
