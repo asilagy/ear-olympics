@@ -177,6 +177,14 @@ static void van_sing_stop(void);
 static uint32_t van_sing_on;
 static int32_t van_song_cur = -1;
 #define VAN_SONG_CPS 12u                                             /* the song's cards type slowly, so there is time to sing them */
+static int van_beat_sings(void)          /* the cards now hold the song: the whole song is a cutaway on Van, never the TV */
+{
+    uint32_t i;
+    for (i = 0; i < van_cn; i++)
+        if (van_song_ix(van_cd[i]) >= 0)
+            return 1;
+    return 0;
+}
 static void van_card_start(uint32_t now)
 {
     van_cut++;                           /* every card is a cut: wide on the first, then medium and close, flipping sides */
@@ -184,7 +192,7 @@ static void van_card_start(uint32_t now)
         uint32_t cam, last = (van_cn > 1u && (uint32_t)van_ci + 1u == van_cn);
         if (van_pose == P_FISH)
             cam = 0u;
-        else if (pg_on)                  /* with the game on: the talk stays on the TV, the game running under it */
+        else if (pg_on && !van_beat_sings())                  /* with the game on: the talk stays on the TV, the game running under it */
             cam = (van_cut % 5u == 0u) ? ((van_cut & 1u) ? 1u : 2u) : 3u;   /* mostly the TV, the talk carries on over the game; a cutaway on Van only now and then */
         else if (van_ci == 0u)
             cam = 0u;

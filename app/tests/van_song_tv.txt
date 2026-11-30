@@ -1,0 +1,25 @@
+# The song is never shown on the TV: with 10-ISH on, Van's song is still a cutaway on him (the game waits).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vansong 1782
+wait 300
+expect vanontv 0
+shot van_song_tv0.png
+tap PLAY
+wait 600
+expect vanontv 0
+tap PLAY
+wait 600
+expect vanontv 0
+shot van_song_tv1.png
