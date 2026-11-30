@@ -115,7 +115,7 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "You lie down, close your eyes, and just leave for eight hours. Every night. Brave."),
     VAN_SAY(P_TALK, "I sleep standing up. It's less to explain."),
     VAN_SAY(P_ASLEEP, "I had a dream I was awake. Then I woke up and was also awake. Confusing day."),
-    VAN_SAY(P_TALK, "Meow sleeps like he's been told to. Respect."),
+    {{"Meow sleeps like he's been told to.", "*Meow, asleep.", 0, 0}, K_MOM, P_TALK, {0, 0, 0}, {0, 0, 0}, 10},
     VAN_SAY(P_TALK, "Music is just air being shaken in a polite order."),
     VAN_SAY(P_TALK, "Back home we shake the air all the time. We just don't have an order."),
     VAN_SAY(P_TALK, "You guys have an order. And it makes people cry. In a good way. I asked."),
@@ -210,8 +210,8 @@ static const char *const van_intro[4] = {"#", "...Hold on. Decoder was off.", "S
 static const char *const van_again = "Oh. Hey. You're back. Cool.";
 static const char *const van_fridge_after[3] = {"There. ...You hear it?", "It's a B. A little flat. Every fridge. Same B.", "I'm counting that as a thank you."};
 static const char *const van_cricket_bye = "...The cricket stopped. I think he moved out. ...I'll miss him.";
-static const char *const van_mom_after[10][2] = {{"Eight. ...Always eight.", "I think he's writing something."}, {"...Same station. It's always this one.", "I don't mind."}, {"...I was listening. Totally.", "What were we doing?"}, {"That's the building clearing its throat.", "It does that."}, {"Water, falling on purpose. Classic.", 0}, {"Nothing's on. ...Good nothing, though.", 0}, {"...That's the other Ivan.", "We don't answer. It's a whole thing."}, {"Want one? ...Right. You can't. I forget.", 0}, {"...That was nice. I didn't do anything. Best one yet.", "The fridge hum decided to join in. We made space for it, and it just... happened."}, {"Eleven-ish. ...Good screen.", 0}};
-static const uint16_t van_mom_ms[10] = {7600, 15000, 6500, 3200, 6500, 11000, 3500, 4500, 32000, 11500};   /* the quiet time is the long one */
+static const char *const van_mom_after[11][2] = {{"Eight. ...Always eight.", "I think he's writing something."}, {"...Same station. It's always this one.", "I don't mind."}, {"...I was listening. Totally.", "What were we doing?"}, {"That's the building clearing its throat.", "It does that."}, {"Water, falling on purpose. Classic.", 0}, {"Nothing's on. ...Good nothing, though.", 0}, {"...That's the other Ivan.", "We don't answer. It's a whole thing."}, {"Want one? ...Right. You can't. I forget.", 0}, {"...That was nice. I didn't do anything. Best one yet.", "The fridge hum decided to join in. We made space for it, and it just... happened."}, {"Eleven-ish. ...Good screen.", 0}, {"...", "Respect."}};
+static const uint16_t van_mom_ms[11] = {7600, 15000, 6500, 3200, 6500, 11000, 3500, 4500, 32000, 11500, 10000};   /* the quiet time is the long one */
 static const char *const van_hum_after[3] = {"...", "@...yeeaaaa, dude.", "If I touch it, I can feel the static electricity. ...Like a tiny handshake."};
 static const char *const van_cake_lines[2] = {"Major 2nd, reminds me of that cake day song. Crazy.", "Maybe I'm hungry again."};   /* after the birthday-cake beat, now and then, on a right Major 2nd */
 static const char *const van_brunch = "Almost an octave but not quite. Like brunch. Technically breakfast, but...";   /* wrong on a 7th */

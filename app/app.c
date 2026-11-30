@@ -6211,6 +6211,13 @@ int app_expect(const char *what, int *got)
         *got = eo_rd_changes >= 2u ? 1 : 0;
     else if (!strcmp(what, "vanrdkey"))     /* ... and the key it is in, semitones from C, plus 2 */
         *got = eo_rd_tr + 2;
+    else if (!strcmp(what, "vanmoment10")) {   /* a test hook: Meow asleep now */
+        van_cd[0] = "...";
+        van_cn = 1;
+        van_ci = 0;
+        van_mom_start(10u);
+        *got = 0;
+    }
     else if (!strcmp(what, "vanmoment0") || !strcmp(what, "vanmoment1") || !strcmp(what, "vanmoment2") || !strcmp(what, "vanmoment3") || !strcmp(what, "vanmoment4") ||
              !strcmp(what, "vanmoment5") || !strcmp(what, "vanmoment6") || !strcmp(what, "vanmoment7") || !strcmp(what, "vanmoment8") || !strcmp(what, "vanmoment9")) {   /* a test hook: that moment now */
         van_cd[0] = van_beat[88u + (uint32_t)(what[9] - '0')].c[1] ? van_beat[88u + (uint32_t)(what[9] - '0')].c[1] : van_beat[88u + (uint32_t)(what[9] - '0')].c[0];

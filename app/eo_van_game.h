@@ -29,6 +29,7 @@ static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and que
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
 static void van_next_beat(void);
 static void van_fisheye(uint32_t now);
+static void van_meow_sleep(uint32_t t);
 static void van_hand(int32_t ex, int32_t ty, uint32_t t);
 static void van_tape_txt(int32_t x, int32_t y, const char *str, int32_t xmax);
 static void van_tv_curve(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt);
@@ -43,6 +44,7 @@ static uint8_t van_tvshot_dummy_unused;                  /* 1: the cards after t
 static uint8_t van_cam, van_flip, van_cut;   /* the multicam: which camera is live (3 is the TV) */   /* the multicam: which camera is live */
 static uint8_t van_mode, van_after, van_chips, van_cn, van_ci, van_pose;
 static const char *van_cd[VAN_CARDS];
+static uint8_t van_purr_on;              /* Meow's purr, in the asleep moment, is sounding */
 static uint8_t van_blink_fx = 2;             /* how the staring contest goes strange: 0 speed lines only, 1 tunnel, 2 rolling room, 3 floor plane, 4 spirals */
 static uint32_t van_fish_t0, van_fish_bub, van_fish_next, van_blink_t0, van_blink_tk;
 static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
@@ -597,6 +599,11 @@ static void van_mom_end(void)
 {
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
     eo_noise_on = 0;
+    if (van_purr_on) {
+        van_purr_on = 0;
+        voice_note = -1;
+        voice_fx = 0xFFu;
+    }
     eo_scan_mode = 0;
     eo_rd_bend = 1.0f;
     eo_fridge_hum = 0;
@@ -671,6 +678,18 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
     if (t >= (m == 1u && !van_mom_long ? 5600u : (uint32_t)van_mom_ms[m])) {
         van_mom_end();
         return;
+    }
+    if (m == 10u) {                      /* the purr comes with each breath in, and rests on the breath out */
+        uint32_t ph = t % 3200u;
+        if (t >= 700u && ph < 2100u) {
+            voice_fx = V_PURR;
+            voice_note = KEY_NOTE0 + (int32_t)ROOT_MIN - 12;
+            van_purr_on = 1;
+        } else if (van_purr_on) {
+            van_purr_on = 0;
+            voice_note = -1;
+            voice_fx = 0xFFu;
+        }
     }
     switch (m) {
     case 0:                              /* eight steps upstairs, a pause, eight again */
@@ -914,6 +933,10 @@ static void van_mom_scene(uint32_t now)
     if (m == 6u) {                       /* close on Van, not moving */
         van_room(2, 1, 40, 60);
         van_paint(P_IDLE, -24, 6, 3, 1, now, 0);
+        return;
+    }
+    if (m == 10u) {                      /* Meow, asleep on her cushion: the room dark around her, and her belly slowly rising and falling */
+        van_meow_sleep(t);
         return;
     }
     if (m == 9u) {                       /* measuring your screen: an extreme close-up on his most focused look, face only, no room; a thick tape measure slides slowly across in front of it (2.77 cm across: 1 mm is 8.66 px) */
@@ -2161,6 +2184,56 @@ static void van_eye_spirals(uint32_t t, int32_t z, int32_t sx, int32_t sy)   /* 
                             cv_rect(xx, py, 1, 1, n ? EO_RGB(250, 250, 250) : EO_RGB(30, 20, 50));
                 }
             }
+        }
+    }
+}
+static void van_meow_sleep(uint32_t t)   /* she is at 2x, curled on her cushion; only her body (the round of her back and belly, a little above the tail) swells on each breath in and settles on the breath out; the head, headphones and bed stay put */
+{
+    float br = 0.5f - 0.5f * fm_sinf(6.2831853f * (float)t / 3200.0f + 1.5707963f);   /* 0 .. 1 .. 0 every 3.2 seconds */
+    int32_t x, y, ox = 24, oy = 2;
+    mrect(0, 0, 240, 144, EO_RGB(12, 16, 38));
+    if (!eo_res_ok())
+        return;
+    spr_pal = EO_CAST_PAL[10];
+    for (y = 0; y < 144; y++) {
+        int32_t py = y - mv_oy, run = 0, rs = 0, rc = -1;
+        float fy = ((float)(y - oy)) * 0.5f;
+        if (py < 0 || py >= mv_h || y < oy || fy >= (float)EO_CAST_H)
+            continue;
+        for (x = 0; x <= 240; x++) {
+            int32_t c = -1;
+            if (x < 240 && x >= ox) {
+                float fx = ((float)(x - ox)) * 0.5f, sx = fx, sy = fy, ex = (fx - 68.0f) / 14.0f, ey = (fy - 37.0f) / 12.0f, r2 = ex * ex + ey * ey;
+                if (r2 < 1.0f) {
+                    float k = 1.0f + 0.13f * br * (1.0f - r2);
+                    sx = 68.0f + (fx - 68.0f) / k;
+                    sy = 37.0f + (fy - 37.0f) / k;
+                }
+                if (sx >= 0.0f && (int32_t)sx < (int32_t)EO_CAST_W && sy >= 0.0f && (int32_t)sy < (int32_t)EO_CAST_H)
+                    c = cast_px((const void *)EO_MEOWX[0], (int32_t)sx, (int32_t)sy);
+                if (c >= 0) {                /* the dark room: everything pulled down and washed blue, like she is in another room with the lights off */
+                    uint32_t q = (uint32_t)c, rr = ((q >> 11) & 31u) * 255u / 31u, gg = ((q >> 5) & 63u) * 255u / 63u, bb = (q & 31u) * 255u / 31u;
+                    rr = rr * 40u / 100u + 8u;
+                    gg = gg * 50u / 100u + 16u;
+                    bb = bb * 70u / 100u + 56u;
+                    c = (int32_t)EO_RGB(rr > 255u ? 255u : rr, gg > 255u ? 255u : gg, bb > 255u ? 255u : bb);
+                }
+            }
+            if (x == 0) {
+                rs = 0;
+                rc = c;
+                run = 1;
+                continue;
+            }
+            if (c == rc && x < 240) {
+                run++;
+                continue;
+            }
+            if (rc >= 0)
+                cv_rect(rs, py, run, 1, (uint16_t)rc);
+            rs = x;
+            rc = c;
+            run = 1;
         }
     }
 }
