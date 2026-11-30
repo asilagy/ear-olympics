@@ -201,7 +201,11 @@ static const van_beat_t van_beat[] = {
     /* 105: the radio: after a scan he comments (the arrival line, set in code) and asks. Keep leaves it on; Next scans again (DRAFT wording, not yet approved) */
     {{"Keep this one, or check out the others?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Keep", "Next", 0},
      {"Cool. Loyal. I respect that.", "On it. Turning the dial.", 0}},
+    /* 106: now and then, between questions, he offers (DRAFT wording, not yet approved). Sure: a short scan; Surprise me: the whole dial gag */
+    {{"Should we try a different station?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Sure", "Nah", "Surprise me"},
+     {"On it. Turning the dial.", "Okay. Same station. Respect.", "Ooh. Okay. Hold on to something."}},
 };
+#define VAN_DIFQ 106u                    /* the "different station?" question's beat */
 #define VAN_STQ 105u                     /* the radio question's beat */
 #define VAN_NBEATS ((uint32_t)(sizeof van_beat / sizeof van_beat[0]))
 

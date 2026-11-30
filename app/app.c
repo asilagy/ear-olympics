@@ -6086,7 +6086,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
@@ -6148,6 +6148,22 @@ int app_expect(const char *what, int *got)
         *got = (int)van_on_tv(plat_ms());
     else if (!strcmp(what, "vanpick0") || !strcmp(what, "vanpick1")) {   /* a test hook: pick the first (or second) choice of the ask now */
         van_choose(what[7] == '1' ? 1u : 0u);
+        *got = 0;
+    }
+    else if (!strcmp(what, "vandiffq")) {   /* a test hook: he asks "different station?" now */
+        van_cur = (uint8_t)VAN_DIFQ;
+        van_say(P_LOUNGE, VN_CHOICE, van_beat[VAN_DIFQ].c[0], 0, 0, 0);
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanpick2")) {   /* a test hook: pick the third choice of the ask now */
+        van_choose(2u);
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanscandue"))   /* the question count at which he next changes the station himself */
+        *got = (int)van_scan_due;
+    else if (!strcmp(what, "vanscandue0")) {   /* a test hook: he is due to change the station now, and the next beat does it */
+        van_scan_due = 0;
+        van_scan_hold = 0;
         *got = 0;
     }
     else if (!strcmp(what, "vanpon"))       /* 1 when 10-ISH is on the TV */

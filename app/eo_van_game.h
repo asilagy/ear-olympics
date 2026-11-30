@@ -44,6 +44,8 @@ static uint8_t van_tvshot_dummy_unused;                  /* 1: the cards after t
 static uint8_t van_cam, van_flip, van_cut;   /* the multicam: which camera is live (3 is the TV) */   /* the multicam: which camera is live */
 static uint8_t van_mode, van_after, van_chips, van_cn, van_ci, van_pose;
 static const char *van_cd[VAN_CARDS];
+static uint32_t van_scan_due;            /* the question count at which he next changes the station on his own (first around the 8th, then every 15 to 25 questions) */
+static uint8_t van_scan_hold;            /* after quiet time he leaves the dial alone for a couple of turns */
 static uint8_t van_purr_on;              /* Meow's purr, in the asleep moment, is sounding */
 static uint8_t van_blink_fx = 2;             /* how the staring contest goes strange: 0 speed lines only, 1 tunnel, 2 rolling room, 3 floor plane, 4 spirals */
 static uint32_t van_fish_t0, van_fish_bub, van_fish_next, van_blink_t0, van_blink_tk;
@@ -610,6 +612,8 @@ static void van_mom_end(void)
     eo_fb_vol = 1.0f;
     eo_fb_send = 0.0f;
     eo_fridge_vol = 1.0f;
+    if (van_mom == 8u)                   /* quiet time just ended: no dial for a while */
+        van_scan_hold = 2u;
     if (van_mom == 9u) {                 /* the reading was on the picture: straight on to the next thing */
         van_next_beat();
         return;
@@ -1146,6 +1150,22 @@ static void van_next_beat(void)
         van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
         return;
     }
+    if (!pg_on && van_qs >= van_scan_due) {   /* now and then he changes the station himself: sometimes he just does it, sometimes he asks first */
+        if (van_scan_hold) {
+            van_scan_hold--;
+            van_scan_due = van_qs + 3u;
+        } else {
+            van_scan_due = van_qs + 15u + van_rnd(11u);
+            if (van_rnd(2u) == 0u) {
+                van_cur = (uint8_t)VAN_DIFQ;
+                van_say(P_LOUNGE, VN_CHOICE, van_beat[VAN_DIFQ].c[0], 0, 0, 0);
+            } else {
+                van_cur = 89u;
+                van_say(van_beat[89].pose, VN_MOMENT, van_beat[89].c[0], van_beat[89].c[1], 0, 0);
+            }
+            return;
+        }
+    }
     if (van_since >= VAN_BEATS) {
         van_since = 0;
         van_question();
@@ -1159,7 +1179,7 @@ static void van_next_beat(void)
                 for (k = 0; k < VAN_NSET && want == 0xFFu; k++) {
                     if (van_set_used & (1u << k))
                         continue;
-                    if (SET_FIRST[k] == 37u && (set.van_seen & 2u))
+                    if ((SET_FIRST[k] == 37u && (set.van_seen & 2u)) || SET_FIRST[k] == 89u)   /* the dial is on its own schedule now */
                         continue;
                     want = k;
                 }
@@ -1172,7 +1192,7 @@ static void van_next_beat(void)
                 if (want >= 2u) {        /* after the fish and Meow, the rest in a random order */
                     uint32_t n = 0, c[VAN_NSET];
                     for (k = 2; k < VAN_NSET; k++)
-                        if (!(van_set_used & (1u << k)) && !(SET_FIRST[k] == 37u && (set.van_seen & 2u)))
+                        if (!(van_set_used & (1u << k)) && !(SET_FIRST[k] == 37u && (set.van_seen & 2u)) && SET_FIRST[k] != 89u)
                             c[n++] = k;
                     if (n)
                         want = c[van_rnd(n)];
@@ -1415,6 +1435,13 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
         van_say(P_LOUNGE, VN_MOMENT, b->re[1], 0, 0, 0);
         return;
     }
+    if (van_cur == VAN_DIFQ && ix != 1u) {   /* sure, or surprise me: the dial (the first scan of a visit is the whole gag; surprise me always gets it) */
+        if (ix == 2u)
+            van_scan_n = 0;
+        van_mom = 1;
+        van_say(P_LOUNGE, VN_MOMENT, b->re[ix], 0, 0, 0);
+        return;
+    }
     if (van_cur == 85u && ix == 0u) {   /* yes: two lines, and the TV goes on */
         static char rb[2][80];
         const char *r = b->re[0], *bar = r;
@@ -1514,6 +1541,8 @@ static void van_enter(void)
     van_reminded = 0;
     pg_on = 0;
     pg_offers = van_qs = van_hum_seen = 0;
+    van_scan_due = 8u;
+    van_scan_hold = 0;
     van_cr_q = 0;
     van_cr_once = 0;
     van_norm = van_set_used = 0;

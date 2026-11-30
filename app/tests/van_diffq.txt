@@ -1,0 +1,55 @@
+# Van changes the station on his own, now and then: the dial is on a schedule (first around the 8th question, then every 15 to 25),
+# and sometimes he asks first: "Should we try a different station?" Sure scans, Nah leaves it, Surprise me gets the whole gag.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanscandue 8
+expect vandiffq 0
+wait 100
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+shot van_diffq.png
+expect vanpick1 0
+wait 100
+expect vanmode 0
+expect vancards 1
+expect vandiffq 0
+wait 100
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+expect vanpick0 0
+wait 100
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 9
+wait 14500
+expect vanmode 0
+expect vandiffq 0
+wait 100
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 2
+expect vanpick2 0
+wait 100
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanmode 9
