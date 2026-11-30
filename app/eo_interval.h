@@ -416,11 +416,11 @@ static const char *const van_link_back[12] = {"Anyway. Where was I?", "Right. So
     "Okay. Where were we. Snacks? ...Not snacks.", "Back. Did I miss anything? ...Cool.", "Okay. Rejoining.", "Right. The thing. Yes.", "Alright, I'm back. Mentally.",
     "Okay. Picking it back up.", "Cool. Anyway.", "What was I saying? ...It's coming."};
 /* #23: a made-up name stands in for a wrong answer, now and then, for the intervals that have one (the index is the number of semitones) */
-static const char *const van_joke_names[13] = {0, 0, 0, "MAJOR GLURP", 0, 0, 0, "BLIBBERFLORP", 0, 0, 0, 0, "FRENCH FRIES"};
+static const char *const van_joke_names[13] = {0, "MINOR TOAST", "MAJOR TOAST", "MAJOR GLURP", "MINOR GLURP", "FOURTH MEAL", "TRITUNA", "BLIBBERFLORP", "SIX SNACKS", "MAJOR SIX-PACK", "BRUNCH", "ALMOST BRUNCH", "FRENCH FRIES"};
 static const char *van_joke_name(uint32_t semi) { return semi < 13u ? van_joke_names[semi] : 0; }
 static const char *const van_joke_say[4] = {"Sounds like you might need a snack.", "Bold. I respect it.", "That's... a food. I'm proud of you.", "I would also pick the fries."};
-static int van_joke_food(const char *n) { return n && n[0] == 'F'; }
-static int van_joke_fries(const char *n) { return n && n[0] == 'F'; }
+static int van_joke_food(const char *n) { return n && !(n[0] == 'B' && n[1] == 'L') && !(n[0] == 'M' && n[6] == 'G') ; }   /* everything but BLIBBERFLORP and the two GLURPs is something to eat or drink */
+static int van_joke_fries(const char *n) { return n && n[0] == 'F' && n[1] == 'R'; }
 static const char *const van_retry[8] = {"Go again. I'll wait.", "Again. Nobody's timing you.", "Try another. I've got snacks.", "Listen again. No rush.",
                                            "Take your time. I live here.", "Same notes. Fresh ears.", "One more time. It's a good one.", "Shake it off. Go again."};
 static const char *const van_retry_ok[4] = {"There it is.", "That one doesn't count toward the level. But it counts to me.", "Got there. Scenic route.", "Doesn't count for the level. Still nice, though."};
