@@ -45,6 +45,7 @@ static uint8_t van_cam, van_flip, van_cut;   /* the multicam: which camera is li
 static uint8_t van_mode, van_after, van_chips, van_cn, van_ci, van_pose;
 static const char *van_cd[VAN_CARDS];
 static uint32_t van_scan_due;            /* the question count at which he next changes the station on his own (first around the 8th, then every 15 to 25 questions) */
+static uint8_t van_th_told[(VAN_PLAIN + 7u) / 8u];   /* which ordinary topics have been told this visit (bits) */
 static uint8_t van_conv_n, van_conv_used;   /* longer conversations this visit (at most two), and which of the four have been told */
 static uint32_t van_conv_due;            /* the question count at which the next one starts */
 static uint8_t van_scan_hold;            /* after quiet time he leaves the dial alone for a couple of turns */
@@ -1275,21 +1276,30 @@ static void van_next_beat(void)
                 van_set_used |= 1u << want;
                 van_norm = 0;
             } else {
-                for (tries = 0; tries < 20u; tries++) {
-                    uint32_t ok = 1;
-                    th = van_rnd(VAN_PLAIN);
-                    if (van_thread[th][0] == 37u && (set.van_seen & 2u))
-                        ok = 0;
-                    for (k = 0; k < VAN_NSET; k++)     /* the set pieces come on the schedule, not by chance */
-                        if (van_thread[th][0] == SET_FIRST[k])
+                for (tries = 0; tries < 2u; tries++) {   /* every ordinary topic is told once a visit before any comes round again: pick among the ones not told yet (when all have been, the round starts again) */
+                    uint32_t n = 0, c[VAN_PLAIN];
+                    for (th = 0; th < VAN_PLAIN; th++) {
+                        uint32_t ok = 1;
+                        if (van_thread[th][0] == 37u && (set.van_seen & 2u))
                             ok = 0;
-                    for (i = 0; i < 3u; i++)
-                        if (van_th_recent[i] == th)
+                        for (k = 0; k < VAN_NSET; k++)     /* the set pieces come on the schedule, not by chance */
+                            if (van_thread[th][0] == SET_FIRST[k])
+                                ok = 0;
+                        for (i = 0; i < 3u; i++)
+                            if (van_th_recent[i] == th)
+                                ok = 0;
+                        if (van_th_told[th >> 3] & (1u << (th & 7u)))
                             ok = 0;
-                    if (ok) {
-                        van_th = (uint8_t)th;
+                        if (ok)
+                            c[n++] = th;
+                    }
+                    if (n) {
+                        van_th = (uint8_t)c[van_rnd(n)];
+                        van_th_told[van_th >> 3] |= (uint8_t)(1u << (van_th & 7u));
                         break;
                     }
+                    for (k = 0; k < sizeof van_th_told; k++)   /* all told: a new round */
+                        van_th_told[k] = 0;
                 }
                 if (van_norm < 255u)
                     van_norm++;
@@ -1639,6 +1649,11 @@ static void van_enter(void)
     van_scan_due = 8u;
     van_scan_hold = 0;
     van_conv_n = van_conv_used = 0;
+    {
+        uint32_t k;
+        for (k = 0; k < sizeof van_th_told; k++)
+            van_th_told[k] = 0;
+    }
     van_conv_due = 6u + (plat_ms() / 11u) % 5u;
     {
         uint32_t s, k;

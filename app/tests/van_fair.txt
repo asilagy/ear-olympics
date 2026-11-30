@@ -1,0 +1,12 @@
+# Every ordinary topic is told once a visit before any comes round again: over 500 beats, no topic was told more than once more than another.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanfair <2

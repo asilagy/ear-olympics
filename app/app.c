@@ -6240,6 +6240,33 @@ int app_expect(const char *what, int *got)
         }
         *got = (int)(fish * 10u + meow);
     }
+    else if (!strcmp(what, "vanfair")) {    /* a test hook: 500 beats in a visit; how unevenly the ordinary topics were told (most minus least; the rule keeps it at 1 or less) */
+        static const uint8_t SF[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};
+        uint32_t cnt[VAN_PLAIN] = {0}, i, k, th, mx = 0, mn = 9999;
+        for (k = 0; k < sizeof van_th_told; k++)
+            van_th_told[k] = 0;
+        van_set_used = van_norm = 0;
+        van_th = 0xFFu;
+        for (i = 0; i < 500u; i++) {
+            van_since = 0;
+            van_next_beat();
+            if (van_tp == 1u && van_th < VAN_PLAIN)
+                cnt[van_th]++;
+        }
+        for (th = 0; th < VAN_PLAIN; th++) {
+            uint32_t sp = 0;
+            for (k = 0; k < VAN_NSET; k++)
+                if (van_thread[th][0] == SF[k])
+                    sp = 1;
+            if (sp)
+                continue;
+            if (cnt[th] > mx)
+                mx = cnt[th];
+            if (cnt[th] < mn)
+                mn = cnt[th];
+        }
+        *got = (int)(mx - mn);
+    }
     else if (!strcmp(what, "vanlvl6")) {      /* a test hook: level 6, no progress */
         set.van_lvl = 6;
         set.van_prog = 0;
