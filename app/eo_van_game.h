@@ -27,6 +27,10 @@ static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the la
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
+static void van_next_beat(void);
+static void van_fisheye(uint32_t now);
+static void van_hand(int32_t ex, int32_t ty, uint32_t t);
+static void van_tape_txt(int32_t x, int32_t y, const char *str, int32_t xmax);
 static void van_tv_curve(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt);
 static void van_tv_glare(int32_t x0, int32_t y0);
 static void van_tv_reflect(uint32_t now, int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t cx, int32_t cy, int32_t sc0, int32_t R, int32_t blend);
@@ -598,6 +602,10 @@ static void van_mom_end(void)
     eo_fb_vol = 1.0f;
     eo_fb_send = 0.0f;
     eo_fridge_vol = 1.0f;
+    if (van_mom == 9u) {                 /* the reading was on the picture: straight on to the next thing */
+        van_next_beat();
+        return;
+    }
     if (van_mom == 1u) {                 /* the dial has landed: he comments on what he found, then asks */
         static const char *const ARR[4][4] = {
             {"Same station. Good vibes.", "Same station. Good reception.", "Same station. It's my favorite one.", 0},
@@ -749,6 +757,16 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         }
         van_noise(((t % 1000u) < 180u) ? 0.07f : (t >= 5000u ? 0.05f : 0.0f), 1);   /* a burst of static at each change, and a steady hiss on the static channel */
         break;
+    case 9:                              /* the tape: a click as it is pulled, a soft rasp while it slides, a tick at each centimetre, and a knock as the hook reaches the edge */
+        if (van_mom_ev < 5u) {
+            static const uint16_t TK[5] = {1500, 3150, 4800, 6900, 7000};
+            if (t >= TK[van_mom_ev]) {
+                van_mom_ev++;
+                eo_scan_click++;
+            }
+        }
+        van_noise((t >= 1500u && t < 7000u) ? 0.025f : 0.0f, 1);
+        break;
     case 6:                              /* two knocks */
         if ((van_mom_ev == 0u && t >= 700u) || (van_mom_ev == 1u && t >= 1100u)) {
             van_mom_ev++;
@@ -897,6 +915,31 @@ static void van_mom_scene(uint32_t now)
         van_paint(P_IDLE, -24, 6, 3, 1, now, 0);
         return;
     }
+    if (m == 9u) {                       /* measuring your screen: an extreme close-up on his most focused look, face only, no room; a thick tape measure slides slowly across in front of it (2.77 cm across: 1 mm is 8.66 px) */
+        uint32_t u = t < 1500u ? 0u : t > 7000u ? 1000u : (t - 1500u) * 1000u / 5500u, e = u * u * (3000u - 2u * u) / 1000000u;
+        int32_t ex = 10 + (int32_t)(e * 229u / 1000u), x, tyy = 88, n;
+        mrect(0, 0, 240, 144, EO_RGB(8, 12, 16));
+        van_fisheye(now);
+        if (t >= 1500u) {                /* the blade, drawn in blocks of 4 like his own pixels: dark edge, light top, a tick for every millimetre (longer every 5 and 10) and two lines of fine print */
+            int32_t ty = 60;
+            mrect(0, ty, ex, 4, EO_RGB(60, 50, 20));
+            mrect(0, ty + 4, ex, 4, EO_RGB(255, 232, 140));
+            mrect(0, ty + 8, ex, 48, EO_RGB(244, 204, 64));
+            mrect(0, ty + 56, ex, 4, EO_RGB(60, 50, 20));
+            for (n = 0; n <= 27; n++) {
+                x = ((int32_t)((float)n * 8.66f)) & ~3;
+                if (x >= ex - 8)
+                    break;
+                mrect(x, ty + 8, 4, n % 10 == 0 ? 12 : n % 5 == 0 ? 8 : 4, EO_RGB(40, 30, 10));
+            }
+            van_tape_txt(8, ty + 16, "THE ROOT BETRAYS", ex - 8);
+            van_tape_txt(8, ty + 34, "YOU. TRUST NO ONE.", ex - 8);
+            mrect(ex, ty - 4, 4, 68, EO_RGB(150, 150, 160));       /* the hook */
+            mrect(ex + 4, ty - 4, 4, 12, EO_RGB(150, 150, 160));
+            van_hand(ex, ty, t);
+        }
+        return;
+    }
     van_room(1, 1, 0, shake);
     van_paint(m == 2u ? P_ASLEEP : m == 7u ? P_SNACK : m == 9u ? P_TAPE : m == 1u ? P_LOUNGE : P_IDLE, 48, 4 + shake, 3, 2, now, 0);
     if (m == 2u) {                       /* the lights go out as he nods off, and come back as he wakes */
@@ -907,11 +950,6 @@ static void van_mom_scene(uint32_t now)
         van_dither(3);
     if (m == 8u)                         /* quiet: just a thin letterbox, the room very still */
         van_dither(0);
-    if (m == 9u && t > 300u && t < 2100u) {          /* the tape measure runs out across the screen, then snaps back */
-        int32_t w = t < 1800u ? (int32_t)((t - 300u) * 220u / 1500u) : 0;
-        mrect(10, 110, w, 4, EO_RGB(240, 200, 60));
-        mrect(10, 112, w, 1, EO_RGB(60, 50, 20));
-    }
 }
 
 static void van_blink_start(void)
@@ -1999,6 +2037,80 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
         spr_jit = 0;
     }
 }
+static void van_fisheye(uint32_t now)   /* his face through a fish-eye lens: the middle bulges out and the edges curl away (sprite at 4x, bulged up to about 6x in the middle) */
+{
+    const void *sp;
+    int32_t x, y, ox = -68 + (int32_t)((now / 700u) & 1u), oy = -34;
+    if (!eo_res_ok())
+        return;
+    spr_pal = EO_CAST_PAL[2];
+    sp = (const void *)EO_CAST[2][0];
+    for (y = 0; y < 144; y++) {
+        int32_t py = y - mv_oy, run = 0, rs = 0, rc = -1;
+        float fy = ((float)y - 72.0f) / 72.0f;
+        if (py < 0 || py >= mv_h)
+            continue;
+        for (x = 0; x <= 240; x++) {
+            int32_t c = -1;
+            if (x < 240) {
+                float fx = ((float)x - 120.0f) / 120.0f, r2 = fx * fx + fy * fy, g = r2 >= 1.0f ? 1.0f : 0.5f + 0.5f * r2;
+                int32_t sx = (int32_t)(((120.0f + ((float)x - 120.0f) * g) - (float)ox) / 4.0f), sy = (int32_t)(((72.0f + ((float)y - 72.0f) * g) - (float)oy) / 4.0f);
+                if (sx >= 0 && sx < (int32_t)EO_CAST_W && sy >= 0 && sy < (int32_t)EO_CAST_H)
+                    c = cast_px(sp, sx, sy);
+            }
+            if (x == 0) {
+                rs = 0;
+                rc = c;
+                run = 1;
+                continue;
+            }
+            if (c == rc && x < 240) {
+                run++;
+                continue;
+            }
+            if (rc >= 0)
+                cv_rect(rs, py, run, 1, (uint16_t)rc);
+            rs = x;
+            rc = c;
+            run = 1;
+        }
+    }
+}
+static void van_tape_txt(int32_t x, int32_t y, const char *str, int32_t xmax)   /* fine print on the tape: 3 by 5 letters in blocks of 3, only where the tape has come out as far as the letter */
+{
+    static const char *const G[] = {          /* T H E R O B A Y S U N . */
+        "ooo.o..o..o..o.", "o.oo.ooo.oo.o.o.o", "ooo", 0};
+    static const struct { char c; const char *g; } F[] = {
+        {'T', "ooo.o..o..o..o."}, {'H', "o.oo.ooooo.oo.o"}, {'E', "oooo..oo.o..ooo"}, {'R', "oo.o.ooo.o.oo.o"}, {'O', "oooo.oo.oo.oooo"}, {'B', "oo.o.ooo.o.ooo."}, {'A', ".o.o.ooooo.oo.o"}, {'Y', "o.oo.o.o..o..o."}, {'S', ".ooo...o...ooo."}, {'U', "o.oo.oo.oo.oooo"}, {'N', "o.oooooooo.oo.o"}, {'.', ".............o."}};
+    (void)G;
+    for (; *str; str++) {
+        uint32_t k;
+        if (*str != ' ')
+            for (k = 0; k < sizeof F / sizeof F[0]; k++)
+                if (F[k].c == *str && x + 9 <= xmax) {
+                    int32_t r, c;
+                    for (r = 0; r < 5; r++)
+                        for (c = 0; c < 3; c++)
+                            if (F[k].g[r * 3 + c] == 'o')
+                                mrect(x + c * 3, y + r * 3, 3, 3, EO_RGB(40, 30, 10));
+                }
+        x += *str == ' ' ? 6 : 12;
+    }
+}
+static void van_hand(int32_t ex, int32_t ty, uint32_t t)   /* his hand comes up from the bottom of the picture, grips the hook and pulls the tape across; built from blocks of 4 like the rest of him */
+{
+    static const char *const H[] = {"..oo.oo.oo..", ".oggoggoggo.", ".oggoggoggo.", "oggggggggggo", "ogghgggggggo", ".oggggggggo.", "..oghggggo.."};
+    uint16_t cl[4] = {0, EO_RGB(30, 48, 16), EO_RGB(131, 190, 74), EO_RGB(168, 218, 104)};
+    int32_t hx = (ex - 28) & ~3, hy = ty + 40 + (int32_t)(((t / 200u) & 1u) * 4u), r, c, rise = t < 2100u ? (int32_t)((2100u - t) / 10u) & ~3 : 0;
+    for (r = 0; r < 12; r++) {
+        const char *row = H[r < 6 ? r : 6];
+        for (c = 0; c < 12; c++) {
+            char ch = row[c];
+            if (ch != '.')
+                mrect(hx + c * 4, hy + r * 4 + rise, 4, 4, cl[ch == 'o' ? 1 : ch == 'h' ? 3 : 2]);
+        }
+    }
+}
 static void van_room(int32_t num, int32_t den, int32_t px, int32_t py)   /* the room, punched in: scale num/den, window starts at px,py */
 {
     int32_t y;
@@ -2591,6 +2703,14 @@ static void van_scene(uint32_t now)
             int32_t lum = 255;
             if (van_mom == 8u)           /* quiet time: his words slowly fade away (from 8 s, gone by 14 s) */
                 lum = tt < 8000u ? 255 : tt >= 14000u ? 0 : (int32_t)(255u - (tt - 8000u) * 255u / 6000u);
+            if (van_mom == 9u && tt >= 7500u) {   /* the reading, and what it is about as long as */
+                mtext(8, 150, &FONT_S, "2.77 centimeters across. Good screen.", C_WHITE);
+                if (tt >= 9300u) {
+                    mtext(8, 166, &FONT_S, "That's about one-third of a", C_WHITE);
+                    mtext(8, 182, &FONT_S, "breadstick. Yum.", C_WHITE);
+                }
+                return;
+            }
             if (van_mom == 1u && van_mom_long && tt >= 3400u) {   /* the dial passes things, and he talks about them: the talk show ("Talk radio...", a small pause, his line), then the polka */
                 const char *l1 = 0, *l2 = 0;
                 if (tt < 4000u)
