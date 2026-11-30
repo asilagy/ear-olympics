@@ -239,6 +239,21 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "Each one opens one thing. That's its whole life. ...I respect the grind."),
     VAN_SAY(P_TALK, "I joined a line once. I didn't know what it was for."),
     VAN_SAY(P_SNACK, "It was for ice cream. They let me try all the flavors. Twice."),
+    /* 132-145: new chat beats, batch 2 (music and life), reviewed by you 29 Nov */
+    VAN_SAY(P_TALK, "You know when a song is almost over and you already miss it? That's a weird thing to feel about air."),
+    VAN_SAY(P_TAPE, "A note by itself is just a guy. Two notes, it's a gap. I measure the gap. ...Turns out that's most of music."),
+    VAN_SAY(P_TALK, "Why do the notes go up and down? Nobody asked them to."),
+    VAN_SAY(P_TALK, "They just do it. And you guys follow along. ...It's the nicest group project I've ever seen."),
+    VAN_SAY(P_TALK, "I don't know what the song is about. I just know the gap before the last note felt like a Sunday."),
+    VAN_SAY(P_TALK, "Silence is part of the music. It's the room the notes live in."),
+    VAN_SAY(P_SNACK, "...Okay, I want a sandwich."),
+    VAN_SAY(P_TALK, "Humming is just thinking where other people can hear it."),
+    VAN_SAY(P_LOUNGE, "I think the trick is to be where your feet are. Mine are right here. They've been very consistent."),
+    VAN_SAY(P_LOUNGE, "You guys hurry to get to the weekend. Then it's the weekend, and you hurry to relax. ...I'm in the weekend. I live here."),
+    VAN_SAY(P_TALK, "I've been thinking about how I don't really know what I'm doing."),
+    VAN_SAY(P_TALK, "And it keeps working out. ...Either I'm lucky or that's what everybody's doing."),
+    VAN_SAY(P_SNACK, "A good snack is a small reason to look forward to the next ten minutes. That's most of it, probably."),
+    VAN_SAY(P_ASLEEP, "Falling asleep is the one thing you get better at by trying less. ...I'm very good."),
 };
 #define VAN_CONV_FIRST 107u                  /* the first beat of each longer conversation: 107, 110, 113, 116 */
 #define VAN_DIFQ 106u                    /* the "different station?" question's beat */
@@ -319,8 +334,8 @@ static const char *const van_up[7] = {   /* one for each level-up, by the level 
 
 /* ---- conversation: beats come in threads (a few that follow from one another), with a link between threads, so it talks
  * like a person who wanders but does not just list facts. Each number is an index into van_beat[]; 255 ends a thread. */
-#define VAN_THREADS 54u
-#define VAN_PLAIN 47u                         /* the first 47 threads are the ordinary chat; the last seven are the level-1 openers */
+#define VAN_THREADS 65u
+#define VAN_PLAIN 58u                         /* the first 58 threads are the ordinary chat; the last seven are the level-1 openers */
 #define VAN_FIRST_INNER 82u                  /* beat 82 is only reached from the song, not from a thread */
 static const uint8_t van_thread[VAN_THREADS][6] = {
     {0, 7, 1, 8, 3, 9},                  /* humans, and their habits */
@@ -369,6 +384,17 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {126, 127, 255, 0, 0, 0},            /* the shoe knot */
     {128, 129, 255, 0, 0, 0},            /* keys */
     {130, 131, 255, 0, 0, 0},            /* the line */
+    {132, 255, 0, 0, 0, 0},              /* a song you miss before it ends */
+    {133, 255, 0, 0, 0, 0},              /* a note is a guy */
+    {134, 135, 255, 0, 0, 0},            /* the notes go up and down */
+    {136, 255, 0, 0, 0, 0},              /* a Sunday gap */
+    {137, 138, 255, 0, 0, 0},            /* silence, then a sandwich */
+    {139, 255, 0, 0, 0, 0},              /* humming */
+    {140, 255, 0, 0, 0, 0},              /* where your feet are */
+    {141, 255, 0, 0, 0, 0},              /* the weekend */
+    {142, 143, 255, 0, 0, 0},            /* not knowing what he's doing */
+    {144, 255, 0, 0, 0, 0},              /* a good snack */
+    {145, 255, 0, 0, 0, 0},              /* falling asleep */
     {69, 70, 71, 72, 255, 0},            /* the pigeon */
     {41, 42, 98, 255, 0, 0},             /* opener: the guy upstairs, then the tag */
     {99, 98, 255, 0, 0, 0},              /* opener: the couch */
