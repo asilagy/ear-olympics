@@ -1,0 +1,13 @@
+# Van's stock lines come from a bag: in one visit no line is said a third time before every other line has been said twice.
+# (A pool of 43 lines, 86 draws: the most any line was used is 2.)
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanbag 2

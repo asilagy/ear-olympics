@@ -246,8 +246,16 @@ static const char *const van_song_yeah = "@Yeaaaaah. Duuuuude.";   /* the big sl
 static const char *const van_radio_down = "*Van turns the radio down.";
 static const char *const van_blink_after[3] = {"*Van blinked.", "...You win.", "I wasn't even trying. ...Okay, I was a little."};
 static const char *const van_tenish_hint[3] = {"Knob four. The paddle sits still until you turn it.", "Knob four. It's shy. Give it a nudge.", "No pressure. I'll just play both sides."};
-static const char *const van_lead[8] = {"*Van pulls out the tape measure.", "Hold on. Gotta measure something.", "Okay, tape measure time.", "Two notes. How far apart?",
-                                         "Yep. Still my job. Measuring stuff.", "Don't mind me. I'm just here to measure stuff.", "That's what I'm here for. Gaps.", "Okay. Back to work. Sort of."};
+#define VAN_LEAD_N 31u
+#define VAN_LEAD_TERVAL 30u               /* the last one has an aside: a second card */
+static const char *const van_lead[VAN_LEAD_N] = {"*Van pulls out the tape measure.", "Hold on. Gotta measure something.", "Okay, tape measure time.", "Two notes. How far apart?",
+    "Yep. Still my job. Measuring stuff.", "Don't mind me. I'm just here to measure stuff.", "That's what I'm here for. Gaps.", "Okay. Back to work. Sort of.",
+    "Okay. Tape out. Ears on.", "Alright. Measuring time. Snacks later.", "One sec. Got a gap for you.", "Lowkey got a good one this time.", "Okay, listen up.",
+    "Hold on. Let me find the tape. ...Found it. It was in my hand.", "Okay. Chips down. Tape out.", "Here's one. I think it's a gap. Most are.", "Ready? Me neither. Here we go.",
+    "Another one. The universe provides.", "Measuring... measuring... nope, that's a sandwich. Okay. Listen.", "Quick one. Then back to snacks.", "Alright, bro. Ears.",
+    "Tape's warm. That means it's ready. I think.", "Gap time. Hold the vibes.", "Hey. Listen!", "Um... duty calls. Ears, activate.", "Help me out real quick...",
+    "Hey... I gotta quick thing...", "Quick question...", "Interval time. Let's go...", "Homework time.", "It's Terval time!!"};
+static const char *const van_lead_terval2 = "...Yea, that's a new one. Wanted to try it out. ...Anyways.";
 /* the names as a person says them, and what each one sounds like: Van drops these now and then after a higher/lower question, so the names arrive slowly */
 static const char *const van_name_lc[12] = {"minor second", "major second", "minor third", "major third", "perfect fourth", "tritone", "perfect fifth", "minor sixth", "major sixth", "minor seventh", "major seventh", "octave"};
 static const char *const van_vibe[12] = {"Sounds tense, right? Like someone's about to say something.", "Sounds like a small step. Because it is.", "Sounds a little sad. The cozy kind.", "Sounds pretty happy, right?",
@@ -255,11 +263,23 @@ static const char *const van_vibe[12] = {"Sounds tense, right? Like someone's ab
                                          "Sounds like a sunny window.", "Sounds like it wants to keep going.", "Sounds like it's leaning. Hard.", "Same note, bigger. Sounds like home."};
 static const char *const van_drop_pre[6] = {"By the way, humans call that one ", "I've been told that was ", "That's what you guys call ", "Small thing. That was ", "Official word for that: ", "Fun fact: that's "};
 static const char *const van_drop_post[6] = {".", ". I'm choosing to believe it.", ". Fun name.", ". Don't tell the tape measure.", ". Humans love a word.", ". Keep it."};
-static const char *const van_right[12] = {"Sick.", "Nice ears, dude.", "That's the one.", "That one landed.", "Okay, you've done this before.", "Yep.", "Ears: confirmed.",
-                                           "Mm. That's it.", "You're better at this than my tape measure.", "Cool. Cool cool.", "Boom. That's a note.", "Correct. I think. I checked the tape."};
+#define VAN_RIGHT_N 40u                   /* the general replies to a right answer; two more fit only the "which gap" levels, one only the naming levels */
+static const char *const van_right[VAN_RIGHT_N] = {"Sick.", "Nice ears, dude.", "That's the one.", "That one landed.", "Okay, you've done this before.", "Yep.", "Ears: confirmed.",
+                                           "Mm. That's it.", "You're better at this than my tape measure.", "Cool. Cool cool.", "Boom. That's a note.", "Correct. I think. I checked the tape.",
+    "Yep. Snack-worthy.", "Correct. I'd clap, but I'm holding a hotdog.", "Right. I measured. Twice.", "Blingo. Is that a human word? Blingo.", "Nailed it. Whatever it was.", "Ears: excellent.",
+    "Mm-hm. The tape agrees.", "Look at you.", "Yes. Very yes.", "Yep. My planet would give you a small trophy. It's a condiment.", "Clean. Like a fresh tape.",
+    "Correct. I felt that one in my antenna.", "Sweet.", "Yea.", "Awesome.", "Totally.", "Lowkey? You're doing good.", "Bro, you're locked in.", "Aura undeniable.",
+    "Correct. I'd high-five you, but I'm holding snacks.", "Snack-tier ears. Genuinely.", "Okay. Easy as gravy.", "Yep. The tape says you're good.", "Tasty.",
+    "Respect. Want a chip? ...Never mind, I ate it.", "You ate.", "Nice.", "Yea, yea yea."};
+static const char *const van_right_gap[2] = {"You found the gap. Nice.", "That's the gap. Dude knows the gap."};   /* only on the two "which gap is bigger" levels */
+static const char *const van_right_num[1] = {"Right on the number."};   /* only once the intervals have names */
 static const char *const van_wrong[10] = {"Eh, close-ish.", "Not that one. No worries.", "Huh. Okay.", "Ooh. That was a different one.", "Hm. Bold. I respect the confidence.",
                                            "Nope. But a good nope.", "Close. Or far. I wasn't measuring.", "That one was a different one.", "Interesting choice.", "Mm. Not quite."};
-static const char *const van_up[2] = {"New level, bro. Bigger gaps.", "You got better at distances. I'm not sure how I feel. Proud? Proud, probably."};
+static const char *const van_up[7] = {   /* one for each level-up, by the level just finished */
+    "Okay, the gaps closer now. Lowkey harder. Respect.", "Some intervals have names now. Don't tell the gaps. They're sensitive.",
+    "Thirds. Like a snack and a backup snack.", "Fourths. Seconds. The time kind and the other kind. I get them mixed up.",
+    "Sixths and sevenths. We're getting into the weird part of town.", "Half steps. Tritone. Tritone's the odd one. I said what I said. Love you tritone!",
+    "That's all twelve. Every gap there is. ...I think. I haven't checked the whole universe."};
 
 /* ---- conversation: beats come in threads (a few that follow from one another), with a link between threads, so it talks
  * like a person who wanders but does not just list facts. Each number is an index into van_beat[]; 255 ends a thread. */
@@ -312,10 +332,15 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {103, 98, 255, 0, 0, 0},             /* opener: the drip */
     {104, 98, 255, 0, 0, 0},             /* opener: the clock */
 };
-static const char *const van_link_new[8] = {"Anyway.", "Okay, different thing.", "Oh. Unrelated.", "Hm. Random.", "So. Update.",
-                                            "Wait. Thought of something.", "Where was I? ...Doesn't matter.", "Okay. New topic. Same couch."};
-static const char *const van_link_in[6] = {"Also.", "Speaking of.", "Related.", "Oh, and.", "Same energy.", "One more."};
-static const char *const van_link_back[4] = {"Anyway. Where was I?", "Right. So.", "Okay. Back to it.", "Sorry. You were saying nothing. Where was I?"};
+static const char *const van_link_new[16] = {"Anyway.", "Okay, different thing.", "Oh. Unrelated.", "Hm. Random.", "So. Update.",
+                                            "Wait. Thought of something.", "Where was I? ...Doesn't matter.", "Okay. New topic. Same couch.",
+    "Okay. Brain just did a thing.", "Hold on. Snack thought.", "Cool. Anyways. New channel.", "Okay, but also, quick thing.", "Mm. Switching tabs.", "Weird. Okay. So.",
+    "Different vibe. Same guy.", "Okay, unrelated. Mostly."};
+static const char *const van_link_in[14] = {"Also.", "Speaking of.", "Related.", "Oh, and.", "Same energy.", "One more.",
+    "And another thing.", "Which reminds me.", "Okay, hang on. There's more.", "Plus. Also.", "Don't let me stop.", "Same thing. Different angle.", "While we're here.", "Yeah, and."};
+static const char *const van_link_back[12] = {"Anyway. Where was I?", "Right. So.", "Okay. Back to it.", "Sorry. You were saying nothing. Where was I?",
+    "Okay. Where were we. Snacks? ...Not snacks.", "Back. Did I miss anything? ...Cool.", "Okay. Rejoining.", "Right. The thing. Yes.", "Alright, I'm back. Mentally.",
+    "Okay. Picking it back up.", "Cool. Anyway.", "What was I saying? ...It's coming."};
 static const char *const van_retry[8] = {"Go again. I'll wait.", "Again. Nobody's timing you.", "Try another. I've got snacks.", "Listen again. No rush.",
                                            "Take your time. I live here.", "Same notes. Fresh ears.", "One more time. It's a good one.", "Shake it off. Go again."};
 static const char *const van_retry_ok[4] = {"There it is.", "That one doesn't count toward the level. But it counts to me.", "Got there. Scenic route.", "Doesn't count for the level. Still nice, though."};

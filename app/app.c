@@ -6178,6 +6178,21 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "vannamed"))     /* 1: the fifth was named, 2: the octave */
         *got = van_named5 + 2 * van_named8;
+    else if (!strcmp(what, "vannamedoff")) {   /* a test hook: pretend the fifth and the octave were already named, so no naming card turns up by chance */
+        van_named5 = van_named8 = 1;
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanbag")) {     /* a test hook: 86 draws from a pool of 43 lines; the most any line was used (the bag keeps it even: 2) */
+        uint32_t k, mx = 0;
+        for (k = 0; k < 48u; k++)
+            van_use[8][k] = 0;
+        for (k = 0; k < 86u; k++)
+            (void)van_bag(8u, 43u);
+        for (k = 0; k < 43u; k++)
+            if (van_use[8][k] > mx)
+                mx = van_use[8][k];
+        *got = (int)mx;
+    }
     else if (!strcmp(what, "vandrops"))     /* how many name-drops so far */
         *got = van_drops;
     else if (!strcmp(what, "vanpacing")) {  /* a test hook: run 60 beats; the topic count at which the fish and Meow first came, as fish*10+meow */

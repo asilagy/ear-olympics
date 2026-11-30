@@ -64,6 +64,34 @@ static char van_nbuf[3][44];
 static uint8_t van_maxlines;
 
 static uint32_t van_rnd(uint32_t n);
+static uint8_t van_use[9][48], van_uselast[9];   /* how often each line of a pool has been said this visit: the next one comes from the least used */
+static uint32_t van_bag(uint32_t slot, uint32_t n)   /* a random line from those said least so far this visit, never the one just said */
+{
+    uint32_t i, best = 255u, cnt = 0, r, pick = 0;
+    if (n > 48u)
+        n = 48u;
+    for (i = 0; i < n; i++)
+        if (van_use[slot][i] < best)
+            best = van_use[slot][i];
+    for (i = 0; i < n; i++)
+        if (van_use[slot][i] == best && (n < 2u || i != van_uselast[slot]))
+            cnt++;
+    if (cnt == 0u)
+        cnt = 1u;
+    r = van_rnd(cnt);
+    for (i = 0; i < n; i++)
+        if (van_use[slot][i] == best && (n < 2u || i != van_uselast[slot])) {
+            if (r == 0u) {
+                pick = i;
+                break;
+            }
+            r--;
+        }
+    if (van_use[slot][pick] < 255u)
+        van_use[slot][pick]++;
+    van_uselast[slot] = (uint8_t)pick;
+    return pick;
+}
 static uint8_t van_lastpick[6];
 static uint32_t van_pick(uint32_t slot, uint32_t n)      /* a random line, never the one just used from this pool */
 {
@@ -72,6 +100,18 @@ static uint32_t van_pick(uint32_t slot, uint32_t n)      /* a random line, never
         r = (r + 1u + van_rnd(n - 1u)) % n;
     van_lastpick[slot] = (uint8_t)r;
     return r;
+}
+static const char *van_right_line(void)   /* a reply to a right answer: the general ones, plus the ones that fit this kind of question */
+{
+    uint32_t n = VAN_RIGHT_N + (van_cmp ? 2u : 1u), k = van_bag(3u, n);
+    return k < VAN_RIGHT_N ? van_right[k] : van_cmp ? van_right_gap[k - VAN_RIGHT_N] : van_right_num[0];
+}
+static const char *van_lead2;            /* a second card that goes with the lead-in just picked (or 0) */
+static const char *van_lead_pick(void)
+{
+    uint32_t k = 1u + van_bag(0u, VAN_LEAD_N - 1u);
+    van_lead2 = k == VAN_LEAD_TERVAL ? van_lead_terval2 : 0;
+    return van_lead[k];
 }
 static uint32_t van_rnd(uint32_t n)
 {
@@ -422,7 +462,12 @@ static void van_question(void)
     van_reminded = 0;
         van_nbuf[2][0] = 0;
         text_cat(van_nbuf[2], van_dir ? "Which gap is smaller?" : "Which gap is bigger?");
-        van_say(P_TAPE, VN_ASK, van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : van_nbuf[2], van_first_q ? van_lead[1] : 0, van_first_q ? van_nbuf[2] : 0);
+        {
+            const char *l0;
+            van_lead2 = 0;
+            l0 = van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead_pick();
+            van_say(P_TAPE, VN_ASK, l0, van_first_q ? van_lead[0] : van_lead2 ? van_lead2 : van_nbuf[2], van_first_q ? van_lead[1] : van_lead2 ? van_nbuf[2] : 0, van_first_q ? van_nbuf[2] : 0);
+        }
         van_first_q = 0;
         van_lead_ov = 0;
         (void)root;
@@ -484,7 +529,12 @@ static void van_question(void)
     van_snacked = 0;
     van_reminded = 0;
     (void)root;
-    van_say(P_TAPE, VN_ASK, van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead[1u + van_pick(0u, 7u)], van_first_q ? van_lead[0] : 0, van_first_q ? van_lead[3] : 0, 0);
+    {
+        const char *l0;
+        van_lead2 = 0;
+        l0 = van_lead_ov ? van_lead_ov : van_first_q ? van_radio_down : van_lead_pick();
+        van_say(P_TAPE, VN_ASK, l0, van_first_q ? van_lead[0] : van_lead2, van_first_q ? van_lead[3] : 0, 0);
+    }
     van_first_q = 0;
     van_lead_ov = 0;
 }
@@ -1096,7 +1146,7 @@ static void van_hum_stop(void)
     eo_drone_set(-1, 0.0f);
 }
 
-static const char *van_pick_link(const char *const *pool, uint32_t n) { return pool[van_rnd(n)]; }
+static const char *van_pick_link(const char *const *pool, uint32_t n, uint32_t slot) { return pool[van_bag(slot, n)]; }
 static uint8_t van_estab;                /* set after the level-1 intro: the opener comes next */
 static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
 static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
@@ -1239,11 +1289,11 @@ have_beat:
     if (van_tp == 0u && van_first_beat) {                 /* the very first beat of a visit has nobody to link from */
         van_first_beat = 0;
     } else if (van_resume) {
-        cards[nc++] = van_pick_link(van_link_back, 4u);   /* after a question: back to the thread */
+        cards[nc++] = van_pick_link(van_link_back, 12u, 8u);   /* after a question: back to the thread */
     } else if (fresh) {
-        cards[nc++] = van_pick_link(van_link_new, 8u);
+        cards[nc++] = van_pick_link(van_link_new, 16u, 6u);
     } else {
-        cards[nc++] = van_pick_link(van_link_in, 6u);
+        cards[nc++] = van_pick_link(van_link_in, 14u, 7u);
     }
     van_first_beat = 0;
     van_resume = 0;
@@ -1370,17 +1420,17 @@ static void van_answer(uint32_t ix)
             text_cat(van_nbuf[1], van_iv[nl->pool[i] - 1u].name);
             text_cat(van_nbuf[1], i + 1u < nl->pn ? ", " : ".");
         }
-        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right[van_pick(3u, 12u)], van_up[van_rnd(2u)], van_nbuf[1]);
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_up[(set.van_lvl >= 2u ? set.van_lvl - 2u : 0u) % 7u], van_nbuf[1]);
     } else if (count && set.van_prog >= VAN_ROUNDS) {
         if (set.van_top < set.van_lvl) {
             set.van_top = set.van_lvl;
             set_dirty = 1;
         }
-        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right[van_pick(3u, 12u)], van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     } else if (!count) {                 /* got there on a retry: it does not count toward the level, and Van says so, kindly */
         van_say(P_TALK, VN_BEAT, van_nbuf[0], van_retry_ok[van_pick(4u, 4u)], 0, 0);
     } else {
-        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right[van_pick(3u, 12u)], van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     }
     if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 7u || van_q_semi2 == 7u) && !van_named5)) {   /* the first fifth he has measured on the bigger/smaller levels is named, properly */
         van_named5 = 1;
@@ -1543,6 +1593,12 @@ static void van_enter(void)
     pg_offers = van_qs = van_hum_seen = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
+    {
+        uint32_t s, k;
+        for (s = 0; s < 9u; s++)
+            for (k = 0; k < 48u; k++)
+                van_use[s][k] = 0;
+    }
     van_cr_q = 0;
     van_cr_once = 0;
     van_norm = van_set_used = 0;

@@ -10,6 +10,7 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
+expect vannamedoff 0
 expect vanlvl 1
 expect vanprog 0
 expect vanask 0
