@@ -12,5 +12,7 @@ wait 600
 expect vanten 0
 wait 400
 expect vanpon 1
+wait 1100
+# (the TV warms up for a second before the game clicks on)
 expect vanchase0 0
 expect vanchase1 -40

@@ -24,6 +24,9 @@ wait 3500
 shot van_ten_rules2.png
 tap PLAY
 wait 1500
+# after "9 is 10-ish": five seconds of only the game (nobody talks), then the next bit
+expect vanmode 10
+wait 4000
 expect vanmode 0
 # you reach 9: the game freezes
 expect vantenwin 1

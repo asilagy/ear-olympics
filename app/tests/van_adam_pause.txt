@@ -1,0 +1,18 @@
+# VAN-039: a little pause (nearly a second) before "Same thing, probably." types
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vansame 0
+wait 3600
+expect vantyped 61
+wait 1000
+expect vantyped 66
+wait 4000
+expect vantyped 82

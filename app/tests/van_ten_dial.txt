@@ -19,6 +19,8 @@ wait 200
 wait 4500
 tap PLAY
 wait 200
+wait 5200
+# (the five-second breather after the rules)
 wait 4500
 tap PLAY
 wait 200

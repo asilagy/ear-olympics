@@ -19,6 +19,12 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_NSET 17u
 static uint8_t van_cr_q, van_cr_gone, van_force_close;     /* the cricket lives on for this many more questions; the next cards are a close-up (a squint) */
 static uint32_t van_ten_t0;               /* when the 10ish TV went on: his reflection's distance undulates from there, ten seconds each way, as the game is played and he talks */
+#define VAN_TEN_CLICK 1000u                                          /* the TV comes on: a second of static, then the game clicks on */
+#define VAN_TEN_RETRACT 1500u                                        /* and his face slides back into place behind it */
+static uint32_t pg_run;                                              /* ms the game has actually run */
+static uint32_t van_tvq_hold;                                        /* the five-second breather after the rules (ms; 0: none) */
+#define VAN_TVQ_GAP 5000u
+static uint8_t van_ten_fx;                                           /* the static's sound is on (until the click) */
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
@@ -200,7 +206,7 @@ static void van_card_start(uint32_t now)
         else if (van_after == VN_TENEND && pg_over)
             cam = 3u;                    /* the end of a game: the TV, with the score on it */
         else if (pg_on && !van_beat_sings() && !van_special && van_pose != P_PHONE && van_pose != P_ASLEEP)                  /* with the game on: the talk stays on the TV, the game running under it */
-            cam = (van_cut % 5u == 0u) ? ((van_cut & 1u) ? 1u : 2u) : 3u;   /* mostly the TV, the talk carries on over the game; a cutaway on Van only now and then */
+            cam = (van_cut % 5u == 0u && pg_run > 15000u && plat_ms() - van_ten_t0 >= VAN_TEN_CLICK + VAN_TEN_RETRACT) ? ((van_cut & 1u) ? 1u : 2u) : 3u;   /* (no cutaway in the game's first 15 seconds) */   /* mostly the TV, the talk carries on over the game; a cutaway on Van only now and then */
         else if (van_ci == 0u)
             cam = 0u;
         else if (last)
@@ -359,6 +365,11 @@ static uint32_t van_typed(uint32_t now)
     if (van_cur == 82u && van_mode == VM_CARDS && van_ci < van_cn && van_cd[van_ci] == van_beat[82].c[0]) {   /* "So." and then a medium pause before "What do you think?" */
         uint32_t el = now - van_t0, t3 = 3u * 1000u / VAN_CPS, l = van_len(), n;
         n = el < t3 + 1300u ? (el * VAN_CPS / 1000u > 3u ? 3u : el * VAN_CPS / 1000u) : (el - 1300u) * VAN_CPS / 1000u;
+        return n > l ? l : n;
+    }
+    if (van_cur == 29u && van_mode == VM_CARDS && van_ci < van_cn && van_cd[van_ci] == van_beat[29].c[0]) {   /* "...when there's chips." and a little pause before "Same thing, probably." */
+        uint32_t el = now - van_t0, l = van_len(), p = l - 21u, tp = p * 1000u / VAN_CPS, n;
+        n = el < tp ? el * VAN_CPS / 1000u : el < tp + 900u ? p : (el - 900u) * VAN_CPS / 1000u;
         return n > l ? l : n;
     }
     uint32_t n = (now - van_t0) * (van_ci < van_cn && van_kind(van_cd[van_ci]) == 3u ? 4u : (van_ci < van_cn && van_kind(van_cd[van_ci]) == 4u) ? 2u : VAN_CPS) / 1000u, l = van_len();
@@ -1302,7 +1313,7 @@ static void van_blink_stop(void)
 #define VAN_TEN_WIN 9u                                               /* the first to this many wins 10-ISH (nine is ten-ish) */
 #define PG_PH 24                                                     /* paddle height */
 static int32_t pg_bx, pg_by, pg_vx, pg_vy, pg_pp, pg_vp, pg_aim;
-static uint32_t pg_cut, pg_ms, pg_run, pg_turn_ms, pg_sp, pg_sv, pg_hint, pg_turned;
+static uint32_t pg_cut, pg_ms, pg_turn_ms, pg_sp, pg_sv, pg_hint, pg_turned;
 static void pg_serve(int32_t dir)
 {
     pg_bx = PG_W * 8;
@@ -1323,10 +1334,17 @@ static void van_ten_start(void)          /* the TV goes on and stays on; the cha
     pg_pp = pg_vp = PG_H * 8;
     pg_ms = pg_turn_ms = plat_ms();
     pg_serve(-1);
-    if (!(set.van_seen & 4u)) {          /* the first time ever: no cut to the fish (or any set piece) before you have seen the game; an ordinary topic comes next */
+    if (eo_res_ok()) {                   /* the TV warms up: static and a tube's hum for a second, then it clicks on */
+        eo_noise_vol = 0.062f;
+        eo_noise_dark = 1;
+        eo_tv_hum = 1;
+        eo_noise_on = 1;
+        van_ten_fx = 1;
+    }
+    van_norm = 0;                        /* every game: two ordinary topics on the TV before any set piece (the fish, Meow...), so the first cutaway never comes right on the start */
+    if (!(set.van_seen & 4u)) {          /* the first time ever */
         set.van_seen |= 4u;
         set_dirty = 1;
-        van_norm = 0;
     }
     if (!van_rules_seen) {               /* the first game of a visit: the rules, over the game on the TV (a second game, "same rules", goes straight on) */
         van_rules_seen = 1;
@@ -1360,6 +1378,8 @@ static void van_tenish_step(uint32_t now)
     uint32_t dt = now - pg_ms;
     int32_t half = PG_PH * 8, tgt, d;
     pg_ms = now;
+    if (pg_on && now - van_ten_t0 < VAN_TEN_CLICK)   /* the TV is warming up: static first, the game clicks on after it */
+        return;
     if (pg_over)                         /* someone has 9: the game stays as it is, on the glass, until he says so */
         return;
     if (!van_on_tv(now)) {               /* a cutaway: the game waits, frozen, until the cut back */
@@ -1470,7 +1490,7 @@ static void van_next_beat(void)
         return;
     }
     if (!pg_on && pg_offers < 3u && van_qs >= 2u + 2u * pg_offers) {   /* two questions in: "wanna play 10-ISH?" (asked again after two more if he is turned down) */
-        if (!van_hum_seen) {             /* the TV acts up first: ten seconds of static, and then he has it working */
+        if (!van_hum_seen && !(set.van_seen & 4u)) {   /* (once you have played, the long static gag is skipped: the TV just warms up for a second when you say yes) */             /* the TV acts up first: ten seconds of static, and then he has it working */
             uint32_t h;
             for (h = 0; h < VAN_NBEATS && van_beat[h].kind != K_HUM; h++) {
             }
@@ -1480,9 +1500,12 @@ static void van_next_beat(void)
                 return;
             }
         }
-        pg_offers++;
         van_cur = 85;
-        van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
+        if ((set.van_seen & 4u) || pg_offers)   /* you know the TV: the short invitation */
+            van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);
+        else
+            van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
+        pg_offers++;
         return;
     }
     if (van_qs >= van_scan_due) {   /* now and then he changes the station himself (even with 10-ISH on: the game waits, frozen, until he is done): sometimes he just does it, sometimes he asks first */
@@ -1684,8 +1707,19 @@ static void van_done_cards(void)
         van_fridge_start();
     else if (a == VN_MOMENT)
         van_mom_start(van_mom);
-    else if (a == VN_RULES)
-        van_next_beat();
+    else if (a == VN_RULES) {            /* after "9 is 10-ish": five seconds of nothing but the game, to let it breathe */
+        van_tvq_hold = VAN_TVQ_GAP;
+        pg_q_t0 = plat_ms();
+        pg_q_pts = pg_sp + pg_sv;
+        pg_q_sv = pg_sv;
+        van_cd[0] = "";
+        van_cn = 1;
+        van_ci = 0;
+        van_ln = 0;
+        van_chips = 0;
+        van_mode = VM_TVQ;
+        ui.redraw = 1;
+    }
     else if (a == VN_TENEND) {           /* the game is over: the TV goes off, and a few questions on he offers more */
         pg_on = 0;
         pg_over = 0;
@@ -1996,6 +2030,8 @@ static void van_enter(void)
     pg_on = 0;
     pg_offers = van_qs = van_hum_seen = 0;
     pg_over = pg_end_done = van_rules_seen = van_more_n = van_more_due = 0;
+    van_tvq_hold = 0;
+    van_ten_fx = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
     van_conv_n = van_conv_used = 0;
@@ -2137,7 +2173,7 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 return;
             }
     } else if (van_mode == VM_TVQ) {
-        if (new_btn & (1u << B_PLAY))     /* impatient: PLAY brings him back */
+        if ((new_btn & (1u << B_PLAY)) && !van_tvq_hold)     /* impatient: PLAY brings him back (not during the five-second breather: a second tap on the rules must not skip it) */
             van_next_beat();
     } else if (van_mode == VM_BLINK) {
         (void)new_keys;                  /* a staring contest: you cannot skip it (HOME leaves) */
@@ -2221,7 +2257,12 @@ static void van_tick(uint32_t now)
     }
     if (pg_on)
         van_tenish_step(now);
-    if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u)) {   /* a point (or a long wait): he speaks again */
+    if (van_mode == VM_TVQ && van_tvq_hold) {   /* the breather: exactly that long, whatever happens on the glass */
+        if (!pg_on || now - pg_q_t0 >= van_tvq_hold) {
+            van_tvq_hold = 0;
+            van_next_beat();
+        }
+    } else if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u)) {   /* a point (or a long wait): he speaks again */
         if (pg_on && pg_sp + pg_sv != pg_q_pts && van_rnd(3u) == 0u) {   /* now and then, a word about who scored (only while the game is on the TV), and then the next bit */
             const char *r = pg_sv != pg_q_sv ? van_score_van[van_bag(1u, 4u)] : van_score_you[van_bag(2u, 4u)];
             pg_after_remark = 1;
@@ -2315,6 +2356,14 @@ static void van_tick(uint32_t now)
             van_fish_bub++;
             van_fish_next = (now - van_fish_t0) + 450u + van_rnd(1200u);
         }
+    }
+    if (van_ten_fx && (!pg_on || now - van_ten_t0 >= VAN_TEN_CLICK)) {   /* the click: the static stops, a soft blip, and the game is on */
+        van_ten_fx = 0;
+        eo_noise_on = 0;
+        eo_noise_dark = 0;
+        eo_tv_hum = 0;
+        if (pg_on)
+            pg_blip(52);
     }
     if (van_mode == VM_HUM && now - van_hum_t0 > VAN_HUM_MS) {
         eo_drone_set(-1, 0.0f);          /* the drone goes; the static's picture and hiss stay under the next two cards (\"...\" and the drawl) */
@@ -3046,6 +3095,7 @@ static void van_tv_vignette(int32_t x0, int32_t y0, int32_t w, int32_t h, int32_
         }
     }
 }
+static int32_t tv_static_lit = 18;       /* percent of the static's blocks that are lit */
 static int32_t tv_kmin = 450;            /* the TV glass lens's strength at its centre (450 = the static shot; lower bulges more) */
 static int32_t van_lens_px(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t x, int32_t y);
 /* The TV's glass, pixel by pixel (the approved preview): the dark glass (18, 24, 36), his face in it as 55% of his own light (screen blend), his face bulged by a lens
@@ -3087,7 +3137,7 @@ static void van_tv_glass(uint32_t now, int32_t fy, uint32_t f, int32_t sc0, int3
                     b = b * 80u / 100u;
                 }
                 h5 = ((((uint32_t)(x / 5) * 73856093u) ^ ((uint32_t)(y / 5) * 19349663u) ^ (f * 83492791u)) * 2654435761u);
-                if ((flags & 1) && (h5 >> 8) % 100u >= 82u) {       /* a lit static block: grey, only ever lighter than what is there */
+                if ((flags & 1) && (h5 >> 8) % 100u >= (uint32_t)(100 - tv_static_lit)) {       /* a lit static block: grey, only ever lighter than what is there */
                     uint32_t n = 30u + ((h5 >> 24) & 255u) * 60u / 255u;
                     r = r > n ? r : n;
                     g = g > n ? g : n;
@@ -3371,16 +3421,30 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
     const int32_t fx = 32, fy = 16, bz = 6;
     uint16_t lit = EO_RGB(150, 230, 150), dim = EO_RGB(46, 92, 62), frame = EO_RGB(64, 58, 74);
     int32_t y, i;
+    uint32_t tt = now - van_ten_t0;       /* since the TV went on */
     char sc[8];
     mrect(0, 0, 240, 144, EO_RGB(22, 26, 38));
     mrect(fx - bz, fy - bz, PG_W + 2 * bz, PG_H + 2 * bz, EO_RGB(14, 22, 30));
     if (eo_res_ok()) {
         van_tint_init();
-        {   /* his reflection in the curved glass: a big swell, its opacity breathing (the most opaque is 20%), and the distance undulating: from further back (185) to nearer (230) and back, ten seconds each way */
+        {   /* his reflection in the curved glass: a big swell, its opacity breathing (the most opaque is 20%), and the distance undulating: from further back (185) to nearer (230) and back, ten seconds each way.
+             * When the TV comes on: a second of static with his face big and strong in it, then the face eases back (smoothly, over 1.5 s) to where it rests, the static thins away and the game clicks on. */
             float cs = fm_sinf((float)((now - van_ten_t0) % 20000u) * 0.000314159f + 1.5707963f);
             int32_t sc0 = 185 + (int32_t)(45.0f * (0.5f - 0.5f * cs));
-            tv_kmin = 210;
-            van_tv_glass(now, 66, 0u, sc0, 135 * sc0 / 230, 20 - (int32_t)(9.0f * (0.5f - 0.5f * fm_sinf((float)(now % 12566u) * 0.0007f))), 0);
+            int32_t R0 = 135 * sc0 / 230, bl = 20 - (int32_t)(9.0f * (0.5f - 0.5f * fm_sinf((float)(now % 12566u) * 0.0007f)));
+            int32_t kmin = 210, fl = 0;
+            if (tt < VAN_TEN_CLICK + VAN_TEN_RETRACT) {
+                uint32_t pr = tt < VAN_TEN_CLICK ? 0u : (tt - VAN_TEN_CLICK) * 1000u / VAN_TEN_RETRACT, e = pr * pr * (3000u - 2u * pr) / 1000000u;   /* smoothstep, 0 to 1000 */
+                sc0 = 420 + (sc0 - 420) * (int32_t)e / 1000;
+                R0 = 150 + (R0 - 150) * (int32_t)e / 1000;
+                bl = 55 + (bl - 55) * (int32_t)e / 1000;
+                kmin = 450 + (210 - 450) * (int32_t)e / 1000;
+                tv_static_lit = 18 - 18 * (int32_t)e / 1000;
+                fl = 1;
+            }
+            tv_kmin = kmin;
+            van_tv_glass(now, 66, fl ? now / 60u : 0u, sc0, R0, bl, fl);
+            tv_static_lit = 18;
         }
     }
     tv_kmin = 450;
@@ -3397,9 +3461,10 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
         for (k = 0; k < 4; k++)
             mrect(sx > 0 ? cx : cx - (3 - k), sy > 0 ? cy + k : cy - k, 4 - k, 1, frame);
     }
+    if (tt >= VAN_TEN_CLICK)
     for (y = 0; y < PG_H; y += 8)        /* the dashed line down the middle */
         mrect(fx + PG_W / 2 - 1, fy + y, 2, 4, dim);
-    {   /* a phosphor tv: the paddles and the ball bloom a little (a soft halo, hot white core), and the ball drags a short fading trail */
+    if (tt >= VAN_TEN_CLICK) {   /* a phosphor tv: the paddles and the ball bloom a little (a soft halo, hot white core), and the ball drags a short fading trail */
         int32_t vx0 = fx + 6, vy0 = fy + pg_vp / 16 - PG_PH / 2, px0 = fx + PG_W - 10, py0 = fy + pg_pp / 16 - PG_PH / 2;
         int32_t bx = fx + pg_bx / 16, by = fy + pg_by / 16, k;
         uint16_t hot = EO_RGB(214, 255, 214);
@@ -3435,6 +3500,8 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
     }
     van_tv_curve(fx - bz + 2, fy - bz + 2, PG_W + 2 * bz - 4, PG_H + 2 * bz - 4, 45);    /* the glass is a little round, and catches a light in its corner */
     van_tv_glare(fx - bz + 2, fy - bz + 2);
+    if (tt < VAN_TEN_CLICK)              /* (no score until the game clicks on) */
+        return;
     sc[0] = (char)('0' + (pg_sv > 9u ? 9u : pg_sv));
     sc[1] = 0;
     mtext(fx + PG_W / 2 - 20, fy - 2, &FONT_XS, sc, EO_RGB(120, 205, 132));    /* the score, a little brighter than the rest of the quiet lines: Van's, then yours */

@@ -6350,6 +6350,18 @@ int app_expect(const char *what, int *got)
         *got = pg_end_done;
     else if (!strcmp(what, "vanmoredue"))    /* 1 if he is due to offer more 10-ISH (a few questions after a game) */
         *got = van_more_due != 0u;
+    else if (!strcmp(what, "vaninvite")) {   /* a test hook: the short invitation (once you have played) is up */
+        van_cur = 85;
+        van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);
+        *got = 0;
+    }
+    else if (!strcmp(what, "vansame")) {     /* a test hook: the Adam beat (VAN-039) now */
+        van_cur = 29;
+        van_say(P_TALK, VN_BEAT, van_beat[29].c[0], 0, 0, 0);
+        *got = 0;
+    }
+    else if (!strcmp(what, "vantyped"))      /* how many letters of the card are typed so far */
+        *got = (int)van_typed(plat_ms());
     else if (!strcmp(what, "vanphone")) {    /* a test hook: Mom calls now */
         const van_beat_t *pb = &van_beat[86];
         van_cur = 86;

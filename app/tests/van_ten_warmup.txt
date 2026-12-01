@@ -1,0 +1,26 @@
+# 10-ISH: the TV warms up when the game starts (a second of static and his face big in it, then the game clicks on and the face eases back); once you have played, the invitation is the short one; the first cutaway never comes in the game's first 15 seconds; no set piece right on the start.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanrulesoff 0
+expect vaninvite 0
+wait 4000
+shot van_invite_short.png
+expect vanten 0
+wait 300
+shot van_warm0.png
+expect vanprun 0
+wait 900
+shot van_warm1.png
+wait 1200
+expect vanprun 1
+shot van_warm2.png
+wait 2500
+shot van_warm3.png
