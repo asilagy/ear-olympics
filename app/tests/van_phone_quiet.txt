@@ -1,0 +1,23 @@
+# Mom calls: Van talks quietly (the smaller, dimmer voice) so you will not hear
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanrulesoff 0
+expect vanphone 0
+wait 400
+tap PLAY
+wait 3000
+shot van_phone1.png
+tap PLAY
+wait 3500
+shot van_phone2.png
+tap PLAY
+wait 3500
+shot van_phone3.png

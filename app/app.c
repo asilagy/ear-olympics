@@ -6350,6 +6350,13 @@ int app_expect(const char *what, int *got)
         *got = pg_end_done;
     else if (!strcmp(what, "vanmoredue"))    /* 1 if he is due to offer more 10-ISH (a few questions after a game) */
         *got = van_more_due != 0u;
+    else if (!strcmp(what, "vanphone")) {    /* a test hook: Mom calls now */
+        const van_beat_t *pb = &van_beat[86];
+        van_cur = 86;
+        van_special_next = 1;
+        van_say(pb->pose, VN_BEAT, pb->c[0], pb->c[1], pb->c[2], pb->c[3]);
+        *got = 0;
+    }
     else if (!strcmp(what, "vanmoreup"))     /* 1 while the "more 10-ISH?" question is the beat on screen */
         *got = van_cur == (uint8_t)VAN_MORE;
     else if (!strcmp(what, "vanoffers"))     /* how many 10-ISH invitations (3: no more this visit) */

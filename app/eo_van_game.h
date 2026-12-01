@@ -140,6 +140,7 @@ static uint32_t van_mask(uint32_t n)     /* the answer keys that are lit */
 /* ---- the card: its words, wrapped to the dialogue box, typed out letter by letter */
 static const char *van_text(const char *c) { return (c[0] == '*' || c[0] == '#' || c[0] == '@' || c[0] == '%' || c[0] == '_') ? c + 1 : c; }
 static uint32_t van_kind(const char *c) { return c[0] == '*' ? 1u : c[0] == '#' ? 2u : c[0] == '@' ? 3u : c[0] == '%' ? 4u : c[0] == '_' ? 5u : 0u; }   /* 5: quiet speech, in the smaller font and a dimmer white */   /* 1 stage direction (slanted), 2 his own symbols, 3 a drawl: big and slow */
+static uint8_t van_wrap_small;           /* wrap for the smaller font (quiet speech) */
 static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* returns the line count (up to VAN_LINES) */
 {
     uint32_t len = eo_strlen(s), i = 0, n = 0;
@@ -158,7 +159,7 @@ static uint32_t van_wrap_into(const char *s, uint8_t *ls, uint8_t *ll)   /* retu
             for (k = st; k < e && m < 62u; k++)
                 buf[m++] = s[k] == '~' ? 'e' : s[k];
             buf[m] = 0;
-            if (best && text_w(&FONT_V, buf) > 224)
+            if (best && text_w(van_wrap_small ? &FONT_S : &FONT_V, buf) > 224)
                 break;
             best = e;
             j = e;
@@ -213,7 +214,9 @@ static void van_card_start(uint32_t now)
         van_cam = (uint8_t)cam;
         van_flip = (uint8_t)((van_cut >> 1) & 1u);
     }
+    van_wrap_small = van_kind(van_cd[van_ci]) == 5u;
     van_ln = (uint8_t)van_wrap_into(van_text(van_cd[van_ci]), van_ls, van_ll);
+    van_wrap_small = 0;
     van_t0 = now;
     van_typed_last = 0;
     if (van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0)    /* a card of the song: he sings it */
