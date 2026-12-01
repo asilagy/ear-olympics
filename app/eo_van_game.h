@@ -1349,12 +1349,10 @@ static void van_tenish_step(uint32_t now)
     pg_run += dt;
     pg_bx += pg_vx * (int32_t)dt / 1000;
     pg_by += pg_vy * (int32_t)dt / 1000;
-    if (pg_by < 48) {
-        pg_by = 48;
-        pg_vy = -pg_vy;
-    } else if (pg_by > PG_H * 16 - 48) {
-        pg_by = PG_H * 16 - 48;
-        pg_vy = -pg_vy;
+    if (pg_by < 48 || pg_by > PG_H * 16 - 48) {              /* a wall bounce: the ball gets a little faster, along and up and down (until the next serve) */
+        pg_by = pg_by < 48 ? 48 : PG_H * 16 - 48;
+        pg_vy = clamp(-pg_vy * 108 / 100, -800, 800);
+        pg_vx = clamp(pg_vx * 104 / 100, -2800, 2800);
     }
     tgt = (pg_vx < 0 ? pg_by + pg_aim : PG_H * 8);          /* Van watches the ball coming, and drifts back to the middle otherwise */
     d = clamp(tgt - pg_vp, -(int32_t)dt * 800 / 1000, (int32_t)dt * 800 / 1000);
@@ -1363,7 +1361,7 @@ static void van_tenish_step(uint32_t now)
         if (pg_by >= pg_vp - half - 40 && pg_by <= pg_vp + half + 40) {
             pg_vx = -pg_vx;
             pg_vy += (pg_by - pg_vp) * 4;
-            pg_vy = clamp(pg_vy, -520, 520);
+            pg_vy = clamp(pg_vy, -800, 800);
             pg_aim = ((int32_t)van_rnd(37) - 18) * 16;       /* "okay": sometimes he is off, and now and then a lot */
             pg_blip(55);
         } else if (pg_bx <= 0) {
@@ -1373,11 +1371,11 @@ static void van_tenish_step(uint32_t now)
         }
     } else if (pg_vx > 0 && pg_bx >= (PG_W - 14) * 16) {      /* the right paddle: yours */
         if (pg_by >= pg_pp - half - 40 && pg_by <= pg_pp + half + 40) {
-            pg_vx = -pg_vx * 106 / 100;                      /* each return of yours makes the ball a little faster (until the next serve) */
-            if (pg_vx < -2200)
-                pg_vx = -2200;
+            pg_vx = -pg_vx * 112 / 100;                      /* each return of yours makes the ball faster (until the next serve) */
+            if (pg_vx < -2800)
+                pg_vx = -2800;
             pg_vy += (pg_by - pg_pp) * 4;
-            pg_vy = clamp(pg_vy, -520, 520);
+            pg_vy = clamp(pg_vy, -800, 800);
             pg_blip(62);
         } else if (pg_bx >= PG_W * 16) {
             pg_sv++;

@@ -1,4 +1,4 @@
-# 10-ISH: each return of yours makes the ball a little faster (6%); a serve starts it again at the normal speed.
+# 10-ISH: each return of yours makes the ball faster (12%), and each wall bounce makes it faster too (4% along, 8% up and down); a serve starts it again at the normal speed.
 wait 600
 tap HOME
 turn PRESET 1
@@ -12,5 +12,7 @@ wait 600
 expect vanten 0
 wait 400
 expect vanpon 1
-expect vanhit -1060
-expect vanhit -1123
+expect vanhit -1120
+expect vanhit -1254
+expect vanwall -1040
+expect vanwallvy -324

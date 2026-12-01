@@ -6288,6 +6288,17 @@ int app_expect(const char *what, int *got)
         van_tenish_step(plat_ms());
         *got = pg_vx;
     }
+    else if (!strcmp(what, "vanwall")) {   /* a test hook: the ball (going towards Van at 1000, down at 300) reaches the bottom wall; the new speed along (a thousandth of a pixel a second) */
+        pg_vx = -1000;
+        pg_vy = 300;
+        pg_bx = PG_W * 8;
+        pg_by = PG_H * 16 - 40;
+        pg_ms = plat_ms() - 10u;
+        van_tenish_step(plat_ms());
+        *got = pg_vx;
+    }
+    else if (!strcmp(what, "vanwallvy"))   /* ...and the new speed up and down after that bounce (sign: now going up is negative) */
+        *got = pg_vy;
     else if (!strcmp(what, "vansweeptv")) {   /* a test hook: with 10-ISH on, which beats (and cards) would show the TV? one line each on stderr */
         uint32_t k, c, hits = 0;
         pg_on = 1;
