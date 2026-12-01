@@ -1447,18 +1447,22 @@ static const char *van_pick_link(const char *const *pool, uint32_t n, uint32_t s
 static uint8_t van_estab;                /* set after the level-1 intro: the opener comes next */
 static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
 static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
+static uint32_t van_mid_thread(void)     /* a topic is half told: its next beat is due. Nothing else (a question, the dial, an invitation, a quiet stretch) may come in between its beats */
+{
+    return van_th != 0xFFu && van_tp > 0u && van_tp < 6u && van_thread[van_th][van_tp] != 255u;
+}
 static void van_next_beat(void)
 {
     const van_beat_t *b;
     const char *cards[6] = {0, 0, 0, 0, 0, 0};
-    uint32_t i, tries, nc = 0, fresh = 0;
+    uint32_t i, tries, nc = 0, fresh = 0, mid = van_mid_thread();   /* mid: a topic is half told, only its next beat may come */
     if (set_dirty && !seq_on)
         (void)store_now();
     if (pg_over && !pg_end_done) {       /* a nine: the game is over */
         van_ten_end();
         return;
     }
-    if (van_more_due && !pg_on && van_qs >= van_more_due) {   /* a few questions after a game: more? */
+    if (van_more_due && !pg_on && !mid && van_qs >= van_more_due) {   /* a few questions after a game: more? */
         van_more_due = 0;
         van_cur = VAN_MORE;
         van_say(P_LOUNGE, VN_CHOICE, van_ten_ask, 0, 0, 0);
@@ -1468,7 +1472,7 @@ static void van_next_beat(void)
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
     }
-    if (van_again2 && !pg_on) {          /* a second measurement, right after the first */
+    if (van_again2 && !pg_on && !mid) {  /* a second measurement, right after the first */
         van_again2 = 0;
         van_since = 0;
         van_lead_ov = van_again_lead[van_rnd(2u)];
@@ -1487,11 +1491,11 @@ static void van_next_beat(void)
         van_resume = 0;
         goto have_beat;
     }
-    if (pg_on && !pg_turned && pg_hint < 3u && pg_run > 6000u + pg_hint * 8000u) {   /* he tells you how, after a while, between two beats */
+    if (pg_on && !mid && !pg_turned && pg_hint < 3u && pg_run > 6000u + pg_hint * 8000u) {   /* he tells you how, after a while, between two beats */
         van_say(P_LOUNGE, VN_BEAT, van_tenish_hint[pg_hint++], 0, 0, 0);
         return;
     }
-    if (!pg_on && pg_offers < 3u && van_qs >= 2u + 2u * pg_offers) {   /* two questions in: "wanna play 10-ISH?" (asked again after two more if he is turned down) */
+    if (!pg_on && !mid && pg_offers < 3u && van_qs >= 2u + 2u * pg_offers) {   /* two questions in: "wanna play 10-ISH?" (asked again after two more if he is turned down) */
         if (!van_hum_seen && !(set.van_seen & 4u)) {   /* (once you have played, the long static gag is skipped: the TV just warms up for a second when you say yes) */             /* the TV acts up first: ten seconds of static, and then he has it working */
             uint32_t h;
             for (h = 0; h < VAN_NBEATS && van_beat[h].kind != K_HUM; h++) {
@@ -1510,7 +1514,7 @@ static void van_next_beat(void)
         pg_offers++;
         return;
     }
-    if (van_qs >= van_scan_due) {   /* now and then he changes the station himself (even with 10-ISH on: the game waits, frozen, until he is done): sometimes he just does it, sometimes he asks first */
+    if (!mid && van_qs >= van_scan_due) {   /* now and then he changes the station himself (even with 10-ISH on: the game waits, frozen, until he is done): sometimes he just does it, sometimes he asks first */
         if (van_scan_hold) {
             van_scan_hold--;
             van_scan_due = van_qs + 3u;
@@ -1526,7 +1530,7 @@ static void van_next_beat(void)
             return;
         }
     }
-    if (!pg_on && van_conv_n < 2u && van_qs >= van_conv_due) {   /* once or twice a visit: a longer conversation (a few back-and-forths) instead of a stretch of one-liners */
+    if (!pg_on && !mid && van_conv_n < 2u && van_qs >= van_conv_due) {   /* once or twice a visit: a longer conversation (a few back-and-forths) instead of a stretch of one-liners */
         uint32_t k, n = 0, c[4], pk;
         for (k = 0; k < 4u; k++)
             if (!(van_conv_used & (1u << k)))
@@ -1543,7 +1547,7 @@ static void van_next_beat(void)
             return;
         }
     }
-    if (van_since >= VAN_BEATS) {
+    if (!mid && van_since >= VAN_BEATS) {
         van_since = 0;
         van_question();
         return;
@@ -1737,7 +1741,7 @@ static void van_done_cards(void)
         van_next_beat();
     } else if (pg_on && a == VN_BEAT && !van_quiet_force && (plat_ms() / 11u) % 4u != 0u) {   /* a topic is done: only now and then a quiet stretch (about one time in four) */
         van_next_beat();
-    } else if (pg_on && a == VN_BEAT) {    /* 10-ISH is on: after a topic, now and then nobody talks until a point is scored (the game, on the TV, running on its own) */
+    } else if (pg_on && a == VN_BEAT && !van_mid_thread()) {    /* 10-ISH is on: after a topic (never between its beats), now and then nobody talks until a point is scored (the game, on the TV, running on its own) */
         van_quiet_force = 0;
         pg_q_t0 = plat_ms();
         pg_q_pts = pg_sp + pg_sv;

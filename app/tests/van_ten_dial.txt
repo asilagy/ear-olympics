@@ -21,6 +21,7 @@ tap PLAY
 wait 200
 wait 5200
 # (the five-second breather after the rules)
+expect vanthreaddone 0
 wait 4500
 tap PLAY
 wait 200

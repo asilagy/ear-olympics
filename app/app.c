@@ -6350,6 +6350,28 @@ int app_expect(const char *what, int *got)
         *got = pg_end_done;
     else if (!strcmp(what, "vanmoredue"))    /* 1 if he is due to offer more 10-ISH (a few questions after a game) */
         *got = van_more_due != 0u;
+    else if (!strcmp(what, "vanthreaddone")) {   /* a test hook: the topic that is being told is over (so the next beat boundary may be broken into) */
+        van_tp = 6;
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanthread0")) {  /* a test hook: the first topic (six beats) is under way, its first beat told */
+        van_th = 0;
+        van_tp = 1;
+        van_force = 0xFFu;
+        van_estab = 0;
+        van_cur = van_thread[0][0];
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanforceevents")) {   /* a test hook: a question is due (and nothing else) */
+        van_since = 9;
+        van_qs = 9;
+        van_scan_due = 200;
+        van_conv_n = 2;
+        pg_offers = 3;
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanmid"))        /* 1 while a topic is half told: nothing may come in between its beats */
+        *got = (int)van_mid_thread();
     else if (!strcmp(what, "vaninvite")) {   /* a test hook: the short invitation (once you have played) is up */
         van_cur = 85;
         van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);

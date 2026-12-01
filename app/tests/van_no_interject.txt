@@ -1,0 +1,26 @@
+# Nothing comes in between the beats of a topic (a question, the dial, an invitation...). Only when the topic is told in full does the next thing happen.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanthread0 0
+expect vanmid 1
+expect vanforceevents 0
+expect vansince 9
+# a question is due, but the topic is half told: its next beat comes
+expect vannext 0
+expect vansince 10
+expect vanmid 1
+expect vannext 0
+expect vansince 11
+# the topic is told in full: now the question
+expect vanthreaddone 0
+expect vanmid 0
+expect vannext 0
+expect vansince 0
