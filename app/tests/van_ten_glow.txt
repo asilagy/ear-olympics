@@ -1,0 +1,21 @@
+# 10-ISH: a retro videogame on the TV, the wallpaper of the chat, shot like a multicam show. The TV shot has the game running (and can carry the
+# talk and the answer chips); a cutaway on Van makes the game wait. Knob 4 is the only thing that moves your paddle.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanrulesoff 0
+expect vanten 0
+# the phosphor look: paddles and ball bloom, the ball drags a short trail, the score is a little brighter (looked at in the shots)
+wait 700
+expect vanontv 1
+wait 2300
+shot van_ten_glow0.png
+wait 130
+shot van_ten_glow1.png

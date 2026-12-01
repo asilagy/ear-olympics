@@ -3325,6 +3325,42 @@ static uint32_t van_on_tv(uint32_t now)   /* the TV shot: the game runs. Any oth
     (void)now;
     return (pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u))) || (pg_on && van_mode == VM_TVQ);
 }
+#define VAN_TRAIL 7u
+static int16_t van_trx[VAN_TRAIL], van_try[VAN_TRAIL];
+static uint32_t van_trt[VAN_TRAIL], van_trn;
+static void van_glow_box(int32_t x, int32_t y, int32_t w, int32_t h, int32_t pad, int32_t amax, uint16_t col, int32_t fx, int32_t fy)   /* light added to the screen around (and on) a box, soft at the edge: amax is percent at the box itself; kept inside the glass (fx, fy, PG_W x PG_H) */
+{
+    int32_t px, py, cr = (col >> 11) & 31, cg = (col >> 5) & 63, cb = col & 31;
+    cr = cr * 255 / 31;
+    cg = cg * 255 / 63;
+    cb = cb * 255 / 31;
+    for (py = y - pad; py < y + h + pad; py++) {
+        int32_t sy = py - mv_oy;
+        uint16_t *row;
+        if (py < fy || py >= fy + PG_H || sy < 0 || sy >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(sy + cv_oy) * cv_w];
+        for (px = x - pad; px < x + w + pad; px++) {
+            int32_t dx = px < x ? x - px : (px >= x + w ? px - (x + w - 1) : 0);
+            int32_t dy = py < y ? y - py : (py >= y + h ? py - (y + h - 1) : 0);
+            int32_t d = dx > dy ? dx : dy, a;
+            uint32_t bg, r, g, b;
+            if (px < fx || px >= fx + PG_W || d > pad)
+                continue;
+            a = amax * (pad + 1 - d) * (pad + 1 - d) / ((pad + 1) * (pad + 1));
+            if (a <= 0)
+                continue;
+            bg = swap16(row[px]);
+            r = ((bg >> 11) & 31u) * 255u / 31u;
+            g = ((bg >> 5) & 63u) * 255u / 63u;
+            b = (bg & 31u) * 255u / 31u;
+            r += (uint32_t)((cr - (int32_t)r) * a / 100);
+            g += (uint32_t)((cg - (int32_t)g) * a / 100);
+            b += (uint32_t)((cb - (int32_t)b) * a / 100);
+            row[px] = swap16((uint32_t)(EO_RGB(r, g, b)));
+        }
+    }
+}
 static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass with Van's face faint in it (like the static), then the game on top */
 {
     const int32_t fx = 32, fy = 16, bz = 6;
@@ -3358,16 +3394,47 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
     }
     for (y = 0; y < PG_H; y += 8)        /* the dashed line down the middle */
         mrect(fx + PG_W / 2 - 1, fy + y, 2, 4, dim);
-    mrect(fx + 6, fy + pg_vp / 16 - PG_PH / 2, 4, PG_PH, lit);                 /* Van's */
-    mrect(fx + PG_W - 10, fy + pg_pp / 16 - PG_PH / 2, 4, PG_PH, lit);         /* yours */
-    mrect(fx + pg_bx / 16 - 2, fy + pg_by / 16 - 2, 5, 5, lit);
+    {   /* a phosphor tv: the paddles and the ball bloom a little (a soft halo, hot white core), and the ball drags a short fading trail */
+        int32_t vx0 = fx + 6, vy0 = fy + pg_vp / 16 - PG_PH / 2, px0 = fx + PG_W - 10, py0 = fy + pg_pp / 16 - PG_PH / 2;
+        int32_t bx = fx + pg_bx / 16, by = fy + pg_by / 16, k;
+        uint16_t hot = EO_RGB(214, 255, 214);
+        /* the trail: where the ball was, every 30 ms, for about 200 ms (nothing is kept while the game waits on another shot: those samples are too old to draw) */
+        if (van_trn == 0u || now - van_trt[(van_trn - 1u) % VAN_TRAIL] >= 30u) {
+            if (van_trn > 0u) {
+                int32_t lx = van_trx[(van_trn - 1u) % VAN_TRAIL], ly = van_try[(van_trn - 1u) % VAN_TRAIL];
+                if ((bx - lx) * (bx - lx) + (by - ly) * (by - ly) > 30 * 30)
+                    van_trn = 0;           /* a serve: the ball jumped, so no streak across the field */
+            }
+            van_trx[van_trn % VAN_TRAIL] = (int16_t)bx;
+            van_try[van_trn % VAN_TRAIL] = (int16_t)by;
+            van_trt[van_trn % VAN_TRAIL] = now;
+            van_trn++;
+        }
+        van_glow_box(vx0, vy0, 4, PG_PH, 4, 80, lit, fx, fy);
+        van_glow_box(px0, py0, 4, PG_PH, 4, 80, lit, fx, fy);
+        for (k = 0; k < (int32_t)(van_trn < VAN_TRAIL ? van_trn : VAN_TRAIL) - 1; k++) {   /* oldest first, the newest (the ball itself) is drawn after */
+            uint32_t ix = (van_trn - (van_trn < VAN_TRAIL ? van_trn : VAN_TRAIL) + (uint32_t)k) % VAN_TRAIL;
+            uint32_t age = now - van_trt[ix];
+            int32_t a = 70 - (int32_t)(age * 70u / 210u), sz = age > 105u ? 3 : 5;
+            if (age >= 210u || a <= 4)
+                continue;
+            van_glow_box(van_trx[ix] - sz / 2, van_try[ix] - sz / 2, sz, sz, 0, a, lit, fx, fy);
+        }
+        van_glow_box(bx - 2, by - 2, 5, 5, 4, 90, lit, fx, fy);
+        mrect(vx0, vy0, 4, PG_PH, lit);                                         /* Van's */
+        mrect(px0, py0, 4, PG_PH, lit);                                         /* yours */
+        mrect(vx0 + 1, vy0, 2, PG_PH, hot);
+        mrect(px0 + 1, py0, 2, PG_PH, hot);
+        mrect(bx - 2, by - 2, 5, 5, lit);
+        mrect(bx - 1, by - 1, 3, 3, hot);
+    }
     van_tv_curve(fx - bz + 2, fy - bz + 2, PG_W + 2 * bz - 4, PG_H + 2 * bz - 4, 45);    /* the glass is a little round, and catches a light in its corner */
     van_tv_glare(fx - bz + 2, fy - bz + 2);
     sc[0] = (char)('0' + (pg_sv > 9u ? 9u : pg_sv));
     sc[1] = 0;
-    mtext(fx + PG_W / 2 - 20, fy - 2, &FONT_XS, sc, dim);                       /* the score, quiet: Van's, then yours */
+    mtext(fx + PG_W / 2 - 20, fy - 2, &FONT_XS, sc, EO_RGB(120, 205, 132));    /* the score, a little brighter than the rest of the quiet lines: Van's, then yours */
     sc[0] = (char)('0' + (pg_sp > 9u ? 9u : pg_sp));
-    mtext(fx + PG_W / 2 + 14, fy - 2, &FONT_XS, sc, dim);
+    mtext(fx + PG_W / 2 + 14, fy - 2, &FONT_XS, sc, EO_RGB(120, 205, 132));
 }
 
 static void van_title_scene(uint32_t now)   /* before the chat: Van on his couch, what the game is, and the level to start at (K1) */
