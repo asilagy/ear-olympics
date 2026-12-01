@@ -21,6 +21,7 @@ static uint8_t van_cr_q, van_cr_gone, van_force_close;     /* the cricket lives 
 static uint32_t van_ten_t0;               /* when the 10ish TV went on: his reflection's distance undulates from there, ten seconds each way, as the game is played and he talks */
 #define VAN_TEN_CLICK 1000u                                          /* the TV comes on: a second of static, then the game clicks on */
 #define VAN_TEN_RETRACT 1500u                                        /* and his face slides back into place behind it */
+static uint8_t van_replayed;                                         /* you pressed PLAY to hear this question again before answering */
 static uint32_t pg_run;                                              /* ms the game has actually run */
 static uint32_t van_tvq_hold;                                        /* the five-second breather after the rules (ms; 0: none) */
 #define VAN_TVQ_GAP 5000u
@@ -80,7 +81,7 @@ static char van_nbuf[3][44];
 static uint8_t van_maxlines;
 
 static uint32_t van_rnd(uint32_t n);
-static uint8_t van_use[9][48], van_uselast[9];   /* how often each line of a pool has been said this visit: the next one comes from the least used */
+static uint8_t van_use[10][48], van_uselast[10];   /* how often each line of a pool has been said this visit: the next one comes from the least used */
 static uint32_t van_bag(uint32_t slot, uint32_t n)   /* a random line from those said least so far this visit, never the one just said */
 {
     uint32_t i, best = 255u, cnt = 0, r, pick = 0;
@@ -480,6 +481,7 @@ static void van_question(void)
     uint32_t correct;
     van_cmp = lv->cmp;
     van_missed = 0;
+    van_replayed = 0;
     if (van_cmp) {                       /* no names yet: two gaps, which is bigger (or smaller)? */
         uint32_t i1 = 0, i2 = 0, tr;
         for (tr = 0; tr < 40u; tr++) {
@@ -1751,6 +1753,19 @@ static void van_done_cards(void)
         van_next_beat();
 }
 
+static void van_replay_card(void)        /* you played it again before answering: one line about that comes first, then his normal answer */
+{
+    uint32_t k;
+    if (!van_replayed || van_cn + 1u >= VAN_CARDS)
+        return;
+    van_replayed = 0;
+    for (k = van_cn; k > 0u; k--)
+        van_cd[k] = van_cd[k - 1u];
+    van_cd[0] = van_replay_say[van_bag(9u, 3u)];
+    van_cn++;
+    van_cut--;                           /* (the first card starts again: not a second cut) */
+    van_card_start(plat_ms());
+}
 static void van_answer(uint32_t ix)
 {
     uint32_t i, right = ix == van_q_right, rt = set.root, count = right && !van_missed;   /* only a first try counts toward the level */
@@ -1779,6 +1794,7 @@ static void van_answer(uint32_t ix)
         } else {
             van_say(P_COOKED, VN_ASK, van_wrong[van_pick(1u, 10u)], van_retry[van_pick(2u, 8u)], 0, 0);
         }
+        van_replay_card();
         van_chips = 3;
         return;
     }
@@ -1874,6 +1890,7 @@ static void van_answer(uint32_t ix)
         if (van_cn < 6u)
             van_cd[van_cn++] = van_cricket_bye;
     }
+    van_replay_card();
     van_chips = 2;
     van_resume = van_th != 0xFFu && van_tp > 0u && van_thread[van_th][van_tp < 6u ? van_tp : 5u] != 255u && van_tp < 6u;
 }
@@ -2043,7 +2060,7 @@ static void van_enter(void)
     van_conv_due = 6u + (plat_ms() / 11u) % 5u;
     {
         uint32_t s, k;
-        for (s = 0; s < 9u; s++)
+        for (s = 0; s < 10u; s++)
             for (k = 0; k < 48u; k++)
                 van_use[s][k] = 0;
     }
@@ -2160,6 +2177,7 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     } else if (van_mode == VM_ASK) {
         if (new_btn & (1u << B_PLAY)) {
             van_play_q();
+            van_replayed = 1;            /* he will say something about it when you answer */
             van_ev = 0;
             return;
         }

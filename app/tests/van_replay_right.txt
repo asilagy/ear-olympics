@@ -1,0 +1,17 @@
+# Replayed before a right answer: the line comes first. Not replayed: no line.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanask 0
+wait 3800
+tap PLAY
+wait 200
+expect vanwin 0
+expect vanreplaycard 1

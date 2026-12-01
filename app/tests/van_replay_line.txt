@@ -1,0 +1,25 @@
+# If you press PLAY to hear the question again before you answer, Van says one line about it first (three to swap through), and then his normal answer.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vancover 1
+expect vanask 0
+wait 300
+expect vanmode 1
+wait 1500
+expect vanreplaycard 0
+tap PLAY
+wait 200
+expect vanmiss 0
+expect vanreplaycard 1
+shot van_replay_line.png
+wait 5500
+expect vanwin 0
+expect vanreplaycard 0

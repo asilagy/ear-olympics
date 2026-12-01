@@ -261,6 +261,8 @@ static const char *const van_ten_rules2 = "9 is 10-ish. Truth... Almost.";
 static const char *const van_ten_win[3] = {"Nine. That's the game. Don't make it weird.", "And that's the game. Sorry. Not sorry. A little sorry.", "Nine. I win. I'd say good game, but you know."};   /* when he reaches 9 first */
 static const char *const van_ten_lose[3] = {"...Nine. You win. I let you. I didn't.", "You got 9. I'm calling it ten-ish.", "Well played. I'd high-five you, but... screen."};   /* when you do */
 static const char *const van_ten_free = "TV's free if you want in on some 10-ISH";   /* the invitation once you have played (chips: Yes / Later) */
+/* said first when you pressed PLAY to hear the question again before you answered (then his normal answer follows). The first is yours (30 Nov); the other two are drafts for review. */
+static const char *const van_replay_say[3] = {"The interval so nice, you had to hear it twice. Cool.", "Heard it twice. That's just measuring twice. I respect it.", "A second listen. Good call. The gap doesn't mind."};
 static const char *const van_ten_ask = "Wanna play more 10-ISH?";
 static const char *const van_ten_yea[2] = {"Same rules.", "Okay."};
 static const char *const van_ten_nah[4] = {"Fair. The TV needs a rest anyway.", "Nah is valid. Turning it off.", "Ok. Everything in moderation. ...Except Guac. ...Extra Guac, Always.", "No stress. It's not going anywhere. It's a TV."};

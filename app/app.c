@@ -6591,7 +6591,9 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanwin")) { /* a test hook: the right answer, as if pressed */
         van_answer(van_q_right);
         *got = 0;
-    } else if (!strcmp(what, "vanmiss")) {   /* a test hook: a wrong answer, as if pressed */
+    } else if (!strcmp(what, "vanreplaycard"))   /* 1 if the first card on now is one of the "you played it twice" lines */
+        *got = (van_cn && (van_cd[0] == van_replay_say[0] || van_cd[0] == van_replay_say[1] || van_cd[0] == van_replay_say[2])) ? 1 : 0;
+    else if (!strcmp(what, "vanmiss")) {   /* a test hook: a wrong answer, as if pressed */
         van_answer(van_q_right ? 0u : 1u);
         *got = 0;
     } else if (!strcmp(what, "vanold")) { /* a test hook: the settings saved as the record from before Van's fields */
