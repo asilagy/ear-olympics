@@ -1094,12 +1094,11 @@ static void van_mom_scene(uint32_t now)
     }
     van_room(1, 1, 0, shake);
     van_paint(m == 2u ? P_ASLEEP : m == 7u ? P_SNACK : m == 9u ? P_TAPE : m == 1u ? P_LOUNGE : P_IDLE, 48, 4 + shake, 3, 2, now, 0);
-    if (m == 2u) {                       /* the lights go out as he nods off, and come back as he wakes */
-        uint32_t u = t < 2000u ? t : t > 4500u ? (van_mom_ms[2] > t ? van_mom_ms[2] - t : 0u) * 2u : 2000u;   /* 0..2000: how far into the dark */
-        uint32_t x;
-        u = u > 2000u ? 2000u : u;
-        x = u / 2u;                      /* 0..1000, then a smooth curve (slow, quick, slow) up to nearly black (235 of 256) */
-        van_fade((int32_t)(x * x * (3000u - 2u * x) / 1000000u * 235u / 1000u));
+    if (m == 2u) {                       /* the lights go down and come back up, twice (the moment is 6.5 seconds: two rounds of 3.25) */
+        uint32_t p = t % 3250u, x = (p < 1625u ? p : 3250u - p) * 1000u / 1625u;   /* 0..1000..0 */
+        x = x * 13u / 10u;               /* a short stay at the dark: it is the top of the curve for a moment */
+        x = x > 1000u ? 1000u : x;
+        van_fade((int32_t)(x * x * (3000u - 2u * x) / 1000000u * 235u / 1000u));   /* smooth, down to nearly black (235 of 256) */
     }
     if (m == 3u && t < 2400u && ((t / 110u) & 1u))   /* the flicker */
         van_dither(3);

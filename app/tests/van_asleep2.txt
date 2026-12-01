@@ -1,0 +1,21 @@
+# Falling asleep: the lights go down and up twice, no scanlines.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanmoment2 0
+wait 1625
+shot van_asleep_a.png
+wait 1625
+shot van_asleep_b.png
+wait 1625
+shot van_asleep_c.png
+wait 1625
+shot van_asleep_d.png
+wait 2000
