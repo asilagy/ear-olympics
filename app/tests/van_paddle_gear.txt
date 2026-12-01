@@ -1,0 +1,17 @@
+# 10-ISH: the faster the ball, the further each knob click moves your paddle (up to twice as far).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanturn1 72
+expect vanturn2 108
+expect vanturn3 144

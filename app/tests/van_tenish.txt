@@ -40,7 +40,8 @@ expect vannext 0
 wait 100
 expect vanphint 1
 shot van_tenish_hint.png
-# knob 4 moves your paddle, one nudge at a time
+# knob 4 moves your paddle, one nudge at a time (at the ball's normal speed; faster balls move it further: van_paddle_gear)
+expect vanballslow 0
 turn K4 1
 turn K4 1
 turn K4 1

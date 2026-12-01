@@ -6310,6 +6310,19 @@ int app_expect(const char *what, int *got)
         van_tenish_step(plat_ms());
         *got = pg_vp - PG_H * 8;
     }
+    else if (!strcmp(what, "vanturn1") || !strcmp(what, "vanturn2") || !strcmp(what, "vanturn3")) {   /* a test hook: one click of the knob with the ball at its normal speed (1), one and a half times (2), or way past twice (3); how far your paddle moved (a sixteenth of a pixel) */
+        pg_vx = !strcmp(what, "vanturn1") ? 1000 : !strcmp(what, "vanturn2") ? -1500 : 2800;
+        pg_pp = PG_H * 8;
+        van_tenish_turn(1);
+        *got = pg_pp - PG_H * 8;
+    }
+    else if (!strcmp(what, "vanballslow")) {   /* a test hook: the ball is back at its normal speed (the knob gearing follows the ball's speed, which depends on how many walls it has hit) */
+        pg_vx = -1000;                   /* (towards Van, far from your paddle, so nothing speeds it up in the next moment) */
+        pg_bx = PG_W * 12;
+        pg_vy = 0;                       /* (and level, so it hits no wall in the next moment) */
+        pg_by = PG_H * 8;
+        *got = 0;
+    }
     else if (!strcmp(what, "vansweeptv")) {   /* a test hook: with 10-ISH on, which beats (and cards) would show the TV? one line each on stderr */
         uint32_t k, c, hits = 0;
         pg_on = 1;

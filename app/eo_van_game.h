@@ -1323,7 +1323,11 @@ static void van_tenish_turn(int32_t d)     /* knob 4: the right paddle; nothing 
 {
     if (!pg_on)
         return;
-    pg_pp = clamp(pg_pp + d * 72, PG_PH * 8, (PG_H - PG_PH / 2) * 16);
+    {
+        int32_t sp = pg_vx < 0 ? -pg_vx : pg_vx;     /* the faster the ball, the further each click moves your paddle (up to twice as far), so the knob never feels weaker as the game speeds up */
+        sp = clamp(sp, 1000, 2000);
+        pg_pp = clamp(pg_pp + d * 72 * sp / 1000, PG_PH * 8, (PG_H - PG_PH / 2) * 16);
+    }
     pg_turned = 1;
     pg_turn_ms = plat_ms();
 }
