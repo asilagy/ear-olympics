@@ -1354,7 +1354,7 @@ static void van_tenish_step(uint32_t now)
         pg_vy = clamp(-pg_vy * 108 / 100, -800, 800);
         pg_vx = clamp(pg_vx * 104 / 100, -2800, 2800);
     }
-    tgt = (pg_vx < 0 ? pg_by + pg_aim : PG_H * 8);          /* Van watches the ball coming, and drifts back to the middle otherwise */
+    tgt = (pg_vx < 0 && pg_bx <= PG_W * 8 ? pg_by + pg_aim : PG_H * 8);   /* Van only starts after the ball once it is past the middle of the field, and drifts back to the middle otherwise: a fast, angled shot can catch him still on his way */
     d = clamp(tgt - pg_vp, -(int32_t)dt * 800 / 1000, (int32_t)dt * 800 / 1000);
     pg_vp = clamp(pg_vp + d, half, PG_H * 16 - half);
     if (pg_vx < 0 && pg_bx <= 14 * 16) {                     /* the left paddle */

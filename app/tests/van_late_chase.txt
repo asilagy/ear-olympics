@@ -1,0 +1,16 @@
+# 10-ISH: Van only starts after the ball once it is past the middle of the field (before that he drifts back to the middle).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanchase0 0
+expect vanchase1 -40

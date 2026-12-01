@@ -6299,6 +6299,17 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "vanwallvy"))   /* ...and the new speed up and down after that bounce (sign: now going up is negative) */
         *got = pg_vy;
+    else if (!strcmp(what, "vanchase0") || !strcmp(what, "vanchase1")) {   /* a test hook: the ball is going towards Van, high up, far from him (chase0) or past the middle (chase1); how far his paddle moved in one step (negative is up) */
+        pg_vx = -1000;
+        pg_vy = 0;
+        pg_aim = 0;
+        pg_by = 160;
+        pg_vp = PG_H * 8;
+        pg_bx = !strcmp(what, "vanchase0") ? (PG_W - 30) * 16 : (PG_W / 2 - 10) * 16;
+        pg_ms = plat_ms() - 50u;
+        van_tenish_step(plat_ms());
+        *got = pg_vp - PG_H * 8;
+    }
     else if (!strcmp(what, "vansweeptv")) {   /* a test hook: with 10-ISH on, which beats (and cards) would show the TV? one line each on stderr */
         uint32_t k, c, hits = 0;
         pg_on = 1;
