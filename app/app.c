@@ -118,6 +118,8 @@ static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull 
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
 static volatile float eo_blub_glide;     /* Van: the chirp's pitch glide (-0.5 down .. +0.8 up) */
+static volatile uint32_t eo_drop_trig;   /* a raindrop on the window: counted up; eo_drop_freq (Hz) and eo_drop_amp say which one */
+static volatile float eo_drop_freq, eo_drop_amp;
 static volatile uint8_t eo_noise_on;     /* the TV: white-ish noise, faded in and out (eo_noise_vol is its level) */
 static volatile float eo_noise_vol;
 static volatile float eo_tin_vol;      /* tinnitus: a high thin ringing, 0 (silent) to 1 (loud) */
@@ -313,6 +315,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static int32_t rd_tr;
     static float rd_lev, rd_duck, rd_lp, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
     static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
+    static float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
+    static uint32_t dp_seen, dp_next;
     static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
     static uint32_t sc_cseen, sc_s = 0x1F2E3D4Cu, sc_t, sc_syl, sc_nsyl, sc_pst, sc_ptick;
     static uint32_t rd_len = 10176u;
@@ -626,7 +630,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         eo_rv_i[j] = 0;
                     wet += y;
                 }
-                float bl = 0.0f, bs = 0.0f, nz = 0.0f, rd = 0.0f, cr = 0.0f, sv = 0.0f;
+                float bl = 0.0f, bs = 0.0f, nz = 0.0f, rd = 0.0f, cr = 0.0f, dr = 0.0f, sv = 0.0f;
                 if (bass_age < 0.30f) {          /* a plucked bass: a saw whose brightness closes as it decays, over a sub sine; 4 ms in, then a fall */
                     float env = (bass_age < 0.004f ? bass_age * 250.0f : 1.0f) * (1.0f - bass_age * (1.0f / 0.30f)) * (1.0f - bass_age * (1.0f / 0.30f));
                     float sw = eo_lookup(eo_wt_saw, bass_ph);
@@ -788,7 +792,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     nz_lev += ((eo_noise_on ? eo_noise_vol : 0.0f) - nz_lev) * 0.0004f;
                     nz_lp2 += 0.03f * (nz_lp - nz_lp2);
                     nz_lp3 += 0.03f * (nz_lp2 - nz_lp3);
-                    nz = eo_noise_dark ? (16.0f * nz_lp3 + 0.18f * (0.8f * w + 0.6f * nz_lp)) * nz_lev : (0.8f * w + 0.6f * nz_lp) * nz_lev;
+                    nz = eo_noise_dark == 2 ? (1.1f * nz_lp + 2.2f * nz_lp2) * nz_lev : eo_noise_dark ? (16.0f * nz_lp3 + 0.18f * (0.8f * w + 0.6f * nz_lp)) * nz_lev : (0.8f * w + 0.6f * nz_lp) * nz_lev;
                 }
                 if (eo_tv_hum || hm_lev > 0.0001f) {   /* a tube TV: mains hum and its second harmonic, and the thin line whine, faded so nothing clicks */
                     hm_lev += ((eo_tv_hum ? 1.0f : 0.0f) - hm_lev) * 0.0003f;
@@ -1122,7 +1126,33 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         cr_ph -= 1.0f;
                     cr = fr < 0.55f ? fm_sinf(6.2831853f * cr_ph) * fm_sinf(3.14159265f * fr / 0.55f) * win * eo_cricket_vol : 0.0f;
                 }
-                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + wet * 0.45f;
+                if (dp_seen != eo_drop_trig) {           /* a raindrop: a very short, bright tick with a tiny ring, on the next of four voices */
+                    uint32_t dk = dp_next++ & 3u;
+                    dp_seen = eo_drop_trig;
+                    dp_amp[dk] = eo_drop_amp;
+                    dp_inc[dk] = eo_drop_freq / 44100.0f;
+                    dp_ph[dk] = 0.0f;
+                    dp_nz[dk] = 1.0f;
+                }
+                {
+                    uint32_t dk;
+                    for (dk = 0; dk < 4u; dk++) {
+                        if (dp_amp[dk] > 0.0005f) {
+                            float dn;
+                            sc_s ^= sc_s << 13;
+                            sc_s ^= sc_s >> 17;
+                            sc_s ^= sc_s << 5;
+                            dn = (float)(int32_t)(sc_s >> 8) / 8388608.0f - 1.0f;
+                            dp_ph[dk] += dp_inc[dk];
+                            if (dp_ph[dk] >= 1.0f)
+                                dp_ph[dk] -= 1.0f;
+                            dr += (0.7f * fm_sinf(6.2831853f * dp_ph[dk]) + 0.5f * dn * dp_nz[dk]) * dp_amp[dk];
+                            dp_amp[dk] *= 0.9962f;                 /* about 6 ms to fade: a tick, not a note */
+                            dp_nz[dk] *= 0.93f;                    /* the noise part is only the first millisecond or so */
+                        }
+                    }
+                }
+                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f;
             }
         }
         if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */

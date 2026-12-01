@@ -684,12 +684,14 @@ static void van_noise(float vol, uint32_t on)
     eo_noise_vol = vol;
     eo_noise_on = (uint8_t)on;
 }
+static uint32_t van_rain_next;           /* when the next raindrop falls */
 static void van_mom_start(uint32_t m)
 {
     van_mode = VM_MOMENT;
     van_mom = (uint8_t)m;
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
     van_mom_ev = 0;
+    van_rain_next = 400u;                /* the first drop of the rain, a little after the window is tapped */
     van_scan_done = 0;
     if (m == 1u)                         /* the first scan of a visit is the whole gag; the ones after it are just the hunting whistle */
         van_mom_long = van_scan_n++ == 0u;
@@ -701,6 +703,7 @@ static void van_mom_end(void)
 {
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
     eo_noise_on = 0;
+    eo_noise_dark = 0;                   /* (the rain's soft hiss is over) */
     if (van_purr_on) {
         van_purr_on = 0;
         voice_note = -1;
@@ -863,14 +866,20 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         n = t < 1500u ? 0u : t < 2200u ? (t - 1500u) : t < 3000u ? (3000u - t) * 7u / 8u : 0u;
         eo_rd_bend = 1.0f - 0.2f * (float)(n > 700u ? 700u : n) / 700.0f;
         break;
-    case 4:                              /* rain on the window, and a drip now and then */
-        van_noise(0.03f, 1);
-        n = t / 700u;
-        if (van_mom_ev <= n) {
-            van_mom_ev = (uint8_t)(n + 1u);
-            van_mblip(86 + (int32_t)((n * 7u) % 5u), 1, 0.0f);
+    case 4: {                            /* rain on the window: a few drops, then more and more, with the soft hiss of it coming in underneath */
+        uint32_t len = van_mom_ms[4], uu = t * 1000u / len, ease = uu * uu / 1000u;   /* 0..1000, slow at first */
+        eo_noise_dark = 2;               /* the softer, more filtered hiss */
+        van_noise(0.05f * (float)ease / 1000.0f, 1);
+        if (t >= van_rain_next) {
+            uint32_t h = (van_mom_ev + 1u) * 2654435761u, gap = (1100u - 1000u * ease / 1000u + 60u) * (60u + (h >> 4) % 80u) / 100u;   /* about 1.1 s apart at first, about 60 ms at the end, never regular */
+            van_mom_ev++;
+            van_rain_next = t + (gap < 45u ? 45u : gap);
+            eo_drop_freq = 2200.0f + (float)((h >> 9) % 2600u);
+            eo_drop_amp = (0.17f + 0.15f * (float)ease / 1000.0f) * (0.6f + 0.1f * (float)((h >> 20) % 5u));
+            eo_drop_trig++;
         }
         break;
+    }
     case 5:                              /* channels: a click and a burst of static for each */
         n = t / 1000u;
         if (n > 5u)
@@ -3082,7 +3091,7 @@ static void van_bands(uint32_t now)      /* the room and the box under it (no he
 static uint32_t van_on_tv(uint32_t now)   /* the TV shot: the game runs. Any other shot is a cutaway on Van and the game waits */
 {
     (void)now;
-    return pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u)) || (pg_on && van_mode == VM_TVQ);
+    return (pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u))) || (pg_on && van_mode == VM_TVQ);
 }
 static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass with Van's face faint in it (like the static), then the game on top */
 {
