@@ -3486,7 +3486,7 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
         int32_t vx0 = fx + 6, vy0 = fy + pg_vp / 16 - PG_PH / 2, px0 = fx + PG_W - 10, py0 = fy + pg_pp / 16 - PG_PH / 2;
         int32_t bx = fx + pg_bx / 16, by = fy + pg_by / 16, k;
         uint16_t hot = EO_RGB(214, 255, 214);
-        /* the trail: where the ball was, every 30 ms, for about 200 ms (nothing is kept while the game waits on another shot: those samples are too old to draw) */
+        /* the trail: where the ball was, every 30 ms, for about 150 ms (nothing is kept while the game waits on another shot: those samples are too old to draw) */
         if (van_trn == 0u || now - van_trt[(van_trn - 1u) % VAN_TRAIL] >= 30u) {
             if (van_trn > 0u) {
                 int32_t lx = van_trx[(van_trn - 1u) % VAN_TRAIL], ly = van_try[(van_trn - 1u) % VAN_TRAIL];
@@ -3498,17 +3498,17 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
             van_trt[van_trn % VAN_TRAIL] = now;
             van_trn++;
         }
-        van_glow_box(vx0, vy0, 4, PG_PH, 4, 80, lit, fx, fy);
-        van_glow_box(px0, py0, 4, PG_PH, 4, 80, lit, fx, fy);
+        van_glow_box(vx0, vy0, 4, PG_PH, 3, 42, lit, fx, fy);
+        van_glow_box(px0, py0, 4, PG_PH, 3, 42, lit, fx, fy);
         for (k = 0; k < (int32_t)(van_trn < VAN_TRAIL ? van_trn : VAN_TRAIL) - 1; k++) {   /* oldest first, the newest (the ball itself) is drawn after */
             uint32_t ix = (van_trn - (van_trn < VAN_TRAIL ? van_trn : VAN_TRAIL) + (uint32_t)k) % VAN_TRAIL;
             uint32_t age = now - van_trt[ix];
-            int32_t a = 70 - (int32_t)(age * 70u / 210u), sz = age > 105u ? 3 : 5;
-            if (age >= 210u || a <= 4)
+            int32_t a = 34 - (int32_t)(age * 34u / 150u), sz = age > 75u ? 3 : 5;
+            if (age >= 150u || a <= 3)
                 continue;
             van_glow_box(van_trx[ix] - sz / 2, van_try[ix] - sz / 2, sz, sz, 0, a, lit, fx, fy);
         }
-        van_glow_box(bx - 2, by - 2, 5, 5, 4, 90, lit, fx, fy);
+        van_glow_box(bx - 2, by - 2, 5, 5, 3, 48, lit, fx, fy);
         mrect(vx0, vy0, 4, PG_PH, lit);                                         /* Van's */
         mrect(px0, py0, 4, PG_PH, lit);                                         /* yours */
         mrect(vx0 + 1, vy0, 2, PG_PH, hot);
