@@ -60,7 +60,7 @@ wait 50
 expect vanmode 9
 wait 5900
 expect vanmode 0
-expect vancards 1
+expect vancards 15   # the talk over the rain (see van_window_chain)
 expect vanmoment5 0
 wait 900
 shot van_mom5.png

@@ -6091,6 +6091,10 @@ int app_expect(const char *what, int *got)
         *got = set.van_seen;
     else if (!strcmp(what, "vancard"))
         *got = van_ci;
+    else if (!strcmp(what, "vanwindow"))        /* 1 while the talk over the window rain is on */
+        *got = van_win_on;
+    else if (!strcmp(what, "vanwindowci"))      /* which card of the window talk is up */
+        *got = (int)van_ci;
     else if (!strcmp(what, "vancards"))
         *got = van_cn;
     else if (!strcmp(what, "vanright"))   /* the key of the right answer, so a test can play it */

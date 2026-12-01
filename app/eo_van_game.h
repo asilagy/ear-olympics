@@ -22,6 +22,7 @@ static uint32_t van_ten_t0;               /* when the 10ish TV went on: his refl
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
+static uint8_t van_win_on;               /* the talk after the window is on: the window picture, the rain and its sound carry on under the cards */
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
@@ -421,6 +422,7 @@ static void van_blip(uint32_t n)         /* an alien chirp for a letter: an FM w
 }
 static void van_stop_sound(void)
 {
+    van_win_on = 0;
     van_tvshot = 0;
     eo_noise_dark = 0;
     eo_noise_on = 0;
@@ -684,14 +686,30 @@ static void van_noise(float vol, uint32_t on)
     eo_noise_vol = vol;
     eo_noise_on = (uint8_t)on;
 }
+#define VAN_WIN_CLOSE0 7u              /* in the talk after the window, the close-up of the pane runs from this card... */
+#define VAN_WIN_CLOSE1 11u             /* ...to this one, and then the wide shot comes back for the jokes at the end */
+#define VAN_WIN_REFL 14                /* how faint his reflection is: percent of his own light */
+typedef struct {
+    uint32_t t0;                         /* when it landed (ms into the moment) */
+    uint8_t x, y, a;                     /* where on the glass (0..93, 0..67) and how strong */
+} van_rain_drop_t;
+static van_rain_drop_t van_rain_drops[24];         /* the raindrops you can see: each is made at the same moment as its sound */
+static uint8_t van_rain_dn;
 static uint32_t van_rain_next;           /* when the next raindrop falls */
 static void van_mom_start(uint32_t m)
 {
     van_mode = VM_MOMENT;
+    van_win_on = 0;
     van_mom = (uint8_t)m;
     eo_fridge_hum = m == 8u;             /* quiet time: the real fridge hum comes up under it */
     van_mom_ev = 0;
-    van_rain_next = 400u;                /* the first drop of the rain, a little after the window is tapped */
+    van_rain_next = 400u;
+    van_rain_dn = 0;
+    {
+        uint32_t di;
+        for (di = 0; di < 24u; di++)
+            van_rain_drops[di].t0 = 0u;
+    }                                    /* (no drops yet) */
     van_scan_done = 0;
     if (m == 1u)                         /* the first scan of a visit is the whole gag; the ones after it are just the hunting whistle */
         van_mom_long = van_scan_n++ == 0u;
@@ -702,6 +720,14 @@ static void van_mom_start(uint32_t m)
 static void van_mom_end(void)
 {
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
+    if (van_mom == 4u) {                 /* the window: the rain carries on while he talks it over (the picture and the sound stay, the cards run) */
+        uint32_t i;
+        van_say(P_IDLE, VN_BEAT, van_win_chain[0], van_win_chain[1], van_win_chain[2], van_win_chain[3]);
+        for (i = 4; i < VAN_WIN_N; i++)
+            van_cd[van_cn++] = van_win_chain[i];
+        van_win_on = 1;
+        return;
+    }
     eo_noise_on = 0;
     eo_noise_dark = 0;                   /* (the rain's soft hiss is over) */
     if (van_purr_on) {
@@ -778,6 +804,27 @@ static void van_pick_station(void)       /* where the dial lands: a station that
         }
     van_station = (uint8_t)k;
     van_st_heard = (uint8_t)(van_st_heard | (1u << k));
+}
+static void van_rain_tick(uint32_t t)    /* the rain on the window: a few drops, then more and more, with the soft hiss of it coming in underneath (t is ms since the window was tapped; it goes on under the talk that follows) */
+{
+    {
+        uint32_t len = 9000u, uu = (t > len ? len : t) * 1000u / len, ease = uu * uu / 1000u;   /* the rain builds over the first nine seconds, then stays heavy */   /* 0..1000, slow at first */
+        eo_noise_dark = 2;               /* the softer, more filtered hiss */
+        van_noise(0.05f * (float)ease / 1000.0f, 1);
+        if (t >= van_rain_next) {
+            uint32_t h = (van_mom_ev + 1u) * 2654435761u, gap = (1100u - 1000u * ease / 1000u + 60u) * (60u + (h >> 4) % 80u) / 100u;   /* about 1.1 s apart at first, about 60 ms at the end, never regular */
+            van_mom_ev++;
+            van_rain_next = t + (gap < 45u ? 45u : gap);
+            eo_drop_freq = 2200.0f + (float)((h >> 9) % 2600u);
+            eo_drop_amp = (0.17f + 0.15f * (float)ease / 1000.0f) * (0.6f + 0.1f * (float)((h >> 20) % 5u));
+            eo_drop_trig++;
+            van_rain_drops[van_rain_dn % 24u].t0 = t;                                          /* and the drop you see lands with the sound: higher notes further right, louder ones stronger */
+            van_rain_drops[van_rain_dn % 24u].x = (uint8_t)(((eo_drop_freq - 2200.0f) / 2600.0f) * 90.0f + 2.0f + (float)((h >> 5) % 3u));
+            van_rain_drops[van_rain_dn % 24u].y = (uint8_t)(4u + (h >> 13) % 40u);
+            van_rain_drops[van_rain_dn % 24u].a = (uint8_t)(55u + (uint32_t)(eo_drop_amp * 140.0f));
+            van_rain_dn++;
+        }
+    }
 }
 static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time */
 {
@@ -866,20 +913,9 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         n = t < 1500u ? 0u : t < 2200u ? (t - 1500u) : t < 3000u ? (3000u - t) * 7u / 8u : 0u;
         eo_rd_bend = 1.0f - 0.2f * (float)(n > 700u ? 700u : n) / 700.0f;
         break;
-    case 4: {                            /* rain on the window: a few drops, then more and more, with the soft hiss of it coming in underneath */
-        uint32_t len = van_mom_ms[4], uu = t * 1000u / len, ease = uu * uu / 1000u;   /* 0..1000, slow at first */
-        eo_noise_dark = 2;               /* the softer, more filtered hiss */
-        van_noise(0.05f * (float)ease / 1000.0f, 1);
-        if (t >= van_rain_next) {
-            uint32_t h = (van_mom_ev + 1u) * 2654435761u, gap = (1100u - 1000u * ease / 1000u + 60u) * (60u + (h >> 4) % 80u) / 100u;   /* about 1.1 s apart at first, about 60 ms at the end, never regular */
-            van_mom_ev++;
-            van_rain_next = t + (gap < 45u ? 45u : gap);
-            eo_drop_freq = 2200.0f + (float)((h >> 9) % 2600u);
-            eo_drop_amp = (0.17f + 0.15f * (float)ease / 1000.0f) * (0.6f + 0.1f * (float)((h >> 20) % 5u));
-            eo_drop_trig++;
-        }
+    case 4:
+        van_rain_tick(t);
         break;
-    }
     case 5:                              /* channels: a click and a burst of static for each */
         n = t / 1000u;
         if (n > 5u)
@@ -971,20 +1007,146 @@ static void van_fade(int32_t a)          /* the whole picture fades towards near
         }
     }
 }
+static const uint8_t van_wref_set[3] = {0, 2, 6};   /* the drawings of him the reflection swaps between, one for each dialogue card (every card is already a cut, counted in van_cut): idle, talking, snacking */
+static void van_window_reflect(uint32_t t, int32_t x0, int32_t y0, int32_t w, int32_t h, int32_t amt)   /* his head and shoulders faint in the flat window glass (no feet: they would not line up with the view): no lens at all, just the rows sliding sideways a little like a sheet of water, screen-blended; amt is percent of his own light. Each drawing is measured first, so they all land the same size and in the same place when it swaps. */
+{
+    static int8_t bb[10][3];             /* per drawing: left, right, top of the part of him that is drawn (in its 96 x 72); -1 until measured */
+    static uint8_t bbok[10];
+    uint32_t wp = van_wref_set[van_cut % 3u];
+    int32_t bw, dw, ox, oy, x, y;
+    const void *sp;
+    float ts = (float)t;
+    if (!eo_res_ok() || amt <= 0)
+        return;
+    sp = wp < 2u ? (const void *)EO_CAST[2][wp] : (const void *)EO_VAN[wp - 2u];
+    spr_pal = EO_CAST_PAL[2];
+    if (!bbok[wp]) {
+        int32_t sx, sy, l = 96, r = 0, tp = 72;
+        for (sy = 0; sy < 72; sy++)
+            for (sx = 0; sx < 96; sx++)
+                if (cast_px(sp, sx, sy) >= 0) {
+                    if (sx < l)
+                        l = sx;
+                    if (sx > r)
+                        r = sx;
+                    if (sy < tp)
+                        tp = sy;
+                }
+        bb[wp][0] = (int8_t)l;
+        bb[wp][1] = (int8_t)r;
+        bb[wp][2] = (int8_t)tp;
+        bbok[wp] = 1;
+    }
+    bw = bb[wp][1] - bb[wp][0] + 1;
+    if (bw < 8)
+        return;
+    dw = w * 86 / 100;                   /* his widest part is 86% of the glass, whichever drawing it is, and he runs down past the bottom, so he ends on the frame and not inside the glass */
+    ox = x0 + w / 2 - dw / 2;
+    oy = y0 + h / 12;
+    for (y = y0; y < y0 + h; y++) {
+        int32_t py = y - mv_oy, ry = y - y0, shear, wob, ly;
+        uint16_t *row;
+        if (py < 0 || py >= mv_h)
+            continue;
+        ly = bb[wp][2] + (y - oy) * bw / dw;
+        if (y < oy)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        shear = (int32_t)(fm_sinf(ts * 0.0007f) * (float)(ry - h / 2) * 0.12f);          /* the whole pane leans one way, then the other: a straight shear down the rows */
+        wob = (int32_t)(fm_sinf((float)ry * 0.35f + ts * 0.0031f) * 1.6f);                /* each row a touch off, like water sheeting down */
+        for (x = x0; x < x0 + w; x++) {
+            int32_t lx = bb[wp][0] + (x - ox + shear + wob) * bw / dw, c;
+            uint32_t bg, fr, fg, fb, r, g, b;
+            if (lx < bb[wp][0] || lx > bb[wp][1] || ly < 0)
+                continue;
+            c = cast_px(sp, lx, ly);
+            if (c < 0)
+                continue;
+            fr = (((uint32_t)c >> 11) & 31u) * 255u / 31u * (uint32_t)amt / 100u;
+            fg = (((uint32_t)c >> 5) & 63u) * 255u / 63u * (uint32_t)amt / 100u;
+            fb = ((uint32_t)c & 31u) * 255u / 31u * (uint32_t)amt / 100u;
+            bg = swap16(row[x]);
+            r = ((bg >> 11) & 31u) * 255u / 31u;
+            g = ((bg >> 5) & 63u) * 255u / 63u;
+            b = (bg & 31u) * 255u / 31u;
+            if (y > y0 + h * 78 / 100 && r + g + b > 330u)   /* low down, the snack pile in front of the glass: he is not reflected in it */
+                continue;
+            r = 255u - (255u - r) * (255u - fr) / 255u;
+            g = 255u - (255u - g) * (255u - fg) / 255u;
+            b = 255u - (255u - b) * (255u - fb) / 255u;
+            row[x] = swap16((uint32_t)(EO_RGB(r, g, b)));
+        }
+    }
+}
+static void van_rain_run(int32_t x, int32_t y, int32_t len, int32_t a, int32_t ylim)   /* a bit of rain, see-through: the rain colour mixed over what is behind it, a percent (so some drops are faint, as if further back) */
+{
+    int32_t k;
+    if (x < 0 || x >= 240)
+        return;
+    for (k = 0; k < len; k++) {
+        int32_t py = y + k - mv_oy;
+        uint16_t *row;
+        uint32_t bg, r, g, b;
+        if (y + k < 0 || y + k >= 144 || py < 0 || py >= mv_h)
+            continue;
+        row = &cv_px[(uint32_t)(py + cv_oy) * cv_w];
+        bg = swap16(row[x]);
+        r = ((bg >> 11) & 31u) * 255u / 31u;
+        g = ((bg >> 5) & 63u) * 255u / 63u;
+        b = (bg & 31u) * 255u / 31u;
+        if (y + k > ylim && r + g + b > 330u)   /* low down, the snack pile in front of the glass: no rain on it */
+            continue;
+        r = (r * (uint32_t)(100 - a) + 150u * (uint32_t)a) / 100u;
+        g = (g * (uint32_t)(100 - a) + 185u * (uint32_t)a) / 100u;
+        b = (b * (uint32_t)(100 - a) + 225u * (uint32_t)a) / 100u;
+        row[x] = swap16((uint32_t)(EO_RGB(r, g, b)));
+    }
+}
 static void van_mom_scene(uint32_t now)
 {
     uint32_t t = now - van_mom_t0, m = van_mom;
     int32_t shake = 0, i;
-    if (m == 4u) {                       /* the window, close: the room punched in, and rain */
-        van_room(2, 1, 60, 0);
-        for (i = 0; i < 34; i++) {       /* rain, only on the glass (the pane is x 86..179, y 14..81 in this shot): outside, not in the room */
-            uint32_t h = (uint32_t)(i + 1) * 2654435761u;
-            int32_t x = 86 + (int32_t)((h >> 8) % 94u), y = 14 + (int32_t)((h >> 18) % 68u + t / 5u * (2u + (h >> 28) % 3u) / 2u) % 68, len = 6;
-            if (y + len > 82)
-                len = 82 - y;
-            if (len > 0)
-                mrect(x, y, 1, len, EO_RGB(150, 185, 225));
+    if (m == 4u) {                       /* the window: first the wide shot with the rain; then a hard cut to a close-up of the pane, with his faint reflection in the glass */
+        int32_t sc = 128, px = 60, py = 0, vol = 0, gx0, gy0, gx1, gy1, gw, gh;
+        if (van_win_on && van_ci >= VAN_WIN_CLOSE0 && van_ci <= VAN_WIN_CLOSE1) {   /* the cut: 3.1x, the pane filling most of the screen */
+            sc = 196;                    /* 3.1x */
+            px = 174;
+            py = 9;
+            vol = VAN_WIN_REFL;
         }
+        gx0 = 72 * sc / 64 - px;         /* the glass itself (the inside of the frame, under the curtain rod and over the sill): 1x room x 72..120, y 10..39 */
+        gy0 = 10 * sc / 64 - py;
+        gx1 = 120 * sc / 64 - px;
+        gy1 = 39 * sc / 64 - py;
+        van_room(sc, 64, px, py);
+        gw = gx1 - gx0;
+        gh = gy1 - gy0;
+        for (i = 0; i < 24; i++) {       /* the drops, only on the glass, see-through: each lands where and when its sound does, flashes as a bead, then runs a little way down as a streak */
+            uint32_t age;
+            int32_t x, y, len, a, run;
+            if (!van_rain_drops[i].t0)
+                continue;
+            age = t >= van_rain_drops[i].t0 ? t - van_rain_drops[i].t0 : 0u;
+            if (age > 1200u)
+                continue;
+            a = (int32_t)van_rain_drops[i].a;
+            if (a > 95)
+                a = 95;
+            run = (int32_t)(age * 14u / 100u / 10u);   /* about 14 px a second */
+            if (age < 150u) {            /* the hit: a bright bead, two wide */
+                x = gx0 + (int32_t)van_rain_drops[i].x * gw / 93;
+                y = gy0 + (int32_t)van_rain_drops[i].y * gh / 67;
+                van_rain_run(x, y, 2 * gh / 67 + 1, 100, gy0 + gh * 78 / 100);
+                van_rain_run(x + 1, y, 2 * gh / 67 + 1, 100, gy0 + gh * 78 / 100);
+            } else {                     /* the run: a streak sliding down, fading */
+                int32_t fade = 100 - (int32_t)((age - 150u) * 70u / 1050u);
+                x = gx0 + (int32_t)van_rain_drops[i].x * gw / 93;
+                y = gy0 + ((int32_t)van_rain_drops[i].y + run) * gh / 67;
+                len = 5 * gh / 67 + 1;
+                van_rain_run(x, y, len, a * fade / 100, gy0 + gh * 78 / 100);
+            }
+        }
+        van_window_reflect(t, gx0 < 0 ? 0 : gx0, gy0 < 0 ? 0 : gy0, (gx1 > 240 ? 240 : gx1) - (gx0 < 0 ? 0 : gx0), (gy1 > 144 ? 144 : gy1) - (gy0 < 0 ? 0 : gy0), vol);
         return;
     }
     if (m == 5u) {                       /* the TV, changing channels: round CRT glass (bars bowed out, edges darker, a corner glow), his reflection in it, and a static channel among them */
@@ -1454,6 +1616,11 @@ static void van_choice_now(void)         /* an ask beat: pick a reply (lit keys)
 static void van_done_cards(void)
 {
     uint32_t a = van_after;
+    if (van_win_on) {                    /* the window talk is over: the rain stops */
+        van_win_on = 0;
+        eo_noise_on = 0;
+        eo_noise_dark = 0;
+    }
     if (a == VN_ASK)
         van_ask_now();
     else if (a == VN_CHOICE)
@@ -1997,6 +2164,8 @@ static void van_tick(uint32_t now)
     }
     if (van_mode == VM_MOMENT)
         van_mom_step(now);
+    else if (van_win_on && van_mode == VM_CARDS)
+        van_rain_tick(now - van_mom_t0);
     if (van_mode == VM_LISTEN && now - van_lis_t0 > 5500u)
         van_fridge_stop();
     if (van_cr_once && now >= van_cr_once) {
@@ -3341,6 +3510,8 @@ static void van_scene(uint32_t now)
         van_fish_scene(now);
     } else if (van_tvshot && van_mode == VM_CARDS) {
         van_hum_scene(now);              /* still the TV: the static, his face on the glass */
+    } else if (van_win_on && van_mode == VM_CARDS) {
+        van_mom_scene(now);              /* the window, with the rain, and his reflection */
     } else if (van_on_tv(now)) {
         van_tenish_draw(now);
         if (van_chips || van_mode == VM_CHOICE)

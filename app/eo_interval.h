@@ -265,6 +265,24 @@ static const char *const van_intro[4] = {"#", "...Hold on. Decoder was off.", "S
 static const char *const van_again = "Oh. Hey. You're back. Cool.";
 static const char *const van_fridge_after[3] = {"There. ...You hear it?", "It's a B. A little flat. Every fridge. Same B.", "I'm counting that as a thank you."};
 static const char *const van_cricket_bye = "...The cricket stopped. I think he moved out. ...I'll miss him.";
+#define VAN_WIN_N 15u
+static const char *const van_win_chain[VAN_WIN_N] = {
+    "Water falls out of the sky here. On my planet we just keep it.",
+    "How did the water get so high up?",
+    "Okay, don't answer that. I like not knowing.",
+    "Ten thousand raindrops, none of them in tune. Wild.",
+    "Every drop is a different note. It's jazz.",
+    "Hold on. Listen. ...It's wet sounding.",
+    "Sorry. Zoned out. Rain does that to me.",
+    "Rain sounds like static if you stop listening, and music if you start. Don't tell the others... Especially Meow.",
+    "Funny. Nothing falls on us back home. Everything just stays up.",
+    "My people never invented rain. We invented umbrellas first. Just in case.",
+    "I thought this was the sky applauding. Then I met the sky.",
+    "I'm getting a lot of feelings from weather.",
+    "Back home we have a word for this sound. It's 'snack weather'.",
+    "Anyway.",
+    "Sky's crying and I'm here with snacks. ...Wonder what Mom's up to...",
+};   /* what he says over the rain on the window, one card each: it all runs on one picture (the window shot, then a close-up of the glass with his reflection, then wide again) */
 static const char *const van_mom_after[11][2] = {{"Eight. ...Always eight.", "I think he's writing something."}, {"...Same station. It's always this one.", "I don't mind."}, {"...I was listening. Totally.", "What were we doing?"}, {"That's the building clearing its throat.", "It does that."}, {"Water, falling on purpose. Classic.", 0}, {"Nothing's on. ...Good nothing, though.", 0}, {"...That's the other Ivan.", "We don't answer. It's a whole thing."}, {"Want one? ...Right. You can't. I forget.", 0}, {"...That was nice. I didn't do anything. Best one yet.", "The fridge hum decided to join in. We made space for it, and it just... happened."}, {"Eleven-ish. ...Good screen.", 0}, {"...", "Respect."}};
 static const uint16_t van_mom_ms[11] = {7600, 15000, 6500, 3200, 6500, 11000, 3500, 4500, 32000, 11500, 10000};   /* the quiet time is the long one */
 static const char *const van_hum_after[3] = {"...", "@...yeeaaaa, dude.", "If I touch it, I can feel the static electricity. ...Like a tiny handshake."};

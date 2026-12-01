@@ -1,0 +1,96 @@
+# The talk over the window rain: after the tap, fifteen cards run on one picture (the window; a close-up of the glass with his reflection on cards 7 to 11; then wide again). The rain sound carries on under the cards and stops when they are done.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanmoment4 0
+expect vanwindow 0
+wait 6700
+expect vanwindow 1
+expect vancards 15
+expect vanwindowci 0
+wav win_talk.wav
+expect vanwindowci 0
+wait 4300
+shot win_00.png
+tap PLAY
+wait 150
+expect vanwindowci 1
+wait 4300
+shot win_01.png
+tap PLAY
+wait 150
+expect vanwindowci 2
+wait 4300
+shot win_02.png
+tap PLAY
+wait 150
+expect vanwindowci 3
+wait 4300
+shot win_03.png
+tap PLAY
+wait 150
+expect vanwindowci 4
+wait 4300
+shot win_04.png
+tap PLAY
+wait 150
+expect vanwindowci 5
+wait 4300
+shot win_05.png
+tap PLAY
+wait 150
+expect vanwindowci 6
+wait 4300
+shot win_06.png
+tap PLAY
+wait 150
+expect vanwindowci 7
+wait 7000
+shot win_07.png
+tap PLAY
+wait 150
+expect vanwindowci 8
+wait 4300
+shot win_08.png
+tap PLAY
+wait 150
+expect vanwindowci 9
+wait 4300
+shot win_09.png
+tap PLAY
+wait 150
+expect vanwindowci 10
+wait 4300
+shot win_10.png
+tap PLAY
+wait 150
+expect vanwindowci 11
+wait 4300
+shot win_11.png
+tap PLAY
+wait 150
+expect vanwindowci 12
+wait 4300
+shot win_12.png
+tap PLAY
+wait 150
+expect vanwindowci 13
+wait 4300
+shot win_13.png
+tap PLAY
+wait 150
+expect vanwindowci 14
+wait 4300
+shot win_14.png
+tap PLAY
+wait 150
+wait 400
+expect vanwindow 0
+wavstop
