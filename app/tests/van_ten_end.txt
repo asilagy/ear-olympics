@@ -40,14 +40,17 @@ shot van_ten_x2.png
 tap PLAY
 wait 2500
 expect vantenend 1
-# his end line is up (on the TV, with the score); the cards run out: the TV goes off and the offer is due a few questions on
+# his end line is up (on the TV, with the score); the cards run out: the TV goes off and, right away, the offer (never the "wanna see something cool?" invitation again)
 tap PLAY
 wait 300
 expect vanpon 0
-expect vanmoredue 1
+expect vanmoreup 1
+expect vanoffers 3
+expect vanmoredue 0
 # the offer: "Wanna play more 10-ISH?" Yea / Nah
-expect vanmorenow 0
+shot van_ten_more.png
 expect vanmorepick1 0
+expect vanmoredue 1
 wait 5000
 tap PLAY
 wait 300

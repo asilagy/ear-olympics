@@ -23,7 +23,7 @@ static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening;
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
 static uint8_t pg_over, pg_end_done, van_rules_seen, van_more_n;   /* 10-ISH: someone has scored 9 and the game is frozen; the end has been said; the rules were said this visit; how many times he has offered more after a nah */
-static uint8_t van_more_due;             /* the question count at which he offers more 10-ISH (0: not now) */
+static uint8_t van_more_due;             /* the question count at which he asks again, after a nah (0: not now) */
 static uint8_t van_win_on;               /* the talk after the window is on: the window picture, the rain and its sound carry on under the cards */
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
@@ -1313,6 +1313,7 @@ static void van_ten_end(void);
 static void van_ten_start(void)          /* the TV goes on and stays on; the chat goes on around it */
 {
     pg_on = 1;
+    pg_offers = 3;                       /* (a game is on: no more invitations) */
     van_ten_t0 = plat_ms();
     pg_sp = pg_sv = pg_hint = pg_turned = pg_run = pg_cut = 0;
     pg_over = pg_end_done = 0;
@@ -1685,8 +1686,9 @@ static void van_done_cards(void)
     else if (a == VN_TENEND) {           /* the game is over: the TV goes off, and a few questions on he offers more */
         pg_on = 0;
         pg_over = 0;
-        van_more_due = (uint8_t)(van_qs + 3u);
-        van_next_beat();
+        pg_offers = 3;                   /* he has shown you the TV: the "wanna see something cool?" invitation never comes again this visit */
+        van_cur = (uint8_t)VAN_MORE;     /* and straight away, the offer: more? */
+        van_say(P_LOUNGE, VN_CHOICE, van_ten_ask, 0, 0, 0);
     }
     else if (pg_on && a == VN_BEAT && pg_after_remark) {   /* a score remark, and then the next bit */
         pg_after_remark = 0;
@@ -1854,7 +1856,7 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
             if (van_more_n < 2u)
                 van_more_due = (uint8_t)(van_qs + 10u);
             van_more_n++;
-            van_say(P_LOUNGE, VN_BEAT, van_ten_nah[van_bag(8u, 3u)], 0, 0, 0);
+            van_say(P_LOUNGE, VN_BEAT, van_ten_nah[van_bag(8u, 4u)], 0, 0, 0);
         }
         return;
     }

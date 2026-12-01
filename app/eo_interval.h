@@ -262,7 +262,7 @@ static const char *const van_ten_win[3] = {"Nine. That's the game. Don't make it
 static const char *const van_ten_lose[3] = {"...Nine. You win. I let you. I didn't.", "You got 9. I'm calling it ten-ish.", "Well played. I'd high-five you, but... screen."};   /* when you do */
 static const char *const van_ten_ask = "Wanna play more 10-ISH?";
 static const char *const van_ten_yea[2] = {"Same rules.", "Okay."};
-static const char *const van_ten_nah[3] = {"Fair. The TV needs a rest anyway.", "Nah is valid. Turning it off.", "Ok. Everything in moderation. ...Except Guac. ...Extra Guac, Always."};
+static const char *const van_ten_nah[4] = {"Fair. The TV needs a rest anyway.", "Nah is valid. Turning it off.", "Ok. Everything in moderation. ...Except Guac. ...Extra Guac, Always.", "No stress. It's not going anywhere. It's a TV."};
 #define VAN_MORE ((uint32_t)(VAN_NBEATS - 1u))   /* the last beat: "Wanna play more 10-ISH?" */
 #define VAN_CONV_FIRST 107u                  /* the first beat of each longer conversation: 107, 110, 113, 116 */
 #define VAN_DIFQ 106u                    /* the "different station?" question's beat */

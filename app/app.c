@@ -6350,6 +6350,10 @@ int app_expect(const char *what, int *got)
         *got = pg_end_done;
     else if (!strcmp(what, "vanmoredue"))    /* 1 if he is due to offer more 10-ISH (a few questions after a game) */
         *got = van_more_due != 0u;
+    else if (!strcmp(what, "vanmoreup"))     /* 1 while the "more 10-ISH?" question is the beat on screen */
+        *got = van_cur == (uint8_t)VAN_MORE;
+    else if (!strcmp(what, "vanoffers"))     /* how many 10-ISH invitations (3: no more this visit) */
+        *got = pg_offers;
     else if (!strcmp(what, "vanmorenow")) {  /* a test hook: the offer of more 10-ISH is due now */
         van_more_due = van_qs ? van_qs : 1u;
         *got = 0;
