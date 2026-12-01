@@ -254,7 +254,16 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "And it keeps working out. ...Either I'm lucky or that's what everybody's doing."),
     VAN_SAY(P_SNACK, "A good snack is a small reason to look forward to the next ten minutes. That's most of it, probably."),
     VAN_SAY(P_ASLEEP, "Falling asleep is the one thing you get better at by trying less. ...I'm very good."),
+    {{"Wanna play more 10-ISH?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Yea", "Nah", 0}, {0, 0, 0}},   /* the last beat: the offer after a game (see VAN_MORE) */
 };
+static const char *const van_ten_rules1[5] = {"Alright. First to 9.", "Okay, rules. First to 9.", "First to 9 wins. Winner gets bragging rights.", "Game's to 9. Don't ask why.", "Whoever scores 9 wins. Nine! Nine! Nine! ...There, I said three times. Felt good."};   /* 10-ISH: the rules, the first game of a visit (reviewed 30 Nov) */
+static const char *const van_ten_rules2 = "9 is 10-ish. Truth... Almost.";
+static const char *const van_ten_win[3] = {"Nine. That's the game. Don't make it weird.", "And that's the game. Sorry. Not sorry. A little sorry.", "Nine. I win. I'd say good game, but you know."};   /* when he reaches 9 first */
+static const char *const van_ten_lose[3] = {"...Nine. That's yours. I let you. I didn't.", "You got 9. I'm calling it ten-ish.", "Well played. I'd high-five you, but... screen."};   /* when you do */
+static const char *const van_ten_ask = "Wanna play more 10-ISH?";
+static const char *const van_ten_yea[2] = {"Same rules.", "Okay."};
+static const char *const van_ten_nah[3] = {"Fair. The TV needs a rest anyway.", "Nah is valid. Turning it off.", "Ok. Everything in moderation. ...Except Guac. ...Extra Guac, Always."};
+#define VAN_MORE ((uint32_t)(VAN_NBEATS - 1u))   /* the last beat: "Wanna play more 10-ISH?" */
 #define VAN_CONV_FIRST 107u                  /* the first beat of each longer conversation: 107, 110, 113, 116 */
 #define VAN_DIFQ 106u                    /* the "different station?" question's beat */
 #define VAN_STQ 105u                     /* the radio question's beat */

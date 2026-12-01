@@ -1,0 +1,61 @@
+# 10-ISH: the rules come in two cards when the first game starts; the first to 9 wins: the game freezes, he says so, the TV goes off; a few questions on he offers more (yea: again, same rules; nah: the TV stays off).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanrules 1
+expect vancards 2
+expect vancard 0
+wait 4500
+shot van_ten_rules1.png
+tap PLAY
+wait 200
+expect vancard 1
+wait 3500
+shot van_ten_rules2.png
+tap PLAY
+wait 1500
+expect vanmode 0
+# you reach 9: the game freezes
+expect vantenwin 1
+expect vantenover 1
+expect vanpon 1
+wait 6000
+shot van_ten_over.png
+tap PLAY
+wait 1800
+shot van_ten_x1.png
+tap PLAY
+wait 1800
+shot van_ten_x2.png
+tap PLAY
+wait 2500
+expect vantenend 1
+# his end line is up (on the TV, with the score); the cards run out: the TV goes off and the offer is due a few questions on
+tap PLAY
+wait 300
+expect vanpon 0
+expect vanmoredue 1
+# the offer: "Wanna play more 10-ISH?" Yea / Nah
+expect vanmorenow 0
+expect vanmorepick1 0
+wait 5000
+tap PLAY
+wait 300
+expect vanpon 0
+# (a nah: the TV stays off)
+expect vanmorepick0 0
+wait 4500
+tap PLAY
+wait 600
+expect vanpon 1
+expect vanrules 1

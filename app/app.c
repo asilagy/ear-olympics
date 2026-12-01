@@ -6123,7 +6123,7 @@ int app_expect(const char *what, int *got)
                     cnt[van_thread[th][k]]++;
             }
         for (k = 0; k < VAN_NBEATS; k++)
-            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && (k < VAN_CONV_FIRST || k >= 118u) && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
+            if (k != 82u && k != 85u && k != 98u && k != VAN_STQ && k != VAN_DIFQ && k != VAN_MORE && (k < VAN_CONV_FIRST || k >= 118u) && (k < 45u || k > 48u) && cnt[k] != 1u)   /* 45-48: the retired socks beats */
                 ok = 0;
         *got = (int)ok;
     } else if (!strcmp(what, "vanth"))
@@ -6323,6 +6323,48 @@ int app_expect(const char *what, int *got)
         pg_by = PG_H * 8;
         *got = 0;
     }
+    else if (!strcmp(what, "vantenwin") || !strcmp(what, "vantenlose")) {   /* a test hook: it is 8 to 0 (to you: vantenwin; to Van: vantenlose) and the ball is just past the loser's paddle; 1 when that ended the game */
+        int win = !strcmp(what, "vantenwin");
+        pg_sp = win ? VAN_TEN_WIN - 1u : 0u;
+        pg_sv = win ? 0u : VAN_TEN_WIN - 1u;
+        pg_vy = 0;
+        pg_over = 0;
+        if (win) {
+            pg_vx = -1000;
+            pg_bx = 1;
+            pg_by = 48;
+            pg_vp = PG_H * 8;
+        } else {
+            pg_vx = 1000;
+            pg_bx = PG_W * 16 - 1;
+            pg_by = 48;
+            pg_pp = PG_H * 8;
+        }
+        pg_ms = plat_ms() - 40u;
+        van_tenish_step(plat_ms());
+        *got = pg_over;
+    }
+    else if (!strcmp(what, "vantenover"))    /* 1 while a game is over and frozen */
+        *got = pg_over;
+    else if (!strcmp(what, "vantenend"))     /* 1 once he has said the end */
+        *got = pg_end_done;
+    else if (!strcmp(what, "vanmoredue"))    /* 1 if he is due to offer more 10-ISH (a few questions after a game) */
+        *got = van_more_due != 0u;
+    else if (!strcmp(what, "vanmorenow")) {  /* a test hook: the offer of more 10-ISH is due now */
+        van_more_due = van_qs ? van_qs : 1u;
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanmorepick0") || !strcmp(what, "vanmorepick1")) {   /* a test hook: answer the offer (0 yea, 1 nah) */
+        van_cur = (uint8_t)VAN_MORE;
+        van_choose((uint32_t)(what[11] - '0'));
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanrulesoff")) {   /* a test hook: the rules have been said already this visit (so a test that starts 10-ISH goes straight to the next beat) */
+        van_rules_seen = 1;
+        *got = 0;
+    }
+    else if (!strcmp(what, "vanrules"))      /* 1 if the rules were said this visit */
+        *got = van_rules_seen;
     else if (!strcmp(what, "vansweeptv")) {   /* a test hook: with 10-ISH on, which beats (and cards) would show the TV? one line each on stderr */
         uint32_t k, c, hits = 0;
         pg_on = 1;

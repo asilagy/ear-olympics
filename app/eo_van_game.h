@@ -7,7 +7,7 @@
 #include "eo_interval.h"
 
 enum { VM_CARDS, VM_ASK, VM_CHOICE, VM_HUM, VM_FISH, VM_BLINK, VM_TEN, VM_TITLE, VM_LISTEN, VM_MOMENT, VM_TVQ };   /* VM_TVQ: the game on the TV and nobody talking, until a point is scored */   /* VM_TITLE: before the chat, where the level is picked */                        /* what the keys do now */
-enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN, VN_MOMENT };                         /* what comes when the cards run out */
+enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN, VN_MOMENT, VN_RULES, VN_TENEND };                         /* what comes when the cards run out */
 #define VAN_CARDS 24u
 #define VAN_LINES 10u
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
@@ -22,6 +22,8 @@ static uint32_t van_ten_t0;               /* when the 10ish TV went on: his refl
 static uint32_t van_lis_t0, van_cr_once, van_cr_next;   /* the fridge listening; a cricket trill due at (ms); the next stray trill */
 static float van_cr_vol;
 static uint8_t van_norm, van_mom, van_mom_ev;
+static uint8_t pg_over, pg_end_done, van_rules_seen, van_more_n;   /* 10-ISH: someone has scored 9 and the game is frozen; the end has been said; the rules were said this visit; how many times he has offered more after a nah */
+static uint8_t van_more_due;             /* the question count at which he offers more 10-ISH (0: not now) */
 static uint8_t van_win_on;               /* the talk after the window is on: the window picture, the rain and its sound carry on under the cards */
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
@@ -194,6 +196,8 @@ static void van_card_start(uint32_t now)
         uint32_t cam, last = (van_cn > 1u && (uint32_t)van_ci + 1u == van_cn);
         if (van_pose == P_FISH)
             cam = 0u;
+        else if (van_after == VN_TENEND && pg_over)
+            cam = 3u;                    /* the end of a game: the TV, with the score on it */
         else if (pg_on && !van_beat_sings() && !van_special && van_pose != P_PHONE && van_pose != P_ASLEEP)                  /* with the game on: the talk stays on the TV, the game running under it */
             cam = (van_cut % 5u == 0u) ? ((van_cut & 1u) ? 1u : 2u) : 3u;   /* mostly the TV, the talk carries on over the game; a cutaway on Van only now and then */
         else if (van_ci == 0u)
@@ -1292,6 +1296,7 @@ static void van_blink_stop(void)
 /* ---- 10-ISH: a retro videogame on the TV. Van is the left paddle and is okay at it, you are the right one on knob 4. No stakes, no win. */
 #define PG_W 176                                                     /* the field, in pixels (positions are in 1/16 px) */
 #define PG_H 96
+#define VAN_TEN_WIN 9u                                               /* the first to this many wins 10-ISH (nine is ten-ish) */
 #define PG_PH 24                                                     /* paddle height */
 static int32_t pg_bx, pg_by, pg_vx, pg_vy, pg_pp, pg_vp, pg_aim;
 static uint32_t pg_cut, pg_ms, pg_run, pg_turn_ms, pg_sp, pg_sv, pg_hint, pg_turned;
@@ -1304,11 +1309,13 @@ static void pg_serve(int32_t dir)
     pg_aim = ((int32_t)van_rnd(21) - 10) * 16;
 }
 static void van_next_beat(void);
+static void van_ten_end(void);
 static void van_ten_start(void)          /* the TV goes on and stays on; the chat goes on around it */
 {
     pg_on = 1;
     van_ten_t0 = plat_ms();
     pg_sp = pg_sv = pg_hint = pg_turned = pg_run = pg_cut = 0;
+    pg_over = pg_end_done = 0;
     pg_pp = pg_vp = PG_H * 8;
     pg_ms = pg_turn_ms = plat_ms();
     pg_serve(-1);
@@ -1316,6 +1323,11 @@ static void van_ten_start(void)          /* the TV goes on and stays on; the cha
         set.van_seen |= 4u;
         set_dirty = 1;
         van_norm = 0;
+    }
+    if (!van_rules_seen) {               /* the first game of a visit: the rules, over the game on the TV (a second game, "same rules", goes straight on) */
+        van_rules_seen = 1;
+        van_say(P_LOUNGE, VN_RULES, van_ten_rules1[van_bag(5u, 5u)], van_ten_rules2, 0, 0);
+        return;
     }
     van_next_beat();
 }
@@ -1344,6 +1356,8 @@ static void van_tenish_step(uint32_t now)
     uint32_t dt = now - pg_ms;
     int32_t half = PG_PH * 8, tgt, d;
     pg_ms = now;
+    if (pg_over)                         /* someone has 9: the game stays as it is, on the glass, until he says so */
+        return;
     if (!van_on_tv(now)) {               /* a cutaway: the game waits, frozen, until the cut back */
         pg_cut += dt > 50u ? 50u : dt;
         return;
@@ -1371,7 +1385,10 @@ static void van_tenish_step(uint32_t now)
         } else if (pg_bx <= 0) {
             pg_sp++;
             pg_blip(43);
-            pg_serve(1);
+            if (pg_sp >= VAN_TEN_WIN)
+                pg_over = 1;
+            else
+                pg_serve(1);
         }
     } else if (pg_vx > 0 && pg_bx >= (PG_W - 14) * 16) {      /* the right paddle: yours */
         if (pg_by >= pg_pp - half - 40 && pg_by <= pg_pp + half + 40) {
@@ -1384,7 +1401,10 @@ static void van_tenish_step(uint32_t now)
         } else if (pg_bx >= PG_W * 16) {
             pg_sv++;
             pg_blip(43);
-            pg_serve(-1);
+            if (pg_sv >= VAN_TEN_WIN)
+                pg_over = 1;
+            else
+                pg_serve(-1);
         }
     }
     ui.redraw = 1;
@@ -1408,6 +1428,16 @@ static void van_next_beat(void)
     uint32_t i, tries, nc = 0, fresh = 0;
     if (set_dirty && !seq_on)
         (void)store_now();
+    if (pg_over && !pg_end_done) {       /* a nine: the game is over */
+        van_ten_end();
+        return;
+    }
+    if (van_more_due && !pg_on && van_qs >= van_more_due) {   /* a few questions after a game: more? */
+        van_more_due = 0;
+        van_cur = VAN_MORE;
+        van_say(P_LOUNGE, VN_CHOICE, van_ten_ask, 0, 0, 0);
+        return;
+    }
     if (van_estab) {                     /* right after the intro: one setup, then "That's what I do" */
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
@@ -1451,7 +1481,7 @@ static void van_next_beat(void)
         van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
         return;
     }
-    if (!pg_on && van_qs >= van_scan_due) {   /* now and then he changes the station himself: sometimes he just does it, sometimes he asks first */
+    if (van_qs >= van_scan_due) {   /* now and then he changes the station himself (even with 10-ISH on: the game waits, frozen, until he is done): sometimes he just does it, sometimes he asks first */
         if (van_scan_hold) {
             van_scan_hold--;
             van_scan_due = van_qs + 3u;
@@ -1615,9 +1645,20 @@ static void van_choice_now(void)         /* an ask beat: pick a reply (lit keys)
     ui.redraw = 1;
 }
 
+static void van_ten_end(void)            /* someone has 9: he says so (the game stays on the glass behind him) */
+{
+    const char *r;
+    pg_end_done = 1;
+    r = pg_sv >= VAN_TEN_WIN ? van_ten_win[van_bag(6u, 3u)] : van_ten_lose[van_bag(7u, 3u)];
+    van_say(P_TALK, VN_TENEND, r, 0, 0, 0);
+}
 static void van_done_cards(void)
 {
     uint32_t a = van_after;
+    if (pg_over && !pg_end_done && a != VN_TENEND) {   /* whatever was being said is done: now the end of the game */
+        van_ten_end();
+        return;
+    }
     if (van_win_on) {                    /* the window talk is over: the rain stops */
         van_win_on = 0;
         eo_noise_on = 0;
@@ -1639,6 +1680,14 @@ static void van_done_cards(void)
         van_fridge_start();
     else if (a == VN_MOMENT)
         van_mom_start(van_mom);
+    else if (a == VN_RULES)
+        van_next_beat();
+    else if (a == VN_TENEND) {           /* the game is over: the TV goes off, and a few questions on he offers more */
+        pg_on = 0;
+        pg_over = 0;
+        van_more_due = (uint8_t)(van_qs + 3u);
+        van_next_beat();
+    }
     else if (pg_on && a == VN_BEAT && pg_after_remark) {   /* a score remark, and then the next bit */
         pg_after_remark = 0;
         van_next_beat();
@@ -1798,6 +1847,17 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
         van_say(P_LOUNGE, VN_MOMENT, b->re[1], 0, 0, 0);
         return;
     }
+    if (van_cur == VAN_MORE) {           /* more 10-ISH? yea: again (same rules); nah: the TV stays off, and he may ask again a good while later */
+        if (ix == 0u) {
+            van_say(P_LOUNGE, VN_TEN, van_ten_yea[van_rnd(2u)], 0, 0, 0);
+        } else {
+            if (van_more_n < 2u)
+                van_more_due = (uint8_t)(van_qs + 10u);
+            van_more_n++;
+            van_say(P_LOUNGE, VN_BEAT, van_ten_nah[van_bag(8u, 3u)], 0, 0, 0);
+        }
+        return;
+    }
     if (van_cur == VAN_DIFQ && ix != 1u) {   /* sure, or surprise me: the dial (the first scan of a visit is the whole gag; surprise me always gets it) */
         if (ix == 2u)
             van_scan_n = 0;
@@ -1930,6 +1990,7 @@ static void van_enter(void)
     van_reminded = 0;
     pg_on = 0;
     pg_offers = van_qs = van_hum_seen = 0;
+    pg_over = pg_end_done = van_rules_seen = van_more_n = van_more_due = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
     van_conv_n = van_conv_used = 0;

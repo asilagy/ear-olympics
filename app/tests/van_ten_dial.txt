@@ -1,0 +1,43 @@
+# 10-ISH: the radio dial can still happen while the game is on (the game waits, frozen, until he is done).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanscandue0 0
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+wait 4500
+tap PLAY
+wait 200
+tap PLAY
+wait 800
+expect vanmode 9
+expect vanpon 1

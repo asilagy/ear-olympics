@@ -10,6 +10,7 @@ tap PLAY
 wait 100
 tap PLAY
 wait 600
+expect vanrulesoff 0
 expect vanten 0
 wait 400
 # the bit opens on the TV: the game runs while Van talks
