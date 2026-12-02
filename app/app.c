@@ -565,8 +565,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
-    static float rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
-    static uint8_t rd_w[9], rd_cur = 255u;
+    static float rd_wob, rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
+    static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
     static float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
     static uint32_t dp_seen, dp_next;
     static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
@@ -1128,10 +1128,43 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         rd_len = rd_cur == 1u ? 22050u : rd_cur == 2u ? 12348u : rd_cur == 3u ? 15876u : 10176u;   /* the step: bossa 130 bpm eighths, drift half a second, waltz 107 bpm eighths, groove 83 bpm eighths */
                         rd_t = rd_len;
                     }
-                    if (rd_cur == 0u && ++rd_t >= rd_len) {   /* (the three sketch stations keep their own time, in eo_sketch) */
+                    if ((rd_cur == 0u || rd_cur == 2u) && ++rd_t >= rd_len) {   /* (the three sketch stations keep their own time, in eo_sketch) */
                         uint32_t stt = rd_step++, st = stt & 31u, bar = (st >> 3) & 3u;
                         rd_t = 0;
-                        {
+                        if (rd_cur == 2u) {              /* music-box waltz, cozy: C Am F G C Am Dm G, one bar of 3/4 (six eighths) each; a low note, then two high plucks, each a little different, a lazy swing, and a soft pad breathing under the bar */
+                            static const uint8_t TRI[5][3] = {{60, 64, 67}, {57, 60, 64}, {53, 57, 60}, {55, 59, 62}, {50, 53, 57}};
+                            static const uint8_t SEQ[8] = {0, 1, 2, 3, 0, 1, 4, 3};
+                            uint32_t wb = (stt / 6u) & 7u, ws = stt % 6u, rr;
+                            const uint8_t *tr = TRI[SEQ[wb]];
+                            rd_s ^= rd_s << 13;
+                            rd_s ^= rd_s >> 17;
+                            rd_s ^= rd_s << 5;
+                            rr = rd_s >> 8;
+                            rd_len = (ws & 1u) ? 11000u : 13696u;   /* the off eighths arrive a little late (the two together stay 24696 samples) */
+                            if (ws == 0u) {
+                                rd_inc[8] = eo_note_inc((int32_t)tr[0] - 12);
+                                rd_e[8] = 0.8f + 0.2f * (float)(rr & 15u) / 15.0f;
+                                rd_w[8] = 0;
+                                rd_dc[8] = 0.99990f;
+                                for (k = 0; k < 3u; k++) {   /* the pad: the bar's three notes an octave down, swelling in over a fifth of a second and letting go */
+                                    rd_inc[4u + k] = eo_note_inc((int32_t)tr[k] - 12);
+                                    rd_e[4u + k] = 1.0f;
+                                    rd_g[4u + k] = 0.0f;
+                                    rd_ac[4u + k] = 0.00012f;
+                                    rd_dc[4u + k] = 0.99997f;
+                                    rd_w[4u + k] = 2;
+                                }
+                            }
+                            if (ws == 2u || (ws == 4u && (rr & 7u) != 0u) || (ws == 5u && (wb & 1u) && (rr & 3u) != 0u)) {   /* now and then a pluck is left out */
+                                uint32_t v = rd_rr++ & 3u;
+                                rd_inc[v] = eo_note_inc((int32_t)tr[ws == 2u ? 1u : ws == 4u ? 2u : 0u] + 12);
+                                rd_e[v] = 0.7f + 0.3f * (float)((rr >> 4) & 15u) / 15.0f;
+                                rd_g[v] = 1.0f;
+                                rd_ac[v] = 1.0f;
+                                rd_w[v] = 1;
+                                rd_dc[v] = 0.99996f;
+                            }
+                        } else {
                         if (st == 0u && stt) {           /* a whole 4-bar chorus has gone round: after two or three, a change */
                             rd_loops++;
                             if (rd_loops >= rd_hold) {
@@ -1166,13 +1199,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         }
                         }
                     }
-                    if (rd_cur != 0u)
+                    if (rd_cur == 1u || rd_cur == 3u)
                         sum = eo_sketch(rd_cur, eo_rd_bend);
+                    if (rd_cur == 2u) {                  /* a little tape wobble, and a vinyl crackle after the low-pass further down */
+                        rd_wob += 0.5f / 44100.0f;
+                        if (rd_wob >= 1.0f)
+                            rd_wob -= 1.0f;
+                    }
                     for (k = 0; k < 9u; k++) {
                         float ph, o;
                         if (rd_e[k] < 0.0003f)
                             continue;
-                        rd_ph[k] += rd_inc[k] * eo_rd_bend;
+                        rd_ph[k] += rd_inc[k] * eo_rd_bend * (rd_cur == 2u ? 1.0f + 0.004f * fm_sinf(6.2831853f * rd_wob) : 1.0f);
                         if (rd_ph[k] >= 1.0f)
                             rd_ph[k] -= 1.0f;
                         ph = 6.2831853f * rd_ph[k];
@@ -1183,7 +1221,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         else
                             o = fm_sinf(ph) + 0.3f * fm_sinf(2.0f * ph);
                         rd_g[k] += (1.0f - rd_g[k]) * rd_ac[k];
-                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? 0.5f : rd_cur == 1u ? 0.9f : 0.3f);
+                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k >= 4u ? 0.14f : 0.5f) : 0.3f);
                         rd_e[k] *= rd_dc[k];
                     }
                     if (rd_br > 0.001f) {                /* the brushes: a soft hiss that dies away fast */
@@ -1193,9 +1231,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         sum += ((float)(int32_t)(rd_s >> 8) / 8388608.0f - 1.0f) * rd_br * 0.22f;
                         rd_br *= 0.9993f;
                     }
-                    if (rd_cur == 0u) {
+                    if (rd_cur == 0u || rd_cur == 2u) {
                         rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
                         rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
+                        if (rd_cur == 2u) {   /* the waltz's vinyl: a faint hiss and a pop now and then, after the low-pass so they stay bright */
+                            float hs;
+                            rd_s ^= rd_s << 13;
+                            rd_s ^= rd_s >> 17;
+                            rd_s ^= rd_s << 5;
+                            hs = ((float)(int32_t)(rd_s >> 8) / 8388608.0f - 1.0f) * (((rd_s & 0x3FFFu) == 0u) ? 0.5f : 0.02f);
+                            rd += hs * rd_lev * 0.012f;
+                        }
                     } else {   /* the sketches had a 2nd-order low-pass (2300 Hz, the waltz 3200): two one-pole stages, turned down the same way */
                         float lk = (rd_cur == 2u ? 0.48f : 0.36f) * (1.0f - 0.69f * rd_duck) * (1.0f - 0.8f * eo_radio_wash);
                         rd_lp += lk * (sum - rd_lp);
