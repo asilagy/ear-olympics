@@ -71,7 +71,7 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
-static uint8_t van_card_fin;   /* a tap has already finished or passed this card */
+static uint8_t van_rush_ok, van_card_fin;   /* these cards are an ordinary chat beat (so skipping them counts); */   /* a tap has already finished or passed this card */
 static uint8_t van_rush_n, van_rush_left, van_rush_said, van_rush_ack;   /* tapping through the talk: how many quick taps in a row, how many questions are brought forward, how many times he has said so this visit, and whether he says it at the next question */
 static uint8_t van_reminded, van_noplay, van_cake, van_named5, van_named8, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
 static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
@@ -388,6 +388,7 @@ static void van_say(uint32_t pose, uint32_t after, const char *a, const char *b,
     uint32_t i;
     van_special = van_special_next;
     van_special_next = 0;
+    van_rush_ok = 0;                     /* (only an ordinary chat beat turns this back on, right after it is said: lead-ins, questions, replies to answers and scripted events never count as skipping the talk) */
     if (van_tv_arm) {
         van_tvshot = van_tv_arm;
         van_tv_arm = 0;
@@ -1663,6 +1664,14 @@ have_beat:
     }
     van_special_next = (b->kind == K_PHONE || b->kind == K_FRIDGE || b->kind == K_MOM || b->kind == K_BLINK || b->kind == K_HUM);
     van_say(b->pose, b->kind == K_ASK ? VN_CHOICE : b->kind == K_HUM ? VN_HUM : b->kind == K_FISH ? VN_FISH : b->kind == K_BLINK ? VN_BLINK : (b->kind == K_TEN && !pg_on) ? VN_TEN : b->kind == K_FRIDGE ? VN_LISTEN : b->kind == K_MOM ? VN_MOMENT : VN_BEAT, cards[0], cards[1], nc > 2u ? cards[2] : 0, nc > 3u ? cards[3] : 0);
+    van_rush_ok = 0;
+    if (b->kind == K_SAY && van_th < VAN_PLAIN) {   /* an ordinary chat beat of an ordinary topic (not a set piece, a moment, a question or a conversation) */
+        uint32_t k, is_set = 0;
+        for (k = 0; k < VAN_NSET; k++)
+            if (van_thread[van_th][0] == van_set_first[k])
+                is_set = 1;
+        van_rush_ok = !is_set;
+    }
     for (i = 4; i < nc; i++)
         van_cd[van_cn++] = cards[i];
 }
@@ -2182,7 +2191,7 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
         {   /* are you skipping the talk? a tap on a longish line (30 letters or more) before 30% of it has typed is a skip; waiting for a line to finish by itself and then tapping is reading. Taps on short lines, and the second tap on a card, are neither. */
             uint32_t l = van_len(), ty = van_typed(now);
             if (ty < l) {
-                if (l >= 30u && ty * 10u < l * 3u && !van_card_fin) {
+                if (van_rush_ok && l >= 30u && ty * 10u < l * 3u && !van_card_fin) {
                     if (van_rush_n < 255u)
                         van_rush_n++;
                     if (van_rush_n >= VAN_RUSH_TAPS && !van_rush_left) {   /* enough skips in a row: the measurements come faster for a while (and now and then he says so) */
@@ -2196,7 +2205,7 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 }
                 van_card_fin = 1;
             } else {
-                if (!van_card_fin)
+                if (!van_card_fin && van_rush_ok)
                     van_rush_n = 0;      /* it typed out by itself and then you tapped: you were reading */
                 van_card_fin = 1;
             }

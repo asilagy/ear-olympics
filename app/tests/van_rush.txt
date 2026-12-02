@@ -12,17 +12,32 @@ tap PLAY
 wait 100
 expect vanrush 0
 expect vanrushsaid 0
-# a patient reader: wait for each line to finish, then a pause, then tap
+# the intro and the openers are scripted: skipping them counts for nothing, however fast
+expect vanrushok 0
 tap PLAY
-wait 2500
+wait 120
 tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+expect vanrushsaid 0
+# an ordinary chat beat: now the cards count. A patient reader (wait for each line to finish) does not trigger it
+expect vanchat 0
+expect vanrushok 1
 wait 2500
 tap PLAY
 wait 2500
 tap PLAY
 wait 2500
 expect vanrush 0
-# a rushing reader: two quick taps per card (one to finish the line, one to move on), 120 ms apart; four skipped lines in a row is enough
+expect vanrushsaid 0
+# a skipper: two quick taps per card (one to finish the line, one to move on); four skipped long lines in a row is enough
 tap PLAY
 wait 120
 tap PLAY

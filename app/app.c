@@ -6375,6 +6375,13 @@ int app_expect(const char *what, int *got)
         van_tp = 6;
         *got = 0;
     }
+    else if (!strcmp(what, "vanchat")) {     /* a test hook: jump to the first ordinary topic (humans and their habits) right now */
+        van_estab = 0;
+        van_force = 0;
+        van_since = 0;
+        van_next_beat();
+        *got = 0;
+    }
     else if (!strcmp(what, "vanthread0")) {  /* a test hook: the first topic (six beats) is under way, its first beat told */
         van_th = 0;
         van_tp = 1;
@@ -6565,6 +6572,10 @@ int app_expect(const char *what, int *got)
         van_mom_start((uint32_t)(what[9] - '0'));
         *got = 0;
     }
+    else if (!strcmp(what, "vanrushn"))     /* skipped long lines in a row so far */
+        *got = (int)van_rush_n;
+    else if (!strcmp(what, "vanrushok"))    /* 1 while the cards on screen are an ordinary chat beat (the only ones where skipping counts) */
+        *got = (int)van_rush_ok;
     else if (!strcmp(what, "vanrush"))      /* how many questions are being brought forward because you are tapping through the talk */
         *got = (int)van_rush_left;
     else if (!strcmp(what, "vanrushsaid"))  /* how many times he has said so this visit */
