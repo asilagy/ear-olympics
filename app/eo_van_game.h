@@ -39,6 +39,8 @@ static uint8_t van_win_on;               /* the talk after the window is on: the
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
+static uint8_t van_fish_ok = 1, van_hum_ok = 1, van_fish_done, van_hum_done;   /* done: it has played since the game was switched on (never twice in one sitting) */
+static uint8_t van_fish_ok_dummy;  /* */   /* the fish talk and the TV static gag are on this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 #define VAN_SEEN_PLAY 8u                 /* van_seen bit 3: the full set-up for the first Play question has been told */
 #define VAN_PL_ROOT ROOT_MIN             /* a Play question's root is always C (key 7) */
@@ -952,6 +954,7 @@ static void van_hum_start(void)
 {
     van_mode = VM_HUM;
     van_hum_seen = 1;
+    van_hum_done = 1;
     van_chips = 0;
     van_hum_t0 = plat_ms();
     set.van_seen |= 2u;
@@ -1843,7 +1846,7 @@ static void van_next_beat(void)
         return;
     }
     if (!pg_on && !mid && pg_offers < 3u && van_qs >= 2u + 2u * pg_offers) {   /* two questions in: "wanna play 10-ISH?" (asked again after two more if he is turned down) */
-        if (!van_hum_seen) {                /* the TV acts up first: ten seconds of static, and then he has it working (every visit, not only the first time you ever play) */
+        if (!van_hum_seen && van_hum_ok) {  /* the TV acts up first: ten seconds of static, and then he has it working (every visit on level 1, then one visit in four) */
             uint32_t h;
             for (h = 0; h < VAN_NBEATS && van_beat[h].kind != K_HUM; h++) {
             }
@@ -1854,7 +1857,7 @@ static void van_next_beat(void)
             }
         }
         van_cur = 85;
-        if (pg_offers)                       /* turned down once this visit: the short invitation */
+        if (pg_offers || !van_hum_ok)        /* turned down once this visit, or no static this visit: the short invitation */
             van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);
         else
             van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
@@ -1916,11 +1919,13 @@ static void van_next_beat(void)
                         continue;
                     if ((SET_FIRST[k] == 37u && (set.van_seen & 2u)) || SET_FIRST[k] == 89u)   /* the dial is on its own schedule now */
                         continue;
+                    if (k == 0u && (!van_fish_ok || van_fish_done))   /* no fish talk this visit */
+                        continue;
                     want = k;
                 }
                 if (want == 0xFFu) {     /* all of them have had a turn this visit: start the round again */
                     van_set_used = 0;
-                    want = 0;
+                    want = (van_fish_ok && !van_fish_done) ? 0u : 1u;
                 }
             }
             if (want != 0xFFu) {
@@ -1939,6 +1944,8 @@ static void van_next_beat(void)
             if (pick != 0xFFu) {
                 van_th = (uint8_t)pick;
                 van_set_used |= 1u << want;
+                if (want == 0u)
+                    van_fish_done = 1;
                 van_norm = 0;
             } else {
                 for (tries = 0; tries < 2u; tries++) {   /* every ordinary topic is told once a visit before any comes round again: pick among the ones not told yet (when all have been, the round starts again) */
@@ -2462,6 +2469,8 @@ static void van_enter(void)
     van_reminded = 0;
     pg_on = 0;
     pg_offers = van_qs = van_hum_seen = 0;
+    van_fish_ok = !van_fish_done && (set.van_lvl == 1u || van_rnd(4u) == 0u);
+    van_hum_ok = !van_hum_done && (set.van_lvl == 1u || van_rnd(4u) == 0u);   /* the fish and the TV static: every visit on level 1, then now and then (1 visit in 4) */
     pg_over = pg_end_done = van_rules_seen = van_more_n = van_more_due = 0;
     van_tvq_hold = 0;
     van_tvq_out = van_tvq_play = 0;

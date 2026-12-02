@@ -7009,7 +7009,11 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
-    } else if (!strcmp(what, "vanlen"))
+    } else if (!strcmp(what, "vanhumdone"))   /* the static gag has played since power on */
+        *got = van_hum_done;
+    else if (!strcmp(what, "vanfishdone"))
+        *got = van_fish_done;
+    else if (!strcmp(what, "vanlen"))
         *got = (int)van_len();
     else if (!strcmp(what, "mvstage"))
         *got = mv_stage;

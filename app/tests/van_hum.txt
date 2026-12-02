@@ -10,7 +10,10 @@ wait 100
 tap PLAY
 wait 100
 expect vanlines 6
+expect vanhumdone 0
+expect vanfishdone 0
 expect vanhum 0
+expect vanhumdone 1
 wait 100
 expect vanmode 3
 shot van_hum.png
