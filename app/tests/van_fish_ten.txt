@@ -1,0 +1,23 @@
+# 10-ISH is on and the fish look comes: the game must not run while the bowl is on screen, neither during the long look nor under the words he
+# says about her afterwards (it ran behind the bowl before 0.55.93, and a game could end unseen).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanten 0
+wait 3000
+expect vanfish 0
+expect vanmode 4
+expect vanontv 0
+wait 10500
+expect vanmode 0
+expect vancards 3
+expect vanontv 0
+wait 3000
+expect vanontv 0

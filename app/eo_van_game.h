@@ -3456,6 +3456,8 @@ static void van_bands(uint32_t now)      /* the room and the box under it (no he
 static uint32_t van_on_tv(uint32_t now)   /* the TV shot: the game runs. Any other shot is a cutaway on Van and the game waits */
 {
     (void)now;
+    if (van_mode == VM_CARDS && (van_tvshot || van_win_on))   /* the picture is the bowl, the static or the window (not the TV): the game waits, whatever the camera says */
+        return 0;
     return (pg_on && (van_chips || van_mode == VM_ASK || van_mode == VM_CHOICE || (van_mode == VM_CARDS && van_cam == 3u))) || (pg_on && van_mode == VM_TVQ);
 }
 #define VAN_TRAIL 7u
