@@ -565,7 +565,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
-    static float rd_wob, rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
+    static float rd_mel, rd_wob, rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
     static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
     static float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
     static uint32_t dp_seen, dp_next;
@@ -879,7 +879,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f, wet = 0.0f;
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f, wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -1175,9 +1175,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             }
                             {   /* a top line that comes and goes: a form 6 eight-bar rounds (80 s) long, then again with its two phrases swapped:
                                  * rest, enters on the last four bars, the first phrase, the answering phrase, leaves after four bars, rest */
-                                static const uint8_t ML[2][8][2][2] = {   /* phrase, bar, note, {step, note}: fitted to the chords of the bar */
-                                    {{{0, 76}, {3, 79}}, {{0, 81}, {4, 79}}, {{0, 77}, {3, 81}}, {{0, 79}, {4, 74}}, {{0, 76}, {3, 79}}, {{0, 81}, {3, 84}}, {{0, 81}, {3, 77}}, {{0, 74}, {3, 71}}},
-                                    {{{0, 79}, {4, 76}}, {{0, 76}, {3, 72}}, {{0, 77}, {4, 76}}, {{0, 74}, {3, 71}}, {{0, 72}, {3, 76}}, {{0, 81}, {4, 79}}, {{0, 77}, {3, 74}}, {{0, 71}, {4, 74}}}};
+                                static const uint8_t ML[2][8][2][2] = {   /* phrase, bar, note, {step, note} (255: none): a long note or two, fitted to the chord of the bar */
+                                    {{{0, 76}, {255, 0}}, {{0, 81}, {255, 0}}, {{255, 0}, {255, 0}}, {{0, 79}, {255, 0}}, {{0, 76}, {255, 0}}, {{3, 84}, {255, 0}}, {{255, 0}, {255, 0}}, {{0, 74}, {255, 0}}},
+                                    {{{0, 79}, {255, 0}}, {{255, 0}, {255, 0}}, {{0, 77}, {255, 0}}, {{0, 74}, {255, 0}}, {{3, 76}, {255, 0}}, {{0, 81}, {255, 0}}, {{255, 0}, {255, 0}}, {{0, 71}, {255, 0}}}};
                                 uint32_t cy = stt / 48u, ph6 = cy % 6u, on, pr, j;
                                 on = ph6 == 1u ? (wb >= 4u) : ph6 == 2u || ph6 == 3u ? 1u : ph6 == 4u ? (wb < 4u) : 0u;
                                 pr = ((ph6 == 3u || ph6 == 4u) ? 1u : 0u) ^ ((cy / 6u) & 1u);
@@ -1189,7 +1189,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                             rd_g[7] = 0.0f;
                                             rd_ac[7] = 0.004f;
                                             rd_w[7] = 0;
-                                            rd_dc[7] = 0.99993f;
+                                            rd_dc[7] = 0.99996f;
                                         }
                             }
                         } else {
@@ -1229,6 +1229,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                     if (rd_cur == 1u || rd_cur == 3u)
                         sum = eo_sketch(rd_cur, eo_rd_bend);
+                    rd_mel = 0.0f;
                     if (rd_cur == 2u) {                  /* a little tape wobble */
                         rd_wob += 0.5f / 44100.0f;
                         if (rd_wob >= 1.0f)
@@ -1249,7 +1250,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         else
                             o = fm_sinf(ph) + 0.3f * fm_sinf(2.0f * ph);
                         rd_g[k] += (1.0f - rd_g[k]) * rd_ac[k];
-                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k == 7u ? 0.42f : k >= 4u ? 0.09f : 0.5f) : 0.3f);
+                        if (k == 7u && rd_cur == 2u)
+                            rd_mel = o * rd_e[k] * rd_g[k] * 0.30f;
+                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k == 7u ? 0.30f : k >= 4u ? 0.09f : 0.5f) : 0.3f);
                         rd_e[k] *= rd_dc[k];
                     }
                     if (rd_br > 0.001f) {                /* the brushes: a soft hiss that dies away fast */
