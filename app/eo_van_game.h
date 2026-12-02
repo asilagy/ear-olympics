@@ -13,7 +13,7 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
 #define VAN_HUM_MS 15000u
 #define VAN_FISH_MS 10000u                                            /* the long look at the fish: a quiet moment, not skippable */
-#define VAN_RUSH_TAPS 8u                                              /* skipped lines in a row before the measurements come faster */
+#define VAN_RUSH_TAPS 4u                                              /* skipped lines in a row before the measurements come faster */
 #define VAN_BLINK_MS 26000u                                           /* the staring contest: he loses at the end, unskippably (ten calm seconds, then fourteen of him straining) */
 #define VAN_BLINK_STRAIN0 10000u                                      /* where the straining starts: speed lines, a shake, and his green turning red while he shivers */
 #define VAN_BLINK_STRAIN 14000u                                       /* ...and how long it lasts */
