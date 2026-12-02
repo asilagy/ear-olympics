@@ -1146,11 +1146,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                 rd_e[8] = 0.8f + 0.2f * (float)(rr & 15u) / 15.0f;
                                 rd_w[8] = 0;
                                 rd_dc[8] = 0.99990f;
-                                for (k = 0; k < 3u; k++) {   /* the pad: the bar's three notes in the middle, an octave above the bass and an octave below the plucks, swelling in over a fifth of a second and letting go */
+                                for (k = 0; k < 3u; k++) {   /* the pad: the bar's three notes in the middle, an octave above the bass and an octave below the plucks, with a quicker attack (about 25 ms) and letting go */
                                     rd_inc[4u + k] = eo_note_inc((int32_t)tr[k]);
                                     rd_e[4u + k] = 1.0f;
                                     rd_g[4u + k] = 0.0f;
-                                    rd_ac[4u + k] = 0.00012f;
+                                    rd_ac[4u + k] = 0.0009f;
                                     rd_dc[4u + k] = 0.99997f;
                                     rd_w[4u + k] = 2;
                                 }
@@ -1221,7 +1221,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         else
                             o = fm_sinf(ph) + 0.3f * fm_sinf(2.0f * ph);
                         rd_g[k] += (1.0f - rd_g[k]) * rd_ac[k];
-                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k >= 4u ? 0.14f : 0.5f) : 0.3f);
+                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k >= 4u ? 0.09f : 0.5f) : 0.3f);
                         rd_e[k] *= rd_dc[k];
                     }
                     if (rd_br > 0.001f) {                /* the brushes: a soft hiss that dies away fast */
