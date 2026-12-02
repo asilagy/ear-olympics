@@ -29,8 +29,8 @@ typedef struct {
     uint8_t pool[12];                    /* semitones, the new ones last */
 } van_level_t;
 static const van_level_t van_level_tab[VAN_LEVELS] = {
-    {2, 4, 0, 1, 5, {12, 7, 4, 2}},                            /* 1: which gap is bigger or smaller (no names), far apart */
-    {2, 6, 0, 1, 2, {12, 7, 5, 4, 3, 2}},                      /* 2: the same, closer together */
+    {2, 2, 0, 1, 5, {12, 7}},                                  /* 1: which gap is bigger or smaller (no names): only the octave and the fifth */
+    {2, 4, 0, 1, 2, {12, 7, 4, 2}},   /* 2: the same, closer together; the major third and major second join (one pair at a time) */
     {2, 2, 0, 0, 0, {12, 7}},                                  /* 3: now they have names: octave, fifth */
     {3, 4, 0, 0, 0, {12, 7, 4, 3}},
     {3, 6, 0, 0, 0, {12, 7, 4, 3, 5, 2}},

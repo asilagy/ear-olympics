@@ -1843,7 +1843,7 @@ static void van_next_beat(void)
         return;
     }
     if (!pg_on && !mid && pg_offers < 3u && van_qs >= 2u + 2u * pg_offers) {   /* two questions in: "wanna play 10-ISH?" (asked again after two more if he is turned down) */
-        if (!van_hum_seen && !(set.van_seen & 4u)) {   /* (once you have played, the long static gag is skipped: the TV just warms up for a second when you say yes) */             /* the TV acts up first: ten seconds of static, and then he has it working */
+        if (!van_hum_seen) {                /* the TV acts up first: ten seconds of static, and then he has it working (every visit, not only the first time you ever play) */
             uint32_t h;
             for (h = 0; h < VAN_NBEATS && van_beat[h].kind != K_HUM; h++) {
             }
@@ -1854,7 +1854,7 @@ static void van_next_beat(void)
             }
         }
         van_cur = 85;
-        if ((set.van_seen & 4u) || pg_offers)   /* you know the TV: the short invitation */
+        if (pg_offers)                       /* turned down once this visit: the short invitation */
             van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);
         else
             van_say(P_LOUNGE, VN_CHOICE, van_beat[85].c[0], van_beat[85].c[1], van_beat[85].c[2], 0);
@@ -1872,6 +1872,7 @@ static void van_next_beat(void)
                 van_say(P_LOUNGE, VN_CHOICE, van_beat[VAN_DIFQ].c[0], 0, 0, 0);
             } else {
                 van_cur = 89u;
+                van_mom = van_beat[89].arg;   /* (the radio dial: without this the last moment's picture played, e.g. the tape measure) */
                 van_say(van_beat[89].pose, VN_MOMENT, van_beat[89].c[0], van_beat[89].c[1], 0, 0);
             }
             return;

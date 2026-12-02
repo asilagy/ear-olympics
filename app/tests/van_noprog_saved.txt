@@ -1,0 +1,20 @@
+# Van: the steps toward the next level are not kept. Three named right, then a restart: the level is kept, the count starts again at 0.
+# Level 1 is the octave and the fifth only (checked by van_named.txt), so nothing new can sneak in after one right answer.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanprog3 0
+expect vanprog 3
+tap HOME
+wait 100
+reboot
+wait 600
+expect vanprog 0
+expect vanlvl 1

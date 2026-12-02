@@ -1,6 +1,6 @@
 # Van names every interval of the bigger/smaller levels to you before a named question ever asks for it: the right gap that is not named yet
-# gets its real name when you get it right (the fifth and octave in their own words), so by the end of level 1 the pool's four are named
-# (octave, fifth, major 3rd, major 2nd = bits 12, 7, 4, 2) and by the end of level 2 its two new ones as well (fourth and minor 3rd = bits 5, 3).
+# gets its real name when you get it right, so by the end of level 1 the two in its pool are named (octave, fifth = bits 12, 7)
+# and by the end of level 2 its two new ones as well (major 3rd and major 2nd = bits 4, 2). Level 1 never holds more than octave and fifth.
 # The record keeps it (bit n for n semitones).
 wait 600
 tap HOME
@@ -39,7 +39,7 @@ wait 100
 expect vanwin 0
 wait 100
 expect vanlvl 2
-expect vannamed 4244
+expect vannamed 4224
 wait 200
 tap PLAY
 wait 40
@@ -79,4 +79,4 @@ wait 100
 expect vanwin 0
 wait 100
 expect vanlvl 3
-expect vannamed 4284
+expect vannamed 4244

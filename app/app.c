@@ -3215,6 +3215,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.mode = 0;
         set.pad = 0;
     }
+    set.van_prog = 0;                    /* the steps toward the next level are not kept: every start begins a level's count again (the level itself is kept) */
     if (set.van_lvl < 1u || set.van_lvl > VAN_LEVELS || set.van_prog > VAN_ROUNDS || set.van_top > VAN_LEVELS) {   /* Van's start, or a bad record */
         set.van_lvl = 1;
         set.van_prog = 0;
