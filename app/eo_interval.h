@@ -307,6 +307,34 @@ static const char *const van_rush_lead[3] = {"Ok! Ok! I got you... Next measurem
 static const char *const van_name_fifth[2] = {"That one was a Perfect Fifth.", "What makes it perfect? I dunno. ...Anyways."};   /* on the bigger/smaller levels, the first time a fifth or an octave turns up */
 static const char *const van_name_octave[2] = {"And that one was an Octave.", "Same note, but different. Big gap."};
 static const char *const van_remind = "Hit play if you wanna hear that again.";
+/* ---- Play That Interval, slice 1 (tier 1: first time, unlimited notes). VAN-689 to VAN-715 are approved; VAN-716 onward are drafts for review (1 Dec).
+ * The comments on a wrong note, by how far off it is: group 0 more than 4 steps below the target, 1 two to four below, 2 one below, 3 one above, 4 two to four above, 5 more than four above,
+ * 6 below the first note, 7 the first note again */
+static const char *const van_pl_cmt[8][3] = {
+    {"Higher, dude. Quite a bit higher.", "Nope, up. Keep going up.", "Way up there somewhere. Climb."},                          /* VAN-689 to 691 */
+    {"Maybe a tiny bit higher.", "Getting warmer. A little more up.", "Close-ish. Up a bit."},                                   /* VAN-692 to 694 */
+    {"Very close. One more up.", "So close. Nudge it higher.", "Almost. Just a hair up."},                                       /* VAN-695 to 697 */
+    {"Very close. A hair lower.", "Almost. Back down one.", "So close. Just under that."},                                       /* VAN-698 to 700 */
+    {"Maybe a tiny bit lower.", "Warm. A little back down.", "Close-ish. Down a bit."},                                          /* VAN-701 to 703 */
+    {"Lower, dude. Quite a bit lower.", "Down, down. Keep going down.", "Too high up. Come back."},                              /* VAN-704 to 706 */
+    {"That's under the first note. Other way.", "Wrong direction. Go up from there.", "Wrong direction. Go up from there."},     /* VAN-707, 708 */
+    {"That's the first one again. Find it a friend.", "Same note. Go find a different one.", "Same note. Go find a different one."}};   /* VAN-709, 710 */
+static const uint8_t van_pl_cmt_n[8] = {3, 3, 3, 3, 3, 3, 2, 2};   /* how many of each group are real (the last two groups have two) */
+static const char *const van_pl_count_slow = "Okay, let's do it the slow way. One, two, three...";   /* VAN-712; VAN-711 is "Count with me. [Seven] steps up from the C." (built in the code) */
+static const char *const van_pl_ok[2] = {"That's the one.", "There it is."};   /* VAN-713, 714; VAN-715 is "Yep. [Perfect fifth]. Nice." (the name is filled in) */
+static const char *const van_pl_num[13] = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"};
+/* the set-up (drafts, VAN-716 onward). A: the first Play question ever, five cards. Card 1 is VAN-716 and its alternates 717 to 719, card 2 is VAN-720 and 721, 722, card 3 is VAN-723, card 4 is VAN-724
+ * (the interval's name goes in), card 5 is VAN-725 and its alternates 726, 727 (727 has the name too) */
+static const char *const van_pl_a1[4] = {"Okay. New thing.", "Okay. Something different.", "Now we're going to do something different.", "New thing. Don't panic. It's nice."};
+static const char *const van_pl_a2[3] = {"Until now you told me about gaps. Now you make one.", "You've been telling me which gap is bigger. Now you make the gap.", "Usually you pick an answer. This time you play it."};
+static const char *const van_pl_a3 = "Here's a root note.";
+static const char *const van_pl_a5[3] = {"Now you play both. The C, then the other one. Any key works. The whole keyboard's yours.", "Play the C, then the one that sounds like that. Whole keyboard. Go.", "Play the root, then find the "};
+/* B: later Play questions, one card (VAN-728 to 731); the interval's name is filled in */
+static const char *const van_pl_b_pre[4] = {"Same deal. Root, then ", "Okay, one more like that. Root, then ", "Play the root, then the ", "Root's lit. Find me "};
+static const char *const van_pl_b_post[4] = {". Your turn.", ".", " above it.", "."};
+/* C: a keyboard reminder, once (VAN-732, 733); D: back to normal after a Play question, one time in three (VAN-734 to 736) */
+static const char *const van_pl_c[2] = {"Heads up, the whole keyboard works now. Any key. Go wild. Gently.", "No A, B, C, D this time. The whole keyboard's yours."};
+static const char *const van_pl_d[3] = {"Okay. Back to measuring.", "And back to the regular kind. Measurement.", "That was fun. Anyway. Gap time."};
 static const char *const van_snack = "Wait, was that your snack break? ...Oh. Cool. Cool cool cool.";
 static const char *const van_song[] = {
     "*Van clears his throat. Twice. A third time, to be safe.",

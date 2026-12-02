@@ -40,11 +40,23 @@ static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, va
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
+#define VAN_SEEN_PLAY 8u                 /* van_seen bit 3: the full set-up for the first Play question has been told */
+#define VAN_PL_ROOT ROOT_MIN             /* a Play question's root is always C (key 7) */
+#define VAN_PL_QUIET_MS 2000u            /* no new comment this soon after the last one (he does not talk over a fast player) */
+#define VAN_PL_FAST_MS 900u              /* ... nor when the notes are coming faster than this */
+#define VAN_PL_IDLE_MS 20000u            /* this long without a key in a Play question: the keyboard reminder (once a visit) */
+static uint8_t van_pl, van_pl_ph, van_pl_intro, van_pl_have_root, van_pl_lastroot, van_pl_miss, van_pl_np, van_pl_prev, van_pl_back, van_pl_rem, van_pl_cnt, van_pl_shown, van_pl_done, van_pl_n;   /* a Play question is on; the lights (0 none, 1 root, 2 whole keyboard, 3 solved); the first-ever set-up; ... */
+static uint8_t van_pl_last[8], van_pl_lg = 0xFFu, van_pl_force, van_pl_cnt_force;   /* the last comment's group (a test reads it); a test hook that forces a Play question for one interval */
+static int8_t van_pl_held = -1;          /* the key whose note is sounding */
+static uint32_t van_pl_cmt_t, van_pl_key_t;
+static const char *van_pl_qcard;         /* the instruction card, which comes back after a comment */
+static char van_plb[4][96];
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
 static uint8_t pg_after_remark;          /* the card just said was a score remark: the next bit follows it, not another quiet stretch */
 static uint32_t pg_q_t0, pg_q_pts, pg_q_sv;       /* the quiet stretch: when it began and the score then */
 static uint8_t pg_on;                        /* 10-ISH is on the TV: the wallpaper of the rest of the chat */
 static void van_next_beat(void);
+static void van_pl_cue(uint32_t now);
 static void van_fisheye(uint32_t now);
 static void van_meow_sleep(uint32_t t);
 static void van_hand(int32_t ex, int32_t ty, uint32_t t);
@@ -238,6 +250,7 @@ static void van_card_start(uint32_t now)
         van_sing_start(van_cd[van_ci], now, (uint32_t)eo_strlen(van_text(van_cd[van_ci])) * 1000u / VAN_SONG_CPS + 300u);
     else if (van_song_cur >= 0)
         van_sing_stop();
+    van_pl_cue(now);
     ui.redraw = 1;
 }
 static uint32_t van_len(void)
@@ -462,6 +475,228 @@ static void van_stop_sound(void)
     eo_drone_set(-1, 0.0f);
 }
 
+
+static void van_pl_show(const char *t);
+static uint32_t van_pl_pick_cmt(uint32_t g)   /* which of a group's lines: never the one just said */
+{
+    uint32_t n = van_pl_cmt_n[g], r = van_rnd(n);
+    if (n > 1u && r == van_pl_last[g])
+        r = (r + 1u + van_rnd(n - 1u)) % n;
+    van_pl_last[g] = (uint8_t)r;
+    return r;
+}
+static void van_pl_count(void)           /* "Count with me. Seven steps up from the C.": the notes go up by half steps, each key lighting, to the target */
+{
+    uint32_t i;
+    static char cb[44];
+    van_pl_cnt = 1;
+    van_pl_cnt_force = 0;
+    van_pl_lg = 8;
+    if (van_rnd(2u) == 0u) {
+        cb[0] = 0;
+        text_cat(cb, "Count with me. ");
+        text_cat(cb, van_pl_num[van_q_semi]);
+        text_cat(cb, " steps up from the C.");
+        van_pl_show(cb);
+    } else {
+        van_pl_show(van_pl_count_slow);
+    }
+    van_stop_sound();
+    for (i = 1; i <= van_q_semi; i++)
+        mv_sfx(i - 1u, 300u + i * 460u, 380, VAN_PL_ROOT + i, 0xFFu);
+    seq_n = (uint8_t)van_q_semi;
+    seq_end = 300u + van_q_semi * 460u + 600u;
+    eo_seq_start(0, 1);                  /* shown: each key lights as it sounds */
+}
+static void van_answer(uint32_t ix);
+static void van_pl_win(uint32_t k)       /* the right note: the interval is named, the question counts, and nothing was ever lost for a wrong note */
+{
+    van_missed = 0;                      /* (a Play question always counts) */
+    set.van_played |= (uint16_t)(1u << van_q_semi);
+    set_dirty = 1;
+    van_pl_ph = 3;
+    van_pl_done = 1;
+    van_pl_back = 1;
+    van_pl_prev = 1;
+    van_answer(van_q_right);
+    voice_note = KEY_NOTE0 + (int32_t)k; /* the note you found keeps ringing while the key is down */
+    van_pl_held = (int8_t)k;
+}
+
+/* ---- Play That Interval (slice 1, tier 1): Van plays the root and then the target; you find the target on the whole keyboard */
+static void van_play_root(void)          /* the root alone (set-up card 3) */
+{
+    van_stop_sound();
+    mv_sfx(0, 80, 700, VAN_PL_ROOT, V_WARM);
+    seq_n = 1;
+    seq_end = 1100;
+    eo_seq_start(0, 0);
+}
+static const char *van_pl_name(uint32_t slot, const char *pre, uint32_t semi, uint32_t art, const char *post)   /* "pre a perfect fifth post" */
+{
+    char *p = van_plb[slot];
+    const char *nm = van_name_lc[semi - 1u];
+    p[0] = 0;
+    text_cat(p, pre);
+    if (art)
+        text_cat(p, nm[0] == 'o' ? "an " : "a ");
+    text_cat(p, nm);
+    text_cat(p, post);
+    return p;
+}
+static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else the interval (one the player has already got right; ones not yet played first) */
+{
+    const van_level_t *lv = van_level(set.van_lvl);
+    uint32_t i, n = 0, nu = 0, c[12], cu[12];
+    if (van_pl_force)
+        return van_pl_force;
+    if (set.van_lvl < 3u || lv->cmp || pg_on || van_pl_prev || van_rnd(4u) != 0u)
+        return 0;
+    for (i = 0; i < lv->pn; i++) {
+        uint32_t sm = lv->pool[i];
+        if (!((set.van_right >> sm) & 1u))
+            continue;
+        c[n++] = sm;
+        if (!((set.van_played >> sm) & 1u))
+            cu[nu++] = sm;
+    }
+    if (!n)
+        return 0;
+    return nu ? cu[van_rnd(nu)] : c[van_rnd(n)];
+}
+static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the full five the first time ever, one card after), then the keys are live */
+{
+    uint32_t first = !(set.van_seen & VAN_SEEN_PLAY), b;
+    van_pl = 1;
+    van_cmp = 0;
+    van_q_semi = (uint8_t)semi;
+    van_q_n = 0;
+    van_q_right = 0;
+    van_q_pick = 0xFFu;
+    van_joke_ix = 0xFFu;
+    van_missed = 0;
+    van_replayed = 0;
+    van_snacked = 1;                     /* (the "wait, was that a snack break" line and the ten-second nudge are for the multiple-choice questions) */
+    van_reminded = 1;
+    van_pl_have_root = van_pl_lastroot = 0;
+    van_pl_miss = van_pl_np = van_pl_cnt = van_pl_shown = van_pl_done = 0;
+    van_pl_cmt_t = van_pl_key_t = 0;
+    van_pl_ph = 0;
+    van_pl_held = -1;
+    if (van_pl_n < 255u)
+        van_pl_n++;
+    if (first) {
+        const char *c5;
+        uint32_t k5 = van_rnd(3u);
+        set.van_seen |= VAN_SEEN_PLAY;
+        set_dirty = 1;
+        van_pl_intro = 1;
+        van_noplay = 1;                  /* the cards play the notes themselves */
+        c5 = k5 == 2u ? van_pl_name(1u, van_pl_a5[2], semi, 0u, " above it. Take your time. I'll just be here.") : van_pl_a5[k5];
+        van_say(P_TAPE, VN_ASK, van_pl_a1[van_rnd(4u)], van_pl_a2[van_rnd(3u)], van_pl_a3, van_pl_name(0u, "And here's ", semi, 1u, " above it."));
+        van_cd[van_cn++] = c5;
+    } else {
+        b = van_pick(0u, 4u);
+        van_pl_intro = 0;
+        van_noplay = 0;                  /* the root and the target play when the card is done */
+        van_pl_ph = 1;
+        van_say(P_TAPE, VN_ASK, van_pl_name(2u, van_pl_b_pre[b], semi, b == 2u ? 0u : 1u, van_pl_b_post[b]), 0, 0, 0);
+    }
+    van_pl_qcard = van_cd[van_cn - 1u];
+    van_first_q = 0;
+    van_lead_ov = 0;
+}
+static void van_pl_cue(uint32_t now)     /* the first set-up's cards: the sound and the lights go with the words */
+{
+    (void)now;
+    if (!van_pl || !van_pl_intro || van_mode != VM_CARDS)
+        return;
+    if (van_ci == 2u) {                  /* "Here's a root note.": C plays and its key lights */
+        van_pl_ph = 1;
+        van_play_root();
+    } else if (van_ci == 3u) {           /* "And here's a fifth above it.": C, then the target; the target does not light */
+        van_play_pair(VAN_PL_ROOT, van_q_semi);
+    } else if (van_ci == 4u) {           /* "Now you play both.": the whole keyboard lights softly */
+        van_pl_ph = 2;
+    }
+}
+static void van_pl_show(const char *t)   /* a comment in the question's place; the instruction comes back after a few seconds */
+{
+    van_cd[0] = t;
+    van_cn = 1;
+    van_ci = 0;
+    van_pl_cmt_t = plat_ms();
+    van_pl_shown = 1;
+    van_card_start(van_pl_cmt_t);
+}
+static void van_pl_note(uint32_t k, uint32_t now)   /* a key in a Play question */
+{
+    uint32_t rk = VAN_PL_ROOT, tk = VAN_PL_ROOT + van_q_semi, g, r, fast, i;
+    int32_t d;
+    if (seq_on)                          /* (the demo is playing: the keys are silent) */
+        return;
+    voice_fx = 0xFFu;
+    voice_vel = 0.8f;
+    voice_note = KEY_NOTE0 + (int32_t)k;
+    van_pl_held = (int8_t)k;
+    fast = now - van_pl_key_t < VAN_PL_FAST_MS || now - van_pl_cmt_t < VAN_PL_QUIET_MS;
+    van_pl_key_t = now;
+    van_ask_t0 = now;
+    if (van_pl_np < 255u)
+        van_pl_np++;
+    if (k == tk) {
+        van_pl_win(k);
+        return;
+    }
+    if (k == rk) {
+        if (!van_pl_lastroot)
+            van_pl_have_root = 1;        /* the first note: nothing to say */
+        else if (!fast)
+            {
+            van_pl_lg = 7;
+            van_pl_show(van_pl_cmt[7][van_pl_pick_cmt(7u)]);
+        }
+        van_pl_lastroot = 1;
+        return;
+    }
+    van_pl_lastroot = 0;
+    if (van_pl_miss < 255u)
+        van_pl_miss++;
+    if (van_pl_np == 1u && !van_pl_rem) {   /* the first note of the question is one of the old answer keys: a heads up, once a visit */
+        for (i = 0; i < VAN_MAX_KEYS; i++)
+            if (k == van_answer_key[i]) {
+                van_pl_rem = 1;
+                van_pl_lg = 9;
+                van_pl_show(van_pl_c[van_rnd(2u)]);
+                return;
+            }
+    }
+    if (fast)                            /* he does not talk over a player who is going fast */
+        return;
+    if ((van_pl_miss >= 4u || van_pl_cnt_force) && !van_pl_cnt && (van_pl_cnt_force || van_rnd(2u) == 0u)) {   /* after several misses, now and then he counts it out, the keys lighting one by one */
+        van_pl_count();
+        return;
+    }
+    d = (int32_t)k - (int32_t)tk;
+    if (k < rk)
+        g = 6u;
+    else if (d < -4)
+        g = 0u;
+    else if (d < -1)
+        g = 1u;
+    else if (d == -1)
+        g = 2u;
+    else if (d == 1)
+        g = 3u;
+    else if (d <= 4)
+        g = 4u;
+    else
+        g = 5u;
+    r = van_pl_pick_cmt(g);
+    van_pl_lg = (uint8_t)g;
+    van_pl_show(van_pl_cmt[g][r]);
+}
+
 /* ---- keys and lights */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 {
@@ -479,6 +714,12 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         if (van_q_pick != van_q_right && van_q_pick < van_q_n)
             *mid |= 1u << van_answer_key[van_q_pick];
     }
+    if (van_pl && van_pl_ph) {           /* a Play question: the root stays lit; the whole keyboard glows softly while you look for the note; the target lights when you find it */
+        *dim = van_pl_ph == 2u ? (1u << NKEYS) - 1u : 0u;
+        *bright |= 1u << VAN_PL_ROOT;
+        if (van_pl_ph == 3u)
+            *bright |= 1u << (VAN_PL_ROOT + van_q_semi);
+    }
 }
 
 /* ---- a question */
@@ -489,6 +730,8 @@ static void van_question(void)
     uint8_t cand[12], cn = 0, t;
     uint32_t correct;
     van_cmp = lv->cmp;
+    van_pl = 0;
+    van_pl_ph = 0;
     {   /* a new interval that has no name yet (the 6ths, 7ths, half step and tritone) meets you as a bigger/smaller question, and is named after the answer: this is the first time you hear it as a gap */
         const van_level_t *pv0 = set.van_lvl > 1u ? van_level(set.van_lvl - 1u) : lv;
         uint32_t fn = pv0->cmp ? 0u : pv0->pn;
@@ -567,16 +810,36 @@ static void van_question(void)
     {   /* a new level starts with its new intervals, one by one, until each is first heard and got right: they never sit unheard in a pool of eight */
         const van_level_t *pv = set.van_lvl > 1u ? van_level(set.van_lvl - 1u) : lv;
         uint32_t first_new = pv->cmp ? 0u : pv->pn, nnew = pn - first_new;
-        if (set.van_lvl > 1u && !pv->cmp && nnew > 0u && set.van_prog < nnew)
+        if (van_pl_force) {              /* (a test hook asks for a Play question for one interval) */
+            correct = van_pl_force;
+            van_pl = 1;
+        } else if (set.van_lvl > 1u && !pv->cmp && nnew > 0u && set.van_prog < nnew)
             correct = lv->pool[first_new + set.van_prog];
         else if (set.van_lvl > 1u && pv->cmp && set.van_prog < pn)   /* level 3: octave first, then fifth */
             correct = lv->pool[set.van_prog];
-        else
-            do
-                correct = lv->pool[van_rnd(pn)];
-            while (correct == van_last_semi && pn > 1u && van_rnd(4u));   /* mostly not the same one twice */
+        else {
+            uint32_t pc = van_pl_pick_semi();        /* about one question in four, from level 3: play it (an interval you have already got right) */
+            if (pc) {
+                correct = pc;
+            } else {
+                do
+                    correct = lv->pool[van_rnd(pn)];
+                while (correct == van_last_semi && pn > 1u && van_rnd(4u));   /* mostly not the same one twice */
+            }
+            van_pl = pc ? 1u : 0u;
+        }
     }
     van_last_semi = (uint8_t)correct;
+    van_pl_prev = van_pl;
+    if (van_pl) {
+        van_pl_begin(correct);
+        return;
+    }
+    if (van_pl_back) {                   /* back to the regular kind: now and then he says so */
+        van_pl_back = 0;
+        if (!van_lead_ov && van_rnd(3u) == 0u)
+            van_lead_ov = van_pl_d[van_pick(0u, 3u)];
+    }
     for (i = 0; i < pn; i++)
         if (lv->pool[i] != correct)
             cand[cn++] = lv->pool[i];
@@ -662,6 +925,19 @@ static const char *van_with_prompt(const char *nudge)   /* a line that interrupt
 }
 static void van_ask_now(void)            /* the cards are done: the question stands, the keys are lit, the notes sound */
 {
+    if (van_pl) {                        /* a Play question: no answer keys; the whole keyboard is live, the root is lit, and the root and the target play first */
+        van_mode = VM_ASK;
+        van_chips = 0;
+        van_pl_ph = 2;
+        van_pl_intro = 0;
+        van_ask_t0 = plat_ms();
+        van_pl_key_t = van_ask_t0;
+        if (!van_noplay)
+            van_play_q();
+        van_noplay = 0;
+        ui.redraw = 1;
+        return;
+    }
     van_mode = VM_ASK;
     van_chips = 1;
     van_ask_t0 = plat_ms();
@@ -1773,6 +2049,10 @@ static void van_ten_end(void)            /* someone has 9: he says so (the game 
 static void van_done_cards(void)
 {
     uint32_t a = van_after;
+    if (van_pl && van_pl_done) {         /* the Play question is over (found, named): the lights go back to normal */
+        van_pl = 0;
+        van_pl_ph = 0;
+    }
     if (pg_over && !pg_end_done && a != VN_TENEND) {   /* whatever was being said is done: now the end of the game */
         van_ten_end();
         return;
@@ -1903,6 +2183,21 @@ static void van_answer(uint32_t ix)
     eo_blub_trig++;
     p = van_nbuf[0];
     p[0] = 0;
+    if (van_pl) {                        /* found it: "That's the one." / "There it is." / "Yep. [Perfect fifth]. Nice." */
+        uint32_t w = van_pick(1u, 3u);
+        if (w < 2u) {
+            text_cat(p, van_pl_ok[w]);
+        } else {
+            const char *nm = van_name_lc[van_q_semi - 1u];
+            char c1[2];
+            text_cat(p, "Yep. ");
+            c1[0] = (char)(nm[0] >= 'a' && nm[0] <= 'z' ? nm[0] - 32 : nm[0]);
+            c1[1] = 0;
+            text_cat(p, c1);
+            text_cat(p, nm + 1);
+            text_cat(p, ". Nice.");
+        }
+    } else
     if (van_cmp) {
         text_cat(p, van_lbl[van_q_right]);
         text_cat(p, van_dir ? " was the smaller one." : " was the bigger one.");
@@ -1913,6 +2208,8 @@ static void van_answer(uint32_t ix)
     if (count) {
         if (set.van_prog < VAN_ROUNDS)
             set.van_prog++;
+        if (!van_cmp)
+            set.van_right |= (uint16_t)(1u << van_q_semi);   /* got this one right as a named answer: a Play question may ask for it now */
         set_dirty = 1;
     }
     if (count && set.van_prog >= VAN_ROUNDS && set.van_lvl < VAN_LEVELS) {    /* the level is done */
@@ -1955,11 +2252,11 @@ static void van_answer(uint32_t ix)
             set.van_top = set.van_lvl;
             set_dirty = 1;
         }
-        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_pl ? 0 : van_right_line(), (van_cmp || van_pl) ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     } else if (!count) {                 /* got there on a retry: it does not count toward the level, and Van says so, kindly */
         van_say(P_TALK, VN_BEAT, van_nbuf[0], van_retry_ok[van_pick(4u, 4u)], 0, 0);
     } else {
-        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_cmp ? 0 : van_iv[van_q_semi - 1u].joke, 0);
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_pl ? 0 : van_right_line(), (van_cmp || van_pl) ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     }
     if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 7u || van_q_semi2 == 7u) && !van_named5)) {   /* the first fifth he has measured on the bigger/smaller levels is named, properly */
         van_named5 = 1;
@@ -2204,6 +2501,8 @@ static void van_enter(void)
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
     van_named5 = van_named8 = 0;
+    van_pl = van_pl_ph = van_pl_prev = van_pl_back = van_pl_rem = van_pl_n = 0;   /* (a visit starts with no Play question on) */
+    van_pl_held = -1;
     van_cake = van_brunched = van_joked = van_again2 = 0;
     van_rush_n = van_rush_left = van_rush_said = van_rush_ack = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
@@ -2319,8 +2618,15 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     } else if (van_mode == VM_ASK) {
         if (new_btn & (1u << B_PLAY)) {
             van_play_q();
-            van_replayed = 1;            /* he will say something about it when you answer */
+            if (!van_pl)
+                van_replayed = 1;        /* he will say something about it when you answer */
             van_ev = 0;
+            return;
+        }
+        if (van_pl) {                    /* a Play question: any key is a note */
+            for (i = 0; i < NKEYS; i++)
+                if (new_keys & (1u << i))
+                    van_pl_note(i, now);
             return;
         }
         for (i = 0; i < van_q_n; i++)
@@ -2348,6 +2654,13 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     }
 }
 
+static void van_key_up(uint32_t rel)     /* keys let go: a Play question's note stops with its key */
+{
+    if (van_pl && van_pl_held >= 0 && (rel & (1u << (uint32_t)van_pl_held)) && !seq_on && voice_note == KEY_NOTE0 + (int32_t)van_pl_held) {
+        voice_note = -1;
+        van_pl_held = -1;
+    }
+}
 static void van_level_step(int32_t d)    /* K1, on the title only: another level, up to three above the highest you have completed */
 {
     int32_t m = (int32_t)set.van_top + (int32_t)EO_UNLOCK, l;
@@ -2487,7 +2800,20 @@ static void van_tick(uint32_t now)
         van_ev = 0;
         van_play_q();
     }
-    if (van_mode == VM_ASK && !van_reminded && !van_snacked && now - van_ask_t0 > 10000u && !seq_on) {   /* ten seconds with no answer: he says how to hear it again */
+    if (van_pl && van_mode == VM_ASK && !seq_on) {
+        if (van_pl_shown && now - van_pl_cmt_t > 3500u && van_pl_qcard) {   /* the comment has had its time: the instruction comes back */
+            van_pl_shown = 0;
+            van_cd[0] = van_pl_qcard;
+            van_cn = 1;
+            van_ci = 0;
+            van_card_start(now);
+        } else if (!van_pl_shown && !van_pl_rem && now - van_ask_t0 > VAN_PL_IDLE_MS) {   /* a long pause: the keyboard reminder, once a visit */
+            van_pl_rem = 1;
+            van_pl_lg = 9;
+            van_pl_show(van_pl_c[van_rnd(2u)]);
+        }
+    }
+    if (van_mode == VM_ASK && !van_pl && !van_reminded && !van_snacked && now - van_ask_t0 > 10000u && !seq_on) {   /* ten seconds with no answer: he says how to hear it again */
         van_reminded = 1;
         van_ev = 0;
         van_noplay = 1;

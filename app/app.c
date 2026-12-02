@@ -49,8 +49,11 @@ typedef struct {
     uint8_t van_seen;                    /* bit 0: Van has introduced himself; bit 1: the TV hum has played; bit 2: 10ish has been started once */
     uint16_t van_joke;                   /* bit n: the joke answer for the n-semitone interval has been shown */
     uint16_t van_named;                  /* bit n: Van has told you the real name of the n-semitone interval (on the bigger/smaller levels), so it is never a name you meet cold */
+    uint16_t van_right;                  /* bit n: you have answered the n-semitone interval right, first try, as a named question: a Play question may ask for it now */
+    uint16_t van_played;                 /* bit n: you have played the n-semitone interval right in a Play question (the first tier is done for it); bit 3 of van_seen: the first-ever set-up has been told */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
+#define SET_V3_SIZE 36u                  /* the record with the named intervals but not the Play progress */
 #define SET_V2_SIZE 34u                  /* the record with the jokes but not the named intervals */
 #define SET_V1_SIZE 32u                  /* the record with Van's fields but not the jokes */
 #define SET_OLD_SIZE 28u                 /* the record before Van's fields: its saved length (a shorter one still loads) */
@@ -1584,6 +1587,7 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
+static void van_key_up(uint32_t rel);
 enum { TX_READY, TX_ROOT, TX_LISTEN, TX_WATCH, TX_TURN, TX_NICE, TX_MISS, TX_OVER, TX_GOOD };
 static const char *const TX[9] = {"READY", "ROOT", "LISTEN", "WATCH", "YOUR TURN", "NICE!", "MISS", "GAME OVER",
                                   "GOOD JOB!"};
@@ -3188,7 +3192,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     for (g = 0; g < sizeof set; g++)
         ((uint8_t *)&set)[g] = 0;
     n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);   /* (the record from before Van is shorter: its Van fields stay zero) */
-    ok = (n == (int)sizeof set || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
+    ok = (n == (int)sizeof set || n == (int)SET_V3_SIZE || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
          set.game < GAMES && set.root >= ROOT_MIN && set.root <= ROOT_MAX;
     for (g = 0; ok && g < GAMES; g++)
         if (set.level[g] < 1u || set.level[g] > eo_levels[g] || set.prog[g] > (g == GAME_COPYCAT ? copycat_level(set.level[g])->rounds : g == GAME_DOGTOR ? DOGTOR_ROUNDS : EO_ROUNDS_UP) || set.top[g] > eo_levels[g] ||
@@ -3218,6 +3222,8 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.van_seen &= 7u;
         set.van_joke = 0;
         set.van_named = 0;
+        set.van_right = 0;
+        set.van_played = 0;
     }
     if (set.speed < SPEED_MIN || set.speed > SPEED_MAX)
         set.speed = SPEED_DEF;
@@ -3350,8 +3356,12 @@ static void input(void)
             else if (e && k == EN_K4)
                 van_tenish_turn(e > 0 ? 1 : -1);
         }
-        ui.keys = keys;
-        ui.btn = btn;
+        {
+            uint32_t rel = ui.keys & ~keys;
+            ui.keys = keys;
+            ui.btn = btn;
+            van_key_up(rel);
+        }
         van_key(new_keys, new_btn);
         lights();
         return;
@@ -6946,6 +6956,50 @@ int app_expect(const char *what, int *got)
         *got = 0;
     } else if (!strcmp(what, "vanreplaycard"))   /* 1 if the first card on now is one of the "you played it twice" lines */
         *got = (van_cn && (van_cd[0] == van_replay_say[0] || van_cd[0] == van_replay_say[1] || van_cd[0] == van_replay_say[2])) ? 1 : 0;
+    else if (!strncmp(what, "vanplay", 7) && ((what[7] >= '0' && what[7] <= '9') || (what[7] == 'c' && what[8] >= '0' && what[8] <= '9'))) {   /* a test hook: vanplayN = a Play question now for the N-semitone interval (level 3, that interval already got right), straight to the keys; vanplaycN keeps the set-up cards */
+        uint32_t cards = what[7] == 'c', sm = (uint32_t)atoi(what + 7 + cards);
+        set.van_lvl = 3;
+        set.van_right |= (uint16_t)(1u << sm);
+        van_pl_force = (uint8_t)sm;
+        van_since = 0;
+        van_question();
+        van_pl_force = 0;
+        if (!cards)
+            van_done_cards();
+        *got = van_pl;
+    } else if (!strcmp(what, "vanprog3")) {   /* a test hook: three intervals named right at this level */
+        set.van_prog = 3;
+        *got = 0;
+    } else if (!strcmp(what, "vanplnocount")) {   /* a test hook: this Play question has had its count already (so a test of the comments is never interrupted by it) */
+        van_pl_cnt = 1;
+        *got = 0;
+    } else if (!strcmp(what, "vanplcountforce")) {  /* a test hook: the next wrong note in this Play question is counted out */
+        van_pl_cnt = 0;
+        van_pl_cnt_force = 1;
+        *got = 0;
+    } else if (!strcmp(what, "vanplseq"))   /* 1 while the notes are sounding */
+        *got = seq_on;
+    else if (!strcmp(what, "vanpl"))      /* 1 while a Play question is on */
+        *got = van_pl;
+    else if (!strcmp(what, "vanplph"))      /* the Play lights: 0 none, 1 root, 2 whole keyboard, 3 solved */
+        *got = van_pl_ph;
+    else if (!strcmp(what, "vanplmiss"))    /* wrong notes so far in this Play question */
+        *got = van_pl_miss;
+    else if (!strcmp(what, "vanplseen"))    /* 1 once the first-ever set-up has been told */
+        *got = (set.van_seen & 8u) ? 1 : 0;
+    else if (!strcmp(what, "vanplayed"))    /* the Play progress: bit n for n semitones */
+        *got = set.van_played;
+    else if (!strcmp(what, "vanrightmask")) /* the intervals answered right as named questions: bit n for n semitones */
+        *got = set.van_right;
+    else if (!strcmp(what, "vanplright")) { /* a test hook: say every named interval has been got right (so Play questions may ask for any) */
+        set.van_right = 0x1FFEu;
+        *got = 0;
+    } else if (!strcmp(what, "vanplold"))   /* a test hook: the settings saved as the record from before the Play progress */
+        *got = plat_store_save(OBJ_SETTINGS, &set, SET_V3_SIZE);
+    else if (!strcmp(what, "vanplcmt"))     /* the group of the last Play comment (0 to 5 by distance, 6 below the root, 7 the root again, 8 a count, 9 the keyboard reminder) */
+        *got = van_pl_lg;
+    else if (!strcmp(what, "vanplcards"))   /* how many cards the Play set-up has */
+        *got = van_cn;
     else if (!strcmp(what, "vanmiss")) {   /* a test hook: a wrong answer, as if pressed */
         van_answer(van_q_right ? 0u : 1u);
         *got = 0;
