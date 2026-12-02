@@ -1939,8 +1939,13 @@ static void van_answer(uint32_t ix)
                     text_cat(van_nbuf[1], ", ");
                 text_cat(van_nbuf[1], van_iv[nl->pool[i] - 1u].name);
             }
-            if (nun)
-                text_cat(van_nbuf[1], nun == 1u ? (ns ? " and a gap with no name yet." : "a gap with no name yet.") : (ns ? " and two gaps with no names yet." : "two gaps with no names yet."));
+            if (nun) {                   /* gaps that have not been named yet are not listed: the card just says there is more to measure */
+                if (!ns)
+                    van_nbuf[1][0] = 0;
+                else
+                    text_cat(van_nbuf[1], ". ");
+                text_cat(van_nbuf[1], ns ? "More intervals, more measurements." : "*More intervals, more measurements.");
+            }
             else if (!nl->cmp)
                 text_cat(van_nbuf[1], ".");
         }
