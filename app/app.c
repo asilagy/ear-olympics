@@ -1146,8 +1146,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                 rd_e[8] = 0.8f + 0.2f * (float)(rr & 15u) / 15.0f;
                                 rd_w[8] = 0;
                                 rd_dc[8] = 0.99990f;
-                                for (k = 0; k < 3u; k++) {   /* the pad: the bar's three notes an octave down, swelling in over a fifth of a second and letting go */
-                                    rd_inc[4u + k] = eo_note_inc((int32_t)tr[k] - 12);
+                                for (k = 0; k < 3u; k++) {   /* the pad: the bar's three notes in the middle, an octave above the bass and an octave below the plucks, swelling in over a fifth of a second and letting go */
+                                    rd_inc[4u + k] = eo_note_inc((int32_t)tr[k]);
                                     rd_e[4u + k] = 1.0f;
                                     rd_g[4u + k] = 0.0f;
                                     rd_ac[4u + k] = 0.00012f;
@@ -1201,7 +1201,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                     if (rd_cur == 1u || rd_cur == 3u)
                         sum = eo_sketch(rd_cur, eo_rd_bend);
-                    if (rd_cur == 2u) {                  /* a little tape wobble, and a vinyl crackle after the low-pass further down */
+                    if (rd_cur == 2u) {                  /* a little tape wobble */
                         rd_wob += 0.5f / 44100.0f;
                         if (rd_wob >= 1.0f)
                             rd_wob -= 1.0f;
@@ -1234,14 +1234,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (rd_cur == 0u || rd_cur == 2u) {
                         rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
                         rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
-                        if (rd_cur == 2u) {   /* the waltz's vinyl: a faint hiss and a pop now and then, after the low-pass so they stay bright */
-                            float hs;
-                            rd_s ^= rd_s << 13;
-                            rd_s ^= rd_s >> 17;
-                            rd_s ^= rd_s << 5;
-                            hs = ((float)(int32_t)(rd_s >> 8) / 8388608.0f - 1.0f) * (((rd_s & 0x3FFFu) == 0u) ? 0.5f : 0.02f);
-                            rd += hs * rd_lev * 0.012f;
-                        }
                     } else {   /* the sketches had a 2nd-order low-pass (2300 Hz, the waltz 3200): two one-pole stages, turned down the same way */
                         float lk = (rd_cur == 2u ? 0.48f : 0.36f) * (1.0f - 0.69f * rd_duck) * (1.0f - 0.8f * eo_radio_wash);
                         rd_lp += lk * (sum - rd_lp);
