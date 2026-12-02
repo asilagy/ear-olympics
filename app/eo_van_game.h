@@ -39,6 +39,7 @@ static uint8_t van_win_on;               /* the talk after the window is on: the
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
+static uint8_t van_pl_lvl_seen;          /* the level a Play question was last asked on this visit (0: none yet) */
 static uint8_t van_fish_ok = 1, van_hum_ok = 1, van_fish_done, van_hum_done;   /* done: it has played since the game was switched on (never twice in one sitting) */
 static uint8_t van_fish_ok_dummy;  /* */   /* the fish talk and the TV static gag are on this visit */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
@@ -552,7 +553,9 @@ static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else th
     uint32_t i, n = 0, nu = 0, c[12], cu[12];
     if (van_pl_force)
         return van_pl_force;
-    if (set.van_lvl < 3u || lv->cmp || pg_on || van_pl_prev || van_rnd(4u) != 0u)
+    if (set.van_lvl < 3u || lv->cmp)
+        return 0;
+    if (van_pl_prev && set.van_lvl < 7u)   /* two in a row only from level 7 */
         return 0;
     for (i = 0; i < lv->pn; i++) {
         uint32_t sm = lv->pool[i];
@@ -564,6 +567,13 @@ static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else th
     }
     if (!n)
         return 0;
+    {   /* the odds grow with the levels (1 in 4, then 1 in 3), and every level has at least one in its second half */
+        uint32_t den = set.van_lvl < 5u ? 4u : 3u;
+        uint32_t due = van_pl_lvl_seen != set.van_lvl && set.van_prog >= VAN_ROUNDS / 2u;
+        if (!due && van_rnd(den) != 0u)
+            return 0;
+    }
+    van_pl_lvl_seen = set.van_lvl;
     return nu ? cu[van_rnd(nu)] : c[van_rnd(n)];
 }
 static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the full five the first time ever, one card after), then the keys are live */
@@ -2516,6 +2526,7 @@ static void van_enter(void)
 static void van_begin(void)              /* PLAY on the title: the chat starts, and the level is never shown again */
 {
     van_named5 = van_named8 = 0;
+    van_pl_lvl_seen = 0;
     van_pl = van_pl_ph = van_pl_prev = van_pl_back = van_pl_rem = van_pl_n = 0;   /* (a visit starts with no Play question on) */
     van_pl_held = -1;
     van_cake = van_brunched = van_joked = van_again2 = 0;

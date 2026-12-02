@@ -1,0 +1,39 @@
+# Play That Interval: how often it is asked. Level 3 up, never in the bigger/smaller levels; with 10ish on it still can come; every level
+# has at least one in its second half (once the level is three answers in, a Play question is certain until it has happened).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanplright 0
+expect vanlvl6 0
+# early in the level it is only a chance, so nothing is certain; three answers in, it is certain the first time
+expect vanprog3 0
+expect vanplpick 1
+# having happened on this level, it is a chance again: over many asks it comes sometimes and does not come sometimes
+expect vanplcount 1
+# --- with 10ish on the TV a Play question still works: the root and the target play, the keys are live, finding the note counts
+expect vanten 0
+expect vanplayc7 1
+wait 6000
+tap PLAY
+wait 6000
+tap PLAY
+wait 6000
+tap PLAY
+wait 6000
+tap PLAY
+wait 6000
+tap PLAY
+wait 300
+expect vanpl 1
+expect vanmode 1
+key 14 down
+wait 100
+key 14 up
+expect vanplph 3

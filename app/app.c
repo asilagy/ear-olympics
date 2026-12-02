@@ -7009,6 +7009,15 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
+    } else if (!strcmp(what, "vanplpick")) {   /* a test hook: would a Play question come up now (the interval, or 0)? */
+        *got = van_pl_pick_semi() ? 1 : 0;
+    } else if (!strcmp(what, "vanplcount")) {   /* a test hook: out of 40 asks on this level, how many would be a Play question (a chance, so between 3 and 25 is right) */
+        uint32_t k, n = 0;
+        for (k = 0; k < 40u; k++) {
+            van_pl_prev = 0;
+            n += van_pl_pick_semi() ? 1u : 0u;
+        }
+        *got = (n >= 3u && n <= 25u) ? 1 : 0;
     } else if (!strcmp(what, "vankeybright")) {   /* which keys are at full brightness right now, one bit per key */
         uint32_t b, m, d;
         van_key_levels(&b, &m, &d);
