@@ -1,0 +1,19 @@
+# The sketch stations start as they were drawn (key 0), then after two or three rounds of their chords they move on to another key (a
+# fourth up most often), as the bossa does. The groove goes round fastest: a 2-bar round every 5.7 s, so it moves within about 30 s.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+master 4096
+tap PLAY
+wait 100
+tap PLAY
+wait 2000
+expect vanrdst3 0
+wait 1000
+expect vanskmoved 0
+expect vansktr 2
+wait 40000
+expect vanskmoved 1

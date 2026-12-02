@@ -26,6 +26,7 @@ static uint32_t van_ten_t0;               /* when the 10ish TV went on: his refl
 #define VAN_TEN_RETRACT 1500u                                        /* and his face slides back into place behind it */
 static uint8_t van_replayed;                                         /* you pressed PLAY to hear this question again before answering */
 static uint32_t pg_run;                                              /* ms the game has actually run */
+static uint32_t van_tvq_out, van_tvq_play;   /* the little "Van is concentrating" text is fading out before he speaks again (when it began), and whether PLAY asked him to */
 static uint32_t van_tvq_hold;                                        /* the five-second breather after the rules (ms; 0: none) */
 #define VAN_TVQ_GAP 5000u
 static uint8_t van_ten_fx;                                           /* the static's sound is on (until the click) */
@@ -1373,6 +1374,36 @@ static void pg_blip(int32_t note)
     eo_blub_note = note;
     eo_blub_trig++;
 }
+#define VAN_TVQ_CYC 9000u                /* the little text in the black box while nobody talks: one showing every nine seconds */
+#define VAN_TVQ_FADE 450u                /* ...and how long it takes to fade away when he is about to speak */
+static uint32_t van_tvq_alpha(uint32_t now)   /* 0 to 255: nothing for a second, a slow fade in, a hold, a slow fade out, nothing again; and a quick fade out when he is about to speak */
+{
+    uint32_t t = now - pg_q_t0, ph = t % VAN_TVQ_CYC, a;
+    if (ph < 1000u || ph >= 7400u)
+        a = 0;
+    else if (ph < 2200u)
+        a = (ph - 1000u) * 255u / 1200u;
+    else if (ph < 6200u)
+        a = 255u;
+    else
+        a = (7400u - ph) * 255u / 1200u;
+    if (van_tvq_out)
+        a = now - van_tvq_out >= VAN_TVQ_FADE ? 0u : a * (VAN_TVQ_FADE - (now - van_tvq_out)) / VAN_TVQ_FADE;
+    return a;
+}
+static uint32_t van_tvq_ready(uint32_t now)   /* may he speak now? Only when the little text is gone: if it is showing, it fades first (a fraction of a second) */
+{
+    uint32_t base;
+    if (!pg_on)
+        return 1;
+    if (van_tvq_out)
+        return now - van_tvq_out >= VAN_TVQ_FADE;
+    base = van_tvq_alpha(now);
+    if (base == 0u)
+        return 1;
+    van_tvq_out = now;
+    return 0;
+}
 static uint32_t van_on_tv(uint32_t now);   /* is the shot the TV now (the game running), or a cutaway on Van (it waits)? */
 static void van_tenish_step(uint32_t now)
 {
@@ -1729,6 +1760,7 @@ static void van_done_cards(void)
     else if (a == VN_RULES) {            /* after "9 is 10-ish": five seconds of nothing but the game, to let it breathe */
         van_tvq_hold = VAN_TVQ_GAP;
         pg_q_t0 = plat_ms();
+        van_tvq_out = van_tvq_play = 0;
         pg_q_pts = pg_sp + pg_sv;
         pg_q_sv = pg_sv;
         van_cd[0] = "";
@@ -1757,6 +1789,7 @@ static void van_done_cards(void)
     } else if (pg_on && a == VN_BEAT && !van_mid_thread()) {    /* 10-ISH is on: after a topic (never between its beats), now and then nobody talks until a point is scored (the game, on the TV, running on its own) */
         van_quiet_force = 0;
         pg_q_t0 = plat_ms();
+        van_tvq_out = van_tvq_play = 0;
         pg_q_pts = pg_sp + pg_sv;
         pg_q_sv = pg_sv;
         van_cd[0] = "";
@@ -2069,6 +2102,7 @@ static void van_enter(void)
     pg_offers = van_qs = van_hum_seen = 0;
     pg_over = pg_end_done = van_rules_seen = van_more_n = van_more_due = 0;
     van_tvq_hold = 0;
+    van_tvq_out = van_tvq_play = 0;
     van_ten_fx = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
@@ -2235,8 +2269,8 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 return;
             }
     } else if (van_mode == VM_TVQ) {
-        if ((new_btn & (1u << B_PLAY)) && !van_tvq_hold)     /* impatient: PLAY brings him back (not during the five-second breather: a second tap on the rules must not skip it) */
-            van_next_beat();
+        if ((new_btn & (1u << B_PLAY)) && !van_tvq_hold)     /* impatient: PLAY brings him back (not during the five-second breather: a second tap on the rules must not skip it), once the little text has faded */
+            van_tvq_play = 1;
     } else if (van_mode == VM_BLINK) {
         (void)new_keys;                  /* a staring contest: you cannot skip it (HOME leaves) */
     } else if (van_mode == VM_MOMENT) {
@@ -2320,11 +2354,14 @@ static void van_tick(uint32_t now)
     if (pg_on)
         van_tenish_step(now);
     if (van_mode == VM_TVQ && van_tvq_hold) {   /* the breather: exactly that long, whatever happens on the glass */
-        if (!pg_on || now - pg_q_t0 >= van_tvq_hold) {
+        if ((!pg_on || now - pg_q_t0 >= van_tvq_hold) && van_tvq_ready(now)) {
             van_tvq_hold = 0;
+            van_tvq_out = 0;
             van_next_beat();
         }
-    } else if (van_mode == VM_TVQ && (!pg_on || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u)) {   /* a point (or a long wait): he speaks again */
+    } else if (van_mode == VM_TVQ && (!pg_on || van_tvq_play || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u) && van_tvq_ready(now)) {   /* a point (or a long wait): he speaks again, once the little text has faded away */
+        van_tvq_play = 0;
+        van_tvq_out = 0;
         if (pg_on && pg_sp + pg_sv != pg_q_pts && van_rnd(3u) == 0u) {   /* now and then, a word about who scored (only while the game is on the TV), and then the next bit */
             const char *r = pg_sv != pg_q_sv ? van_score_van[van_bag(1u, 4u)] : van_score_you[van_bag(2u, 4u)];
             pg_after_remark = 1;
@@ -3840,7 +3877,16 @@ static void van_scene(uint32_t now)
     /* the dialogue box: five lines of the bigger font */
     mrect(0, 144, 240, 96, C_BLACK);
     mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
-    {
+    if (van_mode == VM_TVQ && pg_on) {   /* nobody is talking while the game runs: a quiet blue note in the middle of the black box, so it does not look broken */
+        static const char *const TQ[3] = {"Van is concentrating. Somewhat.", "Van is locked in.", "Van is trying to score a point."};
+        uint32_t a = van_tvq_alpha(now), cyc = (now - pg_q_t0) / VAN_TVQ_CYC;
+        if (a) {
+            const char *t = TQ[cyc == 0u ? 0u : van_hash(cyc + pg_q_t0 / 1000u) % 3u];
+            const felucca_font_t *ft = text_w(&FONT_V, t) > 224 ? &FONT_S : &FONT_V;
+            mtext((240 - text_w(ft, t)) / 2, 176, ft, t, EO_RGB(150u * a / 255u, 190u * a / 255u, 235u * a / 255u));
+        }
+    }
+    if (van_mode != VM_TVQ) {
         uint32_t n = van_typed(now), k, kind = van_kind(c), li = 0, ws;
         int32_t ty = 146;
         const char *s = van_text(c);

@@ -79,6 +79,7 @@ static const float eo_voice_gain[VOICES_ALL] = {1.15f, 1.0f, 1.3f, 1.5f, 1.25f, 
 /* one cycle each, normalised, first sample again at the end: warm (the old voice), the drone, triangle, square, and a
  * bright saw for the meow's resonances */
 static float eo_wt[WT_N + 1u], eo_wt_soft[WT_N + 1u], eo_wt_tri[WT_N + 1u], eo_wt_sq[WT_N + 1u], eo_wt_saw[WT_N + 1u];
+static float eo_wt_sn[WT_N + 1u], eo_wt_pad[WT_N + 1u], eo_wt_bs[WT_N + 1u];   /* the radio sketches: a plain sine, the pad (1, .3 an octave up, .12 a twelfth up) and the bass (1, .4 an octave up); not normalised, so their levels match the generator's */
 static volatile uint8_t eo_voice;        /* the melody voice's sound: V_* (mirrors the setting; Simone has her own, a bell) */
 static volatile uint8_t voice_fx = 0xFFu; /* the sequence's own voice for the note sounding now (V_CATFX, V_CATSAD), or 0xFF */
 
@@ -189,6 +190,15 @@ static void eo_tones_init(void)
     eo_wavetable(eo_wt_tri, T, 7);
     eo_wavetable(eo_wt_sq, Q, 7);
     eo_wavetable(eo_wt_saw, S, 12);
+    {   /* the radio sketches' tables, in the generator's own proportions */
+        uint32_t i;
+        for (i = 0; i <= WT_N; i++) {
+            float x = 6.2831853f * (float)(i % WT_N) / (float)WT_N;
+            eo_wt_sn[i] = fm_sinf(x);
+            eo_wt_pad[i] = fm_sinf(x) + 0.3f * fm_sinf(2.0f * x) + 0.12f * fm_sinf(3.0f * x);
+            eo_wt_bs[i] = fm_sinf(x) + 0.4f * fm_sinf(2.0f * x);
+        }
+    }
     {   /* G.711 mu-law decode table */
         uint32_t b;
         for (b = 0; b < 256u; b++) {
@@ -209,6 +219,247 @@ static inline float eo_lookup(const float *t, float phase)     /* a table, inter
 static inline float eo_note_inc(int32_t note)    /* a note's phase step per frame */
 {
     return 440.0f * fm_exp2f((float)(note - 69) / 12.0f) / 44100.0f;
+}
+
+/* The three sketch stations of the radio (1 ambient drift, 2 music-box waltz, 3 brush groove). The notes, timings and sounds are those of the generator
+ * they were first sketched with (radio_make.py, sketches 2 to 4), so the game plays what was heard there: a pad whose chords swell in and out over
+ * three echoes; a music box (a sine with a metallic 2.76 and 5.4 partial that die quickly) over a plucked bass, in 3/4; and a walking bass under
+ * brushes and a vibraphone. A note's length is a hard cut, as in the sketches, and the last low-pass in the radio smooths it. */
+#define SK_G1 0.037f   /* the sketch stations' levels (set by measuring, to sit with the bossa) */
+#define SK_G2 0.057f
+#define SK_G3 0.050f
+#define SK_V 12u
+#define SK_DL 5400u                                /* the echoes' memory: 0.98 s at 5512 Hz (the pad has nothing above 2.7 kHz) */
+#define SK_EXP(tau) (1.0f - 1.0f / ((tau) * 44100.0f) + 0.5f / ((tau) * 44100.0f) / ((tau) * 44100.0f))   /* the per-sample factor of exp(-t / tau) */
+enum { SK_OFF, SK_PAD, SK_BOX, SK_BASS, SK_VIB };
+static float sk_ph[SK_V], sk_p2[SK_V], sk_p3[SK_V], sk_inc[SK_V], sk_vel[SK_V], sk_e[SK_V], sk_e2[SK_V], sk_e3[SK_V], sk_dc[SK_V];
+static uint32_t sk_age[SK_V], sk_end[SK_V], sk_t, sk_n, sk_rr, sk_wr, sk_q, sk_bl[2], sk_s = 0x1B873593u, sk_loops, sk_hold;
+static int32_t sk_tr;
+static uint32_t sk_prog;                           /* which set of chords: 0 as sketched */                              /* the key the sketch is in now: semitones from where it was drawn (C) */
+static volatile int32_t eo_sk_tr;                  /* (the same, for the tests) and how many times it has moved on */
+static volatile uint32_t eo_sk_changes;
+static uint8_t sk_kind[SK_V], sk_st = 255u;
+static float sk_bv[2], sk_be[2], sk_bdc[2], sk_hpl, sk_bpl, sk_acc;
+static int16_t sk_dl[SK_DL];
+
+static void sk_note(uint8_t kind, int32_t midi, float secs, float vel)
+{
+    uint32_t v = sk_rr++ % SK_V;
+    sk_kind[v] = kind;
+    sk_inc[v] = eo_note_inc(midi + sk_tr);
+    sk_vel[v] = vel;
+    sk_age[v] = 0u;
+    sk_end[v] = (uint32_t)(secs * 44100.0f);
+    sk_e[v] = sk_e2[v] = sk_e3[v] = 1.0f;
+    sk_ph[v] = sk_p2[v] = sk_p3[v] = 0.0f;
+    sk_dc[v] = 1.0f / (0.45f * secs * 44100.0f);   /* a pad's swell: a fraction of its length (the others' decays are fixed below) */
+}
+
+static void sk_brush(uint32_t b, float vel, float secs, float dc)
+{
+    sk_bv[b] = vel * 1.7320508f;                   /* uniform noise scaled to the sketch's unit-variance noise */
+    sk_be[b] = 1.0f;
+    sk_bdc[b] = dc;
+    sk_bl[b] = (uint32_t)(secs * 44100.0f);
+}
+
+static void sk_cycle(uint32_t lo)                  /* a whole round of the sketch's chords has gone by: after two or three, it moves on to another key, the way the bossa does */
+{
+    if (++sk_loops < sk_hold)
+        return;
+    sk_s ^= sk_s << 13;
+    sk_s ^= sk_s >> 17;
+    sk_s ^= sk_s << 5;
+    sk_loops = 0u;
+    sk_hold = lo + ((sk_s >> 4) & 1u);
+    sk_prog = (sk_prog + 1u + ((sk_s >> 13) & 1u)) % 3u;   /* and another set of chords, never the same twice running */
+    {
+        uint32_t r = (sk_s >> 8) % 10u;
+        sk_tr += r < 7u ? 5 : r < 9u ? 1 : -2;     /* up a fourth (the cycle), or a half step up, or a whole step down */
+    }
+    while (sk_tr > 9)
+        sk_tr -= 12;
+    while (sk_tr < -2)
+        sk_tr += 12;
+    eo_sk_tr = sk_tr;
+    eo_sk_changes++;
+}
+
+static float eo_sketch(uint32_t st, float bend)    /* one sample of station st (1 to 3), in the sketches' own units */
+{
+    static const uint8_t PAD[3][4][4] = {   /* set 0 is the sketch: Fmaj7, Am7, Dm(add9), Bbmaj7; the others are what it moves on to */
+        {{53, 57, 60, 64}, {57, 60, 64, 67}, {50, 53, 57, 64}, {46, 50, 53, 57}},
+        {{52, 55, 59, 64}, {53, 57, 60, 64}, {50, 53, 57, 60}, {55, 57, 62, 64}},   /* Cmaj7, Fmaj7, Dm7, Gsus */
+        {{57, 60, 64, 67}, {55, 59, 62, 66}, {53, 57, 60, 64}, {52, 55, 59, 62}}};  /* Am7, Gmaj7, Fmaj7, Em7 */
+    static const uint8_t WBS[3][4] = {{36, 33, 41, 43}, {36, 41, 43, 36}, {33, 41, 36, 43}};   /* the waltz: C Am F G (the sketch), C F G C, Am F C G */
+    static const uint8_t WTR[3][4][3] = {
+        {{60, 64, 67}, {57, 60, 64}, {60, 65, 69}, {59, 62, 67}},
+        {{60, 64, 67}, {60, 65, 69}, {59, 62, 67}, {60, 64, 67}},
+        {{57, 60, 64}, {60, 65, 69}, {60, 64, 67}, {59, 62, 67}}};
+    static const uint8_t GVB[3] = {65, 69, 64};
+    static const uint8_t WSC[6] = {72, 74, 76, 79, 81, 84};
+    static const uint8_t WSQ[24] = {2, 3, 4, 3, 2, 1, 2, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1, 2, 3, 2, 1, 2, 1, 0};
+    static const uint8_t GWK[3][2][4] = {{{38, 41, 45, 43}, {43, 47, 50, 47}},          /* the groove: a Dm walk, a G walk (the sketch); the others */
+        {{45, 48, 52, 48}, {38, 41, 45, 41}}, {{36, 40, 43, 45}, {43, 47, 50, 47}}};
+    static const uint16_t ED[3] = {2040u, 3363u, 5347u};                                /* the pad's echoes: 0.37, 0.61 and 0.97 s, in 5512 Hz samples */
+    static const float EG[3] = {0.40f, 0.30f, 0.22f};
+    uint32_t v, per = st == 1u ? 264600u : st == 2u ? 24500u : 31500u;   /* a chord every 6 s; a waltz beat at 108 bpm; a groove beat at 84 bpm */
+    float sum = 0.0f;
+    if (st != sk_st) {                             /* a new station: everything stops and the first event comes at once */
+        sk_st = (uint8_t)st;
+        for (v = 0; v < SK_V; v++)
+            sk_kind[v] = SK_OFF;
+        sk_bl[0] = sk_bl[1] = 0u;
+        sk_n = 0u;
+        sk_tr = 0;                                 /* every visit starts as the sketch was drawn */
+        sk_prog = 0u;
+        sk_loops = 0u;
+        sk_hold = st == 3u ? 4u : 2u;
+        eo_sk_tr = 0;
+        sk_t = per;
+        sk_acc = 0.0f;
+        sk_q = 0u;
+        for (v = 0; v < SK_DL; v++)
+            sk_dl[v] = 0;
+    }
+    if (++sk_t >= per) {
+        uint32_t n = sk_n++, bar, k;
+        sk_t = 0u;
+        if (st == 1u) {
+            if (n && !(n & 3u))
+                sk_cycle(2u);
+            for (k = 0; k < 4u; k++)
+                sk_note(SK_PAD, (int32_t)PAD[sk_prog][n & 3u][k], 9.0f, 0.5f);
+        } else if (st == 2u) {
+            bar = n / 3u;
+            k = n % 3u;
+            if (k == 0u && bar && !(bar & 3u))
+                sk_cycle(2u);
+            if (k == 0u) {
+                sk_note(SK_BASS, (int32_t)WBS[sk_prog][bar & 3u], 1.2f, 0.8f);
+                sk_note(SK_BOX, (int32_t)WSC[WSQ[bar % 24u]], 1.6f, 0.55f);
+            } else {
+                uint32_t j;
+                for (j = 0; j < 3u; j++)
+                    sk_note(SK_BOX, (int32_t)WTR[sk_prog][bar & 3u][j], 1.0f, 0.18f);
+                if (k == 2u && (bar & 1u))
+                    sk_note(SK_BOX, (int32_t)WSC[WSQ[(bar + 3u) % 24u]], 1.4f, 0.4f);
+            }
+        } else {
+            bar = n >> 2;
+            k = n & 3u;
+            if (k == 0u && bar && !(bar & 1u))
+                sk_cycle(4u);
+            sk_note(SK_BASS, (int32_t)GWK[sk_prog][bar & 1u][k], 0.6f, 0.9f);
+            sk_brush(0u, (k & 1u) ? 0.28f : 0.5f, 0.18f, SK_EXP(0.07f));
+            if (k == 2u && !(bar & 1u))
+                sk_note(SK_VIB, (int32_t)GVB[sk_prog], 3.0f, 0.22f);
+        }
+    }
+    if (st == 3u && sk_t == 20790u)                /* the brushes' swing tick, 0.66 of a beat after each beat */
+        sk_brush(1u, 0.2f, 0.1f, SK_EXP(0.04f));
+    for (v = 0; v < SK_V; v++) {
+        float o, att;
+        uint32_t age;
+        if (sk_kind[v] == SK_OFF)
+            continue;
+        age = sk_age[v]++;
+        if (age >= sk_end[v]) {                    /* the note's length is up: cut, as in the sketches */
+            sk_kind[v] = SK_OFF;
+            continue;
+        }
+        if (sk_kind[v] == SK_PAD) {                /* two of the three detuned stacks (x0.9985 and x1.0015), a long swell in and out */
+            float r = (float)age * sk_dc[v], f = (float)(sk_end[v] - age) * sk_dc[v];
+            sk_ph[v] += sk_inc[v] * 0.9985f * bend;
+            if (sk_ph[v] >= 1.0f)
+                sk_ph[v] -= 1.0f;
+            sk_p2[v] += sk_inc[v] * 1.0015f * bend;
+            if (sk_p2[v] >= 1.0f)
+                sk_p2[v] -= 1.0f;
+            o = 0.5f * (eo_lookup(eo_wt_pad, sk_ph[v]) + eo_lookup(eo_wt_pad, sk_p2[v])) * (r < 1.0f ? r : 1.0f) * (f < 1.0f ? f : 1.0f);
+        } else {
+            sk_ph[v] += sk_inc[v] * bend;
+            if (sk_ph[v] >= 1.0f)
+                sk_ph[v] -= 1.0f;
+            att = age < 88u ? (float)age * (1.0f / 88.0f) : 1.0f;
+            if (sk_kind[v] == SK_BOX) {            /* a tine: the note, a 2.76 and a 5.4 partial that die fast, all dying slowly */
+                o = eo_lookup(eo_wt_sn, sk_ph[v]);
+                if (sk_e2[v] > 0.003f) {
+                    sk_p2[v] += sk_inc[v] * 2.76f * bend;
+                    if (sk_p2[v] >= 1.0f)
+                        sk_p2[v] -= 1.0f;
+                    o += 0.35f * sk_e2[v] * eo_lookup(eo_wt_sn, sk_p2[v]);
+                    sk_e2[v] *= SK_EXP(0.15f);
+                }
+                if (sk_e3[v] > 0.003f) {
+                    sk_p3[v] += sk_inc[v] * 5.4f * bend;
+                    if (sk_p3[v] >= 1.0f)
+                        sk_p3[v] -= 1.0f;
+                    o += 0.2f * sk_e3[v] * eo_lookup(eo_wt_sn, sk_p3[v]);
+                    sk_e3[v] *= SK_EXP(0.06f);
+                }
+                o *= sk_e[v] * att;
+                sk_e[v] *= SK_EXP(0.7f);
+            } else if (sk_kind[v] == SK_BASS) {    /* a sine and its octave, plucked */
+                att = age < 441u ? (float)age * (1.0f / 441.0f) : 1.0f;
+                o = eo_lookup(eo_wt_bs, sk_ph[v]) * sk_e[v] * att;
+                sk_e[v] *= SK_EXP(0.45f);
+            } else {                               /* vibes: a sine, a 4th partial, and a 4.2 Hz tremolo between half and full level */
+                att = age < 265u ? (float)age * (1.0f / 265.0f) : 1.0f;
+                o = eo_lookup(eo_wt_sn, sk_ph[v]);
+                if (sk_e2[v] > 0.003f) {
+                    sk_p2[v] += sk_inc[v] * 4.0f * bend;
+                    if (sk_p2[v] >= 1.0f)
+                        sk_p2[v] -= 1.0f;
+                    o += 0.12f * sk_e2[v] * eo_lookup(eo_wt_sn, sk_p2[v]);
+                    sk_e2[v] *= SK_EXP(0.2f);
+                }
+                sk_p3[v] += 4.2f / 44100.0f;
+                if (sk_p3[v] >= 1.0f)
+                    sk_p3[v] -= 1.0f;
+                o *= sk_e[v] * att * (0.75f + 0.25f * eo_lookup(eo_wt_sn, sk_p3[v]));
+                sk_e[v] *= SK_EXP(2.2f);
+            }
+        }
+        if (sk_kind[v] != SK_PAD && sk_end[v] - age < 882u)   /* a 20 ms release before the cut, so a note that is cut off while still sounding never clicks */
+            o *= (float)(sk_end[v] - age) * (1.0f / 882.0f);
+        sum += o * sk_vel[v];
+    }
+    if (sk_bl[0] || sk_bl[1]) {                    /* the brushes: noise through a band of about 2.5 to 7.5 kHz, each hit dying away fast */
+        float nz, bp;
+        sk_s ^= sk_s << 13;
+        sk_s ^= sk_s >> 17;
+        sk_s ^= sk_s << 5;
+        nz = (float)(int32_t)(sk_s >> 8) / 8388608.0f - 1.0f;
+        sk_hpl += 0.30f * (nz - sk_hpl);
+        bp = nz - sk_hpl;
+        sk_bpl += 0.656f * (bp - sk_bpl);
+        for (v = 0; v < 2u; v++)
+            if (sk_bl[v]) {
+                sum += sk_bpl * sk_bv[v] * sk_be[v] * (sk_bl[v] < 441u ? (float)sk_bl[v] * (1.0f / 441.0f) : 1.0f);
+                sk_be[v] *= sk_bdc[v];
+                sk_bl[v]--;
+            }
+    }
+    if (st == 1u) {                                /* three echoes of the whole pad, none fed back: kept at a quarter of the rate */
+        uint32_t j;
+        float fr = (float)sk_q * 0.125f, ec = 0.0f;
+        for (j = 0; j < 3u; j++) {
+            uint32_t i0 = (sk_wr + SK_DL - ED[j]) % SK_DL, i1 = i0 + 1u >= SK_DL ? 0u : i0 + 1u;
+            ec += EG[j] * ((float)sk_dl[i0] + ((float)sk_dl[i1] - (float)sk_dl[i0]) * fr);
+        }
+        sk_acc += sum;
+        if (++sk_q >= 8u) {
+            float w = sk_acc * (6000.0f / 8.0f);
+            sk_q = 0u;
+            sk_acc = 0.0f;
+            sk_dl[sk_wr] = (int16_t)(w > 32000.0f ? 32000.0f : w < -32000.0f ? -32000.0f : w);
+            if (++sk_wr >= SK_DL)
+                sk_wr = 0u;
+        }
+        sum += ec * (1.0f / 6000.0f);
+    }
+    return sum;
 }
 
 /* under water (the crystal ball): everything goes through a low-pass, a 180 ms echo and a small reverb, faded in and out */
@@ -314,8 +565,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float bend = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
     static int32_t rd_tr;
-    static float rd_lev, rd_duck, rd_lp, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
-    static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
+    static float rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
+    static uint8_t rd_w[9], rd_cur = 255u;
     static float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
     static uint32_t dp_seen, dp_next;
     static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
@@ -877,65 +1128,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         rd_len = rd_cur == 1u ? 22050u : rd_cur == 2u ? 12348u : rd_cur == 3u ? 15876u : 10176u;   /* the step: bossa 130 bpm eighths, drift half a second, waltz 107 bpm eighths, groove 83 bpm eighths */
                         rd_t = rd_len;
                     }
-                    if (++rd_t >= rd_len) {
+                    if (rd_cur == 0u && ++rd_t >= rd_len) {   /* (the three sketch stations keep their own time, in eo_sketch) */
                         uint32_t stt = rd_step++, st = stt & 31u, bar = (st >> 3) & 3u;
                         rd_t = 0;
-                        if (rd_cur == 1u) {              /* ambient drift: a slow pad, a new chord every 5 seconds, each swelling in as the last one fades */
-                            static const uint8_t PAD[5][4] = {{53, 57, 60, 64}, {57, 60, 64, 67}, {55, 60, 64, 67}, {50, 57, 60, 65}, {58, 62, 65, 69}};   /* Fmaj7, Am7, C/G, Dm7, Bbmaj7 */
-                            uint32_t pc = (stt / 10u) % 5u, g0 = ((stt / 10u) & 1u) ? 4u : 0u;
-                            if (stt % 10u == 0u)
-                                for (k = 0; k < 4u; k++) {
-                                    rd_inc[g0 + k] = eo_note_inc((int32_t)PAD[pc][k]);
-                                    rd_e[g0 + k] = 1.0f;
-                                    rd_g[g0 + k] = 0.0f;
-                                    rd_ac[g0 + k] = 0.00005f;
-                                    rd_dc[g0 + k] = 0.999975f;
-                                    rd_w[g0 + k] = 2;
-                                }
-                            if (stt % 10u == 5u) {       /* and the chord before it lets go */
-                                uint32_t o = g0 ? 0u : 4u;
-                                for (k = 0; k < 4u; k++)
-                                    rd_dc[o + k] = 0.99992f;
-                            }
-                        } else if (rd_cur == 2u) {       /* music-box waltz: C Am F G C Am Dm G, one bar of 3/4 (six eighths) each; a low note, then two high plucks */
-                            static const uint8_t TRI[5][3] = {{60, 64, 67}, {57, 60, 64}, {53, 57, 60}, {55, 59, 62}, {50, 53, 57}};
-                            static const uint8_t SEQ[8] = {0, 1, 2, 3, 0, 1, 4, 3};
-                            uint32_t wb = (stt / 6u) & 7u, ws = stt % 6u;
-                            const uint8_t *tr = TRI[SEQ[wb]];
-                            if (ws == 0u) {
-                                rd_inc[8] = eo_note_inc((int32_t)tr[0] - 12);
-                                rd_e[8] = 1.0f;
-                                rd_w[8] = 0;
-                                rd_dc[8] = 0.99990f;
-                            }
-                            if (ws == 2u || ws == 4u || (ws == 5u && (wb & 1u))) {
-                                uint32_t v = rd_rr++ & 3u;
-                                rd_inc[v] = eo_note_inc((int32_t)tr[ws == 2u ? 1u : ws == 4u ? 2u : 0u] + 12);
-                                rd_e[v] = 1.0f;
-                                rd_g[v] = 1.0f;
-                                rd_w[v] = 1;
-                                rd_dc[v] = 0.99996f;
-                            }
-                        } else if (rd_cur == 3u) {       /* brush groove: a walking bass on the beats, soft chord stabs, brushes on every eighth */
-                            static const uint8_t WB[4][4] = {{43, 47, 50, 47}, {40, 43, 47, 45}, {45, 48, 52, 49}, {38, 42, 45, 42}};   /* Gmaj7, Em7, Am7, D7 */
-                            static const uint8_t WC[4][4] = {{59, 62, 66, 69}, {59, 62, 67, 71}, {60, 64, 67, 71}, {60, 64, 66, 69}};
-                            uint32_t gb = (stt >> 3) & 3u, gs = stt & 7u;
-                            if ((gs & 1u) == 0u) {
-                                rd_inc[8] = eo_note_inc((int32_t)WB[gb][gs >> 1]);
-                                rd_e[8] = 1.0f;
-                                rd_w[8] = 0;
-                                rd_dc[8] = 0.99988f;
-                            }
-                            if (gs == 3u || gs == 6u)
-                                for (k = 0; k < 4u; k++) {
-                                    rd_inc[k] = eo_note_inc((int32_t)WC[gb][k]);
-                                    rd_e[k] = 0.8f;
-                                    rd_g[k] = 1.0f;
-                                    rd_w[k] = 0;
-                                    rd_dc[k] = 0.99985f;
-                                }
-                            rd_br = (gs == 2u || gs == 6u) ? 1.0f : 0.55f;
-                        } else {
+                        {
                         if (st == 0u && stt) {           /* a whole 4-bar chorus has gone round: after two or three, a change */
                             rd_loops++;
                             if (rd_loops >= rd_hold) {
@@ -970,6 +1166,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         }
                         }
                     }
+                    if (rd_cur != 0u)
+                        sum = eo_sketch(rd_cur, eo_rd_bend);
                     for (k = 0; k < 9u; k++) {
                         float ph, o;
                         if (rd_e[k] < 0.0003f)
@@ -995,8 +1193,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         sum += ((float)(int32_t)(rd_s >> 8) / 8388608.0f - 1.0f) * rd_br * 0.22f;
                         rd_br *= 0.9993f;
                     }
-                    rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
-                    rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
+                    if (rd_cur == 0u) {
+                        rd_lp += (0.16f - 0.11f * rd_duck) * (1.0f - 0.8f * eo_radio_wash) * (sum - rd_lp);   /* turned down: a darker low-pass as well as softer */
+                        rd = rd_lp * rd_lev * 0.073f;   /* 2 dB louder than before (0.058) */
+                    } else {   /* the sketches had a 2nd-order low-pass (2300 Hz, the waltz 3200): two one-pole stages, turned down the same way */
+                        float lk = (rd_cur == 2u ? 0.48f : 0.36f) * (1.0f - 0.69f * rd_duck) * (1.0f - 0.8f * eo_radio_wash);
+                        rd_lp += lk * (sum - rd_lp);
+                        rd_lp2 += lk * (rd_lp - rd_lp2);
+                        rd = rd_lp2 * rd_lev * (rd_cur == 1u ? SK_G1 : rd_cur == 2u ? SK_G2 : SK_G3);
+                    }
                 }
                 if (eo_scan_mode || sc_lev > 0.0005f) {   /* the dial: a model of an AM radio being tuned. What you hear is not the carrier itself but what a receiver makes of it:
                     * a tuning whistle (the station's carrier beating against the receiver's own oscillator, so it falls through zero as you reach the station),
@@ -6179,6 +6384,12 @@ int app_expect(const char *what, int *got)
         *got = (int)van_meow_cut(plat_ms());
     else if (!strcmp(what, "vanstation"))   /* which radio station is on: 0 bossa, 1 drift, 2 waltz, 3 groove */
         *got = (int)van_station;
+    else if (!strcmp(what, "vansktr"))      /* the sketch stations' key now (semitones from where they were drawn, plus 2 so it is never negative), */
+        *got = eo_sk_tr + 2;
+    else if (!strcmp(what, "vanskmoved"))   /* ...and whether one has moved on at least once */
+        *got = eo_sk_changes ? 1 : 0;
+    else if (!strncmp(what, "vanrdst", 7))  /* a test hook: put the radio on station 0-3 right now (to listen to it or measure it) */
+        { van_station = (uint8_t)(what[7] - '0'); eo_radio_st = van_station; *got = 0; }
     else if (!strcmp(what, "vanstnext0"))
         { van_stn_force = 0u; *got = 0; }
     else if (!strcmp(what, "vanstnext1"))   /* test hooks: the next scan lands on drift, the waltz or the groove */

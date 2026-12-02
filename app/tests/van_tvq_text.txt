@@ -1,0 +1,31 @@
+# While nobody talks over 10-ISH, a quiet blue note fades in and out in the middle of the black box ("Van is concentrating. Somewhat."), so it
+# does not look broken. It is always gone before he speaks again, even when PLAY brings him back.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 400
+expect vanpon 1
+expect vanquietforce 1
+expect vanquietnow 10
+expect vanmode 10
+wait 600
+shot van_tvq_text0.png
+wait 1000
+shot van_tvq_text1.png
+wait 1500
+shot van_tvq_text2.png
+# PLAY while it is showing: he waits for it to fade (about half a second), then speaks
+tap PLAY
+wait 150
+expect vanmode 10
+shot van_tvq_text3.png
+wait 600
+expect vanmode 0

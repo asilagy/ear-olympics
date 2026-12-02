@@ -1,0 +1,45 @@
+# The three sketch stations (drift 1, waltz 2, groove 3) each make sound at a sensible level, as loud as the bossa (0) within a few dB.
+# It also writes st0..st3.wav (26 s of each) to the screenshot folder, to listen to or compare with the generator's renders.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+master 4096
+tap PLAY
+wait 100
+tap PLAY
+wait 2000
+expect vanrdst0 0
+wait 1500
+peakreset
+wav st0.wav
+wait 26000
+expect peak_db_min -40
+expect peak_db_max -14
+wavstop
+expect vanrdst1 0
+wait 1500
+peakreset
+wav st1.wav
+wait 26000
+expect peak_db_min -40
+expect peak_db_max -14
+wavstop
+expect vanrdst2 0
+wait 1500
+peakreset
+wav st2.wav
+wait 26000
+expect peak_db_min -40
+expect peak_db_max -14
+wavstop
+expect vanrdst3 0
+wait 1500
+peakreset
+wav st3.wav
+wait 26000
+expect peak_db_min -40
+expect peak_db_max -14
+wavstop
