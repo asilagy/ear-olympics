@@ -24,9 +24,9 @@ tap PLAY
 wait 50
 expect vanmode 5
 expect vanradio 0
-wait 12000
+wait 20800
 shot van_blink1.png
-wait 1000
+wait 3000
 expect vanmode 0
 expect vancards 3
 shot van_blink2.png

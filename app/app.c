@@ -114,6 +114,7 @@ static volatile float eo_bass_vel = 1.0f;
 #define BASS_GAIN 0.28f
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
+static volatile uint32_t eo_knock_trig;   /* a knock at the door's midrange layer: a dry wooden rap a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
@@ -335,8 +336,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
-    static uint32_t step_seen;
-    static float step_age = 1.0f, step_ph;
+    static uint32_t step_seen, knock_seen, knock_s = 22222u;
+    static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
     static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
@@ -440,6 +441,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             blub_up = eo_blub_soft ? eo_blub_glide : 0.9f;
             blub_pm = 0.0f;
         }
+    }
+    if (knock_seen != eo_knock_trig) {
+        knock_seen = eo_knock_trig;
+        knock_age = 0.0f;
+        knock_ph = 0.0f;
+        knock_lp = 0.0f;
     }
     if (step_seen != eo_step_trig) {
         step_seen = eo_step_trig;
@@ -713,6 +720,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         step_ph -= 1.0f;
                     bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
                     step_age += 1.0f / 44100.0f;
+                }
+                if (knock_age < 0.11f) {         /* a knock's midrange layer: a dry wooden rap, a hollow tone that drops from 420 to 260 Hz with a 2nd and 3rd harmonic, and a tiny click of band-limited noise right at the start. It is all between 250 Hz and 2 kHz, where a small speaker can play. */
+                    float u = knock_age * (1.0f / 0.11f), e = (1.0f - u) * (1.0f - u) * (1.0f - u), nz, fr;
+                    knock_s ^= knock_s << 13;
+                    knock_s ^= knock_s >> 17;
+                    knock_s ^= knock_s << 5;
+                    nz = (float)(int32_t)(knock_s >> 8) / 8388608.0f - 1.0f;
+                    knock_lp += 0.30f * (nz - knock_lp);
+                    fr = 260.0f + 160.0f * (1.0f - (u > 0.3f ? 1.0f : u * 3.3333f));
+                    knock_ph += fr / 44100.0f;
+                    if (knock_ph >= 1.0f)
+                        knock_ph -= 1.0f;
+                    bl += (fm_sinf(6.2831853f * knock_ph) + 0.6f * fm_sinf(6.2831853f * (knock_ph * 2.0f - (knock_ph >= 0.5f ? 1.0f : 0.0f))) + 0.3f * fm_sinf(6.2831853f * (knock_ph * 3.0f - (knock_ph >= 0.6667f ? 2.0f : knock_ph >= 0.3333f ? 1.0f : 0.0f))) + 1.2f * knock_lp * (knock_age < 0.012f ? 1.0f : 0.0f)) * e * BLUB_GAIN * 1.0f * (knock_age < 0.002f ? knock_age * 500.0f : 1.0f);
+                    knock_age += 1.0f / 44100.0f;
                 }
                 {                                /* the floor above: each step rings three soft low tones (a floor's body, 80 to 200 Hz) that fade over about a third of a second. The envelope only ever glides (a new step lifts its target, nothing is cut), so there are no clicks */
                     rv_env += (rv_tgt - rv_env) * 0.0012f;
@@ -6544,6 +6565,14 @@ int app_expect(const char *what, int *got)
         van_mom_start((uint32_t)(what[9] - '0'));
         *got = 0;
     }
+    else if (!strcmp(what, "vanrush"))      /* how many questions are being brought forward because you are tapping through the talk */
+        *got = (int)van_rush_left;
+    else if (!strcmp(what, "vanrushsaid"))  /* how many times he has said so this visit */
+        *got = (int)van_rush_said;
+    else if (!strcmp(what, "vanagain"))     /* extra measurements still due right after this one */
+        *got = (int)van_again2;
+    else if (!strcmp(what, "vanknock"))     /* the door knock's midrange layers so far */
+        *got = (int)eo_knock_trig;
     else if (!strcmp(what, "vanstep"))      /* footsteps' top layers so far */
         *got = (int)eo_step_trig;
     else if (!strcmp(what, "vanplops"))     /* the quiet time's soft bubbles so far */

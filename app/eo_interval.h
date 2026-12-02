@@ -302,6 +302,7 @@ static const char *const van_cake_lines[2] = {"Major 2nd, reminds me of that cak
 static const char *const van_brunch = "Almost an octave but not quite. Like brunch. Technically breakfast, but...";   /* wrong on a 7th */
 static const char *const van_tenjoke[3] = {"...10ish. Tennish. Tennis-ish.", "...The dev really wanted that joke to land.", "The dev asked me to say that."};
 static const char *const van_again_lead[2] = {"Just a sec, one more...", "Hold on. Gotta measure something again."};   /* a second measurement, soon after the first */
+static const char *const van_rush_lead[3] = {"Ok! Ok! I got you... Next measurement.", "Okay, okay. Fast hands. Measuring.", "Alright, alright. Skipping ahead. ...Measurement."};   /* when you have been tapping through the talk: he notices and goes straight to the next measurement (first one is the designer's; the other two are drafts) */
 static const char *const van_name_fifth[2] = {"That one was a Perfect Fifth.", "What makes it perfect? I dunno. ...Anyways."};   /* on the bigger/smaller levels, the first time a fifth or an octave turns up */
 static const char *const van_name_octave[2] = {"And that one was an Octave.", "Same note, but different. Big gap."};
 static const char *const van_remind = "Hit play if you wanna hear that again.";

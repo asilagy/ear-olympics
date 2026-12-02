@@ -1,0 +1,45 @@
+# tapping through the talk: eight quick taps in a row bring the measurements forward for a while (and he says so, up to three times a visit);
+# waiting for each line to finish does not.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanrush 0
+expect vanrushsaid 0
+# a patient reader: wait for each line to finish, then a pause, then tap
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+tap PLAY
+wait 2500
+expect vanrush 0
+# a rushing reader: a tap every 120 ms
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+expect vanrushsaid 1
+shot van_rush.png

@@ -1,0 +1,19 @@
+# the knock at the door (quiet event 6): two low knocks, each with a midrange wood-knock layer a small speaker can play
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanknock 0
+expect vanmoment6 0
+wait 600
+expect vanknock 0
+wait 400
+expect vanknock 1
+wait 600
+expect vanknock 2

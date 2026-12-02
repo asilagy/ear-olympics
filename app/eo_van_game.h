@@ -13,7 +13,9 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
 #define VAN_HUM_MS 15000u
 #define VAN_FISH_MS 10000u                                            /* the long look at the fish: a quiet moment, not skippable */
-#define VAN_BLINK_MS 16000u                                           /* the staring contest: he loses at the end, unskippably */
+#define VAN_BLINK_MS 26000u                                           /* the staring contest: he loses at the end, unskippably (ten calm seconds, then fourteen of him straining) */
+#define VAN_BLINK_STRAIN0 10000u                                      /* where the straining starts: speed lines, a shake, and his green turning red while he shivers */
+#define VAN_BLINK_STRAIN 14000u                                       /* ...and how long it lasts */
 #define VAN_SNACK_MS 40000u                                          /* this long on a question: Van wonders if it is a snack break */
 
 #define VAN_NSET 17u
@@ -68,6 +70,8 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
+static uint8_t van_rush_n, van_rush_left, van_rush_said, van_rush_ack;   /* tapping through the talk: how many quick taps in a row, how many questions are brought forward, how many times he has said so this visit, and whether he says it at the next question */
+static uint32_t van_last_tap;
 static uint8_t van_reminded, van_noplay, van_cake, van_named5, van_named8, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
 static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
 static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume, van_cmp, van_q_semi2, van_dir;   /* the thread now and where in it; a link back after a question; the compare question */
@@ -799,31 +803,22 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
     default: return 0.4f;
     }
 }
-static void van_pick_station(void)       /* where the dial lands: a station that has not been heard yet, and the home bossa last (it has been playing all along); then the round starts again */
+static void van_pick_station(void)       /* where the dial lands: the first scan of a visit lands on a random one of the three new stations; after that the dial always walks the same circle (bossa, ambient, and so on, back to the bossa), so the one that is on comes last and the order never changes */
 {
-    uint32_t un = ~(uint32_t)van_st_heard & 0xEu, n = 0, k, pick;
+    uint32_t k;
     if (van_stn_force < 4u) {
         van_station = van_stn_force;
         van_stn_force = 0xFFu;
-        van_st_heard = van_station ? (uint8_t)(van_st_heard | (1u << van_station)) : 0u;
+        van_st_heard = 1u;               /* from now on it walks the circle */
         return;
     }
-    if (un == 0u) {
-        van_station = 0;
-        van_st_heard = 0;
+    if (van_st_heard == 0u) {            /* nothing scanned yet this visit: a random start, never the one that is on */
+        k = 1u + van_rnd(3u);
+        van_station = (uint8_t)k;
+        van_st_heard = 1u;
         return;
     }
-    for (k = 1; k < 4u; k++)
-        n += (un >> k) & 1u;
-    pick = van_rnd(n);
-    for (k = 1; k < 4u; k++)
-        if ((un >> k) & 1u) {
-            if (pick == 0u)
-                break;
-            pick--;
-        }
-    van_station = (uint8_t)k;
-    van_st_heard = (uint8_t)(van_st_heard | (1u << k));
+    van_station = (uint8_t)((van_station + 1u) & 3u);
 }
 static void van_rain_tick(uint32_t t)    /* the rain on the window: a few drops, then more and more, with the soft hiss of it coming in underneath (t is ms since the window was tapped; it goes on under the talk that follows) */
 {
@@ -960,6 +955,7 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
         if ((van_mom_ev == 0u && t >= 700u) || (van_mom_ev == 1u && t >= 1100u)) {
             van_mom_ev++;
             van_mblip(33, 0, -0.3f);
+            eo_knock_trig++;             /* and its midrange layer, for a small speaker */
         }
         break;
     case 7:                              /* a loud bag, then crunching */
@@ -1472,8 +1468,8 @@ static void van_next_beat(void)
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
     }
-    if (van_again2 && !pg_on && !mid) {  /* a second measurement, right after the first */
-        van_again2 = 0;
+    if (van_again2 && !pg_on && !mid) {  /* a second (or third) measurement, right after the one before */
+        van_again2--;
         van_since = 0;
         van_lead_ov = van_again_lead[van_rnd(2u)];
         van_question();
@@ -1547,8 +1543,14 @@ static void van_next_beat(void)
             return;
         }
     }
-    if (!mid && van_since >= VAN_BEATS) {
+    if (!mid && van_since >= (van_rush_left ? 1u : VAN_BEATS)) {   /* (while you are tapping through, the next question comes after every beat) */
         van_since = 0;
+        if (van_rush_left)
+            van_rush_left--;
+        if (van_rush_ack) {              /* he notices the fast tapping, in his own way */
+            van_rush_ack = 0;
+            van_lead_ov = van_rush_lead[van_rnd(3u)];
+        }
         van_question();
         return;
     }
@@ -1632,7 +1634,7 @@ have_beat:
         cards[nc++] = van_pick_link(van_link_back, 12u, 8u);   /* after a question: back to the thread */
     } else if (fresh) {
         cards[nc++] = van_pick_link(van_link_new, 16u, 6u);
-    } else {
+    } else if (van_rnd(4u) == 0u) {      /* between two beats of the same topic: the little "Also." / "Speaking of." only one time in four (the beats just follow each other the rest of the time) */
         cards[nc++] = van_pick_link(van_link_in, 14u, 7u);
     }
     van_first_beat = 0;
@@ -1885,8 +1887,8 @@ static void van_answer(uint32_t ix)
     }
     if (van_again_cd)
         van_again_cd--;
-    if (count && set.van_prog != 0u && !van_again_cd && van_rnd(6u) == 0u) {   /* now and then, a second measurement soon after the first (never twice in a row) */
-        van_again2 = 1;
+    if (count && set.van_prog != 0u && !van_again2 && !van_again_cd && van_rnd(3u) == 0u) {   /* fairly often, a second measurement right after the first, and one time in four a third as well (then a few ordinary questions before it can happen again) */
+        van_again2 = van_rnd(4u) == 0u ? 2u : 1u;
         van_again_cd = 4;
     }
     if (van_cr_gone) {                   /* the cricket's last question: he notices it has gone */
@@ -2090,6 +2092,7 @@ static void van_begin(void)              /* PLAY on the title: the chat starts, 
 {
     van_named5 = van_named8 = 0;
     van_cake = van_brunched = van_joked = van_again2 = 0;
+    van_rush_n = van_rush_left = van_rush_said = van_rush_ack = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
     if (set.van_lvl <= 1u)
         van_estab = (set.van_seen & 1u) ? 1u : 2u;   /* on level 1 he introduces himself every time */
@@ -2170,6 +2173,24 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             return;
         if (van_silence_card())            /* the silence cannot be tapped through either */
             return;
+        {   /* are you just tapping through? a tap before the line has finished, or hard on the heels of the last tap, is a quick one; waiting for a line to finish and then a pause is a patient one */
+            uint32_t quick = van_typed(now) < van_len() || now - van_last_tap < 1000u;
+            van_last_tap = now;
+            if (quick) {
+                if (van_rush_n < 255u)
+                    van_rush_n++;
+                if (van_rush_n >= 8u && !van_rush_left) {   /* eight quick taps in a row: the measurements come faster for a while (and now and then he says so) */
+                    van_rush_left = 4;
+                    van_rush_n = 0;
+                    if (van_rush_said < 3u) {
+                        van_rush_said++;
+                        van_rush_ack = 1;
+                    }
+                }
+            } else {
+                van_rush_n = 0;
+            }
+        }
         if (van_typed(now) < van_len()) {
             van_t0 = now - 60000u;       /* finish the line */
         } else if (van_ci + 1u < van_cn) {
@@ -2264,7 +2285,7 @@ static void van_tick(uint32_t now)
     }
     eo_tin_vol = 0.0f;
     if (van_mode == VM_BLINK && now - van_blink_t0 >= 6000u && now - van_blink_t0 + 250u < VAN_BLINK_MS) {   /* silent for the first part, then rising to loud */
-        float u = (float)(now - van_blink_t0 - 6000u) / 9500.0f;
+        float u = (float)(now - van_blink_t0 - 6000u) / 18000.0f;
         eo_tin_vol = u > 1.0f ? 1.0f : u * u;
     }
     if (van_mode == VM_BLINK) {
@@ -2631,11 +2652,27 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
         van_devil_init();
         spr_pal = van_devil_pal;
     }
+    if (van_mode == VM_BLINK && now - van_blink_t0 > VAN_BLINK_STRAIN0) {   /* the staring contest, straining: his green slowly goes the red of the song's second verse */
+        uint32_t el = now - van_blink_t0 - VAN_BLINK_STRAIN0, f = el >= VAN_BLINK_STRAIN ? 1000u : el * 1000u / VAN_BLINK_STRAIN, i;
+        static uint16_t bp[16];
+        van_devil_init();
+        for (i = 0; i < 16u; i++) {
+            uint32_t a = EO_CAST_PAL[2][i], d = van_devil_pal[i];
+            uint32_t r = (((a >> 11) & 31u) * (1000u - f) + ((d >> 11) & 31u) * f) / 1000u, g = (((a >> 5) & 63u) * (1000u - f) + ((d >> 5) & 63u) * f) / 1000u, b = ((a & 31u) * (1000u - f) + (d & 31u) * f) / 1000u;
+            bp[i] = (uint16_t)((r << 11) | (g << 5) | b);
+        }
+        spr_pal = bp;
+    }
     {
         int32_t kx, ky, w0 = EO_CAST_W * num / den, h0 = EO_CAST_H * num / den;
         const void *sp = (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH) ? (const void *)EO_CAST[2][pose == P_LOUNGE ? 1u : alt ? 1u : 0u] : (const void *)EO_VAN[pose - P_TALK];
         van_song_squish(now, &kx, &ky);
         spr_jit = 0;
+        if (van_mode == VM_BLINK && now - van_blink_t0 > VAN_BLINK_STRAIN0) {   /* and he shivers, the way he does at the end of the song, more and more, like he is holding his eyes open */
+            uint32_t el = now - van_blink_t0 - VAN_BLINK_STRAIN0, f = el >= VAN_BLINK_STRAIN ? 1000u : el * 1000u / VAN_BLINK_STRAIN;
+            spr_jit = 6 + (int32_t)(f * 26u / 1000u);
+            spr_jit_t = (float)now;
+        }
         if (van_nightmare(now) && now >= van_song_end[5] + 34u * VAN_UNIT_MS) {     /* from the last line's "potatoes": only Van shivers, and slowly goes flat, running out of air */
             uint32_t el = now - (van_song_end[5] + 34u * VAN_UNIT_MS), full = van_song_end[6] - (van_song_end[5] + 34u * VAN_UNIT_MS);
             int32_t ramp = el < 250u ? (int32_t)(el * 1000u / 250u) : 1000;
@@ -2747,7 +2784,7 @@ static void van_room_warp(uint32_t mode, uint32_t t, float u, int32_t z, int32_t
 static void van_eye_spirals(uint32_t t, int32_t z, int32_t sx, int32_t sy)   /* a slow spiral over each eye that wakes up, turns, and spins faster the longer it goes */
 {
     int32_t side, n;
-    float u = t < 8000u ? 0.0f : (float)(t - 8000u) / 7000.0f, ph = (float)t * (0.002f + 0.006f * u * u), rad = (11.0f + 8.0f * u) * (float)z / 2100.0f;
+    float u = t < 8000u ? 0.0f : (float)(t - 8000u) / 16000.0f, ph = (float)t * (0.002f + 0.006f * u * u), rad = (11.0f + 8.0f * u) * (float)z / 2100.0f;
     if (u > 1.0f)
         u = 1.0f;
     for (side = 0; side < 2; side++) {
@@ -3695,14 +3732,14 @@ static void van_scene(uint32_t now)
     }
     if (van_mode == VM_BLINK) {          /* the staring contest: his room, wide, then a very slow push in on a face that does not blink; after ten seconds speed lines, a shake, and a ring in your ears */
         uint32_t t = now - van_blink_t0;
-        float u = t > 10000u ? (t - 10000u) / 6000.0f : 0.0f, k = (float)t / 15000.0f, e;
+        float u = t > VAN_BLINK_STRAIN0 ? (float)(t - VAN_BLINK_STRAIN0) / (float)VAN_BLINK_STRAIN : 0.0f, k = (float)t / (float)(VAN_BLINK_MS - 2000u), e;
         int32_t z, px, py, sx, sy, shx = 0, shy = 0;
         if (u > 1.0f)
             u = 1.0f;
         if (k > 1.0f)
             k = 1.0f;
         e = k * k * (3.0f - 2.0f * k);
-        if (t >= 10000u) {
+        if (t >= VAN_BLINK_STRAIN0) {
             int32_t amp = 1 + (int32_t)(u * 2.5f);
             shx = (int32_t)(van_hash(t / 45u) % (uint32_t)(2 * amp + 1)) - amp;
             shy = (int32_t)(van_hash(t / 45u + 77u) % (uint32_t)(2 * amp + 1)) - amp;
@@ -3712,14 +3749,14 @@ static void van_scene(uint32_t now)
         sy = 40 + (int32_t)(e * 22.0f);
         px = 118 * z / 1000 - sx + shx;
         py = 40 * z / 1000 - sy + shy;
-        if (van_blink_fx >= 1u && van_blink_fx <= 3u && t >= 10000u)
+        if (van_blink_fx >= 1u && van_blink_fx <= 3u && t >= VAN_BLINK_STRAIN0)
             van_room_warp(van_blink_fx, t, u, z, px, py);
         else
             van_room(z, 1000, px, py);
         van_paint(P_TALK, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000, now, 0);
         if (van_blink_fx == 4u && t >= 8000u)
             van_eye_spirals(t, z, sx, sy);
-        if (t >= 10000u)
+        if (t >= VAN_BLINK_STRAIN0)
             van_speedlines(t, u);
         mrect(0, 144, 240, 96, C_BLACK);
         mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
@@ -3856,7 +3893,7 @@ static uint32_t van_check_lines(void)    /* a test hook: the most lines any card
                 mx = n > mx ? n : mx;
             }
     {   /* the stand-alone lines: the cake, brunch, 10ish joke, second measurement and nudge lines */
-        const char *ex[9];
+        const char *ex[12];
         uint32_t q;
         ex[0] = van_cake_lines[0];
         ex[1] = van_cake_lines[1];
@@ -3867,7 +3904,10 @@ static uint32_t van_check_lines(void)    /* a test hook: the most lines any card
         ex[6] = van_again_lead[0];
         ex[7] = van_again_lead[1];
         ex[8] = van_remind;
-        for (q = 0; q < 9u; q++) {
+        ex[9] = van_rush_lead[0];
+        ex[10] = van_rush_lead[1];
+        ex[11] = van_rush_lead[2];
+        for (q = 0; q < 12u; q++) {
             uint32_t n = van_wrap_into(ex[q], ls, ll);
             mx = n > mx ? n : mx;
         }
