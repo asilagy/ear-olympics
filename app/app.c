@@ -48,8 +48,10 @@ typedef struct {
     uint8_t van_top;                     /* the highest level completed */
     uint8_t van_seen;                    /* bit 0: Van has introduced himself; bit 1: the TV hum has played; bit 2: 10ish has been started once */
     uint16_t van_joke;                   /* bit n: the joke answer for the n-semitone interval has been shown */
+    uint16_t van_named;                  /* bit n: Van has told you the real name of the n-semitone interval (on the bigger/smaller levels), so it is never a name you meet cold */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
+#define SET_V2_SIZE 34u                  /* the record with the jokes but not the named intervals */
 #define SET_V1_SIZE 32u                  /* the record with Van's fields but not the jokes */
 #define SET_OLD_SIZE 28u                 /* the record before Van's fields: its saved length (a shorter one still loads) */
 static settings_t set;
@@ -3186,7 +3188,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     for (g = 0; g < sizeof set; g++)
         ((uint8_t *)&set)[g] = 0;
     n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);   /* (the record from before Van is shorter: its Van fields stay zero) */
-    ok = (n == (int)sizeof set || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
+    ok = (n == (int)sizeof set || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
          set.game < GAMES && set.root >= ROOT_MIN && set.root <= ROOT_MAX;
     for (g = 0; ok && g < GAMES; g++)
         if (set.level[g] < 1u || set.level[g] > eo_levels[g] || set.prog[g] > (g == GAME_COPYCAT ? copycat_level(set.level[g])->rounds : g == GAME_DOGTOR ? DOGTOR_ROUNDS : EO_ROUNDS_UP) || set.top[g] > eo_levels[g] ||
@@ -3215,6 +3217,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.van_top = 0;
         set.van_seen &= 7u;
         set.van_joke = 0;
+        set.van_named = 0;
     }
     if (set.speed < SPEED_MIN || set.speed > SPEED_MAX)
         set.speed = SPEED_DEF;
@@ -6574,6 +6577,8 @@ int app_expect(const char *what, int *got)
         *got = 0;
     } else if (!strcmp(what, "vanjokemask"))
         *got = set.van_joke;
+    else if (!strcmp(what, "vannamed"))     /* which intervals Van has named so far: bit n for n semitones */
+        *got = set.van_named;
     else if (!strcmp(what, "vanjokeold"))   /* a test hook: save as the record from before the jokes */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V1_SIZE);
     else if (!strcmp(what, "vanquietforce")) {   /* a test hook: the next end of a topic while 10-ISH is on is a quiet stretch */

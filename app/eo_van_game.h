@@ -491,16 +491,28 @@ static void van_question(void)
     van_missed = 0;
     van_replayed = 0;
     if (van_cmp) {                       /* no names yet: two gaps, which is bigger (or smaller)? */
-        uint32_t i1 = 0, i2 = 0, tr;
-        for (tr = 0; tr < 40u; tr++) {
+        uint32_t i1 = 0, i2 = 0, tr, un = 0, want;
+        for (tr = 0; tr < pn; tr++)
+            if (!((set.van_named >> lv->pool[tr]) & 1u))
+                un++;
+        /* an interval Van has not named yet should be the right answer of a question before the level is over: this is how you meet each name before a level asks for it.
+         * Mostly (and always when the rounds left are no more than the names left plus one: the last question of a level, which is full of level-up cards, is never needed for it) a question has one in it */
+        want = un && (VAN_ROUNDS - set.van_prog <= un + 1u || van_rnd(3u) != 0u);
+        for (tr = 0; tr < 60u; tr++) {
             int32_t d;
             i1 = lv->pool[van_rnd(pn)];
             i2 = lv->pool[van_rnd(pn)];
             d = (int32_t)i1 - (int32_t)i2;
+            if (want && tr < 50u && ((set.van_named >> i1) & 1u) && ((set.van_named >> i2) & 1u))
+                continue;
             if ((d < 0 ? -d : d) >= (int32_t)lv->mind && (i1 != van_q_semi || i2 != van_q_semi2))
                 break;
         }
         van_dir = (uint8_t)van_rnd(2u);
+        if (want && !((set.van_named >> i1) & 1u))   /* the one that is not named yet is the right answer */
+            van_dir = (uint8_t)(i1 > i2 ? 0u : 1u);
+        else if (want && !((set.van_named >> i2) & 1u))
+            van_dir = (uint8_t)(i2 > i1 ? 0u : 1u);
         van_q_semi = (uint8_t)i1;
         van_q_semi2 = (uint8_t)i2;
         van_q_n = 2;
@@ -1905,17 +1917,23 @@ static void van_answer(uint32_t ix)
     }
     if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 7u || van_q_semi2 == 7u) && !van_named5)) {   /* the first fifth he has measured on the bigger/smaller levels is named, properly */
         van_named5 = 1;
+        set.van_named |= (uint16_t)(1u << 7);
+        set_dirty = 1;
         van_cd[van_cn++] = van_name_fifth[0];
         van_cd[van_cn++] = van_name_fifth[1];
         van_drop_force = 0;
     } else if (van_cmp && count && van_cn <= 4u && !van_drop_force && ((van_q_semi == 12u || van_q_semi2 == 12u) && !van_named8)) {
         van_named8 = 1;
+        set.van_named |= (uint16_t)(1u << 12);
+        set_dirty = 1;
         van_cd[van_cn++] = van_name_octave[0];
         van_cd[van_cn++] = van_name_octave[1];
         van_drop_force = 0;
-    } else if (van_cmp && van_cn <= 3u && (van_drop_force || van_rnd(3u) == 0u)) {   /* now and then (not every time): the real name of the gap you picked, cheekily */
+    } else if (van_cmp && van_cn <= 3u && (van_drop_force || !((set.van_named >> (van_q_right ? van_q_semi2 : van_q_semi)) & 1u) || van_rnd(3u) == 0u)) {   /* the real name of the right gap, cheekily: always the first time Van names that interval to you, and after that now and then */
         static char dn[112];
         uint32_t semi = van_q_right ? van_q_semi2 : van_q_semi, t = van_pick(5u, 6u);
+        set.van_named |= (uint16_t)(1u << semi);
+        set_dirty = 1;
         const char *nm = van_name_lc[semi - 1u];
         dn[0] = 0;
         text_cat(dn, van_drop_pre[t]);
