@@ -100,7 +100,7 @@ static float voice_phase, voice_level, eo_drone_phase, eo_drone_level, gain_now;
 static volatile int32_t eo_chord_note[CHORD_VOICES] = {-1, -1, -1, -1};   /* Chord Dogtor's chord: MIDI notes, -1 = off */
 static volatile uint8_t eo_soft_env;     /* 1: the melody voice fades in and out slowly (Chord Dogtor's ostinato) */
 #define RV_N 2048u
-static float eo_rv[3][RV_N], eo_rv_lp[3];   /* a small reverb (three damped combs): only the ostinato is sent into it */
+static float eo_rv[3][RV_N] PLAT_POOL, eo_rv_lp[3];   /* a small reverb (three damped combs): only the ostinato is sent into it (24 KB: in the big-buffer pool, not the 96 KB of ordinary RAM) */
 static uint32_t eo_rv_i[3];
 static const uint16_t eo_rv_len[3] = {1087, 1423, 1877};
 static volatile uint8_t eo_water;        /* the crystal ball: the sound goes under water (low-pass, delay, reverb) */
@@ -245,7 +245,7 @@ static volatile int32_t eo_sk_tr;                  /* (the same, for the tests) 
 static volatile uint32_t eo_sk_changes;
 static uint8_t sk_kind[SK_V], sk_st = 255u;
 static float sk_bv[2], sk_be[2], sk_bdc[2], sk_hpl, sk_bpl, sk_acc;
-static int16_t sk_dl[SK_DL];
+static int16_t sk_dl[SK_DL] PLAT_POOL;   /* (10.8 KB: in the big-buffer pool, not the 96 KB of ordinary RAM) */
 
 static void sk_note(uint8_t kind, int32_t midi, float secs, float vel)
 {
