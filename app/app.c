@@ -1136,6 +1136,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             static const uint8_t SEQ[8] = {0, 1, 2, 3, 0, 1, 4, 3};
                             uint32_t wb = (stt / 6u) & 7u, ws = stt % 6u, rr;
                             const uint8_t *tr = TRI[SEQ[wb]];
+                            uint32_t fill = (wb == 7u && ((stt / 48u * 5u + 2u) % 7u) < 3u);   /* now and then the last bar of the round is a fill: a run up the chord */
                             rd_s ^= rd_s << 13;
                             rd_s ^= rd_s >> 17;
                             rd_s ^= rd_s << 5;
@@ -1155,7 +1156,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                     rd_w[4u + k] = 2;
                                 }
                             }
-                            if (ws == 2u || (ws == 4u && (rr & 7u) != 0u) || (ws == 5u && (wb & 1u) && (rr & 3u) != 0u)) {   /* now and then a pluck is left out */
+                            if (fill && ws >= 2u) {
+                                uint32_t v = rd_rr++ & 3u;
+                                rd_inc[v] = eo_note_inc((int32_t)(ws == 2u ? tr[1] + 12u : ws == 3u ? tr[2] + 12u : ws == 4u ? tr[0] + 24u : tr[1] + 24u));
+                                rd_e[v] = 0.65f + 0.1f * (float)(ws - 2u);   /* getting louder as it climbs */
+                                rd_g[v] = 1.0f;
+                                rd_ac[v] = 1.0f;
+                                rd_w[v] = 1;
+                                rd_dc[v] = 0.99996f;
+                            } else if (ws == 2u || (ws == 4u && (rr & 7u) != 0u) || (ws == 5u && (wb & 1u) && (rr & 3u) != 0u)) {   /* now and then a pluck is left out */
                                 uint32_t v = rd_rr++ & 3u;
                                 rd_inc[v] = eo_note_inc((int32_t)tr[ws == 2u ? 1u : ws == 4u ? 2u : 0u] + 12);
                                 rd_e[v] = 0.7f + 0.3f * (float)((rr >> 4) & 15u) / 15.0f;
@@ -1163,6 +1172,25 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                 rd_ac[v] = 1.0f;
                                 rd_w[v] = 1;
                                 rd_dc[v] = 0.99996f;
+                            }
+                            {   /* a top line that comes and goes: a form 6 eight-bar rounds (80 s) long, then again with its two phrases swapped:
+                                 * rest, enters on the last four bars, the first phrase, the answering phrase, leaves after four bars, rest */
+                                static const uint8_t ML[2][8][2][2] = {   /* phrase, bar, note, {step, note}: fitted to the chords of the bar */
+                                    {{{0, 76}, {3, 79}}, {{0, 81}, {4, 79}}, {{0, 77}, {3, 81}}, {{0, 79}, {4, 74}}, {{0, 76}, {3, 79}}, {{0, 81}, {3, 84}}, {{0, 81}, {3, 77}}, {{0, 74}, {3, 71}}},
+                                    {{{0, 79}, {4, 76}}, {{0, 76}, {3, 72}}, {{0, 77}, {4, 76}}, {{0, 74}, {3, 71}}, {{0, 72}, {3, 76}}, {{0, 81}, {4, 79}}, {{0, 77}, {3, 74}}, {{0, 71}, {4, 74}}}};
+                                uint32_t cy = stt / 48u, ph6 = cy % 6u, on, pr, j;
+                                on = ph6 == 1u ? (wb >= 4u) : ph6 == 2u || ph6 == 3u ? 1u : ph6 == 4u ? (wb < 4u) : 0u;
+                                pr = ((ph6 == 3u || ph6 == 4u) ? 1u : 0u) ^ ((cy / 6u) & 1u);
+                                if (on)
+                                    for (j = 0; j < 2u; j++)
+                                        if (ML[pr][wb][j][0] == ws) {
+                                            rd_inc[7] = eo_note_inc((int32_t)ML[pr][wb][j][1]);
+                                            rd_e[7] = ph6 == 1u || ph6 == 4u ? 0.7f : 1.0f;   /* softer coming in and going out */
+                                            rd_g[7] = 0.0f;
+                                            rd_ac[7] = 0.004f;
+                                            rd_w[7] = 0;
+                                            rd_dc[7] = 0.99993f;
+                                        }
                             }
                         } else {
                         if (st == 0u && stt) {           /* a whole 4-bar chorus has gone round: after two or three, a change */
@@ -1221,7 +1249,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         else
                             o = fm_sinf(ph) + 0.3f * fm_sinf(2.0f * ph);
                         rd_g[k] += (1.0f - rd_g[k]) * rd_ac[k];
-                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k >= 4u ? 0.09f : 0.5f) : 0.3f);
+                        sum += o * rd_e[k] * rd_g[k] * (k == 8u ? (rd_cur == 2u ? 0.7f : 0.9f) : rd_cur == 2u ? (k == 7u ? 0.42f : k >= 4u ? 0.09f : 0.5f) : 0.3f);
                         rd_e[k] *= rd_dc[k];
                     }
                     if (rd_br > 0.001f) {                /* the brushes: a soft hiss that dies away fast */
