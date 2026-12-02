@@ -215,7 +215,7 @@ static const van_beat_t van_beat[] = {
     {{"Meow took the couch spot. Again.", "I need a ruling.", 0, 0}, K_ASK, P_LOUNGE, {"Meow's a cat", "You were first", "It's not worth it."},
      {"Sure. But I'm the dude that measures things, comfortably.", "Thank you. Finally someone.", "...Yeah. Probably.|...It's a really good couch though."}, 0, 111},
     {{"*Meow looks at you. Slowly.", "He heard. He's deciding.", "Should I sit on him?", 0}, K_ASK, P_LOUNGE, {"Yes", "No", "Offer a snack"},
-     {"Bold. No. I love him.", "Right. Diplomacy. I hate it.", "That's actually smart.|...I'm gonna go get a snack."}, 0, 112},
+     {"Bold. No. I love him.", "Right. Diplomacy. I like that.", "That's actually smart.|...I'm gonna go get a snack."}, 0, 112},
     VAN_SAY(P_LOUNGE, "He moves one inch. I move one inch. We've done this for years.", "I don't think anybody wins the couch. You just keep sitting near each other.", "...Okay. Measuring."),
     {{"I never asked.", "Do you play something?", 0, 0}, K_ASK, P_TALK, {"Keys", "Guitar", "Mostly voice"},
      {"Like a snack machine, but sound comes out.|No snack. Still cool.", "Strings. You pull one and it goes wow. Respect.", "You carry it with you, wherever you go. No batteries. Easy."}, 0, 114},
