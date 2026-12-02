@@ -1,0 +1,21 @@
+# The same level with the names already told (a later visit): the new intervals come one by one as the named kind of question.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+expect vannameall 0
+expect vanlvl6 0
+wait 100
+expect vanask 0
+expect vancmp 0
+expect vansemi 9
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+expect vansemi 10

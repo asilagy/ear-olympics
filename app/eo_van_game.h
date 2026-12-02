@@ -38,6 +38,7 @@ static uint8_t van_more_due;             /* the question count at which he asks 
 static uint8_t van_win_on;               /* the talk after the window is on: the window picture, the rain and its sound carry on under the cards */
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
+static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
 static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 static uint8_t pg_offers, van_qs;            /* 10-ISH invitations made, and questions answered this visit */
 static uint8_t pg_after_remark;          /* the card just said was a score remark: the next bit follows it, not another quiet stretch */
@@ -488,6 +489,15 @@ static void van_question(void)
     uint8_t cand[12], cn = 0, t;
     uint32_t correct;
     van_cmp = lv->cmp;
+    {   /* a new interval that has no name yet (the 6ths, 7ths, half step and tritone) meets you as a bigger/smaller question, and is named after the answer: this is the first time you hear it as a gap */
+        const van_level_t *pv0 = set.van_lvl > 1u ? van_level(set.van_lvl - 1u) : lv;
+        uint32_t fn = pv0->cmp ? 0u : pv0->pn;
+        van_ivn = 0;
+        if (!lv->cmp && set.van_lvl > 1u && !pv0->cmp && pn > fn && set.van_prog < pn - fn && !((set.van_named >> lv->pool[fn + set.van_prog]) & 1u)) {
+            van_ivn = lv->pool[fn + set.van_prog];
+            van_cmp = 1;
+        }
+    }
     van_missed = 0;
     van_replayed = 0;
     if (van_cmp) {                       /* no names yet: two gaps, which is bigger (or smaller)? */
@@ -497,7 +507,7 @@ static void van_question(void)
                 un++;
         /* an interval Van has not named yet should be the right answer of a question before the level is over: this is how you meet each name before a level asks for it.
          * Mostly (and always when the rounds left are no more than the names left plus one: the last question of a level, which is full of level-up cards, is never needed for it) a question has one in it */
-        want = un && (VAN_ROUNDS - set.van_prog <= un + 1u || van_rnd(3u) != 0u);
+        want = van_ivn ? 1u : un && (VAN_ROUNDS - set.van_prog <= un + 1u || van_rnd(3u) != 0u);
         for (tr = 0; tr < 60u; tr++) {
             int32_t d;
             i1 = lv->pool[van_rnd(pn)];
@@ -508,11 +518,30 @@ static void van_question(void)
             if ((d < 0 ? -d : d) >= (int32_t)lv->mind && (i1 != van_q_semi || i2 != van_q_semi2))
                 break;
         }
+        if (van_ivn) {                   /* the new interval against a named one that is at least two semitones away */
+            uint32_t o = 0, tr2;
+            for (tr2 = 0; tr2 < 30u; tr2++) {
+                o = lv->pool[van_rnd(pn)];
+                if (o != van_ivn && ((set.van_named >> o) & 1u) && (o > van_ivn ? o - van_ivn : van_ivn - o) >= 2u)
+                    break;
+            }
+            if (o == van_ivn)
+                o = lv->pool[0];
+            if (van_rnd(2u)) {
+                i1 = van_ivn;
+                i2 = o;
+            } else {
+                i1 = o;
+                i2 = van_ivn;
+            }
+        }
         van_dir = (uint8_t)van_rnd(2u);
         if (want && !((set.van_named >> i1) & 1u))   /* the one that is not named yet is the right answer */
             van_dir = (uint8_t)(i1 > i2 ? 0u : 1u);
         else if (want && !((set.van_named >> i2) & 1u))
             van_dir = (uint8_t)(i2 > i1 ? 0u : 1u);
+        if (van_ivn)                     /* (whatever else is unnamed, the new interval is the right answer) */
+            van_dir = (uint8_t)(van_ivn == i1 ? (i1 > i2 ? 0u : 1u) : (i2 > i1 ? 0u : 1u));
         van_q_semi = (uint8_t)i1;
         van_q_semi2 = (uint8_t)i2;
         van_q_n = 2;
@@ -1899,9 +1928,21 @@ static void van_answer(uint32_t ix)
         } else {
             text_cat(van_nbuf[1], ol->cmp ? "*They have names now: " : "*New on the tape: ");
         }
-        for (i = nl->cmp ? nl->pn : ol->cmp ? 0u : ol->pn; i < nl->pn; i++) {
-            text_cat(van_nbuf[1], van_iv[nl->pool[i] - 1u].name);
-            text_cat(van_nbuf[1], i + 1u < nl->pn ? ", " : ".");
+        {
+            uint32_t nun = 0, ns = 0;
+            for (i = nl->cmp ? nl->pn : ol->cmp ? 0u : ol->pn; i < nl->pn; i++) {
+                if (!nl->cmp && !ol->cmp && !((set.van_named >> nl->pool[i]) & 1u)) {   /* a gap you have not been told the name of: it comes as a question first */
+                    nun++;
+                    continue;
+                }
+                if (ns++)
+                    text_cat(van_nbuf[1], ", ");
+                text_cat(van_nbuf[1], van_iv[nl->pool[i] - 1u].name);
+            }
+            if (nun)
+                text_cat(van_nbuf[1], nun == 1u ? (ns ? " and a gap with no name yet." : "a gap with no name yet.") : (ns ? " and two gaps with no names yet." : "two gaps with no names yet."));
+            else if (!nl->cmp)
+                text_cat(van_nbuf[1], ".");
         }
         van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_up[(set.van_lvl >= 2u ? set.van_lvl - 2u : 0u) % 7u], van_nbuf[1]);
     } else if (count && set.van_prog >= VAN_ROUNDS) {

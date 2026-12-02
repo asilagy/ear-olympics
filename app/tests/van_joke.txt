@@ -10,6 +10,7 @@ wait 100
 tap PLAY
 wait 100
 expect vanjokemask 0
+expect vannameall 0
 expect vanjokeforce 1
 wait 300
 expect vanjokeix 1

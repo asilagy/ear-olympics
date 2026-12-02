@@ -6577,6 +6577,12 @@ int app_expect(const char *what, int *got)
         *got = 0;
     } else if (!strcmp(what, "vanjokemask"))
         *got = set.van_joke;
+    else if (!strcmp(what, "vannameall"))   /* a test hook: Van has already named every interval (so a named level starts with a named question) */
+        { set.van_named = 0x1FFEu; *got = 0; }
+    else if (!strcmp(what, "vannamepart"))  /* a test hook: every interval named but the major 6th and minor 7th */
+        { set.van_named = 0x19FEu; *got = 0; }
+    else if (!strcmp(what, "vancorrect"))   /* the semitones of the right answer (on a bigger/smaller question, of the right gap) */
+        *got = van_cmp ? (int)(van_q_right ? van_q_semi2 : van_q_semi) : (int)van_q_semi;
     else if (!strcmp(what, "vannamed"))     /* which intervals Van has named so far: bit n for n semitones */
         *got = set.van_named;
     else if (!strcmp(what, "vanjokeold"))   /* a test hook: save as the record from before the jokes */

@@ -1,4 +1,5 @@
-# A new level opens with its new intervals one by one: level 6 is MAJOR 6TH (9) then MINOR 7TH (10), never left to chance.
+# A new level opens with its new intervals one by one: level 6 is MAJOR 6TH (9) then MINOR 7TH (10), never left to chance. Gaps with no name yet
+# first meet you as a bigger/smaller question (Van names the right gap after you answer); once they are named, the questions are the named kind.
 wait 600
 tap HOME
 turn PRESET 1
@@ -8,12 +9,21 @@ wait 30
 tap PLAY
 wait 100
 tap PLAY
+expect vannamepart 0
 expect vanlvl6 0
 wait 100
 expect vanask 0
-expect vansemi 9
+expect vancmp 1
+expect vancorrect 9
 wait 100
 expect vanwin 0
 wait 100
 expect vanask 0
-expect vansemi 10
+expect vancmp 1
+expect vancorrect 10
+wait 100
+expect vanwin 0
+wait 100
+expect vanask 0
+expect vancmp 0
+expect vannamed 8190
