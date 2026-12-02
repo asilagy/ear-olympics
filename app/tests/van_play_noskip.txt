@@ -1,0 +1,44 @@
+# The first explanation of Play That Interval cannot be skipped: a tap while a card is still typing or still playing its notes does nothing;
+# once the card is done, a tap goes on.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanplayc7 1
+expect vancard 0
+tap PLAY
+tap PLAY
+expect vancard 0
+wait 5000
+tap PLAY
+expect vancard 1
+tap PLAY
+expect vancard 1
+wait 5000
+tap PLAY
+expect vancard 2
+tap PLAY
+expect vancard 2
+wait 450
+wait 5000
+tap PLAY
+expect vancard 3
+wait 6000
+tap PLAY
+wait 6000
+tap PLAY
+wait 300
+# the keys are live, and a note you play sounds in Van's own voice (not your chosen one); when you let go your voice is back
+expect vanvoicefx 255
+key 20 down
+wait 60
+expect vanvoicefx 1
+key 20 up
+wait 60
+expect vanvoicefx 255

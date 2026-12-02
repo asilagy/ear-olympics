@@ -106,9 +106,14 @@ expect vanplph 3
 expect vanprog 1
 expect vanplayed 128
 expect vanmode 0
+# only the root (key 7) and the note found (key 14) are lit: no stray answer key
+expect vankeybright 16512
+expect vankeymid 0
 shot play_found.png
 key 14 up
 wait 300
+expect vankeybright 16512
+expect vankeymid 0
 # the record is kept
 tap PLAY
 wait 3000

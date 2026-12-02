@@ -7009,6 +7009,24 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
+    } else if (!strcmp(what, "vankeybright")) {   /* which keys are at full brightness right now, one bit per key */
+        uint32_t b, m, d;
+        van_key_levels(&b, &m, &d);
+        *got = (int)b;
+    } else if (!strcmp(what, "vankeymid")) {
+        uint32_t b, m, d;
+        van_key_levels(&b, &m, &d);
+        *got = (int)m;
+    } else if (!strcmp(what, "vanrootbright")) {   /* 1 if the root key (C4) is at full brightness right now */
+        uint32_t b, m, d;
+        van_key_levels(&b, &m, &d);
+        *got = (int)((b >> ROOT_MIN) & 1u);
+    } else if (!strcmp(what, "vanrootmid")) {
+        uint32_t b, m, d;
+        van_key_levels(&b, &m, &d);
+        *got = (int)((m >> ROOT_MIN) & 1u);
+    } else if (!strcmp(what, "vanvoicefx")) {   /* the voice the key you hold sounds in (0xFF: your own) */
+        *got = (int)voice_fx;
     } else if (!strcmp(what, "vanhumdone"))   /* the static gag has played since power on */
         *got = van_hum_done;
     else if (!strcmp(what, "vanfishdone"))

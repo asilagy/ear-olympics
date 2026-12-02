@@ -595,7 +595,7 @@ static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the 
         van_pl_intro = 1;
         van_noplay = 1;                  /* the cards play the notes themselves */
         c5 = k5 == 2u ? van_pl_name(1u, van_pl_a5[2], semi, 0u, " above it. Take your time. I'll just be here.") : van_pl_a5[k5];
-        van_say(P_TAPE, VN_ASK, van_pl_a1[van_rnd(4u)], van_pl_a2[van_rnd(3u)], van_pl_a3, van_pl_name(0u, "And here's ", semi, 1u, " above it."));
+        van_say(P_TAPE, VN_ASK, van_pl_a1[van_rnd(5u)], van_pl_a2[van_rnd(3u)], van_pl_a3, van_pl_name(0u, "And here's ", semi, 1u, " above it."));
         van_cd[van_cn++] = c5;
     } else {
         b = van_pick(0u, 4u);
@@ -608,11 +608,12 @@ static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the 
     van_first_q = 0;
     van_lead_ov = 0;
 }
+static uint32_t van_pl_hold_until;      /* the first set-up: no tapping on until this time (the notes and lights of the card are done) */
 static void van_pl_cue(uint32_t now)     /* the first set-up's cards: the sound and the lights go with the words */
 {
-    (void)now;
     if (!van_pl || !van_pl_intro || van_mode != VM_CARDS)
         return;
+    van_pl_hold_until = now + (van_ci == 3u ? 2600u : van_ci == 2u ? 1800u : 900u);
     if (van_ci == 2u) {                  /* "Here's a root note.": C plays and its key lights */
         van_pl_ph = 1;
         van_play_root();
@@ -637,8 +638,8 @@ static void van_pl_note(uint32_t k, uint32_t now)   /* a key in a Play question 
     int32_t d;
     if (seq_on)                          /* (the demo is playing: the keys are silent) */
         return;
-    voice_fx = 0xFFu;
-    voice_vel = 0.8f;
+    voice_fx = V_WARM;                   /* your notes sound in his voice (the same warm synth as the root and the interval he plays) */
+    voice_vel = 0.9f;
     voice_note = KEY_NOTE0 + (int32_t)k;
     van_pl_held = (int8_t)k;
     fast = now - van_pl_key_t < VAN_PL_FAST_MS || now - van_pl_cmt_t < VAN_PL_QUIET_MS;
@@ -709,9 +710,9 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         *dim = van_mask(van_q_n);
     if (van_mode == VM_CHOICE)
         *dim = van_mask(van_q_n);
-    if (van_chips == 3u && van_q_pick < van_q_n)
+    if (van_chips == 3u && van_q_pick < van_q_n && !van_pl)
         *mid |= 1u << van_answer_key[van_q_pick];
-    if (van_chips == 2u) {
+    if (van_chips == 2u && !van_pl) {   /* (a Play question has no answer keys: the right one is the note you played) */
         *bright |= 1u << van_answer_key[van_q_right];
         if (van_q_pick != van_q_right && van_q_pick < van_q_n)
             *mid |= 1u << van_answer_key[van_q_pick];
@@ -719,6 +720,10 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
     if (van_pl && van_pl_ph) {           /* a Play question: the root stays lit; the whole keyboard glows softly while you look for the note; the target lights when you find it */
         *dim = van_pl_ph == 2u ? (1u << NKEYS) - 1u : 0u;
         *bright |= 1u << VAN_PL_ROOT;
+        if (van_pl_intro && van_mode == VM_CARDS && (van_ci == 2u || van_ci == 4u) && ((plat_ms() / 450u) & 1u)) {   /* the first explanation: the root key breathes (bright, then softer) while he says it, to point at it */
+            *bright &= ~(1u << VAN_PL_ROOT);
+            *mid |= 1u << VAN_PL_ROOT;
+        }
         if (van_pl_ph == 3u)
             *bright |= 1u << (VAN_PL_ROOT + van_q_semi);
     }
@@ -2529,6 +2534,8 @@ static void van_begin(void)              /* PLAY on the title: the chat starts, 
 
 static void van_end(void)
 {
+    if (!seq_on)
+        voice_fx = 0xFFu;
     van_tvshot = 0;
     eo_noise_dark = 0;
     eo_blub_soft = 0;
@@ -2594,6 +2601,8 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
         if (van_song_cur >= 0 && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0)   /* the song cannot be tapped through: it keeps the beat */
             return;
         if (van_silence_card())            /* the silence cannot be tapped through either */
+            return;
+        if (van_pl && van_pl_intro && van_ci < van_cn && (van_typed(now) < van_len() || now < van_pl_hold_until))   /* the first explanation of Play That Interval cannot be skipped: each card types out and plays its notes and lights first, then a tap goes on */
             return;
         {   /* are you skipping the talk? a tap on a longish line (30 letters or more) before 30% of it has typed is a skip; waiting for a line to finish by itself and then tapping is reading. Taps on short lines, and the second tap on a card, are neither. */
             uint32_t l = van_len(), ty = van_typed(now);
@@ -2669,6 +2678,7 @@ static void van_key_up(uint32_t rel)     /* keys let go: a Play question's note 
     if (van_pl && van_pl_held >= 0 && (rel & (1u << (uint32_t)van_pl_held)) && !seq_on && voice_note == KEY_NOTE0 + (int32_t)van_pl_held) {
         voice_note = -1;
         van_pl_held = -1;
+        voice_fx = 0xFFu;
     }
 }
 static void van_level_step(int32_t d)    /* K1, on the title only: another level, up to three above the highest you have completed */
