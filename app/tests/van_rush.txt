@@ -1,5 +1,5 @@
-# tapping through the talk: eight quick taps in a row bring the measurements forward for a while (and he says so, up to three times a visit);
-# waiting for each line to finish does not.
+# skipping the talk: tapping a longish line (30 letters or more) before 30% of it has typed, eight cards in a row, brings the measurements forward for a while
+# (and he says so, up to three times a visit); waiting for each line to finish does not, and short lines do not count either.
 wait 600
 tap HOME
 turn PRESET 1
@@ -22,7 +22,49 @@ wait 2500
 tap PLAY
 wait 2500
 expect vanrush 0
-# a rushing reader: a tap every 120 ms
+# a rushing reader: two quick taps per card (one to finish the line, one to move on), 120 ms apart; eight skipped lines in a row is enough
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
+tap PLAY
+wait 120
 tap PLAY
 wait 120
 tap PLAY

@@ -18,7 +18,7 @@ expect vanjokemask 8
 shot van_joke0.png
 expect vanjokepick 0
 expect vanchips 3
-expect vanprog 1
+expect vanprog 0
 wait 200
 shot van_joke1.png
 # a save with the joke mask loads back, and the record from before the jokes still loads (progress not wiped)

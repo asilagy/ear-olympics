@@ -13,6 +13,7 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
 #define VAN_HUM_MS 15000u
 #define VAN_FISH_MS 10000u                                            /* the long look at the fish: a quiet moment, not skippable */
+#define VAN_RUSH_TAPS 8u                                              /* skipped lines in a row before the measurements come faster */
 #define VAN_BLINK_MS 26000u                                           /* the staring contest: he loses at the end, unskippably (ten calm seconds, then fourteen of him straining) */
 #define VAN_BLINK_STRAIN0 10000u                                      /* where the straining starts: speed lines, a shake, and his green turning red while he shivers */
 #define VAN_BLINK_STRAIN 14000u                                       /* ...and how long it lasts */
@@ -70,8 +71,8 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
+static uint8_t van_card_fin;   /* a tap has already finished or passed this card */
 static uint8_t van_rush_n, van_rush_left, van_rush_said, van_rush_ack;   /* tapping through the talk: how many quick taps in a row, how many questions are brought forward, how many times he has said so this visit, and whether he says it at the next question */
-static uint32_t van_last_tap;
 static uint8_t van_reminded, van_noplay, van_cake, van_named5, van_named8, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
 static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
 static uint8_t van_missed, van_th = 0xFFu, van_tp, van_th_recent[3], van_resume, van_cmp, van_q_semi2, van_dir;   /* the thread now and where in it; a link back after a question; the compare question */
@@ -203,6 +204,7 @@ static int van_beat_sings(void)          /* the cards now hold the song: the who
 }
 static void van_card_start(uint32_t now)
 {
+    van_card_fin = 0;
     van_cut++;                           /* every card is a cut: wide on the first, then medium and close, flipping sides */
     {
         uint32_t cam, last = (van_cn > 1u && (uint32_t)van_ci + 1u == van_cn);
@@ -1778,7 +1780,11 @@ static void van_answer(uint32_t ix)
     char *p;
     van_q_pick = (uint8_t)ix;
     van_stop_sound();               /* the notes in the air stop too, not just the sequencer */
-    if (!right) {                        /* a wrong answer: nothing lost, nothing shown; Van says something and you try again */
+    if (!right) {                        /* a wrong answer: Van says something and you try again; the first miss on a question also sets the level's progress back (so you are truly ready for the next intervals) */
+        if (!van_missed) {
+            set.van_prog = set.van_prog > VAN_MISS_BACK ? (uint8_t)(set.van_prog - VAN_MISS_BACK) : 0u;
+            set_dirty = 1;
+        }
         van_missed = 1;
         eo_blub_soft = 1;                /* a low, sliding alien "hm": his own voice, no buzzer */
         eo_blub_glide = -0.7f;
@@ -2173,22 +2179,26 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             return;
         if (van_silence_card())            /* the silence cannot be tapped through either */
             return;
-        {   /* are you just tapping through? a tap before the line has finished, or hard on the heels of the last tap, is a quick one; waiting for a line to finish and then a pause is a patient one */
-            uint32_t quick = van_typed(now) < van_len() || now - van_last_tap < 1000u;
-            van_last_tap = now;
-            if (quick) {
-                if (van_rush_n < 255u)
-                    van_rush_n++;
-                if (van_rush_n >= 8u && !van_rush_left) {   /* eight quick taps in a row: the measurements come faster for a while (and now and then he says so) */
-                    van_rush_left = 4;
-                    van_rush_n = 0;
-                    if (van_rush_said < 3u) {
-                        van_rush_said++;
-                        van_rush_ack = 1;
+        {   /* are you skipping the talk? a tap on a longish line (30 letters or more) before 30% of it has typed is a skip; waiting for a line to finish by itself and then tapping is reading. Taps on short lines, and the second tap on a card, are neither. */
+            uint32_t l = van_len(), ty = van_typed(now);
+            if (ty < l) {
+                if (l >= 30u && ty * 10u < l * 3u && !van_card_fin) {
+                    if (van_rush_n < 255u)
+                        van_rush_n++;
+                    if (van_rush_n >= VAN_RUSH_TAPS && !van_rush_left) {   /* enough skips in a row: the measurements come faster for a while (and now and then he says so) */
+                        van_rush_left = 4;
+                        van_rush_n = 0;
+                        if (van_rush_said < 3u) {
+                            van_rush_said++;
+                            van_rush_ack = 1;
+                        }
                     }
                 }
+                van_card_fin = 1;
             } else {
-                van_rush_n = 0;
+                if (!van_card_fin)
+                    van_rush_n = 0;      /* it typed out by itself and then you tapped: you were reading */
+                van_card_fin = 1;
             }
         }
         if (van_typed(now) < van_len()) {

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #define VAN_LEVELS 8u
+#define VAN_MISS_BACK 2u                 /* a wrong answer (the first miss on a question) sets the level's progress back by this many (never below 0) */
 #define VAN_ROUNDS 6u                    /* intervals named right to graduate a level */
 #define VAN_MAX_KEYS 4u
 #define VAN_BEATS 3u                     /* chat beats between questions (a first guess: it sets how much of a visit is hangout) */

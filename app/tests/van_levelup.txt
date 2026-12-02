@@ -1,5 +1,5 @@
-# Van: six intervals named right graduate level 1 to level 2 (with his "new on the tape" card). Nothing is ever lost: a wrong
-# answer keeps your progress. The record is kept: a reboot comes back at level 2.
+# Van: six intervals named right graduate level 1 to level 2 (with his "new on the tape" card). A wrong answer sets the
+# level's progress back by two (never below 0), so you are truly ready for the next intervals. The record is kept: a reboot comes back at level 2.
 wait 600
 tap HOME
 turn PRESET 1
@@ -21,7 +21,7 @@ expect vanask 0
 wait 100
 expect vanmiss 0
 wait 100
-expect vanprog 1
+expect vanprog 0
 expect vanlvl 1
 expect vanask 0
 wait 100
@@ -32,6 +32,11 @@ expect vanwin 0
 expect vanask 0
 wait 100
 expect vanwin 0
+expect vanask 0
+wait 100
+expect vanwin 0
+expect vanprog 4
+expect vanlvl 1
 expect vanask 0
 wait 100
 expect vanwin 0
