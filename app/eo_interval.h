@@ -12,7 +12,7 @@
 #define VAN_ROUNDS 6u                    /* intervals named right to graduate a level */
 #define VAN_MAX_KEYS 4u
 #define VAN_BEATS 3u                     /* chat beats between questions (a first guess: it sets how much of a visit is hangout) */
-static const uint8_t van_answer_key[VAN_MAX_KEYS] = {12, 14, 16, 18};   /* A F4, B G4, C A4, D B4: the same keys as Chord Dogtor */
+static const uint8_t van_answer_key[VAN_MAX_KEYS] = {7, 9, 11, 12};   /* A C4, B D4, C E4, D F4: the white keys from C (they were F4 to B4) */
 
 typedef struct { uint8_t semi; const char *name; const char *joke; } van_iv_t;   /* index = semitones - 1 */
 static const van_iv_t van_iv[12] = {

@@ -29,9 +29,9 @@ wait 2500
 expect vanmode 2
 shot van_station_choice.png
 expect vanstnext3 0
-key 14 down
+key 9 down
 wait 30
-key 14 up
+key 9 up
 wait 1500
 tap PLAY
 wait 2500

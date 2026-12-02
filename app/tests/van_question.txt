@@ -18,7 +18,7 @@ expect vancmp 1
 expect vanchips 1
 expect vankeys 2
 expect vanprog 0
-expect dim 20480
+expect dim 640
 wait 3500
 shot van_ask.png
 expect vanmiss 0
