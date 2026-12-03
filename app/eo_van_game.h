@@ -4056,6 +4056,7 @@ static void van_title_scene(uint32_t now)   /* before the chat: Van on his couch
     van_paint(P_LOUNGE, 48, 4, 3, 2, now, 0);
     mrect(0, 0, 240, 16, EO_RGB(10, 16, 24));
     mtext(8, 0, &FONT_S, "NAME THAT INTERVAL", EO_RGB(110, 200, 90));
+    mtext(232 - text_w(&FONT_XS, EO_VERSION), 3, &FONT_XS, EO_VERSION, C_GRAY);   /* which build this is */
     mrect(0, 144, 240, 96, C_BLACK);
     mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
     mtext(8, 148, &FONT_S, "A game about nothing...", C_WHITE);
