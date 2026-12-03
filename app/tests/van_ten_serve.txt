@@ -1,0 +1,28 @@
+# 10-ISH: after a point the ball does not appear at once. A pause with nothing on the field, then the ball shows in the middle and
+# sits there a moment, and only then does it move.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 600
+expect vanten 0
+wait 1500
+expect vanserve 0
+wait 100
+expect vanballhide 1
+wait 700
+# the ball has appeared, in the middle, and has not moved yet
+expect vanballhide 0
+expect vanbx 88
+expect vanballmoved 0
+wait 300
+expect vanballmoved 0
+# then it goes
+wait 700
+expect vanballhide 0
+expect vanballmoved 1

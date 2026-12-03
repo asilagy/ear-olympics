@@ -6606,6 +6606,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanhit")) {   /* a test hook: the ball reaches your paddle dead centre; the new ball speed (a thousandth of a pixel a second; sign: towards Van is negative) */
         pg_vx = pg_vx < 0 ? -pg_vx : pg_vx;
         pg_bx = (PG_W - 14) * 16;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
         pg_by = pg_pp;
         pg_ms = plat_ms() - 10u;
         van_tenish_step(plat_ms());
@@ -6615,6 +6616,7 @@ int app_expect(const char *what, int *got)
         pg_vx = -1000;
         pg_vy = 300;
         pg_bx = PG_W * 8;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
         pg_by = PG_H * 16 - 40;
         pg_ms = plat_ms() - 10u;
         van_tenish_step(plat_ms());
@@ -6629,6 +6631,7 @@ int app_expect(const char *what, int *got)
         pg_by = 160;
         pg_vp = PG_H * 8;
         pg_bx = !strcmp(what, "vanchase0") ? (PG_W - 30) * 16 : (PG_W / 2 - 10) * 16;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
         pg_ms = plat_ms() - 50u;
         van_tenish_step(plat_ms());
         *got = pg_vp - PG_H * 8;
@@ -6642,6 +6645,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanballslow")) {   /* a test hook: the ball is back at its normal speed (the knob gearing follows the ball's speed, which depends on how many walls it has hit) */
         pg_vx = -1000;                   /* (towards Van, far from your paddle, so nothing speeds it up in the next moment) */
         pg_bx = PG_W * 12;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
         pg_vy = 0;                       /* (and level, so it hits no wall in the next moment) */
         pg_by = PG_H * 8;
         *got = 0;
@@ -6655,11 +6659,13 @@ int app_expect(const char *what, int *got)
         if (win) {
             pg_vx = -1000;
             pg_bx = 1;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
             pg_by = 48;
             pg_vp = PG_H * 8;
         } else {
             pg_vx = 1000;
             pg_bx = PG_W * 16 - 1;
+        pg_hide_until = pg_hold_until = 0;   /* (a test hook places the ball: no serve pause) */
             pg_by = 48;
             pg_pp = PG_H * 8;
         }
@@ -7018,6 +7024,18 @@ int app_expect(const char *what, int *got)
             n += van_pl_pick_semi() ? 1u : 0u;
         }
         *got = (n >= 3u && n <= 25u) ? 1 : 0;
+    } else if (!strcmp(what, "vanscanjust")) {   /* a test hook: when due, he just changes the station (never asks first) */
+        van_scan_just = 1;
+        *got = 0;
+    } else if (!strcmp(what, "vanserve")) {   /* a test hook: serve now (as after a point) */
+        pg_serve(1);
+        *got = 0;
+    } else if (!strcmp(what, "vanbx")) {      /* 10-ISH: the ball's place along the field, in pixels */
+        *got = pg_bx / 16;
+    } else if (!strcmp(what, "vanballmoved")) {   /* 1 once the ball has left the middle */
+        *got = pg_bx != PG_W * 8 ? 1 : 0;
+    } else if (!strcmp(what, "vanballhide")) {   /* 1 while the ball is not on the field yet after a point */
+        *got = plat_ms() < pg_hide_until ? 1 : 0;
     } else if (!strcmp(what, "vankeybright")) {   /* which keys are at full brightness right now, one bit per key */
         uint32_t b, m, d;
         van_key_levels(&b, &m, &d);

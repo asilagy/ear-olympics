@@ -10,6 +10,7 @@ wait 100
 tap PLAY
 wait 600
 expect vanten 0
+expect vanscanjust 0
 wait 400
 expect vanpon 1
 expect vanscandue0 0

@@ -39,6 +39,7 @@ static uint8_t van_win_on;               /* the talk after the window is on: the
 static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, van_scan_n, van_mom_long, van_st_heard;   /* ...how many scans this visit, whether this one is the long first one, and which of the three new stations have been heard (bits 1-3) */   /* the radio: which station is on (0 the bossa), the test hook's forced next one, and whether this scan has landed */
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
+static uint8_t van_scan_just;            /* a test hook: when due, he changes the station without asking */
 static uint8_t van_pl_lvl_seen;          /* the level a Play question was last asked on this visit (0: none yet) */
 static uint8_t van_fish_ok = 1, van_hum_ok = 1, van_fish_done, van_hum_done;   /* done: it has played since the game was switched on (never twice in one sitting) */
 static uint8_t van_fish_ok_dummy;  /* */   /* the fish talk and the TV static gag are on this visit */
@@ -1650,6 +1651,9 @@ static void van_blink_stop(void)
 #define VAN_TEN_WIN 9u                                               /* the first to this many wins 10-ISH (nine is ten-ish) */
 #define PG_PH 24                                                     /* paddle height */
 static int32_t pg_bx, pg_by, pg_vx, pg_vy, pg_pp, pg_vp, pg_aim;
+static uint32_t pg_hide_until, pg_hold_until;   /* after a point: the ball is gone a moment (until the first), then sits in the middle (until the second), then it goes */
+#define PG_SERVE_GAP 650u                /* nothing on the field after a point */
+#define PG_SERVE_SIT 550u                /* then the ball sits in the middle before it moves */
 static uint32_t pg_cut, pg_ms, pg_turn_ms, pg_sp, pg_sv, pg_hint, pg_turned;
 static void pg_serve(int32_t dir)
 {
@@ -1658,6 +1662,8 @@ static void pg_serve(int32_t dir)
     pg_vx = dir * 1000;
     pg_vy = ((int32_t)van_rnd(2) ? 1 : -1) * (160 + (int32_t)van_rnd(260));
     pg_aim = ((int32_t)van_rnd(21) - 10) * 16;
+    pg_hide_until = plat_ms() + PG_SERVE_GAP;
+    pg_hold_until = pg_hide_until + PG_SERVE_SIT;
 }
 static void van_next_beat(void);
 static void van_ten_end(void);
@@ -1671,6 +1677,7 @@ static void van_ten_start(void)          /* the TV goes on and stays on; the cha
     pg_pp = pg_vp = PG_H * 8;
     pg_ms = pg_turn_ms = plat_ms();
     pg_serve(-1);
+    pg_hide_until = pg_hold_until = 0;   /* (the first ball comes with the TV; the pause is for the serves after a point) */
     if (eo_res_ok()) {                   /* the TV warms up: static and a tube's hum for a second, then it clicks on */
         eo_noise_vol = 0.062f;
         eo_noise_dark = 1;
@@ -1751,6 +1758,13 @@ static void van_tenish_step(uint32_t now)
         return;
     if (!van_on_tv(now)) {               /* a cutaway: the game waits, frozen, until the cut back */
         pg_cut += dt > 50u ? 50u : dt;
+        return;
+    }
+    if (now < pg_hold_until) {           /* a serve is coming: the ball waits in the middle; he drifts back to the middle too */
+        int32_t dm = clamp(PG_H * 8 - pg_vp, -(int32_t)(dt > 50u ? 50u : dt) * 800 / 1000, (int32_t)(dt > 50u ? 50u : dt) * 800 / 1000);
+        pg_vp = clamp(pg_vp + dm, half, PG_H * 16 - half);
+        pg_run += dt > 50u ? 50u : dt;   /* (the pause still counts as the game running, for his how-to-play hints) */
+        ui.redraw = 1;
         return;
     }
     if (dt > 50u)
@@ -1885,7 +1899,7 @@ static void van_next_beat(void)
             van_scan_due = van_qs + 3u;
         } else {
             van_scan_due = van_qs + 15u + van_rnd(11u);
-            if (van_rnd(2u) == 0u) {
+            if (!van_scan_just && van_rnd(2u) == 0u) {   /* (a test hook makes it always just do it) */
                 van_cur = (uint8_t)VAN_DIFQ;
                 van_say(P_LOUNGE, VN_CHOICE, van_beat[VAN_DIFQ].c[0], 0, 0, 0);
             } else {
@@ -4007,7 +4021,9 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
         int32_t bx = fx + pg_bx / 16, by = fy + pg_by / 16, k;
         uint16_t hot = EO_RGB(214, 255, 214);
         /* the trail: where the ball was, every 30 ms, for about 150 ms (nothing is kept while the game waits on another shot: those samples are too old to draw) */
-        if (van_trn == 0u || now - van_trt[(van_trn - 1u) % VAN_TRAIL] >= 30u) {
+        if (now < pg_hide_until)
+            van_trn = 0;                 /* (no ball on the field: no trail) */
+        if (now >= pg_hide_until && (van_trn == 0u || now - van_trt[(van_trn - 1u) % VAN_TRAIL] >= 30u)) {
             if (van_trn > 0u) {
                 int32_t lx = van_trx[(van_trn - 1u) % VAN_TRAIL], ly = van_try[(van_trn - 1u) % VAN_TRAIL];
                 if ((bx - lx) * (bx - lx) + (by - ly) * (by - ly) > 30 * 30)
@@ -4028,13 +4044,16 @@ static void van_tenish_draw(uint32_t now)   /* the TV in close-up: the glass wit
                 continue;
             van_glow_box(van_trx[ix] - sz / 2, van_try[ix] - sz / 2, sz, sz, 0, a, lit, fx, fy);
         }
-        van_glow_box(bx - 2, by - 2, 5, 5, 3, 48, lit, fx, fy);
+        if (now >= pg_hide_until)
+            van_glow_box(bx - 2, by - 2, 5, 5, 3, 48, lit, fx, fy);
         mrect(vx0, vy0, 4, PG_PH, lit);                                         /* Van's */
         mrect(px0, py0, 4, PG_PH, lit);                                         /* yours */
         mrect(vx0 + 1, vy0, 2, PG_PH, hot);
         mrect(px0 + 1, py0, 2, PG_PH, hot);
-        mrect(bx - 2, by - 2, 5, 5, lit);
-        mrect(bx - 1, by - 1, 3, 3, hot);
+        if (now >= pg_hide_until) {
+            mrect(bx - 2, by - 2, 5, 5, lit);
+            mrect(bx - 1, by - 1, 3, 3, hot);
+        }
     }
     van_tv_curve(fx - bz + 2, fy - bz + 2, PG_W + 2 * bz - 4, PG_H + 2 * bz - 4, 45);    /* the glass is a little round, and catches a light in its corner */
     van_tv_glare(fx - bz + 2, fy - bz + 2);
