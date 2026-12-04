@@ -1,0 +1,30 @@
+# The song: turning the volume while it plays pauses it (he asks "Hey, why are you doing that?") until you stop; it resumes afterwards.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+master 2100
+wait 100
+expect vansong 1782
+wait 300
+tap PLAY
+wait 50
+tap PLAY
+wait 50
+tap PLAY
+wait 3000
+expect vansongpaused 0
+master 2600
+wait 100
+master 3000
+wait 100
+expect vansongpaused 1
+shot van_song_volume.png
+wait 2500
+expect vansongpaused 0

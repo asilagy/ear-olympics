@@ -15,23 +15,34 @@ expect vancard 0
 tap PLAY
 tap PLAY
 expect vancard 0
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 1
 tap PLAY
 expect vancard 1
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 2
 tap PLAY
 expect vancard 2
-wait 450
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 3
-wait 6000
 tap PLAY
-wait 6000
+expect vancard 3
+# the root key breathes while he says "Here's a root note": at full brightness at times and softer at others
+wait 100
+expect vanrootbright 1
+wait 450
+expect vanrootbright 0
+expect vanrootmid 1
+wait 7000
+tap PLAY
+expect vancard 4
+wait 7000
+tap PLAY
+expect vancard 5
+wait 8000
 tap PLAY
 wait 300
 # the keys are live, and a note you play sounds in Van's own voice (not your chosen one); when you let go your voice is back

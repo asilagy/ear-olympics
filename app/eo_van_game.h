@@ -13,7 +13,7 @@ enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN,
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
 #define VAN_HUM_MS 15000u
 #define VAN_FISH_MS 10000u                                            /* the long look at the fish: a quiet moment, not skippable */
-#define VAN_RUSH_TAPS 4u                                              /* skipped lines in a row before the measurements come faster */
+#define VAN_RUSH_TAPS 3u                                              /* skipped lines in a row before the measurements come faster */
 #define VAN_BLINK_MS 26000u                                           /* the staring contest: he loses at the end, unskippably (ten calm seconds, then fourteen of him straining) */
 #define VAN_BLINK_STRAIN0 10000u                                      /* where the straining starts: speed lines, a shake, and his green turning red while he shivers */
 #define VAN_BLINK_STRAIN 14000u                                       /* ...and how long it lasts */
@@ -40,10 +40,13 @@ static uint8_t van_station, van_stn_force = 0xFFu, van_scan_done, van_arr_ix, va
 static uint32_t van_set_used, van_mom_t0;        /* ordinary topics since the last set piece; which set pieces have had their turn this visit */
 static uint8_t van_ivn;   /* the interval a bigger/smaller question is about to introduce (0: none) */
 static uint8_t van_scan_just;            /* a test hook: when due, he changes the station without asking */
+static uint8_t van_double_n;             /* second measurements started this visit */
+static uint8_t van_pl_told;              /* the full Play set-up has been told this sitting (not saved) */
 static uint8_t van_pl_lvl_seen;          /* the level a Play question was last asked on this visit (0: none yet) */
-static uint8_t van_fish_ok = 1, van_hum_ok = 1, van_fish_done, van_hum_done;   /* done: it has played since the game was switched on (never twice in one sitting) */
-static uint8_t van_fish_ok_dummy;  /* */   /* the fish talk and the TV static gag are on this visit */
-static uint8_t van_hum_seen, van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
+static uint8_t van_fish_ok = 1, van_hum_ok = 1, van_fish_done, van_hum_done;   /* the fish talk and the TV static are on this visit; done: it has played since the game was switched on */
+static uint8_t van_hum_seen;
+#define VAN_TV_OUT ((((set.van_seen & 2u) != 0u) && set.van_lvl > 1u) || van_hum_seen)   /* the TV set piece is not offered: seen before (on a later level), or its static has just played this visit */
+static uint8_t van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 #define VAN_SEEN_PLAY 8u                 /* van_seen bit 3: the full set-up for the first Play question has been told */
 #define VAN_PL_ROOT ROOT_MIN             /* a Play question's root is always C (key 7) */
 #define VAN_PL_QUIET_MS 2000u            /* no new comment this soon after the last one (he does not talk over a fast player) */
@@ -89,7 +92,9 @@ static uint32_t van_t0, van_typed_last, van_hum_t0, van_ask_t0, van_ev_at;
 static uint8_t van_ev;                                               /* 1: play the interval again at van_ev_at */
 static uint8_t van_since, van_snacked, van_first_q, van_cur, van_first_beat;         /* beats since a question; the beat now; ... */
 static uint8_t van_recent[6];
+static uint8_t van_lock, van_lock_req, van_lock_names, van_set_q;   /* teaching and scripted dialogue cannot be tapped through until it has typed out (lock; asked for just before a say; set by naming cards); the question count at the last set piece */
 static uint8_t van_rush_ok, van_card_fin;   /* these cards are an ordinary chat beat (so skipping them counts); */   /* a tap has already finished or passed this card */
+static uint8_t van_beat_seen;   /* the first beat of the talk proper has come this visit: the intro and the openers before it never count as skipping */
 static uint8_t van_rush_n, van_rush_left, van_rush_said, van_rush_ack;   /* tapping through the talk: how many quick taps in a row, how many questions are brought forward, how many times he has said so this visit, and whether he says it at the next question */
 static uint8_t van_reminded, van_noplay, van_cake, van_named5, van_named8, van_brunched, van_joked, van_again2, van_again_cd;   /* the cake beat was told; the brunch line and the 10ish joke used this visit; a second measurement is due; a rest between those */
 static const char *van_lead_ov;   /* the 10-second nudge: said once per question; and the question's notes are not replayed after it */
@@ -210,6 +215,8 @@ static void van_sing_start(const char *card, uint32_t now, uint32_t ms);
 static void van_sing_stop(void);
 static uint32_t van_sing_on;
 static int32_t van_song_cur = -1;
+static uint8_t van_song_done, van_song_paused;   /* the song has been sung this sitting (a second time he skips it); the song is paused because you are touching the volume */
+static uint32_t van_vol_last, van_pause_prev;     /* when the volume last moved; the last time the song's clocks were pushed on while paused */
 #define VAN_SONG_CPS 12u                                             /* the song's cards type slowly, so there is time to sing them */
 static uint8_t van_special, van_special_next;   /* a beat whose picture is the point (the phone call, the fridge, a moment, the blink, the hum): never the TV */
 static int van_beat_sings(void)          /* the cards now hold the song: the whole song is a cutaway on Van, never the TV */
@@ -345,6 +352,7 @@ static void van_sing_start(const char *card, uint32_t now, uint32_t ms)   /* a n
     (void)ms;
     if (ix < 0)
         return;
+    van_song_done = 1;
     if (ix == 0 || van_song_cur < 0)
         van_song_plan(now - (ix ? van_song_end[ix - 1] - van_song_t0 : 0u));
     van_song_cur = ix;
@@ -407,6 +415,8 @@ static void van_say(uint32_t pose, uint32_t after, const char *a, const char *b,
     uint32_t i;
     van_special = van_special_next;
     van_special_next = 0;
+    van_lock = van_lock_req;             /* teaching lines and scripted events cannot be tapped through (see the tap handler) */
+    van_lock_req = 0;
     van_rush_ok = 0;                     /* (only an ordinary chat beat turns this back on, right after it is said: lead-ins, questions, replies to answers and scripted events never count as skipping the talk) */
     if (van_tv_arm) {
         van_tvshot = van_tv_arm;
@@ -579,7 +589,7 @@ static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else th
 }
 static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the full five the first time ever, one card after), then the keys are live */
 {
-    uint32_t first = !(set.van_seen & VAN_SEEN_PLAY), b;
+    uint32_t first = !van_pl_told, b;      /* the full set-up: the first Play question of every sitting (it is not kept: every playthrough gets it) */
     van_pl = 1;
     van_cmp = 0;
     van_q_semi = (uint8_t)semi;
@@ -601,18 +611,20 @@ static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the 
     if (first) {
         const char *c5;
         uint32_t k5 = van_rnd(3u);
-        set.van_seen |= VAN_SEEN_PLAY;
-        set_dirty = 1;
+        van_pl_told = 1;
         van_pl_intro = 1;
         van_noplay = 1;                  /* the cards play the notes themselves */
         c5 = k5 == 2u ? van_pl_name(1u, van_pl_a5[2], semi, 0u, " above it. Take your time. I'll just be here.") : van_pl_a5[k5];
-        van_say(P_TAPE, VN_ASK, van_pl_a1[van_rnd(5u)], van_pl_a2[van_rnd(3u)], van_pl_a3, van_pl_name(0u, "And here's ", semi, 1u, " above it."));
+        van_lock_req = 1;
+        van_say(P_TAPE, VN_ASK, van_pl_a1[van_rnd(3u)], van_pl_a2[van_rnd(3u)], van_pl_a2b[van_rnd(3u)], van_pl_a3);
+        van_cd[van_cn++] = van_pl_name(0u, "And here's ", semi, 1u, " above it.");
         van_cd[van_cn++] = c5;
     } else {
         b = van_pick(0u, 4u);
         van_pl_intro = 0;
         van_noplay = 0;                  /* the root and the target play when the card is done */
         van_pl_ph = 1;
+        van_lock_req = 1;                /* what to do with the keys: not tapped through */
         van_say(P_TAPE, VN_ASK, van_pl_name(2u, van_pl_b_pre[b], semi, b == 2u ? 0u : 1u, van_pl_b_post[b]), 0, 0, 0);
     }
     van_pl_qcard = van_cd[van_cn - 1u];
@@ -624,13 +636,13 @@ static void van_pl_cue(uint32_t now)     /* the first set-up's cards: the sound 
 {
     if (!van_pl || !van_pl_intro || van_mode != VM_CARDS)
         return;
-    van_pl_hold_until = now + (van_ci == 3u ? 2600u : van_ci == 2u ? 1800u : 900u);
-    if (van_ci == 2u) {                  /* "Here's a root note.": C plays and its key lights */
+    van_pl_hold_until = now + (van_ci == 4u ? 2600u : van_ci == 3u ? 1800u : 900u);
+    if (van_ci == 3u) {                  /* "Here's a root note.": C plays and its key lights */
         van_pl_ph = 1;
         van_play_root();
-    } else if (van_ci == 3u) {           /* "And here's a fifth above it.": C, then the target; the target does not light */
+    } else if (van_ci == 4u) {           /* "And here's a fifth above it.": C, then the target; the target does not light */
         van_play_pair(VAN_PL_ROOT, van_q_semi);
-    } else if (van_ci == 4u) {           /* "Now you play both.": the whole keyboard lights softly */
+    } else if (van_ci == 5u) {           /* "Now you play both.": the whole keyboard lights softly */
         van_pl_ph = 2;
     }
 }
@@ -731,7 +743,7 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
     if (van_pl && van_pl_ph) {           /* a Play question: the root stays lit; the whole keyboard glows softly while you look for the note; the target lights when you find it */
         *dim = van_pl_ph == 2u ? (1u << NKEYS) - 1u : 0u;
         *bright |= 1u << VAN_PL_ROOT;
-        if (van_pl_intro && van_mode == VM_CARDS && (van_ci == 2u || van_ci == 4u) && ((plat_ms() / 450u) & 1u)) {   /* the first explanation: the root key breathes (bright, then softer) while he says it, to point at it */
+        if (van_pl_intro && van_mode == VM_CARDS && (van_ci == 3u || van_ci == 5u) && ((((plat_ms() - van_t0) / 450u) & 1u) == 1u)) {   /* the first explanation: the root key breathes (bright, then softer) while he says it, to point at it */
             *bright &= ~(1u << VAN_PL_ROOT);
             *mid |= 1u << VAN_PL_ROOT;
         }
@@ -1651,6 +1663,10 @@ static void van_blink_stop(void)
 #define VAN_TEN_WIN 9u                                               /* the first to this many wins 10-ISH (nine is ten-ish) */
 #define PG_PH 24                                                     /* paddle height */
 static int32_t pg_bx, pg_by, pg_vx, pg_vy, pg_pp, pg_vp, pg_aim;
+static int32_t pg_slice_dir;             /* which way your paddle was last moved (-1 up, 1 down) and how many clicks in a row (the slice) */
+static uint32_t pg_slice_n, pg_vslice;
+static uint32_t pg_ping_at;              /* a second note of a point sound, due then */
+static int32_t pg_ping_note;
 static uint32_t pg_hide_until, pg_hold_until;   /* after a point: the ball is gone a moment (until the first), then sits in the middle (until the second), then it goes */
 #define PG_SERVE_GAP 650u                /* nothing on the field after a point */
 #define PG_SERVE_SIT 550u                /* then the ball sits in the middle before it moves */
@@ -1692,6 +1708,7 @@ static void van_ten_start(void)          /* the TV goes on and stays on; the cha
     }
     if (!van_rules_seen) {               /* the first game of a visit: the rules, over the game on the TV (a second game, "same rules", goes straight on) */
         van_rules_seen = 1;
+        van_lock_req = 1;                /* the rules are not tapped through */
         van_say(P_LOUNGE, VN_RULES, van_ten_rules1[van_bag(5u, 5u)], van_ten_rules2, 0, 0);
         return;
     }
@@ -1707,6 +1724,15 @@ static void van_tenish_turn(int32_t d)     /* knob 4: the right paddle; nothing 
         pg_pp = clamp(pg_pp + d * 72 * sp / 1000, PG_PH * 8, (PG_H - PG_PH / 2) * 16);
     }
     pg_turned = 1;
+    {   /* how hard you are moving the paddle (for the slice): clicks in the same direction within a quarter second build up, a turn back starts over */
+        uint32_t nowt = plat_ms();
+        int32_t dir = d < 0 ? -1 : 1;
+        if (dir != pg_slice_dir || nowt - pg_turn_ms > 250u)
+            pg_slice_n = 0;
+        pg_slice_dir = dir;
+        if (pg_slice_n < 6u)
+            pg_slice_n++;
+    }
     pg_turn_ms = plat_ms();
 }
 static void pg_blip(int32_t note)
@@ -1752,6 +1778,10 @@ static void van_tenish_step(uint32_t now)
     uint32_t dt = now - pg_ms;
     int32_t half = PG_PH * 8, tgt, d;
     pg_ms = now;
+    if (pg_ping_at && now >= pg_ping_at) {   /* the second note of a point sound */
+        pg_ping_at = 0;
+        pg_blip(pg_ping_note);
+    }
     if (pg_on && now - van_ten_t0 < VAN_TEN_CLICK)   /* the TV is warming up: static first, the game clicks on after it */
         return;
     if (pg_over)                         /* someone has 9: the game stays as it is, on the glass, until he says so */
@@ -1774,7 +1804,7 @@ static void van_tenish_step(uint32_t now)
     pg_by += pg_vy * (int32_t)dt / 1000;
     if (pg_by < 48 || pg_by > PG_H * 16 - 48) {              /* a wall bounce: the ball gets a little faster, along and up and down (until the next serve) */
         pg_by = pg_by < 48 ? 48 : PG_H * 16 - 48;
-        pg_vy = clamp(-pg_vy * 108 / 100, -800, 800);
+        pg_vy = clamp(-pg_vy * 108 / 100, -1100, 1100);
         pg_vx = clamp(pg_vx * 104 / 100, -2800, 2800);
     }
     tgt = (pg_vx < 0 && pg_bx <= PG_W * 8 ? pg_by + pg_aim : PG_H * 8);   /* Van only starts after the ball once it is past the middle of the field, and drifts back to the middle otherwise: a fast, angled shot can catch him still on his way */
@@ -1786,10 +1816,20 @@ static void van_tenish_step(uint32_t now)
             pg_vy += (pg_by - pg_vp) * 4;
             pg_vy = clamp(pg_vy, -800, 800);
             pg_aim = ((int32_t)van_rnd(37) - 18) * 16;       /* "okay": sometimes he is off, and now and then a lot */
-            pg_blip(55);
+            if (pg_vslice || van_rnd(5u) == 0u) {            /* now and then he slices it back: a sharper angle, away from your paddle, and a little faster */
+                pg_vslice = 0;
+                pg_vy = clamp(pg_vy + (pg_pp > PG_H * 8 ? -1 : 1) * 460, -1100, 1100);
+                pg_vx = clamp(pg_vx * 108 / 100, -2800, 2800);
+                pg_blip(67);
+                pg_ping_note = 74;
+                pg_ping_at = now + 70u;
+            } else
+                pg_blip(55);
         } else if (pg_bx <= 0) {
             pg_sp++;
-            pg_blip(43);
+            pg_blip(65);                 /* your point: a small bright two-note lift */
+            pg_ping_note = 72;
+            pg_ping_at = now + 110u;
             if (pg_sp >= VAN_TEN_WIN)
                 pg_over = 1;
             else
@@ -1802,10 +1842,20 @@ static void van_tenish_step(uint32_t now)
                 pg_vx = -2800;
             pg_vy += (pg_by - pg_pp) * 4;
             pg_vy = clamp(pg_vy, -800, 800);
-            pg_blip(62);
+            if (pg_slice_n && now - pg_turn_ms < 220u) {     /* you were moving the paddle as it hit: a slice. The harder you were turning, the sharper the angle (in the direction you were moving), and the ball picks up a little speed */
+                uint32_t sn = pg_slice_n > 5u ? 5u : pg_slice_n;
+                pg_vy = clamp(pg_vy + pg_slice_dir * (int32_t)(260u + 120u * sn), -1100, 1100);
+                pg_vx = clamp(pg_vx * (int32_t)(104u + 2u * sn) / 100, -2800, 2800);
+                pg_blip(69);
+                pg_ping_note = 76;
+                pg_ping_at = now + 60u;
+            } else
+                pg_blip(62);
         } else if (pg_bx >= PG_W * 16) {
             pg_sv++;
-            pg_blip(43);
+            pg_blip(48);                 /* his point: a small low two-note dip */
+            pg_ping_note = 41;
+            pg_ping_at = now + 110u;
             if (pg_sv >= VAN_TEN_WIN)
                 pg_over = 1;
             else
@@ -1826,6 +1876,10 @@ static const char *van_pick_link(const char *const *pool, uint32_t n, uint32_t s
 static uint8_t van_estab;                /* set after the level-1 intro: the opener comes next */
 static uint8_t van_force = 0xFFu;        /* the hidden shortcut: the thread to jump to */
 static const uint8_t van_set_first[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece, in the order of the shortcut keys */
+static uint32_t van_set_due(void)        /* five questions have gone by with no set piece: the next beat boundary is one (fast tapping cannot crowd them out) */
+{
+    return van_qs >= (uint32_t)van_set_q + 5u;
+}
 static uint32_t van_mid_thread(void)     /* a topic is half told: its next beat is due. Nothing else (a question, the dial, an invitation, a quiet stretch) may come in between its beats */
 {
     return van_th != 0xFFu && van_tp > 0u && van_tp < 6u && van_thread[van_th][van_tp] != 255u;
@@ -1851,7 +1905,7 @@ static void van_next_beat(void)
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
     }
-    if (van_again2 && !pg_on && !mid) {  /* a second (or third) measurement, right after the one before */
+    if (van_again2 && !mid) {            /* a second (or third) measurement, right after the one before (the game on the TV waits for it like for any question) */
         van_again2--;
         van_since = 0;
         van_lead_ov = van_again_lead[van_rnd(2u)];
@@ -1871,6 +1925,7 @@ static void van_next_beat(void)
         goto have_beat;
     }
     if (pg_on && !mid && !pg_turned && pg_hint < 3u && pg_run > 6000u + pg_hint * 8000u) {   /* he tells you how, after a while, between two beats */
+        van_lock_req = 1;                /* how to play: not tapped through */
         van_say(P_LOUNGE, VN_BEAT, van_tenish_hint[pg_hint++], 0, 0, 0);
         return;
     }
@@ -1881,11 +1936,13 @@ static void van_next_beat(void)
             }
             if (h < VAN_NBEATS) {
                 van_cur = (uint8_t)h;
+                van_lock_req = 1;
                 van_say(van_beat[h].pose, VN_HUM, van_beat[h].c[0], van_beat[h].c[1], van_beat[h].c[2], 0);
                 return;
             }
         }
         van_cur = 85;
+        van_lock_req = 1;
         if (pg_offers || !van_hum_ok)        /* turned down once this visit, or no static this visit: the short invitation */
             van_say(P_LOUNGE, VN_CHOICE, van_ten_free, 0, 0, 0);
         else
@@ -1927,7 +1984,7 @@ static void van_next_beat(void)
             return;
         }
     }
-    if (!mid && van_since >= (van_rush_left ? 1u : VAN_BEATS)) {   /* (while you are tapping through, the next question comes after every beat) */
+    if (!mid && van_since >= (van_rush_left && !van_set_due() ? 1u : VAN_BEATS)) {   /* (tapping through only hurries the chat: a set piece that is due is never pushed out by it) */   /* (while you are tapping through, the next question comes after every beat) */
         van_since = 0;
         if (van_rush_left)
             van_rush_left--;
@@ -1942,11 +1999,11 @@ static void van_next_beat(void)
         {   /* pacing: after two ordinary topics comes a set piece (the fish, Meow, the TV, the song, the staring contest, Mom), so the chat keeps getting broken up */
             static const uint8_t SET_FIRST[VAN_NSET] = {12, 2, 37, 81, 84, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97};   /* the first beat of each set piece's thread: the fish, then Meow, first */
             uint32_t want = 0xFFu, k, th, pick = 0xFFu;
-            if (van_norm >= 2u) {
+            if (van_norm >= 2u || van_set_due()) {   /* two ordinary topics, or five questions with no set piece: whichever comes first */
                 for (k = 0; k < VAN_NSET && want == 0xFFu; k++) {
                     if (van_set_used & (1u << k))
                         continue;
-                    if ((SET_FIRST[k] == 37u && (set.van_seen & 2u)) || SET_FIRST[k] == 89u)   /* the dial is on its own schedule now */
+                    if ((SET_FIRST[k] == 37u && VAN_TV_OUT) || SET_FIRST[k] == 89u)   /* the dial is on its own schedule now */
                         continue;
                     if (k == 0u && (!van_fish_ok || van_fish_done))   /* no fish talk this visit */
                         continue;
@@ -1961,7 +2018,7 @@ static void van_next_beat(void)
                 if (want >= 2u) {        /* after the fish and Meow, the rest in a random order */
                     uint32_t n = 0, c[VAN_NSET];
                     for (k = 2; k < VAN_NSET; k++)
-                        if (!(van_set_used & (1u << k)) && !(SET_FIRST[k] == 37u && (set.van_seen & 2u)) && SET_FIRST[k] != 89u)
+                        if (!(van_set_used & (1u << k)) && !(SET_FIRST[k] == 37u && VAN_TV_OUT) && SET_FIRST[k] != 89u)
                             c[n++] = k;
                     if (n)
                         want = c[van_rnd(n)];
@@ -1973,6 +2030,7 @@ static void van_next_beat(void)
             if (pick != 0xFFu) {
                 van_th = (uint8_t)pick;
                 van_set_used |= 1u << want;
+                van_set_q = van_qs;
                 if (want == 0u)
                     van_fish_done = 1;
                 van_norm = 0;
@@ -1981,7 +2039,7 @@ static void van_next_beat(void)
                     uint32_t n = 0, c[VAN_PLAIN];
                     for (th = 0; th < VAN_PLAIN; th++) {
                         uint32_t ok = 1;
-                        if (van_thread[th][0] == 37u && (set.van_seen & 2u))
+                        if (van_thread[th][0] == 37u && VAN_TV_OUT)
                             ok = 0;
                         for (k = 0; k < VAN_NSET; k++)     /* the set pieces come on the schedule, not by chance */
                             if (van_thread[th][0] == SET_FIRST[k])
@@ -2016,6 +2074,13 @@ have_beat:
     van_cur = van_thread[van_th][van_tp];
     van_since++;
     b = &van_beat[van_cur];
+    if (van_cur == 81u && van_song_done) {   /* the song a second time in one sitting: he skips it */
+        van_tp++;
+        van_first_beat = 0;
+        van_resume = 0;
+        van_say(P_TALK, VN_BEAT, "Oh, I guess once was enough.", 0, 0, 0);
+        return;
+    }
     if (van_tp == 0u && van_first_beat) {                 /* the very first beat of a visit has nobody to link from */
         van_first_beat = 0;
     } else if (van_resume) {
@@ -2048,8 +2113,17 @@ have_beat:
         eo_blub_trig++;
     }
     van_special_next = (b->kind == K_PHONE || b->kind == K_FRIDGE || b->kind == K_MOM || b->kind == K_BLINK || b->kind == K_HUM);
+    {   /* the lead-in and the lines of a scripted event are never tapped through (a staring contest, the static, the fish, a moment): only the ordinary chat is */
+        uint32_t k, is_set0 = 0;
+        for (k = 0; k < VAN_NSET; k++)
+            if (van_thread[van_th][0] == van_set_first[k])
+                is_set0 = 1;
+        if (is_set0 || (b->kind != K_SAY && b->kind != K_ASK))
+            van_lock_req = 1;
+    }
     van_say(b->pose, b->kind == K_ASK ? VN_CHOICE : b->kind == K_HUM ? VN_HUM : b->kind == K_FISH ? VN_FISH : b->kind == K_BLINK ? VN_BLINK : (b->kind == K_TEN && !pg_on) ? VN_TEN : b->kind == K_FRIDGE ? VN_LISTEN : b->kind == K_MOM ? VN_MOMENT : VN_BEAT, cards[0], cards[1], nc > 2u ? cards[2] : 0, nc > 3u ? cards[3] : 0);
     van_rush_ok = 0;
+    van_beat_seen = 1;
     if (b->kind == K_SAY && van_th < VAN_PLAIN) {   /* an ordinary chat beat of an ordinary topic (not a set piece, a moment, a question or a conversation) */
         uint32_t k, is_set = 0;
         for (k = 0; k < VAN_NSET; k++)
@@ -2256,6 +2330,7 @@ static void van_answer(uint32_t ix)
         set.van_lvl++;
         set.van_prog = 0;
         set_dirty = 1;
+        van_lock_names = 1;              /* the new names on the tape are read, not skipped */
         van_nbuf[1][0] = 0;
         if (nl->cmp) {
             text_cat(van_nbuf[1], "*The gaps are closer together now.");
@@ -2299,6 +2374,7 @@ static void van_answer(uint32_t ix)
         van_named5 = 1;
         set.van_named |= (uint16_t)(1u << 7);
         set_dirty = 1;
+        van_lock_names = 1;
         van_cd[van_cn++] = van_name_fifth[0];
         van_cd[van_cn++] = van_name_fifth[1];
         van_drop_force = 0;
@@ -2306,6 +2382,7 @@ static void van_answer(uint32_t ix)
         van_named8 = 1;
         set.van_named |= (uint16_t)(1u << 12);
         set_dirty = 1;
+        van_lock_names = 1;
         van_cd[van_cn++] = van_name_octave[0];
         van_cd[van_cn++] = van_name_octave[1];
         van_drop_force = 0;
@@ -2321,6 +2398,7 @@ static void van_answer(uint32_t ix)
             text_cat(dn, nm[0] == 'o' ? "an " : "a ");
         text_cat(dn, nm);
         text_cat(dn, van_drop_post[t]);
+        van_lock_names = 1;              /* an interval's name is told for the first time (or now and then again): not tapped through */
         van_cd[van_cn++] = dn;
         if (van_drop_force || van_rnd(2u) == 0u)
             van_cd[van_cn++] = van_vibe[semi - 1u];
@@ -2333,9 +2411,10 @@ static void van_answer(uint32_t ix)
     }
     if (van_again_cd)
         van_again_cd--;
-    if (count && set.van_prog != 0u && !van_again2 && !van_again_cd && van_rnd(3u) == 0u) {   /* fairly often, a second measurement right after the first, and one time in four a third as well (then a few ordinary questions before it can happen again) */
+    if (van_qs >= 2u && !van_again2 && !van_again_cd && (van_double_n == 0u ? van_rnd(2u) == 0u : van_rnd(3u) == 0u)) {   /* a second measurement right after the first (any question that has a right and a wrong answer, however the last one went): the first of a visit is a coin flip from the third question on, then about one time in three, and one time in four a third as well (then a few ordinary questions before it can happen again) */
         van_again2 = van_rnd(4u) == 0u ? 2u : 1u;
-        van_again_cd = 4;
+        van_again_cd = 3;
+        van_double_n++;
     }
     if (van_cr_gone) {                   /* the cricket's last question: he notices it has gone */
         van_cr_gone = 0;
@@ -2343,6 +2422,10 @@ static void van_answer(uint32_t ix)
             van_cd[van_cn++] = van_cricket_bye;
     }
     van_replay_card();
+    if (van_lock_names) {
+        van_lock = 1;
+        van_lock_names = 0;
+    }
     van_chips = 2;
     van_resume = van_th != 0xFFu && van_tp > 0u && van_thread[van_th][van_tp < 6u ? van_tp : 5u] != 255u && van_tp < 6u;
 }
@@ -2497,9 +2580,9 @@ static void van_enter(void)
     van_snacked = 0;
     van_reminded = 0;
     pg_on = 0;
-    pg_offers = van_qs = van_hum_seen = 0;
-    van_fish_ok = !van_fish_done && (set.van_lvl == 1u || van_rnd(4u) == 0u);
-    van_hum_ok = !van_hum_done && (set.van_lvl == 1u || van_rnd(4u) == 0u);   /* the fish and the TV static: every visit on level 1, then now and then (1 visit in 4) */
+    pg_offers = van_qs = van_hum_seen = van_set_q = van_double_n = 0;
+    van_fish_ok = !van_fish_done;        /* Simoné: once a sitting, the first time there is a chance, whatever the level */
+    van_hum_ok = set.van_lvl == 1u || (!van_hum_done && van_rnd(4u) == 0u);   /* the static: every visit on level 1; after that once a sitting at most, and then only now and then */
     pg_over = pg_end_done = van_rules_seen = van_more_n = van_more_due = 0;
     van_tvq_hold = 0;
     van_tvq_out = van_tvq_play = 0;
@@ -2545,6 +2628,7 @@ static void van_begin(void)              /* PLAY on the title: the chat starts, 
     van_pl_held = -1;
     van_cake = van_brunched = van_joked = van_again2 = 0;
     van_rush_n = van_rush_left = van_rush_said = van_rush_ack = 0;
+    van_beat_seen = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
     if (set.van_lvl <= 1u)
         van_estab = (set.van_seen & 1u) ? 1u : 2u;   /* on level 1 he introduces himself every time */
@@ -2627,12 +2711,14 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             return;
         if (van_silence_card())            /* the silence cannot be tapped through either */
             return;
+        if (van_lock && van_ci < van_cn && van_typed(now) < van_len())   /* teaching lines (how to play, an interval's name) and scripted events: a tap does nothing until the card has typed out */
+            return;
         if (van_pl && van_pl_intro && van_ci < van_cn && (van_typed(now) < van_len() || now < van_pl_hold_until))   /* the first explanation of Play That Interval cannot be skipped: each card types out and plays its notes and lights first, then a tap goes on */
             return;
         {   /* are you skipping the talk? a tap on a longish line (30 letters or more) before 30% of it has typed is a skip; waiting for a line to finish by itself and then tapping is reading. Taps on short lines, and the second tap on a card, are neither. */
             uint32_t l = van_len(), ty = van_typed(now);
             if (ty < l) {
-                if (van_rush_ok && l >= 30u && ty * 10u < l * 3u && !van_card_fin) {
+                if (!van_lock && (van_qs >= 1u || van_beat_seen) && l >= 20u && ty * 10u < l * 4u && !van_card_fin) {   /* any line that is not locked counts: chat, chains, replies that teach nothing */
                     if (van_rush_n < 255u)
                         van_rush_n++;
                     if (van_rush_n >= VAN_RUSH_TAPS && !van_rush_left) {   /* enough skips in a row: the measurements come faster for a while (and now and then he says so) */
@@ -2646,7 +2732,7 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 }
                 van_card_fin = 1;
             } else {
-                if (!van_card_fin && van_rush_ok)
+                if (!van_card_fin && !van_lock)
                     van_rush_n = 0;      /* it typed out by itself and then you tapped: you were reading */
                 van_card_fin = 1;
             }
@@ -2724,6 +2810,18 @@ static void van_level_step(int32_t d)    /* K1, on the title only: another level
     ui.redraw = 1;
 }
 
+static void van_vol_nudge(uint32_t now)   /* the volume moved: if he is in the middle of the song, he stops and asks why */
+{
+    if (van_song_cur < 0 || van_mode != VM_CARDS || van_ci >= van_cn || van_song_ix(van_cd[van_ci]) < 0 || now >= van_song_end[12])
+        return;
+    van_vol_last = now;
+    if (!van_song_paused) {
+        van_song_paused = 1;
+        van_pause_prev = now;
+        eo_sing_ms = 0;                  /* whatever note was sounding stops */
+        eo_sing_trig++;
+    }
+}
 static void van_tick(uint32_t now)
 {
     {   /* the radio plays in the next room: quiet; turned down (never off) before every question, and off only for the long gags */
@@ -2805,7 +2903,24 @@ static void van_tick(uint32_t now)
         van_cr_next = now + 12000u + van_rnd(9000u);
         van_cricket(0.007f);
     }
-    van_sing_tick(now);
+    if (van_song_paused) {               /* you are touching the volume: the song waits (every clock of it is pushed on, so it picks up exactly where it was) */
+        uint32_t d = now - van_pause_prev, i;
+        van_pause_prev = now;
+        van_song_t0 += d;
+        for (i = 0; i < VAN_NSONG; i++)
+            van_song_end[i] += d;
+        van_sing_t0 += d;
+        van_sing_onset += d;
+        van_t0 += d;
+        if (van_song_cur < 0 || van_mode != VM_CARDS || now - van_vol_last >= 1300u) {
+            van_song_paused = 0;
+            ui.redraw = 1;
+        } else {
+            ui.redraw = 1;
+        }
+    } else {
+        van_sing_tick(now);
+    }
     if (van_silence_card() && van_typed(now) >= van_len()) {   /* three and a half seconds of nothing; a cricket; the pause lingers; a second cricket; then the choices */
         if (!van_sil_t0) {
             van_sil_t0 = now;
@@ -4148,7 +4263,17 @@ static void van_relax(uint32_t t)
             row[x] = tmp[x];
     }
 }
+static void van_scene0(uint32_t now);
 static void van_scene(uint32_t now)
+{
+    van_scene0(now);
+    if (van_song_paused) {               /* the song is on hold: he asks */
+        mrect(0, 144, 240, 96, C_BLACK);
+        mrect(0, 144, 240, 2, EO_RGB(110, 200, 90));
+        mtext(8, 150, &FONT_S, "Hey, why are you doing that?", C_WHITE);
+    }
+}
+static void van_scene0(uint32_t now)
 {
     uint32_t i;
     const char *c = van_cd[van_ci];

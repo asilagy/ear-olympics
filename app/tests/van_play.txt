@@ -1,7 +1,7 @@
 # Play That Interval, slice 1 (tier 1): from level 3 a question in four is a Play question. Van plays the root and then the target; the
 # whole keyboard is live and the root stays lit; each wrong note gets a comment (never a setback, never a buzzer), a note that is far or
 # near gets the right group of lines, he does not talk over a fast player, and finding the note names the interval and counts.
-# The first Play question ever has the five set-up cards; every later one has one short card. The progress is kept in the saved settings.
+# The first Play question of a sitting has the six set-up cards (the new frame, the root, the fifth, the keyboard); every later one has one short card. The progress is kept in the saved settings.
 wait 600
 tap HOME
 turn PRESET 1
@@ -17,24 +17,27 @@ expect vanplayed 0
 # --- the first Play question ever: a fifth, five set-up cards
 expect vanplayc7 1
 expect vanmode 0
-expect vancards 5
+expect vancards 6
 expect vanplph 0
 expect vanplseen 1
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 1
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 2
-expect vanplph 1
-wait 5000
+wait 7000
 tap PLAY
 expect vancard 3
-wait 5000
+expect vanplph 1
+wait 7000
 tap PLAY
 expect vancard 4
+wait 7000
+tap PLAY
+expect vancard 5
 expect vanplph 2
-wait 6000
+wait 8000
 tap PLAY
 wait 300
 # the keys are live: mode 1 is "ask", no answer chips, the root lit and the whole keyboard glowing

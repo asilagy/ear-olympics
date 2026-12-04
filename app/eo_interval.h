@@ -290,7 +290,7 @@ static const char *const van_win_chain[VAN_WIN_N] = {
     "Rain sounds like static if you stop listening, and music if you start. Don't tell the others... Especially Meow.",
     "Funny. Nothing falls on us back home. Everything just stays up.",
     "My people never invented rain. We invented umbrellas first. Just in case.",
-    "I thought this was the sky applauding. Then I met the sky.",
+    "I thought this was the sky applauding. Then I came to your world and met the sky.",
     "I'm getting a lot of feelings from weather.",
     "Back home we have a word for this sound. It's 'snack weather'.",
     "Anyway.",
@@ -325,8 +325,9 @@ static const char *const van_pl_ok[2] = {"That's the one.", "There it is."};   /
 static const char *const van_pl_num[13] = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"};
 /* the set-up (drafts, VAN-716 onward). A: the first Play question ever, five cards. Card 1 is VAN-716 and its alternates 717 to 719, card 2 is VAN-720 and 721, 722, card 3 is VAN-723, card 4 is VAN-724
  * (the interval's name goes in), card 5 is VAN-725 and its alternates 726, 727 (727 has the name too) */
-static const char *const van_pl_a1[5] = {"Okay. New thing.", "Okay. Something different.", "Now we're going to do something different.", "New thing. Don't panic. It's nice.", "Let's do something a little different this time..."};
-static const char *const van_pl_a2[3] = {"Until now you told me about gaps. Now you make one.", "You've been telling me which gap is bigger. Now you make the gap.", "Usually you pick an answer. This time you play it."};
+static const char *const van_pl_a1[3] = {"Okay. We're going to do something different now.", "Okay. Something different now.", "Let's do something a little different this time..."};
+static const char *const van_pl_a2[3] = {"Rather than name the interval, or pick which gap is bigger, you're going to play the notes on the keyboard.", "No naming the gap this time. No bigger or smaller. You play the notes yourself, on the keyboard.", "Instead of telling me which gap is bigger, or what it's called, you play it. On the keys."};
+static const char *const van_pl_a2b[3] = {"For measurement reasons, of course.", "It's for measuring. Obviously.", "Strictly for science. Measuring science."};
 static const char *const van_pl_a3 = "Here's a root note.";
 static const char *const van_pl_a5[3] = {"Now you play both. The C, then the other one. Any key works. The whole keyboard's yours.", "Play the C, then the one that sounds like that. Whole keyboard. Go.", "Play the root, then find the "};
 /* B: later Play questions, one card (VAN-728 to 731); the interval's name is filled in */

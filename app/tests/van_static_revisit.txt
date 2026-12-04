@@ -1,0 +1,20 @@
+# Level 1: the TV static gag is allowed on every visit, and the fish stays allowed until it has played.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+expect vanhumok 1
+expect vanfishok 1
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+expect vanhumok 1
+expect vanfishok 1

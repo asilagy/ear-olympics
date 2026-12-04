@@ -1582,6 +1582,7 @@ static void van_level_step(int32_t d);
 static void van_tenish_turn(int32_t d);
 static void van_enter(void);
 static void van_tick(uint32_t now);
+static void van_vol_nudge(uint32_t now);
 static void van_scene(uint32_t now);
 static void van_bands(uint32_t now);
 static void sel_go(void);
@@ -6256,8 +6257,11 @@ void app_frame(void)
     speak();
     if (pct != last_pct || (ui.msg_until && now >= ui.msg_until)) {
         static uint8_t vol_seen;
-        if (pct != last_pct && vol_seen)
+        if (pct != last_pct && vol_seen) {
             ui.vol_until = now + 1200u;      /* the volume shows for a moment, then goes */
+            if (ui.state == ST_VAN)
+                van_vol_nudge(now);    /* (in the middle of the song, he stops and asks) */
+        }
         vol_seen = 1;
         last_pct = pct;
         if (now >= ui.msg_until)
@@ -6459,6 +6463,10 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "vanbasscount"))   /* bass notes played so far (it stops when the song ends) */
         *got = (int)eo_sbass_trig;
+    else if (!strcmp(what, "vansongpaused"))   /* 1 while the song waits for the volume to stop moving */
+        *got = (int)van_song_paused;
+    else if (!strcmp(what, "vansongdone"))     /* 1 once the song has played this sitting */
+        *got = (int)van_song_done;
     else if (!strcmp(what, "vansongcur"))    /* the card of the song now (-1 when it is not playing) */
         *got = van_song_cur;
     else if (!strcmp(what, "vannight"))      /* 1 while the red tilted shot is on (the second verse) */
@@ -6883,7 +6891,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanrushn"))     /* skipped long lines in a row so far */
         *got = (int)van_rush_n;
     else if (!strcmp(what, "vanrushok"))    /* 1 while the cards on screen are an ordinary chat beat (the only ones where skipping counts) */
-        *got = (int)van_rush_ok;
+        *got = (int)((van_qs >= 1u || van_beat_seen) && !van_lock);
     else if (!strcmp(what, "vanrush"))      /* how many questions are being brought forward because you are tapping through the talk */
         *got = (int)van_rush_left;
     else if (!strcmp(what, "vanrushsaid"))  /* how many times he has said so this visit */
@@ -6993,7 +7001,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanplmiss"))    /* wrong notes so far in this Play question */
         *got = van_pl_miss;
     else if (!strcmp(what, "vanplseen"))    /* 1 once the first-ever set-up has been told */
-        *got = (set.van_seen & 8u) ? 1 : 0;
+        *got = van_pl_told;
     else if (!strcmp(what, "vanplayed"))    /* the Play progress: bit n for n semitones */
         *got = set.van_played;
     else if (!strcmp(what, "vanrightmask")) /* the intervals answered right as named questions: bit n for n semitones */
@@ -7015,6 +7023,10 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
+    } else if (!strcmp(what, "vanhumok")) {   /* 1 if the static gag is allowed this visit */
+        *got = (int)van_hum_ok;
+    } else if (!strcmp(what, "vanfishok")) {  /* 1 if the fish is allowed this visit */
+        *got = (int)van_fish_ok;
     } else if (!strcmp(what, "vanplpick")) {   /* a test hook: would a Play question come up now (the interval, or 0)? */
         *got = van_pl_pick_semi() ? 1 : 0;
     } else if (!strcmp(what, "vanplcount")) {   /* a test hook: out of 40 asks on this level, how many would be a Play question (a chance, so between 3 and 25 is right) */

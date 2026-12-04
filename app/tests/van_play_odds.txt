@@ -20,15 +20,17 @@ expect vanplcount 1
 # --- with 10ish on the TV a Play question still works: the root and the target play, the keys are live, finding the note counts
 expect vanten 0
 expect vanplayc7 1
-wait 6000
+wait 7000
 tap PLAY
-wait 6000
+wait 7000
 tap PLAY
-wait 6000
+wait 7000
 tap PLAY
-wait 6000
+wait 7000
 tap PLAY
-wait 6000
+wait 7000
+tap PLAY
+wait 8000
 tap PLAY
 wait 300
 expect vanpl 1
