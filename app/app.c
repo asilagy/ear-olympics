@@ -7023,6 +7023,17 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
+    } else if (!strcmp(what, "vansongagain")) {   /* a test hook: the song comes up a second time this sitting; returns 1 if the line shown is the skip line */
+        uint32_t k;
+        van_song_done = 1;
+        van_estab = 0;
+        van_again2 = 0;
+        van_more_due = 0;
+        for (k = 0; k < VAN_THREADS; k++)
+            if (van_thread[k][0] == 81u)
+                van_force = (uint8_t)k;
+        van_next_beat();
+        *got = (van_cn == 1u && van_cd[0] && van_cd[0][0] == 'O' && van_cd[0][1] == 'n' && van_cd[0][2] == 'c') ? 1 : 0;
     } else if (!strcmp(what, "vanlock")) {    /* 1 while the cards on screen cannot be tapped through until they have typed */
         *got = (int)van_lock;
     } else if (!strcmp(what, "vanhumok")) {   /* 1 if the static gag is allowed this visit */

@@ -1,0 +1,13 @@
+# The song once a sitting: if it comes up a second time he skips it ("Once, was enough. I feel that.").
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vansong 1782
+expect vansongagain 1

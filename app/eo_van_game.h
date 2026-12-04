@@ -2083,7 +2083,7 @@ have_beat:
         van_tp++;
         van_first_beat = 0;
         van_resume = 0;
-        van_say(P_TALK, VN_BEAT, "Oh, I guess once was enough.", 0, 0, 0);
+        van_say(P_TALK, VN_BEAT, "Once, was enough. I feel that.", 0, 0, 0);
         return;
     }
     if (van_tp == 0u && van_first_beat) {                 /* the very first beat of a visit has nobody to link from */
