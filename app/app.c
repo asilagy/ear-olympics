@@ -7023,6 +7023,8 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanhum")) { /* a test hook: the TV hum beat now */
         van_hum_start();
         *got = 0;
+    } else if (!strcmp(what, "vanlock")) {    /* 1 while the cards on screen cannot be tapped through until they have typed */
+        *got = (int)van_lock;
     } else if (!strcmp(what, "vanhumok")) {   /* 1 if the static gag is allowed this visit */
         *got = (int)van_hum_ok;
     } else if (!strcmp(what, "vanfishok")) {  /* 1 if the fish is allowed this visit */

@@ -28,6 +28,8 @@ shot van_hum2.png
 wait 10000
 expect vanmode 0
 expect vanseen 3
+# the talk after the static is part of the scripted event: a tap does nothing until it has typed
+expect vanlock 1
 # after the static: "...", then the drawl: big, slow, a letter at a time
 wait 1200
 tap PLAY

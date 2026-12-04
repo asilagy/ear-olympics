@@ -1008,6 +1008,7 @@ static void van_fish_stop(void)
 {
     eo_noise_on = 0;
     van_tv_arm = 2;                      /* these lines are said while we are still looking at the bowl */
+    van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
     van_say(P_TALK, VN_BEAT, "That's Simon~. She came with the hat. I guess.", "I swear sometimes it feels like she's talking to me.", "Maybe I was dreaming. I could've sworn she said something about visions of pizza... yeah.", 0);
 }
 static void van_fridge_start(void)       /* he stops and listens: the fridge really hums, for a few seconds, and nothing else happens */
@@ -1021,6 +1022,7 @@ static void van_fridge_start(void)       /* he stops and listens: the fridge rea
 static void van_fridge_stop(void)
 {
     eo_fridge_hum = 0;
+    van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
     van_say(P_IDLE, VN_BEAT, van_fridge_after[0], van_fridge_after[1], van_fridge_after[2], 0);
 }
 static void van_cricket(float vol)       /* one trill, this faint */
@@ -1098,6 +1100,7 @@ static void van_mom_end(void)
     const char *a = van_mom_after[van_mom][0], *b = van_mom_after[van_mom][1];
     if (van_mom == 4u) {                 /* the window: the rain carries on while he talks it over (the picture and the sound stay, the cards run) */
         uint32_t i;
+        van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
         van_say(P_IDLE, VN_BEAT, van_win_chain[0], van_win_chain[1], van_win_chain[2], van_win_chain[3]);
         for (i = 4; i < VAN_WIN_N; i++)
             van_cd[van_cn++] = van_win_chain[i];
@@ -1134,6 +1137,7 @@ static void van_mom_end(void)
         van_say(P_LOUNGE, VN_CHOICE, ARR[van_station & 3u][van_arr_ix++ % n], van_beat[VAN_STQ].c[0], 0, 0);
         return;
     }
+    van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
     van_say(P_IDLE, VN_BEAT, a, b, 0, 0);
 }
 static float van_mom_radio(uint32_t now)   /* the radio's level in each moment */
@@ -1655,6 +1659,7 @@ static void van_blink_start(void)
 }
 static void van_blink_stop(void)
 {
+    van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
     van_say(P_TALK, VN_BEAT, van_blink_after[0], van_blink_after[1], van_blink_after[2], 0);
 }
 /* ---- 10-ISH: a retro videogame on the TV. Van is the left paddle and is okay at it, you are the right one on knob 4. No stakes, no win. */
@@ -2435,6 +2440,7 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
     const van_beat_t *b = &van_beat[van_cur];
     if (van_cur == VAN_STQ && ix == 1u) {   /* next: the dial again */
         van_mom = 1;
+        van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
         van_say(P_LOUNGE, VN_MOMENT, b->re[1], 0, 0, 0);
         return;
     }
@@ -2453,6 +2459,7 @@ static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply 
         if (ix == 2u)
             van_scan_n = 0;
         van_mom = 1;
+        van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
         van_say(P_LOUNGE, VN_MOMENT, b->re[ix], 0, 0, 0);
         return;
     }
@@ -3017,6 +3024,7 @@ static void van_tick(uint32_t now)
     if (van_mode == VM_HUM && now - van_hum_t0 > VAN_HUM_MS) {
         eo_drone_set(-1, 0.0f);          /* the drone goes; the static's picture and hiss stay under the next two cards (\"...\" and the drawl) */
         van_tv_arm = 1;
+        van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
         van_say(P_IDLE, VN_BEAT, van_hum_after[0], van_hum_after[1], van_hum_after[2], 0);
     }
 }
