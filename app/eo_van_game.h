@@ -3050,6 +3050,17 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             set.van_lvl = (uint8_t)VAN_LEVELS;
             set.van_prog = 0;
             van_next_beat();
+        } else if (new_keys & (1u << 23)) {   /* hidden: key 24 starts Van over as if new (only Van's progress: the root and the other settings stay) */
+            set.van_lvl = 1;
+            set.van_prog = 0;
+            set.van_top = 0;
+            set.van_seen = 0;
+            set.van_joke = set.van_named = set.van_right = set.van_played = 0;
+            set.van_t0 = set.van_t1 = 0;
+            set.van_hr = set.van_hp = set.van_ht0 = set.van_ht1 = set.van_win = 0;
+            set_dirty = 1;
+            van_pl_told = 0;
+            van_enter();
         } else if (new_keys & (1u << 19)) {   /* hidden: key 20 is the jam's first offer, with its four cards */
             set.van_seen |= 1u;
             set.van_seen &= (uint8_t)~VAN_JAM_SEEN;

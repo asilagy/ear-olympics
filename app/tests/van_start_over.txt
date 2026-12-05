@@ -1,0 +1,31 @@
+# Hidden title key 24: Van starts over as new (level 1, win and hard flags, named and seen bits cleared); the root stays.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+key 21 down
+wait 60
+key 21 up
+wait 300
+expect vanlvl 9
+expect vanwon 3
+tap HOME
+wait 100
+tap PLAY
+wait 100
+wait 100
+expect root 7
+key 23 down
+wait 60
+key 23 up
+wait 300
+expect vanlvl 1
+expect vanwon 0
+expect vantop 0
+expect vanseen 0
+expect root 7
+shot start_over.png
