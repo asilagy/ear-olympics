@@ -113,6 +113,7 @@ static volatile uint8_t eo_soft_env;     /* 1: the melody voice fades in and out
 static float eo_rv[3][RV_N] PLAT_POOL, eo_rv_lp[3];   /* a small reverb (three damped combs): only the ostinato is sent into it (24 KB: in the big-buffer pool, not the 96 KB of ordinary RAM) */
 static uint32_t eo_rv_i[3];
 static const uint16_t eo_rv_len[3] = {1087, 1423, 1877};
+static volatile uint8_t eo_van_water;    /* Van's jam: Simone is cut away to, and the room sounds under water */
 static volatile uint8_t eo_water;        /* the crystal ball: the sound goes under water (low-pass, delay, reverb) */
 static volatile uint32_t eo_smp_trig, eo_smp_halt;   /* the intro music: the main loop counts a start / a stop up */
 static volatile uint8_t eo_smp_run, eo_smp_kill;   /* (eo_smp_kill: app_panic stops the sample at once: it reads the resource region, which an update erases) */
@@ -498,6 +499,7 @@ static int16_t wf_clamp(float x)
 static float eo_underwater(float s)
 {
     float x, d, r, y1, y2, y3;
+    uint32_t deep;
     if (eo_water && !wf_was) {           /* going in: forget the last time's echoes */
         uint32_t k;
         for (k = 0; k < WF_D; k++)
@@ -518,11 +520,12 @@ static float eo_underwater(float s)
         wf_wet = 0.0f;
         return s;
     }
-    wf_lp += (s - wf_lp) * (wf_dream ? 0.5f : 0.11f);        /* about 800 Hz under water; about 5 kHz when sleepy */
-    wf_lp2 += (wf_lp - wf_lp2) * (wf_dream ? 0.8f : 0.5f);   /* a second pole: softer still */
+    deep = eo_water == 2u;               /* Simone's bowl in the jam: darker (about 400 Hz), and far more of the reverb */
+    wf_lp += (s - wf_lp) * (wf_dream ? 0.5f : deep ? 0.055f : 0.11f);        /* about 800 Hz under water; about 5 kHz when sleepy */
+    wf_lp2 += (wf_lp - wf_lp2) * (wf_dream ? 0.8f : deep ? 0.3f : 0.5f);   /* a second pole: softer still */
     x = wf_lp2;
     d = (float)wf_d[wf_i];
-    wf_d[wf_i] = wf_clamp(x + d * (wf_dream ? 0.66f : 0.5f));
+    wf_d[wf_i] = wf_clamp(x + d * (wf_dream ? 0.66f : deep ? 0.62f : 0.5f));
     if (++wf_i >= WF_D)
         wf_i = 0;
     y1 = (float)wf_c1[wf_j1];
@@ -535,7 +538,7 @@ static float eo_underwater(float s)
         wf_k3 += (y3 - wf_k3) * dk;
     }
     {
-        float fb = wf_dream ? 0.86f : 0.64f;
+        float fb = wf_dream ? 0.86f : deep ? 0.82f : 0.64f;
         wf_c1[wf_j1] = wf_clamp(x + wf_k1 * (fb + 0.02f));
         wf_c2[wf_j2] = wf_clamp(x + wf_k2 * fb);
         wf_c3[wf_j3] = wf_clamp(x + wf_k3 * (fb - 0.02f));
@@ -547,7 +550,7 @@ static float eo_underwater(float s)
     if (++wf_j3 >= WF_C3)
         wf_j3 = 0;
     r = (y1 + y2 + y3) * (1.0f / 3.0f);
-    return s * (1.0f - wf_wet) + wf_wet * (x + (wf_dream ? 0.6f : 0.45f) * d + (wf_dream ? 0.75f : 0.4f) * r);
+    return s * (1.0f - wf_wet) + wf_wet * (x + (wf_dream ? 0.6f : deep ? 0.55f : 0.45f) * d + (wf_dream ? 0.75f : deep ? 1.0f : 0.4f) * r);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -573,6 +576,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float vk = eo_soft_env ? 0.0006f : 0.002f;
     if (eo_jam_fx && (vc == V_WARM || vc == V_EPIANO))   /* the jam's instruments (yours and his): a gentle attack (about 20 ms) and release (about 60 ms), so no clicks */
         vk = target > voice_level ? 0.0011f : 0.0004f;
+    if (eo_jam_fx && vc == V_MEOW)       /* Meow in the jam: a gentle ADSR, a soft attack (about 35 ms) and a longer release (about 90 ms), so there are no clicks */
+        vk = target > voice_level ? 0.0007f : 0.00025f;
     if (vc == V_GONG)                    /* the gong: a soft strike (~7 ms) and a long release, ringing on */
         vk = target > voice_level ? 0.003f : 0.00006f;
     if (vc == V_BELL && !eo_soft_env)    /* the bell: a quick strike (~5 ms) and a softer release (~25 ms), so it never clicks */
@@ -791,6 +796,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         f2 = 2.0f * fm_sinf(3.1415927f * (2200.0f - 1300.0f * u) / 44100.0f);
         mamp = 0.7f + 0.3f * sw;
         inc_m = inc * (1.0f + (vc == V_CATFX ? 0.14f : 0.006f) * sw);
+        if (eo_jam_fx && vc == V_MEOW && age > 0.3f) {   /* a held note in the jam: the vibrato comes in slowly (about 0.5 s) and settles, 5.5 Hz */
+            float vg = (age - 0.3f) * 2.0f;
+            vg = vg > 1.0f ? 1.0f : vg;
+            inc_m *= 1.0f + 0.011f * vg * fm_sinf(6.2831853f * 5.5f * age);
+        }
     }
     while (plat_midi_in(&pkt, &port)) {  /* a MIDI keyboard plays the keys: notes 53 to 79 (F3 to G5) are the FM-1's 27 */
         uint32_t st = (pkt >> 8) & 0xF0u, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24;
@@ -6342,7 +6352,7 @@ void app_frame(void)
         eo_water = (uint8_t)(ui.state == ST_LISTEN && seq_on && (sim_crystal || sim_sleepy));
         eo_rev = (uint8_t)(set.game == GAME_SIMON && (ui.state == ST_TURN || ui.state == ST_WIN || ui.state == ST_MISS) && sim_back && !seq_on);
     } else {
-        eo_water = 0, eo_rev = 0, eo_sleep = 0;
+        eo_water = eo_van_water, eo_rev = 0, eo_sleep = 0;
     }
     if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT) {
         static uint32_t last_breath;
@@ -7268,7 +7278,22 @@ int app_expect(const char *what, int *got)
             ok = ok && van_jam_out[i] >= 3u && van_jam_out[i] <= 23u;
         ok = ok && van_jam_white(van_jam_out[van_jam_outn - 1u]);
         *got = (int)ok;
-    } else if (!strcmp(what, "vanjamsweep")) {   /* a test hook: 300 composed phrases of random kinds; how many were bad (0 is good), and 100000 more if a kind never showed up or two in a row matched */
+    } else if (!strcmp(what, "vanjamnoguests")) {   /* a test hook: no guests by chance in the jam (the forced ones still come) */
+        van_jam_guests_off = 1;
+        *got = 0;
+    } else if (!strcmp(what, "vanjamact1") || !strcmp(what, "vanjamact2")) {   /* a test hook: his next turn in the jam is Meow (1) or Simone (2) */
+        if (what[9] == '1')
+            van_jam_act_force = VJA_MEOW;
+        else
+            van_jam_fish_force = 1;
+        *got = 0;
+    } else if (!strcmp(what, "vanjamact"))      /* the guest now: 0 none, 1 Meow, 2 Simone */
+        *got = van_jam_act;
+    else if (!strcmp(what, "vanjamwater"))
+        *got = eo_van_water;
+    else if (!strcmp(what, "vanjamvoice"))
+        *got = van_jam_voice;
+    else if (!strcmp(what, "vanjamsweep")) {   /* a test hook: 300 composed phrases of random kinds; how many were bad (0 is good), and 100000 more if a kind never showed up or two in a row matched */
         uint32_t i, bad = 0, seen = 0, prev = 99u;
         for (i = 0; i < 300u; i++) {
             uint32_t j, ok;

@@ -24,6 +24,17 @@ static const char *const van_jam_nopress = "No pressure on that one.";
 static const char *const van_jam_close[3] = {"Okay. That was a whole song. Nice.", "...I'm getting sleepy. Good set.", "That's a good place to stop. I'll keep that one."};   /* it wound down by itself */
 static const char *const van_jam_bye[3] = {"Alright. That was fun.", "Cool. Thanks for the jam, dude.", "Done? Good jam. Good jam."};   /* PLAY ended it */
 static uint8_t van_jam_on, van_jam_st, van_jam_ex, van_jam_ask, van_jam_nn, van_jam_hits, van_jam_due = 7u, van_jam_outn, van_jam_hinted, van_jam_comp_last, van_jam_why, van_jam_nudged, van_jam_turns;
+/* a guest on the bed, now and then, instead of an answer: Meow (one in five) takes a virtuoso solo in his meow voice, singing; Simone (rarer) is cut away to, and the whole room sounds under water */
+enum { VJA_NONE, VJA_MEOW, VJA_FISH };
+static const char *const van_jam_meow_in[2] = {"*A wild Meow has appeared", "*Meow enters the room"};   /* the blue text, before he sings */
+static const char *const van_jam_meow_say[4] = {"Look who joined the party!", "It's Meow!", "Yea Meow!", "MEEEEEEOOOOW LETS GOOOOOO!"};
+static const char *const van_jam_fish_in[2] = {"*Cut to: Simon~. This is what she hears.", "*Simon~'s view of the room."};
+static const char *const van_jam_fish_say[2] = {"...Why does everything sound so wet?", "Huh. So that's how she hears it."};   /* over the shot of Simone, after the blue text */
+#define VJ_LONG (van_jam_voice == V_MEOW ? 1400u : 0u)   /* Meow's solos end on a longer held note (with vibrato, in the voice) */
+static uint8_t van_jam_voice = V_EPIANO, van_jam_act, van_jam_act_said, van_jam_act_force = 255u;
+static uint32_t van_jam_fish_bub, van_jam_act_t, van_jam_act_say_t, van_jam_fish_end, van_jam_fish_last;
+static uint8_t van_jam_fish_force, van_jam_guests_off;   /* (the off switch is for tests: their scripts need a turn that is always his own)*/
+static const char *van_jam_act_line;
 static int8_t van_jam_held = -1;
 static uint8_t van_jam_pk[12], van_jam_out[24];
 static uint32_t van_jam_pt[12], van_jam_t0, van_jam_last, van_jam_beat_n, van_jam_msg_t, van_jam_ask_t, van_jam_van_end, van_jam_end_t, van_jam_wmask, van_jam_noticed_t, van_jam_ask_ex;
@@ -106,6 +117,11 @@ static void van_jam_cleanup(void)        /* leaving for any reason: the bed stop
     voice_note = -1;
     voice_fx = 0xFFu;
     eo_voice_trim = 0.3f;
+    van_jam_act = VJA_NONE;
+    van_jam_voice = V_EPIANO;
+    eo_van_water = 0;
+    eo_fb_vol = 1.0f;
+    eo_fb_send = 0.0f;
 }
 static void van_jam_finish(void)         /* the bed is gone: back to the chat, with his closing words */
 {
@@ -236,6 +252,25 @@ static void van_jam_reply(uint32_t now)  /* his turn: he starts on the next beat
     uint32_t ioi[8];
     if (n < 1u)
         return;
+    if (van_jam_act == VJA_FISH) {      /* back from the bowl */
+        van_jam_act = VJA_NONE;
+        eo_van_water = 0;
+        eo_fb_vol = 1.0f;
+        eo_fb_send = 0.0f;
+    }
+    if (van_jam_act_force == VJA_MEOW || (!van_jam_guests_off && van_jam_ex >= 2u && van_rnd(5u) == 0u)) {   /* Meow takes the turn */
+        uint32_t who = VJA_MEOW;
+        van_jam_act_force = 255u;
+        van_jam_act = (uint8_t)who;
+        van_jam_act_said = 0;
+        van_jam_act_t = now;
+        van_jam_act_say_t = now + 2400u;
+        van_jam_voice = V_MEOW;
+        van_jam_say(van_jam_meow_in[van_rnd(2u)]);
+        van_jam_act_line = van_jam_meow_say[van_rnd(4u)];
+        van_jam_composed(now);
+        return;
+    }
     if (van_jam_wants_comp()) {   /* half the time, something composed on the bed instead of an answer to you */
         van_jam_say(van_jam_try[van_rnd(3u)]);
         van_jam_composed(now);
@@ -259,7 +294,7 @@ static void van_jam_reply(uint32_t now)  /* his turn: he starts on the next beat
         at += VAN_JAM_BEAT;
     for (i = 0; i < on; i++) {
         uint32_t len = i + 1u == on ? 800u : ioi[i] * 9u / 10u;
-        mv_sfx(i, at + cum, len, van_jam_out[i], V_EPIANO);
+        mv_sfx(i, at + cum, len, van_jam_out[i], van_jam_voice);
         cum += ioi[i];
     }
     seq_n = on;
@@ -308,14 +343,14 @@ static void van_jam_comp_arp(uint32_t now, uint32_t at, uint32_t bar)   /* style
     for (i = 0; i < 8u; i++) {                       /* bar 1 */
         uint32_t ix = s + (uint32_t)UP[pat][i], k = t1[ix < n1 ? ix : n1 - 1u];
         van_jam_out[o] = (uint8_t)k;
-        mv_sfx(o, at + i * (VAN_JAM_BEAT / 2u), i == 7u ? 330u : 340u, k, V_EPIANO);
+        mv_sfx(o, at + i * (VAN_JAM_BEAT / 2u), i == 7u ? 330u : 340u, k, van_jam_voice);
         o++;
     }
     pk = t2[n2 - 1u];                                /* bar 2: the peak, held a beat */
     if ((pk > 23u || hi2) && n2 > 1u)
         pk = t2[n2 - 2u];
     van_jam_out[o] = (uint8_t)pk;
-    mv_sfx(o, at + bar_ms, VAN_JAM_BEAT - 20u, pk, V_EPIANO);
+    mv_sfx(o, at + bar_ms, VAN_JAM_BEAT - 20u, pk, van_jam_voice);
     o++;
     root = t2[0];                                    /* the chord's root, in the middle of the range, is where the run lands */
     for (i = 0; i < n2; i++)
@@ -347,18 +382,18 @@ static void van_jam_comp_arp(uint32_t now, uint32_t at, uint32_t bar)   /* style
             if (i == 7u)
                 wi = tw;
             van_jam_out[o] = (uint8_t)van_jam_wl[wi];
-            mv_sfx(o, at + bar_ms + VAN_JAM_BEAT + rt, RUNSP[rv == 2u][i] - 10u, van_jam_wl[wi], V_EPIANO);
+            mv_sfx(o, at + bar_ms + VAN_JAM_BEAT + rt, RUNSP[rv == 2u][i] - 10u, van_jam_wl[wi], van_jam_voice);
             rt += RUNSP[rv == 2u][i];
             o++;
         }
         (void)land;
     }
     van_jam_out[o] = (uint8_t)root;                  /* and the root, held to the end of the bar */
-    mv_sfx(o, at + bar_ms + 3u * VAN_JAM_BEAT, 1400u, root, V_EPIANO);
+    mv_sfx(o, at + bar_ms + 3u * VAN_JAM_BEAT, 1400u + VJ_LONG, root, van_jam_voice);
     o++;
     van_jam_outn = (uint8_t)o;
     seq_n = o;
-    seq_end = at + 2u * bar_ms + 700u;
+    seq_end = at + 2u * bar_ms + 700u + VJ_LONG;
     (void)now;
 }
 /* a note in the chord's landing range: a tone of the triad in keys 7 to 15 nearest to the key given */
@@ -415,7 +450,7 @@ static void van_jam_comp_jazz(uint32_t now, uint32_t at, uint32_t bar)
     }
     tg[7] = van_jam_land((bar + 1u) % 4u, tg[6]);    /* the landing: a chord tone of the second chord, held */
     for (j = 0; j < 8u; j++) {
-        mv_sfx(o, at + j * VAN_JAM_BEAT, j == 7u ? 1600u : 420u, tg[j], V_EPIANO);
+        mv_sfx(o, at + j * VAN_JAM_BEAT, j == 7u ? 1600u + VJ_LONG : 420u, tg[j], van_jam_voice);
         van_jam_out[o++] = (uint8_t)tg[j];
         if (j < 7u) {
             uint32_t r = van_rnd(6u), a = tg[j], b = tg[j + 1u], m, key;
@@ -434,13 +469,13 @@ static void van_jam_comp_jazz(uint32_t now, uint32_t at, uint32_t bar)
                 key = (m == a || m == b) ? (b > a ? a + 1u : a > 4u ? a - 1u : a + 1u) : m;
             } else                                   /* a neighbour above */
                 key = a < 22u ? a + 2u : a - 2u;
-            mv_sfx(o, at + j * VAN_JAM_BEAT + 450u, 230u, key, V_EPIANO);
+            mv_sfx(o, at + j * VAN_JAM_BEAT + 450u, 230u, key, van_jam_voice);
             van_jam_out[o++] = (uint8_t)key;
         }
     }
     van_jam_outn = (uint8_t)o;
     seq_n = o;
-    seq_end = at + 7u * VAN_JAM_BEAT + 1900u;
+    seq_end = at + 7u * VAN_JAM_BEAT + 1900u + VJ_LONG;
     (void)now;
 }
 /* style 2: a motif and what happens to it. Four notes, said three times, each a little higher (or a step then a leap higher), then two notes down to a held landing. Swung or straight. */
@@ -458,7 +493,7 @@ static void van_jam_comp_motif(uint32_t now, uint32_t at, uint32_t bar)
         for (i = 0; i < 4u; i++) {
             int32_t w = base + (int32_t)k * d + M[mi][i];
             w = w < lo ? lo : w > hi ? hi : w;
-            mv_sfx(o, at + k * 2u * VAN_JAM_BEAT + i * (VAN_JAM_BEAT / 2u) + ((i & 1u) ? sw : 0u), i == 3u ? 330u : 300u, van_jam_wl[w], V_EPIANO);
+            mv_sfx(o, at + k * 2u * VAN_JAM_BEAT + i * (VAN_JAM_BEAT / 2u) + ((i & 1u) ? sw : 0u), i == 3u ? 330u : 300u, van_jam_wl[w], van_jam_voice);
             van_jam_out[o++] = (uint8_t)van_jam_wl[w];
             lastw = w;
         }
@@ -467,15 +502,15 @@ static void van_jam_comp_motif(uint32_t now, uint32_t at, uint32_t bar)
         tw = van_jam_wi(land);
         for (i = 1; i <= 2u; i++) {                  /* down toward the landing in two steps */
             int32_t w = lastw + (tw - lastw) * (int32_t)i / 3;
-            mv_sfx(o, at + 6u * VAN_JAM_BEAT + (i - 1u) * (VAN_JAM_BEAT / 2u) + (i == 2u ? sw : 0u), 320u, van_jam_wl[w], V_EPIANO);
+            mv_sfx(o, at + 6u * VAN_JAM_BEAT + (i - 1u) * (VAN_JAM_BEAT / 2u) + (i == 2u ? sw : 0u), 320u, van_jam_wl[w], van_jam_voice);
             van_jam_out[o++] = (uint8_t)van_jam_wl[w];
         }
-        mv_sfx(o, at + 7u * VAN_JAM_BEAT, 1500u, land, V_EPIANO);
+        mv_sfx(o, at + 7u * VAN_JAM_BEAT, 1500u + VJ_LONG, land, van_jam_voice);
         van_jam_out[o++] = (uint8_t)land;
     }
     van_jam_outn = (uint8_t)o;
     seq_n = o;
-    seq_end = at + 7u * VAN_JAM_BEAT + 1800u;
+    seq_end = at + 7u * VAN_JAM_BEAT + 1800u + VJ_LONG;
     (void)now;
 }
 static uint8_t van_jam_sty_last = 255u, van_jam_sty_force = 255u;
@@ -531,6 +566,19 @@ static void van_jam_note(uint32_t k, uint32_t now)   /* a key in the jam */
     van_jam_held = (int8_t)k;
     if (van_jam_nn && now - van_jam_last > VAN_JAM_GAP)
         van_jam_nn = 0;
+    if (!van_jam_nn && van_jam_act == VJA_NONE && (van_jam_fish_force || (!van_jam_guests_off && van_jam_ex >= 2u && now - van_jam_fish_last > 30000u && van_rnd(10u) == 0u))) {
+        van_jam_fish_force = 0;          /* the first note of a phrase: cut away to Simone for a few seconds, and the room (your playing too) sounds as it does in her bowl */
+        van_jam_act = VJA_FISH;
+        van_jam_act_t = now;
+        van_jam_fish_end = now + 7000u;
+        van_jam_fish_last = now;
+        eo_van_water = 2;                /* the deep, muffled, reverberant one */
+        van_jam_fish_bub = now + 400u;
+        van_jam_say(van_jam_fish_in[van_rnd(2u)]);
+        van_jam_act_line = van_jam_fish_say[van_rnd(2u)];
+        van_jam_act_said = 0;
+        van_jam_act_say_t = now + 2200u;
+    }
     if (van_jam_nn) {                    /* the distance to the note before: an interval */
         uint32_t pk = van_jam_pk[van_jam_nn - 1u], d = k > pk ? k - pk : pk - k;
         if (d >= 1u && d <= 12u) {
@@ -598,10 +646,31 @@ static void van_jam_step(uint32_t now)   /* every frame: the bed, whose turn it 
     }
     if (van_jam_st == VJ_END)
         return;
+    if (van_jam_act == VJA_FISH && now < van_jam_fish_end && now >= van_jam_fish_bub) {   /* Simone's bubbles: the fish's own bubble voice, sent into the long reverb, now and then */
+        eo_fb_vol = 0.55f;
+        eo_fb_send = 3.0f;
+        eo_fb_note = van_rnd(3u) != 0u ? 55 + (int32_t)van_rnd(10u) : 72 + (int32_t)van_rnd(13u);
+        eo_fb_trig++;
+        van_jam_fish_bub = now + 350u + van_rnd(900u);
+    }
+    if (van_jam_act == VJA_FISH && now >= van_jam_fish_end) {   /* back from the bowl */
+        van_jam_act = VJA_NONE;
+        eo_van_water = 0;
+        eo_fb_vol = 1.0f;
+        eo_fb_send = 0.0f;
+    }
+    if (van_jam_act && !van_jam_act_said && now >= van_jam_act_say_t) {   /* the guest has come in: Van says something about it (over the shot of Meow, or of Simone) */
+        van_jam_act_said = 1;
+        van_jam_say(van_jam_act_line);
+    }
     if (van_jam_st == VJ_VAN && !seq_on && now >= van_jam_van_end) {   /* his phrase is done: your turn (he says so now and then) */
         van_jam_st = VJ_YOU;
         van_pose = P_LOUNGE;
         van_jam_last = now;
+        if (van_jam_act == VJA_MEOW) {   /* Meow leaves: his own voice again */
+            van_jam_act = VJA_NONE;
+            van_jam_voice = V_EPIANO;
+        }
         if (van_jam_ex >= 3u && !van_jam_hinted) {   /* the way out, in his words (once): a long quiet after this is how you stop */
             van_jam_hinted = 1;
             van_jam_say(van_jam_stopline[van_rnd(2u)]);
@@ -611,7 +680,7 @@ static void van_jam_step(uint32_t now)   /* every frame: the bed, whose turn it 
             van_jam_say(van_jam_turn[1u + van_rnd(2u)]);
     }
     if (van_jam_st == VJ_YOU) {
-        if (van_jam_nn && now - van_jam_last >= VAN_JAM_PAUSE && !(ui.keys & van_jam_wmask)) {
+        if (van_jam_nn && van_jam_act != VJA_FISH && now - van_jam_last >= VAN_JAM_PAUSE && !(ui.keys & van_jam_wmask)) {   /* (not while you are in Simone's bowl: he answers when you are back) */
             if (van_jam_ex == 0u && van_jam_msg_t + 800u < now)
                 van_jam_say(van_jam_first);
             van_jam_reply(now);

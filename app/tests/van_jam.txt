@@ -12,6 +12,7 @@ wait 100
 tap PLAY
 wait 100
 # --- not open yet, then open
+expect vanjamnoguests 0
 expect vanjamunlocked 0
 expect vanjamunlock 0
 expect vanjamunlocked 1

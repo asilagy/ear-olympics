@@ -4823,6 +4823,27 @@ static void van_scene0(uint32_t now)
                 van_room(z, 1000, px, py);
                 spr_pal = EO_CAST_PAL[10];
                 spr_paint(cast_px, EO_MEOWX[3], EO_CAST_W, EO_CAST_H, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000);
+            } else if (van_jam_on && van_jam_act == VJA_FISH && eo_res_ok()) {   /* the jam: cut away to Simone, and the room sounds as it does in her bowl */
+                uint32_t i;
+                mrect(0, 0, 240, 144, EO_RGB(16, 46, 96));
+                mrect(0, 0, 240, 36, EO_RGB(26, 70, 130));
+                mrect(0, 36, 240, 36, EO_RGB(20, 58, 112));
+                for (i = 0; i < 7u; i++) {   /* bubbles, rising and wobbling */
+                    int32_t by = 150 - (int32_t)((now / 14u + i * 41u) % 170u), bx2 = 14 + (int32_t)i * 35 + (int32_t)((now / 120u + i * 3u) % 3u) * 2;
+                    mrect(bx2, by, 4, 4, EO_RGB(150, 200, 235));
+                    mrect(bx2 + 1, by + 1, 2, 2, EO_RGB(220, 240, 255));
+                }
+                spr_pal = EO_CAST_PAL[0];
+                spr_paint(cast_px, EO_CAST[0][((now / 700u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, 48, 26 + ((now / 400u) & 1u ? 2 : 0), 3, 2);
+            } else if (van_jam_on && van_jam_act == VJA_MEOW && van_jam_st == VJ_VAN && eo_res_ok()) {   /* the jam: Meow has the stage, singing */
+                uint32_t beat = now / 175u, i;
+                int32_t sway = (beat & 1u) ? 2 : 0;
+                van_room(1, 1, 0, 0);
+                mrect(0, 0, 240, 144, EO_RGB(30, 12, 40));
+                for (i = 0; i < 6u; i++)       /* the lights on the wall */
+                    mrect((int32_t)i * 40 + (int32_t)((now / 20u) % 40u) - 40, 0, 20, 144, ((i + beat / 3u) & 1u) ? EO_RGB(52, 20, 66) : EO_RGB(36, 14, 50));
+                spr_pal = EO_CAST_PAL[10];
+                spr_paint(cast_px, EO_MEOWX[((beat & 1u) || !seq_on) ? 1u : 3u], EO_CAST_W, EO_CAST_H, 34, 6 + sway, 9, 5);
             } else {
                 van_room(1, 1, 0, 0);
                 van_paint(yeah ? P_LOUNGE : van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
