@@ -1156,6 +1156,7 @@ static float van_mom_radio(uint32_t now)   /* the radio's level in each moment *
         float u = t < 18000u ? 0.0f : t > 31000u ? 1.0f : (float)(t - 18000u) / 13000.0f;
         return 0.30f - 0.26f * u;
     }
+    case 11: return 0.07f;              /* the clock: the room gently ducked, so the ticking is the loudest thing in it */
     default: return 0.4f;
     }
 }
@@ -1296,6 +1297,13 @@ static void van_mom_step(uint32_t now)   /* the sounds of each moment, by time *
             eo_scan_click++;             /* the knob: a short click and a low knock from the synth, not his voice */
         }
         van_noise(((t % 1000u) < 180u) ? 0.07f : (t >= 5000u ? 0.05f : 0.0f), 1);   /* a burst of static at each change, and a steady hiss on the static channel */
+        break;
+    case 11:                             /* the wall clock: one dry tick a second, a hair after the shot has faded up */
+        n = t / 1000u;
+        if (van_mom_ev <= n && t >= 700u) {
+            van_mom_ev = (uint8_t)(n + 1u);
+            eo_clock_trig++;
+        }
         break;
     case 9:                              /* the tape: a click as it is pulled, a soft rasp while it slides, a tick at each centimetre, and a knock as the hook reaches the edge */
         if (van_mom_ev < 5u) {
@@ -1474,6 +1482,63 @@ static void van_rain_run(int32_t x, int32_t y, int32_t len, int32_t a, int32_t y
         row[x] = swap16((uint32_t)(EO_RGB(r, g, b)));
     }
 }
+/* ---- the wall clock (a close-up on an old round wall clock, in blocks of 4 like his own pixels) */
+static void van_clk_disc(int32_t cx, int32_t cy, int32_t r, uint16_t col)
+{
+    int32_t y;
+    for (y = -r; y < r; y += 4) {
+        int32_t yy = y + 2, w = r;
+        while (w > 0 && w * w + yy * yy > r * r)
+            w -= 2;
+        w &= ~3;
+        if (w > 0)
+            mrect(cx - w, cy + y, 2 * w, 4, col);
+    }
+}
+static void van_clk_hand(int32_t cx, int32_t cy, float deg, int32_t len, int32_t th, int32_t tail, uint16_t col)
+{
+    float a = deg * 0.0174533f, sx = fm_sinf(a), sy = -fm_sinf(a + 1.5707963f);
+    int32_t k;
+    for (k = -tail; k <= len; k += 2) {
+        int32_t x = cx + (int32_t)(sx * (float)k), y = cy + (int32_t)(sy * (float)k);
+        mrect((x - th / 2) & ~3, (y - th / 2) & ~3, th, th, col);
+    }
+}
+static void van_clock_scene(uint32_t t)
+{
+    uint32_t u = t > 9000u ? 1000u : t * 1000u / 9000u, e = u * u * (3000u - 2u * u) / 1000000u, ph = t % 1000u;
+    int32_t cx = 120, cy = 84, r = 70 + (int32_t)(e * 22u / 1000u), k;   /* an extreme close-up that slowly pushes in: the rim runs off the edges of the picture */
+    float off = ph < 240u ? 2.4f * fm_sinf((float)ph * 0.040f) * (1.0f - (float)ph / 240.0f) : 0.0f;   /* the second hand lands on each second and rocks back a hair */
+    float sec = (float)(37u + (t >= 700u ? (t - 700u) / 1000u : 0u)) * 6.0f + off;
+    mrect(0, 0, 240, 144, EO_RGB(52, 66, 72));            /* the wall */
+    for (k = 0; k < 240; k += 24)
+        mrect(k, 0, 2, 144, EO_RGB(46, 59, 65));            /* faint stripes in the paper */
+    van_clk_disc(cx + 4, cy + 4, r + 8, EO_RGB(30, 40, 44));     /* its shadow on the wall */
+    van_clk_disc(cx, cy, r + 8, EO_RGB(86, 54, 32));             /* the rim, dark wood */
+    van_clk_disc(cx, cy, r + 4, EO_RGB(60, 36, 22));
+    van_clk_disc(cx, cy, r, EO_RGB(238, 226, 196));              /* the face, a little yellowed */
+    van_clk_disc(cx, cy, r - 6, EO_RGB(246, 236, 208));
+    for (k = 0; k < 12; k++) {                                   /* the hour marks, longer at 12, 3, 6 and 9 */
+        float a = (float)k * 0.5235988f, sx = fm_sinf(a), sy = -fm_sinf(a + 1.5707963f);
+        int32_t n, ln = (k % 3 == 0) ? 9 : 4;
+        for (n = 0; n < ln; n += 3) {
+            int32_t x = cx + (int32_t)(sx * (float)(r - 10 - n)), y = cy + (int32_t)(sy * (float)(r - 10 - n));
+            mrect((x - 2) & ~3, (y - 2) & ~3, (k % 3 == 0) ? 8 : 4, (k % 3 == 0) ? 8 : 4, EO_RGB(40, 30, 24));
+        }
+    }
+    for (k = 0; k < 60; k++) {                                   /* the minute dots */
+        float a2 = (float)k * 0.1047198f, sx2 = fm_sinf(a2), sy2 = -fm_sinf(a2 + 1.5707963f);
+        if (k % 5)
+            mrect((cx + (int32_t)(sx2 * (float)(r - 8))) & ~3, (cy + (int32_t)(sy2 * (float)(r - 8))) & ~3, 4, 4, EO_RGB(150, 134, 110));
+    }
+    van_clk_hand(cx, cy, 304.0f + (float)t * 0.0006f, r - 26, 8, 0, EO_RGB(30, 24, 20));   /* the hour hand, near ten */
+    van_clk_hand(cx, cy, 49.0f + (float)t * 0.0030f, r - 10, 4, 0, EO_RGB(30, 24, 20));    /* the minute hand, a slow crawl */
+    van_clk_hand(cx, cy, sec, r - 8, 4, 12, EO_RGB(190, 40, 36));                         /* the second hand, red, with its tail */
+    van_clk_disc(cx, cy, 8, EO_RGB(30, 24, 20));
+    van_clk_disc(cx, cy, 4, EO_RGB(190, 40, 36));
+    if (t < 700u)
+        van_fade((int32_t)(256u - t * 256u / 700u));          /* fades up out of the dark */
+}
 static void van_mom_scene(uint32_t now)
 {
     uint32_t t = now - van_mom_t0, m = van_mom;
@@ -1604,6 +1669,10 @@ static void van_mom_scene(uint32_t now)
     if (m == 6u) {                       /* close on Van, not moving */
         van_room(2, 1, 40, 60);
         van_paint(P_IDLE, -24, 6, 3, 1, now, 0);
+        return;
+    }
+    if (m == 11u) {                      /* the wall clock: a close-up, no room, no Van */
+        van_clock_scene(t);
         return;
     }
     if (m == 10u) {                      /* Meow, asleep on her cushion: the room dark around her, and her belly slowly rising and falling */

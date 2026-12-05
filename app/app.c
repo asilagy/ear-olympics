@@ -121,6 +121,7 @@ static volatile float eo_bass_vel = 1.0f;
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
 static volatile uint32_t eo_knock_trig;   /* a knock at the door's midrange layer: a dry wooden rap a small speaker can play (the low one alone is too low for it) */
+static volatile uint32_t eo_clock_trig;   /* the wall clock: one dry tick, counted up (odd and even ones are a little different: tick, tock) */
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
@@ -594,6 +595,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
+    static uint32_t clk_seen, clk_s = 9181u;
+    static float clk_age = 1.0f, clk_ph, clk_lp;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
     static uint32_t gong_seen;
     static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
@@ -703,6 +706,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         knock_age = 0.0f;
         knock_ph = 0.0f;
         knock_lp = 0.0f;
+    }
+    if (clk_seen != eo_clock_trig) {
+        clk_seen = eo_clock_trig;
+        clk_age = 0.0f;
+        clk_ph = 0.0f;
+        clk_lp = 0.0f;
     }
     if (step_seen != eo_step_trig) {
         step_seen = eo_step_trig;
@@ -976,6 +985,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         step_ph -= 1.0f;
                     bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
                     step_age += 1.0f / 44100.0f;
+                }
+                if (clk_age < 0.06f) {           /* the wall clock's tick: a hair of high-passed noise for the click, and a short woody tone on top (a little higher on the tick than on the tock), all between 800 Hz and 5 kHz, where a small speaker can play */
+                    float u = clk_age * (1.0f / 0.06f), e = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz, hp;
+                    clk_s ^= clk_s << 13;
+                    clk_s ^= clk_s >> 17;
+                    clk_s ^= clk_s << 5;
+                    nz = (float)(int32_t)(clk_s >> 8) / 8388608.0f - 1.0f;
+                    clk_lp += 0.45f * (nz - clk_lp);
+                    hp = nz - clk_lp;
+                    clk_ph += ((eo_clock_trig & 1u) ? 1250.0f : 940.0f) / 44100.0f;
+                    if (clk_ph >= 1.0f)
+                        clk_ph -= 1.0f;
+                    bl += (1.5f * hp * (clk_age < 0.005f ? 1.0f : 0.0f) + fm_sinf(6.2831853f * clk_ph) * e) * BLUB_GAIN * 2.5f * (clk_age < 0.0006f ? clk_age * 1666.0f : 1.0f);
+                    clk_age += 1.0f / 44100.0f;
                 }
                 if (knock_age < 0.11f) {         /* a knock's midrange layer: a dry wooden rap, a hollow tone that drops from 420 to 260 Hz with a 2nd and 3rd harmonic, and a tiny click of band-limited noise right at the start. It is all between 250 Hz and 2 kHz, where a small speaker can play. */
                     float u = knock_age * (1.0f / 0.11f), e = (1.0f - u) * (1.0f - u) * (1.0f - u), nz, fr;
@@ -6873,6 +6896,13 @@ int app_expect(const char *what, int *got)
         *got = eo_rd_changes >= 2u ? 1 : 0;
     else if (!strcmp(what, "vanrdkey"))     /* ... and the key it is in, semitones from C, plus 2 */
         *got = eo_rd_tr + 2;
+    else if (!strcmp(what, "vanmoment11")) {   /* a test hook: the wall clock now */
+        van_cd[0] = "...";
+        van_cn = 1;
+        van_ci = 0;
+        van_mom_start(11u);
+        *got = 0;
+    }
     else if (!strcmp(what, "vanmoment10")) {   /* a test hook: Meow asleep now */
         van_cd[0] = "...";
         van_cn = 1;

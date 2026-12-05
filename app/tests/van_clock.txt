@@ -1,0 +1,23 @@
+# The wall clock moment (a preview: the close-up, the ticks, the room ducked, then his two lines).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanmoment11 0
+wait 300
+shot van_clock_a.png
+expect vanmode 9
+wait 3000
+shot van_clock_b.png
+wait 6000
+shot van_clock_c.png
+wait 3000
+expect vanmode 0
+expect vancards 2
+shot van_clock_d.png
