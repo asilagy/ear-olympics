@@ -10,6 +10,30 @@ export function attach() {
     a.style.cssText = "display:inline-block;margin:.4rem 0 .2rem;padding:.45rem .9rem;border-radius:.5rem;background:#c23a22;color:#fff;font-weight:600;text-decoration:none";
     head.appendChild(a);
   }
+  /* a bigger screen: the page keeps the panel at most 1040 px wide, which shows the 240 x 240 screen at about 208 px.
+     Three sizes (the choice is remembered): Big 1400 px (screen about 280), Bigger 1700 (about 340), Normal 1040 */
+  const sizes = [["Big", 1400], ["Bigger", 1700], ["Normal", 1040]];
+  let at = 0;
+  try { const k = parseInt(localStorage.getItem("eo_emu_size"), 10); if (k >= 0 && k < sizes.length) at = k; } catch (e) {}
+  const st = document.createElement("style");
+  document.head.appendChild(st);
+  const fit = () => { st.textContent = `main, body > header { max-width: ${sizes[at][1]}px !important; }`; };
+  fit();
+  if (head && !head.querySelector(".size-link")) {
+    const z = document.createElement("button");
+    z.type = "button";
+    z.className = "size-link";
+    const say = () => { z.textContent = `Screen size: ${sizes[at][0]} (click to change)`; };
+    say();
+    z.style.cssText = "display:inline-block;margin:.4rem .6rem .2rem 0;padding:.45rem .9rem;border-radius:.5rem;border:1px solid #888;background:transparent;color:inherit;font:inherit;cursor:pointer";
+    z.addEventListener("click", () => {
+      at = (at + 1) % sizes.length;
+      try { localStorage.setItem("eo_emu_size", String(at)); } catch (e) {}
+      fit();
+      say();
+    });
+    head.appendChild(z);
+  }
   const bar = document.querySelector(".bar");
   if (!bar) return;
   const d = document.createElement("details");
