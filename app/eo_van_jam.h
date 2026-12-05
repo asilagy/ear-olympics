@@ -9,20 +9,21 @@
 #define VAN_JAMQ 250u                    /* the beat number of the "Wanna jam?" question (it is not in the beat table) */
 enum { VJ_YOU, VJ_VAN, VJ_END };         /* whose turn: yours, his, or winding down */
 static const van_beat_t van_jam_beat = {{"Wanna jam?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Yeah", "Nah", 0}, {0, 0, 0}, 0, 0};
-static const char *const van_jam_open[4] = {"Hey dude, you wanna jam?", "...Great. I'm counting that as a yes.", "I'll play underneath. You take the bottom row. C is home.", "I answer when you stop. PLAY when you've had enough."};   /* the first time ever (not a choice) */
+static const char *const van_jam_open[4] = {"Hey dude, you wanna jam?", "...Great. I'm counting that as a yes.", "I'll play underneath. The bottom row fits best, but the top row works too. C is home.", "I answer when you stop. Play whatever."};   /* the first time ever (not a choice) */
 static const char *const van_jam_again = "Okay. Same deal. I go when you stop.";
 static const char *const van_jam_nah[2] = {"Rain check.", "Sure. Another time."};
 static const char *const van_jam_first = "Hm. Okay. Me.";
 static const char *const van_jam_turn[3] = {"Okay dude, your turn.", "Your turn.", "Go on."};
 static const char *const van_jam_nudge[2] = {"Any key on the bottom row. I'll wait.", "Take your time. The bed isn't going anywhere."};
-static const char *const van_jam_top = "Bottom row, dude. The top row's just here for moral support.";
+static const char *const van_jam_stopline[2] = {"You can stop playing whenever. If you wanna do something else, I'll get the hint.", "Stop whenever you like. I'm fine either way. I have the bed."};   /* the organic way out: he says it once, and then a long quiet is the answer */
+static const char *const van_jam_try[3] = {"Let me try something.", "Hold on. I've got one.", "Ooh. Okay. Listen to this."};   /* before a composed phrase */
 static const char *const van_jam_ack[4] = {"There it is!", "Oh, I heard that.", "Yeah, that's the one.", "Nice. I like where you're going with that."};   /* from the brief */
 static const char *const van_jam_asks_pre[3] = {"Sneak ", "Try working ", "See if you can find a little "};
 static const char *const van_jam_asks_post[3] = {" in there.", " into that.", " somewhere."};
 static const char *const van_jam_nopress = "No pressure on that one.";
 static const char *const van_jam_close[3] = {"Okay. That was a whole song. Nice.", "...I'm getting sleepy. Good set.", "That's a good place to stop. I'll keep that one."};   /* it wound down by itself */
 static const char *const van_jam_bye[3] = {"Alright. That was fun.", "Cool. Thanks for the jam, dude.", "Done? Good jam. Good jam."};   /* PLAY ended it */
-static uint8_t van_jam_on, van_jam_st, van_jam_ex, van_jam_ask, van_jam_nn, van_jam_hits, van_jam_due = 7u, van_jam_outn, van_jam_topn, van_jam_why, van_jam_nudged, van_jam_turns;
+static uint8_t van_jam_on, van_jam_st, van_jam_ex, van_jam_ask, van_jam_nn, van_jam_hits, van_jam_due = 7u, van_jam_outn, van_jam_hinted, van_jam_comp_last, van_jam_why, van_jam_nudged, van_jam_turns;
 static int8_t van_jam_held = -1;
 static uint8_t van_jam_pk[12], van_jam_out[8];
 static uint32_t van_jam_pt[12], van_jam_t0, van_jam_last, van_jam_beat_n, van_jam_msg_t, van_jam_ask_t, van_jam_van_end, van_jam_end_t, van_jam_wmask, van_jam_noticed_t, van_jam_ask_ex;
@@ -62,7 +63,7 @@ static void van_jam_start(void)
     uint32_t i, now = plat_ms();
     van_jam_on = 1;
     van_jam_st = VJ_YOU;
-    van_jam_ex = van_jam_ask = van_jam_nn = van_jam_hits = van_jam_outn = van_jam_topn = van_jam_nudged = van_jam_turns = 0;
+    van_jam_ex = van_jam_ask = van_jam_nn = van_jam_hits = van_jam_outn = van_jam_hinted = van_jam_comp_last = van_jam_nudged = van_jam_turns = 0;
     van_jam_held = -1;
     van_jam_t0 = now;
     van_jam_last = now;
@@ -222,12 +223,19 @@ static void van_jam_make(uint32_t move, const uint8_t *pk, uint32_t n, uint8_t *
     for (i = 0; i < (int32_t)on; i++)
         out[i] = (uint8_t)van_jam_wl[w[i]];
 }
+static void van_jam_composed(uint32_t now);
 static void van_jam_reply(uint32_t now)  /* his turn: he starts on the next beat of the bed, in your rhythm */
 {
     uint32_t n = van_jam_nn, on, i, at, cum = 0, mv, span = 0;
     uint32_t ioi[8];
     if (n < 1u)
         return;
+    if (van_jam_ex >= 3u && !van_jam_comp_last && van_rnd(3u) == 0u) {   /* now and then, something composed on the bed instead of an answer to you */
+        van_jam_say(van_jam_try[van_rnd(3u)]);
+        van_jam_composed(now);
+        return;
+    }
+    van_jam_comp_last = 0;
     on = n < 3u ? 3u : n > 6u ? 6u : n;
     mv = van_rnd(3u);
     van_jam_make(mv, van_jam_pk, n, van_jam_out, on);
@@ -257,6 +265,39 @@ static void van_jam_reply(uint32_t now)  /* his turn: he starts on the next beat
     van_jam_nn = 0;
     van_jam_ex++;
 }
+/* ---- now and then something composed instead of a mirror: two bars of melody on the chords of the bed (chord tones, a motif, an answering motif),
+ * starting on the next bar so it lands with the changes. The chords are C, Am, Dm, G, one to a bar, as in the bed. */
+static void van_jam_composed(uint32_t now)
+{
+    static const uint8_t CT[4][4] = {{7, 11, 14, 19}, {4, 7, 11, 16}, {9, 12, 16, 21}, {6, 9, 14, 18}};   /* the chord tones, as keys: C E G C / A C E A / D F A D / B D G B */
+    static const uint8_t MO[6][4] = {{0, 1, 2, 1}, {2, 1, 0, 1}, {1, 2, 3, 2}, {3, 2, 1, 2}, {0, 2, 1, 2}, {2, 3, 2, 0}};
+    static const uint16_t RT[4] = {0, 1050u, 1400u, 2100u}, LN[4] = {1000u, 330u, 650u, 700u};   /* when in the bar the four notes start (beat 1, the "and" of 2, beat 3, beat 4) and how long they hold */
+    uint32_t el = now - van_jam_t0, bt = el / VAN_JAM_BEAT, nb = (bt / 4u + 1u) * 4u, at = nb * VAN_JAM_BEAT - el, bar = nb / 4u, i, j, m1 = van_rnd(6u), m2 = (m1 + 1u + van_rnd(5u)) % 6u;
+    if (at < 500u) {
+        at += 4u * VAN_JAM_BEAT;
+        bar++;
+    }
+    for (j = 0; j < 2u; j++) {
+        uint32_t ch = (bar + j) % 4u, m = j ? m2 : m1;
+        for (i = 0; i < 4u; i++) {
+            uint32_t ix = MO[m][i], k = CT[ch][ix];
+            if (j == 1u && i == 3u)             /* the last note rests on the chord's root or its third */
+                k = CT[ch][ix > 2u ? 1u : 0u];
+            van_jam_out[j * 4u + i] = (uint8_t)k;
+            mv_sfx(j * 4u + i, at + j * 4u * VAN_JAM_BEAT + RT[i], i == 3u && j == 1u ? 1200u : (uint32_t)LN[i], k, V_EPIANO);
+        }
+    }
+    van_jam_outn = 8;
+    seq_n = 8;
+    seq_end = at + 8u * VAN_JAM_BEAT + 200u;
+    van_jam_van_end = now + seq_end;
+    eo_seq_start(0, 0);
+    van_jam_st = VJ_VAN;
+    van_pose = P_TALK;
+    van_jam_nn = 0;
+    van_jam_ex++;
+    van_jam_comp_last = 1;
+}
 static void van_jam_hit(uint32_t semi, uint32_t now)   /* you played the interval: asked for, or by luck */
 {
     van_jam_hits++;
@@ -272,13 +313,6 @@ static void van_jam_note(uint32_t k, uint32_t now)   /* a key in the jam */
     uint32_t i;
     if (van_jam_st == VJ_END)
         return;
-    if (!van_jam_white(k)) {             /* the top row is not in this one (said once) */
-        if (!van_jam_topn) {
-            van_jam_topn = 1;
-            van_jam_say(van_jam_top);
-        }
-        return;
-    }
     if (seq_on)                          /* he is playing: the keys are silent */
         return;
     voice_fx = V_WARM;
@@ -354,7 +388,10 @@ static void van_jam_step(uint32_t now)   /* every frame: the bed, whose turn it 
         van_jam_st = VJ_YOU;
         van_pose = P_LOUNGE;
         van_jam_last = now;
-        if (van_jam_ex == 1u && !van_jam_ask)
+        if (van_jam_ex >= 3u && !van_jam_hinted) {   /* the way out, in his words (once): a long quiet after this is how you stop */
+            van_jam_hinted = 1;
+            van_jam_say(van_jam_stopline[van_rnd(2u)]);
+        } else if (van_jam_ex == 1u && !van_jam_ask)
             van_jam_say(van_jam_turn[0]);
         else if (van_jam_turns++ % 3u == 2u && !van_jam_ask)
             van_jam_say(van_jam_turn[1u + van_rnd(2u)]);
@@ -370,7 +407,7 @@ static void van_jam_step(uint32_t now)   /* every frame: the bed, whose turn it 
             van_jam_nudged = 1;
             van_jam_say(van_jam_nudge[van_rnd(2u)]);
         }
-        if (!van_jam_nn && van_jam_ex >= 5u && now - van_jam_last > 12000u)    /* it has had its run, and you have stopped: he winds down */
+        if (!van_jam_nn && van_jam_hinted && now - van_jam_last > 12000u)    /* it has had its run, and you have stopped: he winds down */
             van_jam_wind(0, now);
         if (!van_jam_nn && now - van_jam_last > 45000u)
             van_jam_wind(0, now);

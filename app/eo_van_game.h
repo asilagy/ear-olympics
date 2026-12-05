@@ -784,7 +784,7 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         uint32_t i;
         *dim = van_jam_wmask;
         *mid = 1u << VAN_PL_ROOT;
-        *bright = ui.keys & van_jam_wmask;
+        *bright = ui.keys;
         if (seq_on)
             for (i = 0; i < seq_n; i++)
                 if (seq_pos >= seq_at[i] && seq_pos < (uint32_t)seq_at[i] + seq_len[i])
@@ -2839,6 +2839,10 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
         } else if (new_keys & (1u << 18)) {   /* hidden: key 19 starts a jam at once (no unlock needed) */
             set.van_seen |= 1u;
             van_jam_start();
+        } else if (new_keys & (1u << 20)) {   /* hidden: key 21 starts a jam and he asks for a perfect fifth at once */
+            set.van_seen |= 1u;
+            van_jam_start();
+            van_jam_do_ask(7u, plat_ms());
         } else if (new_keys & (1u << 19)) {   /* hidden: key 20 is the jam's first offer, with its four cards */
             set.van_seen |= 1u;
             set.van_seen &= (uint8_t)~VAN_JAM_SEEN;
@@ -4674,8 +4678,6 @@ static void van_scene0(uint32_t now)
             }
         }
         (void)i;
-        if (van_mode == VM_JAM && van_jam_st != VJ_END)
-            mtext(8, 224, &FONT_S, "PLAY: that's enough", EO_RGB(110, 120, 130));
         if (van_mode == VM_CARDS && n >= van_len() && ((now / 450u) & 1u)) {
             int32_t r;
             for (r = 0; r < 5; r++)

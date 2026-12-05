@@ -37,11 +37,12 @@ shot jam_start.png
 leds
 wait 3000
 expect vanjambeat 3
-# --- you play three bottom-row notes; the top row is not in this one
+# --- you play notes: a top-row key sounds and counts too
 key 8 down
 wait 60
 key 8 up
-expect vanjamnn 0
+expect vanjamnn 1
+wait 300
 key 7 down
 wait 60
 key 7 up
@@ -53,7 +54,7 @@ wait 300
 key 11 down
 wait 60
 key 11 up
-expect vanjamnn 3
+expect vanjamnn 4
 shot jam_you.png
 # --- he waits for the pause and then answers: three or more notes, white keys, ending on C, E or G
 wait 1300
@@ -65,6 +66,24 @@ shot jam_van.png
 wait 6000
 expect vanjamstate 0
 expect vanplseq 0
+# --- now and then something composed, on the bed: eight notes, all on the white keys; and after three answers he says you can stop whenever
+expect vanjamcomp 0
+expect vanjamstate 1
+expect vanjamcompok 1
+wait 12000
+expect vanjamstate 0
+expect vanjamex2 0
+expect vanjamhinted 0
+key 7 down
+wait 60
+key 7 up
+wait 300
+key 9 down
+wait 60
+key 9 up
+wait 9000
+expect vanjamhinted 1
+shot jam_hint.png
 # --- an asked interval, heard by the distance: C up to G is seven
 expect vanjamask7 0
 expect vanjamask 7
@@ -84,8 +103,6 @@ key 14 up
 expect vanjamhits 1
 expect vanjamask 0
 wait 8000
-# --- a second answer, and again the same rules
-expect vanjamoutok 1
 # --- it winds down by itself: the bed fades and he is back in the chat
 expect vanjamwind 0
 expect vanjamstate 2

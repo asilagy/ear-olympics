@@ -7118,6 +7118,19 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanjamwind")) {   /* a test hook: he winds down by himself now */
         van_jam_wind(0, plat_ms());
         *got = 0;
+    } else if (!strcmp(what, "vanjamcomp")) {   /* a test hook: he plays a composed phrase now */
+        van_jam_composed(plat_ms());
+        *got = 0;
+    } else if (!strcmp(what, "vanjamcompok")) {   /* 1 if the phrase just made is eight white-key notes */
+        uint32_t i, ok = van_jam_outn == 8u;
+        for (i = 0; i < van_jam_outn; i++)
+            ok = ok && van_jam_white(van_jam_out[i]);
+        *got = (int)ok;
+    } else if (!strcmp(what, "vanjamhinted"))   /* 1 once he has said you can stop whenever */
+        *got = van_jam_hinted;
+    else if (!strcmp(what, "vanjamex2")) {   /* a test hook: two answers have gone by */
+        van_jam_ex = 2;
+        *got = 0;
     } else if (!strcmp(what, "vanjamex5")) {  /* a test hook: five answers have gone by */
         van_jam_ex = 5;
         *got = 0;
