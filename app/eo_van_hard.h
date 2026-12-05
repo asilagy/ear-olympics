@@ -11,13 +11,13 @@ static uint8_t van_hard_due, van_hard_n, van_hard_again;   /* the question count
 static const char *const van_win_say[4] = {   /* after the answer card (VAN-807 to 810); the fourth is the way into the offer */
     "That's six right. On all twelve.",
     "That's every gap I've got. ...You did the whole tape.",
-    "By the way, you beat the game. But you're welcome to hang as long as you want. Nothing but vibes, dude.",
-    "...There's a harder one, though. If you're into that."};
+    "You beat the game, dude. So. Here's the hard one.",
+    0};
 static const char *const van_hard_ask = "Everything's relative. The root moves. Expert mode. Wanna try?";   /* VAN-811, the question */
 static const char *const van_hard_ask2[2] = {"Hey. Still got that hard mode. Wanna?", "Offer's still open. The hard one. Wanna?"};   /* VAN-812, 813: later offers */
 static const char *const van_hard_nah[2] = {"Vibes it is. Nothing but vibes, dude.", "Totally fair. The offer stands."};   /* VAN-814, 815 */
 static const char *const van_hard_in[4] = {   /* VAN-816 to 819: the hard mode, explained once */
-    "Okay. This is it.",
+    "Okay. This is it. No more training wheels.",
     "*New on the tape: 9THS, 11THS, 13THS.",
     "A 9th is a 2nd with an octave on top. 11ths are 4ths. 13ths are 6ths. Same names, more room.",
     "And the root moves now. It's not always the C. Everything's relative, dude."};
@@ -29,16 +29,22 @@ static const van_beat_t *van_cur_beat(void)   /* the question beat on screen: on
 {
     return van_cur == VAN_JAMQ ? &van_jam_beat : van_cur == VAN_HARDQ ? (van_hard_again ? &van_hard_beat2 : &van_hard_beat) : &van_beat[van_cur];
 }
-static void van_hard_win(void)           /* the last fixed level is done: you beat the game (the answer card is already in van_nbuf[0]) */
+static void van_hard_win(void)           /* the last fixed level is done: you beat the game, and he goes straight on into the hard mode (the answer card is already in van_nbuf[0]) */
 {
-    set.van_win |= (uint8_t)VAN_WIN_WON;
+    set.van_win |= (uint8_t)(VAN_WIN_WON | VAN_WIN_INTRO);
+    set.van_lvl = (uint8_t)VAN_LEVELS;
+    set.van_prog = 0;
+    if (set.van_top < VAN_FIXED)
+        set.van_top = VAN_FIXED;
     set_dirty = 1;
     van_hard_again = 0;
-    van_cur = (uint8_t)VAN_HARDQ;
+    van_pl_told = 1;                     /* (the full Play set-up was told on the way up, and it talks about the C) */
     van_lock_names = 1;
-    van_say(P_LAUGH, VN_CHOICE, van_nbuf[0], van_win_say[0], van_win_say[1], van_win_say[2]);
-    van_cd[van_cn++] = van_win_say[3];
-    van_cd[van_cn++] = van_hard_ask;
+    van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_win_say[0], van_win_say[1], van_win_say[2]);
+    van_cd[van_cn++] = van_hard_in[0];
+    van_cd[van_cn++] = van_hard_in[1];
+    van_cd[van_cn++] = van_hard_in[2];
+    van_cd[van_cn++] = van_hard_in[3];
 }
 static void van_hard_offer_again(void)   /* a later offer, after a no (the same chips, a different question) */
 {

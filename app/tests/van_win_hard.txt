@@ -1,4 +1,4 @@
-# The win scene (hidden title key 22) and the hard mode offer: "Hard mode" starts level 9 with its explanation, "Just vibes" asks again later.
+# The win scene (hidden title key 22): no question, no chips. He says you beat the game, explains the hard mode, and the next question is on level 9.
 wait 600
 tap HOME
 turn PRESET 1
@@ -11,29 +11,29 @@ key 21 down
 wait 60
 key 21 up
 wait 300
-expect vanwon 1
+expect vanwon 3
+expect vanlvl 9
 shot win_1.png
 wait 9000
+tap PLAY
+wait 5000
+tap PLAY
+wait 5000
+tap PLAY
+wait 5000
 shot win_2.png
 tap PLAY
-wait 6000
+wait 5000
 tap PLAY
-wait 6000
+wait 5000
 tap PLAY
-wait 6000
+wait 5000
 tap PLAY
-wait 6000
+wait 5000
 tap PLAY
-wait 4000
+wait 5000
+shot win_3.png
 tap PLAY
-wait 1500
-shot win_chips.png
-expect vanmode 2
-key 9 down
-wait 60
-key 9 up
-wait 6000
-shot win_nah.png
-expect vanwon 1
-expect vanlvl 8
-wait 3000
+wait 8000
+expect vanlvl 9
+shot win_q.png

@@ -2924,7 +2924,7 @@ static void van_enter(void)
     van_scan_hold = 0;
     van_jam_due = 7u;
     van_hard_n = 0;
-    van_hard_due = ((set.van_win & VAN_WIN_WON) && set.van_lvl == VAN_FIXED) ? 8u : 0u;   /* won and not in the hard mode: he asks once the visit is under way */
+    van_hard_due = 0;   /* won and not in the hard mode: he asks once the visit is under way */
     van_jam_on = 0;
     van_conv_n = van_conv_used = 0;
     {
