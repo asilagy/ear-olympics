@@ -552,7 +552,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     int port;
     int32_t note = voice_note, dnote = eo_drone_note;
     uint32_t vc = voice_fx < VOICES_ALL ? voice_fx : eo_voice < VOICES ? eo_voice : 0u;
+    static uint32_t jam_vc = V_WARM;     /* the jam: a released note keeps the voice it was playing in while it fades (a switch to another voice mid-fade is a click) */
     float target = note >= 0 ? VOICE_GAIN * voice_vel * eo_voice_gain[vc] * eo_voice_trim : 0.0f;
+    if (eo_jam_fx) {
+        if (note >= 0)
+            jam_vc = vc;
+        else
+            vc = jam_vc;
+    }
     float dtarget = dnote >= 0 ? DRONE_GAIN * eo_drone_vol : 0.0f;
     static float last_inc;               /* a released note keeps its pitch while it fades: a frozen phase would leave a thump */
     float inc = note >= 0 ? eo_note_inc(note) : last_inc;
@@ -926,11 +933,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.8f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f, wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f, wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
-                    eo_rv[j][eo_rv_i[j]] = rin + eo_rv_lp[j] * (eo_jam_fx ? 0.90f : 0.83f);
+                    eo_rv[j][eo_rv_i[j]] = rin + eo_rv_lp[j] * (eo_jam_fx ? 0.86f : 0.83f);
                     if (++eo_rv_i[j] >= eo_rv_len[j])
                         eo_rv_i[j] = 0;
                     wet += y;
@@ -949,7 +956,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     ey = dl_buf[dl_wp] + (dl_buf[nx] - dl_buf[dl_wp]) * ((float)dl_ph * 0.25f);
                     dl_acc += vc == V_WARM ? vo : 0.0f;
                     if (++dl_ph >= 4u) {
-                        dl_buf[dl_wp] = dl_acc * 0.25f + dl_buf[dl_wp] * 0.42f;
+                        dl_buf[dl_wp] = dl_acc * 0.25f + dl_buf[dl_wp] * 0.35f;
                         dl_acc = 0.0f;
                         dl_ph = 0;
                         dl_wp = nx;
@@ -1539,7 +1546,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         }
                     }
                 }
-                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f + ey * 0.35f;
+                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f + ey * 0.2f;
             }
         }
         if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */
