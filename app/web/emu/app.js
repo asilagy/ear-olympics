@@ -11,9 +11,9 @@ export function attach() {
     head.appendChild(a);
   }
   /* a bigger screen: the panel's picture keeps the 240 x 240 screen at 20% of its width (about 208 px on the page). Here it is
-     enlarged to fill the whole recess between the knobs and the buttons (about 27.5%, about 286 px), with a black frame round it */
+     enlarged to nearly fill the recess between the knobs and the buttons (25.5%, about 265 px), with a black frame round it and a little room to the buttons */
   const st = document.createElement("style");
-  st.textContent = ".device canvas { left: 28.0%; top: 4.3%; width: 27.5%; height: 43%; border-radius: 3px; box-shadow: 0 0 0 clamp(6px, 1.3vw, 14px) #0f1114; }";
+  st.textContent = ".device canvas { left: 29.0%; top: 5.7%; width: 25.5%; height: 39.8%; border-radius: 3px; box-shadow: 0 0 0 clamp(5px, 1.1vw, 12px) #0f1114; }";
   document.head.appendChild(st);
   const bar = document.querySelector(".bar");
   if (!bar) return;
