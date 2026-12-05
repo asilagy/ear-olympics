@@ -6655,6 +6655,12 @@ int app_expect(const char *what, int *got)
         van_scan_hold = 0;
         *got = 0;
     }
+    else if (!strcmp(what, "vanremarkodds")) {   /* 1 if a score remark comes between 18 and 32 percent of the time over 2000 points (one in four) */
+        uint32_t i, hits = 0;
+        for (i = 0; i < 2000u; i++)
+            hits += van_score_remark_now();
+        *got = (hits >= 360u && hits <= 640u) ? 1 : 0;
+    }
     else if (!strcmp(what, "vanremark")) {   /* a test hook: a quiet stretch, then Van scores and says a score line (forced). Returns the card count (1) */
         van_after = VN_BEAT;
         pg_after_remark = 0;

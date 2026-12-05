@@ -109,6 +109,10 @@ static char van_nbuf[3][44];
 static uint8_t van_maxlines;
 
 static uint32_t van_rnd(uint32_t n);
+static uint32_t van_score_remark_now(void)   /* a word about a point: one time in four (4 Dec) */
+{
+    return van_rnd(4u) == 0u;
+}
 static uint8_t van_use[10][48], van_uselast[10];   /* how often each line of a pool has been said this visit: the next one comes from the least used */
 static uint32_t van_bag(uint32_t slot, uint32_t n)   /* a random line from those said least so far this visit, never the one just said */
 {
@@ -3165,7 +3169,7 @@ static void van_tick(uint32_t now)
     } else if (van_mode == VM_TVQ && (!pg_on || van_tvq_play || pg_sp + pg_sv != pg_q_pts || now - pg_q_t0 > 25000u) && van_tvq_ready(now)) {   /* a point (or a long wait): he speaks again, once the little text has faded away */
         van_tvq_play = 0;
         van_tvq_out = 0;
-        if (pg_on && pg_sp + pg_sv != pg_q_pts && van_rnd(3u) == 0u) {   /* now and then, a word about who scored (only while the game is on the TV), and then the next bit */
+        if (pg_on && pg_sp + pg_sv != pg_q_pts && van_score_remark_now()) {   /* now and then (about one point in four), a word about who scored (only while the game is on the TV), and then the next bit */
             const char *r = pg_sv != pg_q_sv ? van_score_van[van_bag(1u, 4u)] : van_score_you[van_bag(2u, 4u)];
             pg_after_remark = 1;
             van_say(P_TALK, VN_BEAT, r, 0, 0, 0);
