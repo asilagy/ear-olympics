@@ -352,6 +352,8 @@ static void van_jam_step(uint32_t now)   /* every frame: the bed, whose turn it 
     static const uint8_t BR[4] = {36, 33, 38, 31};                                              /* the bass roots */
     if (!van_jam_nwl)
         van_jam_wl_build();
+    if (van_jam_st != VJ_END)            /* the bed comes in over a second and a half, so the radio going quiet and the bed starting never pile up */
+        van_jam_bed = now - van_jam_t0 < 1500u ? (float)(now - van_jam_t0) / 1500.0f : 1.0f;
     if (van_jam_st == VJ_END) {          /* the bed fades over about three seconds, then back to the chat */
         float f = 1.0f - (float)(now - van_jam_end_t) / 3000.0f;
         van_jam_bed = f < 0.0f ? 0.0f : f;

@@ -2999,7 +2999,7 @@ static void van_vol_nudge(uint32_t now)   /* the volume moved: if he is in the m
 static void van_tick(uint32_t now)
 {
     {   /* the radio plays in the next room: quiet; turned down (never off) before every question, and off only for the long gags */
-        uint32_t gag = van_mode == VM_JAM || van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
+        uint32_t gag = van_mode == VM_JAM || (van_mode == VM_CARDS && van_after == VN_JAM && van_ci + 1u >= van_cn) || van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
         uint32_t ask = van_mode == VM_ASK || van_chips || (van_mode == VM_CARDS && van_after == VN_ASK);
         uint32_t ceil = van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE);   /* the man upstairs: nearly off, so the thuds are heard */
         uint32_t foot = van_cur == 88u && van_mode == VM_CARDS && van_ci >= 1u;             /* "Hold on. Let me turn down the radio.": it goes nearly off as he says it, and comes back after the footsteps */

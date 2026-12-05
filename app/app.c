@@ -6146,7 +6146,7 @@ void app_frame(void)
         sim_tick(now);
     if (ui.state == ST_VAN)
         van_tick(now);
-    if (ui.state != ST_SELECT)
+    if (ui.state != ST_SELECT && !(ui.state == ST_VAN && van_jam_on))
         { eo_sel_in = 0; eo_pad_vol = 0.0f; }     /* the select's bass pattern starts over on each visit, and the pad is off */
     if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN) {   /* the movie, the select and Simone's show: a frame about every 33 ms */
         static uint32_t last_mv;
