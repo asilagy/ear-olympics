@@ -1510,10 +1510,8 @@ static void van_clock_scene(uint32_t t)
     int32_t cx = 120, cy = 84, r = 70 + (int32_t)(e * 22u / 1000u), k;   /* an extreme close-up that slowly pushes in: the rim runs off the edges of the picture */
     float off = ph < 240u ? 2.4f * fm_sinf((float)ph * 0.040f) * (1.0f - (float)ph / 240.0f) : 0.0f;   /* the second hand lands on each second and rocks back a hair */
     float sec = (float)(37u + (t >= 700u ? (t - 700u) / 1000u : 0u)) * 6.0f + off;
-    mrect(0, 0, 240, 144, EO_RGB(52, 66, 72));            /* the wall */
-    for (k = 0; k < 240; k += 24)
-        mrect(k, 0, 2, 144, EO_RGB(46, 59, 65));            /* faint stripes in the paper */
-    van_clk_disc(cx + 4, cy + 4, r + 8, EO_RGB(30, 40, 44));     /* its shadow on the wall */
+    mrect(0, 0, 240, 144, EO_RGB(205, 149, 115));          /* the wall: the same warm peach as in the wide shot of his room */
+    van_clk_disc(cx + 4, cy + 4, r + 8, EO_RGB(164, 119, 92));   /* its shadow on the wall */
     van_clk_disc(cx, cy, r + 8, EO_RGB(86, 54, 32));             /* the rim, dark wood */
     van_clk_disc(cx, cy, r + 4, EO_RGB(60, 36, 22));
     van_clk_disc(cx, cy, r, EO_RGB(238, 226, 196));              /* the face, a little yellowed */
