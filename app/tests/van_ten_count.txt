@@ -1,0 +1,35 @@
+# 10-ISH on, a question over it: a right first answer counts toward the level (a wrong one does not, and a retry does not count either).
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanprog 0
+expect vanten 0
+wait 7000
+expect vanprun 1
+expect vanask 0
+wait 3500
+expect vanontv 1
+expect vanprun 1
+expect vanpressright 0
+wait 300
+expect vanprog 1
+expect vanask 0
+wait 3500
+expect vanpresswrong 0
+wait 300
+expect vanprog 0
+expect vanpressright 0
+wait 300
+expect vanprog 0
+expect vanask 0
+wait 3500
+expect vanpressright 0
+wait 300
+expect vanprog 1

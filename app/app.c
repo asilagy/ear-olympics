@@ -6507,7 +6507,13 @@ int app_expect(const char *what, int *got)
         *got = van_cn;
     else if (!strcmp(what, "vanright"))   /* the key of the right answer, so a test can play it */
         *got = van_answer_key[van_q_right];
-    else if (!strcmp(what, "vanwrong"))   /* the key of a wrong answer */
+    else if (!strcmp(what, "vanpressright")) {   /* a test hook: the right answer's key pressed, through the real key handler */
+        van_key(1u << van_answer_key[van_q_right], 0);
+        *got = 0;
+    } else if (!strcmp(what, "vanpresswrong")) {   /* a test hook: a wrong answer's key pressed, through the real key handler */
+        van_key(1u << van_answer_key[van_q_right ? 0u : 1u], 0);
+        *got = 0;
+    } else if (!strcmp(what, "vanwrong"))   /* the key of a wrong answer */
         *got = van_answer_key[van_q_right ? 0u : 1u];
     else if (!strcmp(what, "vankeys"))
         *got = van_q_n;
