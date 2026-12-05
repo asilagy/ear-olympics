@@ -255,6 +255,8 @@ static const van_beat_t van_beat[] = {
     VAN_SAY(P_TALK, "And it keeps working out. ...Either I'm lucky or that's what everybody's doing."),
     VAN_SAY(P_SNACK, "A good snack is a small reason to look forward to the next ten minutes. That's most of it, probably."),
     VAN_SAY(P_ASLEEP, "Falling asleep is the one thing you get better at by trying less. ...I'm very good."),
+    /* the wall clock (moment 11): the last of the later, and soon, and now thread (drafts for review, 4 Dec) */
+    {{"*Van's eyes land on the clock on the wall.", "...Huh.", 0, 0}, K_MOM, P_IDLE, {0, 0, 0}, {0, 0, 0}, 11},
     {{"Wanna play more 10-ISH?", 0, 0, 0}, K_ASK, P_LOUNGE, {"Yea", "Nah", 0}, {0, 0, 0}},   /* the last beat: the offer after a game (see VAN_MORE) */
 };
 static const char *const van_ten_rules1[5] = {"Alright. First to 9.", "Okay, rules. First to 9.", "First to 9 wins. Winner gets bragging rights.", "Game's to 9. Don't ask why.", "Whoever scores 9 wins. Nine! Nine! Nine! ...There, I said three times. Felt good."};   /* 10-ISH: the rules, the first game of a visit (reviewed 30 Nov) */
@@ -416,7 +418,7 @@ static const uint8_t van_thread[VAN_THREADS][6] = {
     {43, 44, 255, 0, 0, 0},              /* the guy upstairs, later (the first two lines are the opener) */
         {49, 50, 51, 52, 255, 0},            /* sleep */
     {53, 54, 55, 56, 255, 0},            /* music, from outside */
-    {57, 58, 59, 60, 255, 0},            /* later, and soon, and now */
+    {57, 58, 59, 60, VAN_NBEATS - 2u, 255},   /* later, and soon, and now, then the wall clock */
     {61, 62, 63, 64, 255, 0},            /* the fridge, the drawer */
     {65, 66, 67, 68, 255, 0},            /* names */
     {73, 74, 255, 0, 0, 0},              /* you: your days */
