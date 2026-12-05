@@ -290,8 +290,17 @@ static void van_jam_comp_arp(uint32_t now, uint32_t at, uint32_t bar)   /* style
 {
     uint32_t t1[16], t2[16], n1, n2, i, s, pk, root, o = 0, bar_ms = 4u * VAN_JAM_BEAT;
     int32_t w0, tw, wi;
-    static const int8_t UP[2][8] = {{0, 1, 2, 3, 4, 3, 2, 1}, {0, 1, 2, 1, 3, 2, 4, 3}};   /* the arpeggio's path through the chord tones */
-    uint32_t pat = van_rnd(2u);
+    static const int8_t UP[6][8] = {{0, 1, 2, 3, 4, 3, 2, 1}, {0, 1, 2, 1, 3, 2, 4, 3}, {0, 2, 1, 3, 2, 4, 3, 2}, {0, 1, 2, 3, 4, 5, 4, 3}, {0, 1, 0, 2, 1, 3, 2, 4}, {0, 2, 4, 3, 1, 2, 4, 5}};   /* the arpeggio's path through the chord tones */
+    static const uint16_t RUNSP[2][8] = {{175, 175, 175, 175, 175, 175, 175, 175}, {233, 233, 233, 233, 117, 117, 117, 117}};   /* the run's spacing: even, or speeding up */
+    static uint8_t last_pat = 255u, last_run = 255u;
+    uint32_t pat, rv, hi2, rt = 0;
+    do {                                             /* never the same arpeggio and run as the time before */
+        pat = van_rnd(6u);
+        rv = van_rnd(3u);
+    } while (pat == last_pat && rv == last_run);
+    last_pat = (uint8_t)pat;
+    last_run = (uint8_t)rv;
+    hi2 = van_rnd(2u);                               /* the peak: the top tone, or the one below it */
     n1 = van_jam_tones(bar % 4u, t1);
     n2 = van_jam_tones((bar + 1u) % 4u, t2);
     for (s = 0; s + 5u < n1 && t1[s] < 7u; s++) {   /* the lowest tone from C4 up */
@@ -303,7 +312,7 @@ static void van_jam_comp_arp(uint32_t now, uint32_t at, uint32_t bar)   /* style
         o++;
     }
     pk = t2[n2 - 1u];                                /* bar 2: the peak, held a beat */
-    if (pk > 23u && n2 > 1u)
+    if ((pk > 23u || hi2) && n2 > 1u)
         pk = t2[n2 - 2u];
     van_jam_out[o] = (uint8_t)pk;
     mv_sfx(o, at + bar_ms, VAN_JAM_BEAT - 20u, pk, V_EPIANO);
@@ -333,10 +342,13 @@ static void van_jam_comp_arp(uint32_t now, uint32_t at, uint32_t bar)   /* style
         }
         for (i = 0; i < 8u; i++) {
             wi = w0 - (int32_t)((uint32_t)span * i * 2u + 7u) / 14;   /* evenly down, rounded */
+            if (rv == 1u && (i & 1u) && i < 7u && wi < w0)   /* a zigzag: every other note one step back up */
+                wi++;
             if (i == 7u)
                 wi = tw;
             van_jam_out[o] = (uint8_t)van_jam_wl[wi];
-            mv_sfx(o, at + bar_ms + VAN_JAM_BEAT + i * (VAN_JAM_BEAT / 4u), 165u, van_jam_wl[wi], V_EPIANO);
+            mv_sfx(o, at + bar_ms + VAN_JAM_BEAT + rt, RUNSP[rv == 2u][i] - 10u, van_jam_wl[wi], V_EPIANO);
+            rt += RUNSP[rv == 2u][i];
             o++;
         }
         (void)land;
