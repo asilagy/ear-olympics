@@ -3,7 +3,7 @@
  * played one after the other. No score, no failure. PLAY ends it; HOME leaves the game as usual. (Included by eo_van_game.h, before van_key.) */
 #define VAN_JAM_UNLOCK 4u                /* different intervals played in Play That Interval before the first offer */
 #define VAN_JAM_BEAT 700u                /* the bed's beat in ms (about 86 bpm) */
-#define VAN_JAM_PAUSE 1100u              /* nothing from you for this long: he answers */
+#define VAN_JAM_PAUSE 2000u              /* nothing from you for this long: he answers (long enough for a rest in your playing) */
 #define VAN_JAM_GAP 2500u                /* two notes this close together are one phrase (and the pair for an interval) */
 #define VAN_JAM_SEEN 16u                 /* van_seen bit 4: you have jammed once (the first time is not a choice) */
 #define VAN_JAMQ 250u                    /* the beat number of the "Wanna jam?" question (it is not in the beat table) */
@@ -25,7 +25,7 @@ static const char *const van_jam_close[3] = {"Okay. That was a whole song. Nice.
 static const char *const van_jam_bye[3] = {"Alright. That was fun.", "Cool. Thanks for the jam, dude.", "Done? Good jam. Good jam."};   /* PLAY ended it */
 static uint8_t van_jam_on, van_jam_st, van_jam_ex, van_jam_ask, van_jam_nn, van_jam_hits, van_jam_due = 7u, van_jam_outn, van_jam_hinted, van_jam_comp_last, van_jam_why, van_jam_nudged, van_jam_turns;
 static int8_t van_jam_held = -1;
-static uint8_t van_jam_pk[12], van_jam_out[8];
+static uint8_t van_jam_pk[12], van_jam_out[24];
 static uint32_t van_jam_pt[12], van_jam_t0, van_jam_last, van_jam_beat_n, van_jam_msg_t, van_jam_ask_t, van_jam_van_end, van_jam_end_t, van_jam_wmask, van_jam_noticed_t, van_jam_ask_ex;
 static float van_jam_bed;               /* the bed's level, 0 to 1 (it fades out at the end) */
 static char van_jam_pb[96];
@@ -62,6 +62,7 @@ static void van_jam_start(void)
 {
     uint32_t i, now = plat_ms();
     van_jam_on = 1;
+    eo_jam_fx = 1;
     van_jam_st = VJ_YOU;
     van_jam_ex = van_jam_ask = van_jam_nn = van_jam_hits = van_jam_outn = van_jam_hinted = van_jam_comp_last = van_jam_nudged = van_jam_turns = 0;
     van_jam_held = -1;
@@ -98,6 +99,7 @@ static void van_jam_cleanup(void)        /* leaving for any reason: the bed stop
     if (!van_jam_on)
         return;
     van_jam_on = 0;
+    eo_jam_fx = 0;
     van_jam_held = -1;
     van_jam_bed_off();
     seq_on = 0;
@@ -265,31 +267,88 @@ static void van_jam_reply(uint32_t now)  /* his turn: he starts on the next beat
     van_jam_nn = 0;
     van_jam_ex++;
 }
-/* ---- now and then something composed instead of a mirror: two bars of melody on the chords of the bed (chord tones, a motif, an answering motif),
- * starting on the next bar so it lands with the changes. The chords are C, Am, Dm, G, one to a bar, as in the bed. */
+/* ---- now and then something composed instead of a mirror: two bars, on the chords of the bed, meant to be showy. It starts on the next bar so it lands with the changes.
+ * Bar 1 (the first chord): eight eighth notes, an arpeggio rising through the chord tones across about an octave and a half, then falling back a little.
+ * Bar 2 (the next chord): a high note on the chord, held a beat, then a run of eight sixteenths down the scale that lands exactly on a chord tone, then the chord's root, held.
+ * The chords are C, Am, Dm, G, one to a bar, as in the bed. */
+static uint32_t van_jam_tones(uint32_t ch, uint32_t *t)   /* the chord's tones among the keys 4 to 23, low to high */
+{
+    static const uint8_t PC[4][3] = {{0, 4, 7}, {9, 0, 4}, {2, 5, 9}, {7, 11, 2}};
+    uint32_t k, n = 0;
+    for (k = 4; k <= 23u; k++) {
+        uint32_t pc = (uint32_t)(KEY_NOTE0 + (int32_t)k) % 12u;
+        if (pc == PC[ch][0] || pc == PC[ch][1] || pc == PC[ch][2])
+            t[n++] = k;
+    }
+    return n;
+}
 static void van_jam_composed(uint32_t now)
 {
-    static const uint8_t CT[4][4] = {{7, 11, 14, 19}, {4, 7, 11, 16}, {9, 12, 16, 21}, {6, 9, 14, 18}};   /* the chord tones, as keys: C E G C / A C E A / D F A D / B D G B */
-    static const uint8_t MO[6][4] = {{0, 1, 2, 1}, {2, 1, 0, 1}, {1, 2, 3, 2}, {3, 2, 1, 2}, {0, 2, 1, 2}, {2, 3, 2, 0}};
-    static const uint16_t RT[4] = {0, 1050u, 1400u, 2100u}, LN[4] = {1000u, 330u, 650u, 700u};   /* when in the bar the four notes start (beat 1, the "and" of 2, beat 3, beat 4) and how long they hold */
-    uint32_t el = now - van_jam_t0, bt = el / VAN_JAM_BEAT, nb = (bt / 4u + 1u) * 4u, at = nb * VAN_JAM_BEAT - el, bar = nb / 4u, i, j, m1 = van_rnd(6u), m2 = (m1 + 1u + van_rnd(5u)) % 6u;
+    uint32_t t1[16], t2[16], n1, n2, el = now - van_jam_t0, bt = el / VAN_JAM_BEAT, nb = (bt / 4u + 1u) * 4u, at = nb * VAN_JAM_BEAT - el, bar = nb / 4u, i, s, pk, root, o = 0;
+    int32_t w0, tw, wi;
+    static const int8_t UP[2][8] = {{0, 1, 2, 3, 4, 3, 2, 1}, {0, 1, 2, 1, 3, 2, 4, 3}};   /* the arpeggio's path through the chord tones */
+    uint32_t pat = van_rnd(2u), bar_ms = 4u * VAN_JAM_BEAT;
+    if (!van_jam_nwl)
+        van_jam_wl_build();
     if (at < 500u) {
-        at += 4u * VAN_JAM_BEAT;
+        at += bar_ms;
         bar++;
     }
-    for (j = 0; j < 2u; j++) {
-        uint32_t ch = (bar + j) % 4u, m = j ? m2 : m1;
-        for (i = 0; i < 4u; i++) {
-            uint32_t ix = MO[m][i], k = CT[ch][ix];
-            if (j == 1u && i == 3u)             /* the last note rests on the chord's root or its third */
-                k = CT[ch][ix > 2u ? 1u : 0u];
-            van_jam_out[j * 4u + i] = (uint8_t)k;
-            mv_sfx(j * 4u + i, at + j * 4u * VAN_JAM_BEAT + RT[i], i == 3u && j == 1u ? 1200u : (uint32_t)LN[i], k, V_EPIANO);
-        }
+    n1 = van_jam_tones(bar % 4u, t1);
+    n2 = van_jam_tones((bar + 1u) % 4u, t2);
+    for (s = 0; s + 5u < n1 && t1[s] < 7u; s++) {   /* the lowest tone from C4 up */
     }
-    van_jam_outn = 8;
-    seq_n = 8;
-    seq_end = at + 8u * VAN_JAM_BEAT + 200u;
+    for (i = 0; i < 8u; i++) {                       /* bar 1 */
+        uint32_t ix = s + (uint32_t)UP[pat][i], k = t1[ix < n1 ? ix : n1 - 1u];
+        van_jam_out[o] = (uint8_t)k;
+        mv_sfx(o, at + i * (VAN_JAM_BEAT / 2u), i == 7u ? 330u : 340u, k, V_EPIANO);
+        o++;
+    }
+    pk = t2[n2 - 1u];                                /* bar 2: the peak, held a beat */
+    if (pk > 23u && n2 > 1u)
+        pk = t2[n2 - 2u];
+    van_jam_out[o] = (uint8_t)pk;
+    mv_sfx(o, at + bar_ms, VAN_JAM_BEAT - 20u, pk, V_EPIANO);
+    o++;
+    root = t2[0];                                    /* the chord's root, in the middle of the range, is where the run lands */
+    for (i = 0; i < n2; i++)
+        if (t2[i] >= 7u && t2[i] <= 14u && ((uint32_t)(KEY_NOTE0 + (int32_t)t2[i]) % 12u) == ((uint32_t)(KEY_NOTE0 + (int32_t)t2[0]) % 12u)) {
+            root = t2[i];
+            break;
+        }
+    if (root < 7u)
+        for (i = 0; i < n2; i++)
+            if (t2[i] >= 7u) {
+                root = t2[i];
+                break;
+            }
+    w0 = van_jam_wi(pk) - 1;                         /* the run: down the white keys in eight steps, ending on a tone of the chord near the root */
+    tw = van_jam_wi(root);
+    {
+        uint32_t land = root;
+        int32_t span = w0 - tw;
+        if (span < 7) {                              /* too short a fall: land an octave lower is out of range, so start higher up the scale */
+            w0 = tw + 7;
+            if (w0 > (int32_t)van_jam_nwl - 1)
+                w0 = (int32_t)van_jam_nwl - 1;
+            span = w0 - tw;
+        }
+        for (i = 0; i < 8u; i++) {
+            wi = w0 - (int32_t)((uint32_t)span * i * 2u + 7u) / 14;   /* evenly down, rounded */
+            if (i == 7u)
+                wi = tw;
+            van_jam_out[o] = (uint8_t)van_jam_wl[wi];
+            mv_sfx(o, at + bar_ms + VAN_JAM_BEAT + i * (VAN_JAM_BEAT / 4u), 165u, van_jam_wl[wi], V_EPIANO);
+            o++;
+        }
+        (void)land;
+    }
+    van_jam_out[o] = (uint8_t)root;                  /* and the root, held to the end of the bar */
+    mv_sfx(o, at + bar_ms + 3u * VAN_JAM_BEAT, 1400u, root, V_EPIANO);
+    o++;
+    van_jam_outn = (uint8_t)o;
+    seq_n = o;
+    seq_end = at + 2u * bar_ms + 700u;
     van_jam_van_end = now + seq_end;
     eo_seq_start(0, 0);
     van_jam_st = VJ_VAN;

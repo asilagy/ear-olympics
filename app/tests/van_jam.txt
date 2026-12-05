@@ -57,7 +57,7 @@ key 11 up
 expect vanjamnn 4
 shot jam_you.png
 # --- he waits for the pause and then answers: three or more notes, white keys, ending on C, E or G
-wait 1300
+wait 2500
 expect vanjamstate 1
 expect vanplseq 1
 expect vanjamex 1

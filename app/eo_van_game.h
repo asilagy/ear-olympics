@@ -2872,6 +2872,8 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             return;
         if (van_silence_card())            /* the silence cannot be tapped through either */
             return;
+        if (van_after == VN_JAM && van_ci < van_cn && now - van_t0 < van_len() * 1000u / VAN_CPS + 900u)   /* the way into the jam is not skipped: each card types out and stays a moment (the same as the Play set-up) */
+            return;
         if (van_lock && van_ci < van_cn && van_typed(now) < van_len())   /* teaching lines (how to play, an interval's name) and scripted events: a tap does nothing until the card has typed out */
             return;
         if (van_pl && van_pl_intro && van_ci < van_cn && (van_typed(now) < van_len() || now < van_pl_hold_until))   /* the first explanation of Play That Interval cannot be skipped: each card types out and plays its notes and lights first, then a tap goes on */

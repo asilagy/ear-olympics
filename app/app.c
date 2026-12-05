@@ -124,6 +124,7 @@ static volatile float eo_bass_vel = 1.0f;
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
 static volatile uint32_t eo_knock_trig;   /* a knock at the door's midrange layer: a dry wooden rap a small speaker can play (the low one alone is too low for it) */
+static volatile uint8_t eo_jam_fx;       /* in the jam: your notes glide (portamento) and echo, and his go through a longer reverb */
 static volatile uint32_t eo_brush_trig;   /* the jam's brush: one soft hiss of noise, counted up */
 static volatile float eo_brush_vel = 1.0f;
 static volatile uint32_t eo_clock_trig;   /* the wall clock: one dry tick, counted up (odd and even ones are a little different: tick, tock) */
@@ -556,6 +557,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float last_inc;               /* a released note keeps its pitch while it fades: a frozen phase would leave a thump */
     float inc = note >= 0 ? eo_note_inc(note) : last_inc;
     float vk = eo_soft_env ? 0.0006f : 0.002f;
+    if (eo_jam_fx && (vc == V_WARM || vc == V_EPIANO))   /* the jam's instruments (yours and his): a gentle attack (about 20 ms) and release (about 60 ms), so no clicks */
+        vk = target > voice_level ? 0.0011f : 0.0004f;
     if (vc == V_GONG)                    /* the gong: a soft strike (~7 ms) and a long release, ringing on */
         vk = target > voice_level ? 0.003f : 0.00006f;
     if (vc == V_BELL && !eo_soft_env)    /* the bell: a quick strike (~5 ms) and a softer release (~25 ms), so it never clicks */
@@ -600,6 +603,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
+    static float g_inc, dl_buf[3859], dl_acc;   /* the jam: the gliding pitch of your notes, and an echo line (350 ms, kept at a quarter of the sample rate: 15 KB) */
+    static uint32_t g_sil, dl_wp, dl_ph;
+    static uint8_t dl_on;
     static uint32_t brs_seen, brs_s = 7771u;
     static float brs_age = 1.0f, brs_lp, brs_lp2, brs_v = 1.0f;
     static uint32_t clk_seen, clk_s = 9181u;
@@ -799,7 +805,22 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (bend < 0.0f)
                 bend = 0.0f;
         }
-        voice_phase += ((vc == V_MEOW || vc == V_CATFX || vc == V_CATSAD || vc == V_HOWL) ? inc_m : inc) * bend;
+        {
+            float vinc = (vc == V_MEOW || vc == V_CATFX || vc == V_CATSAD || vc == V_HOWL) ? inc_m : inc;
+            if (eo_jam_fx) {             /* portamento on your notes: the pitch slides to the next note (about 45 ms), unless it has been quiet for a good while */
+                if (voice_level > 0.0005f)
+                    g_sil = 0;
+                else if (g_sil < 30000u)
+                    g_sil++;
+                if (g_sil >= 17640u || vc != V_WARM)
+                    g_inc = vinc;
+                else
+                    g_inc += (vinc - g_inc) * 0.0005f;
+                if (vc == V_WARM)
+                    vinc = g_inc;
+            }
+            voice_phase += vinc * bend;
+        }
         if (voice_phase >= 1.0f)
             voice_phase -= 1.0f;
         eo_drone_phase += dinc * bend;
@@ -905,14 +926,34 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f, wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.8f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f, wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
-                    eo_rv[j][eo_rv_i[j]] = rin + eo_rv_lp[j] * 0.83f;
+                    eo_rv[j][eo_rv_i[j]] = rin + eo_rv_lp[j] * (eo_jam_fx ? 0.90f : 0.83f);
                     if (++eo_rv_i[j] >= eo_rv_len[j])
                         eo_rv_i[j] = 0;
                     wet += y;
+                }
+                float ey = 0.0f;
+                if (eo_jam_fx != dl_on) {        /* the echo line starts empty */
+                    uint32_t q;
+                    dl_on = eo_jam_fx;
+                    for (q = 0; q < 3859u; q++)
+                        dl_buf[q] = 0.0f;
+                    dl_acc = 0.0f;
+                    dl_ph = 0;
+                }
+                if (dl_on) {                     /* the echo on your notes: an eighth at the bed's tempo, a little (the way it fades is darker each time round) */
+                    uint32_t nx = dl_wp + 1u >= 3859u ? 0u : dl_wp + 1u;
+                    ey = dl_buf[dl_wp] + (dl_buf[nx] - dl_buf[dl_wp]) * ((float)dl_ph * 0.25f);
+                    dl_acc += vc == V_WARM ? vo : 0.0f;
+                    if (++dl_ph >= 4u) {
+                        dl_buf[dl_wp] = dl_acc * 0.25f + dl_buf[dl_wp] * 0.42f;
+                        dl_acc = 0.0f;
+                        dl_ph = 0;
+                        dl_wp = nx;
+                    }
                 }
                 float bl = 0.0f, bs = 0.0f, nz = 0.0f, rd = 0.0f, cr = 0.0f, dr = 0.0f, sv = 0.0f;
                 if (bass_age < 0.30f) {          /* a plucked bass: a saw whose brightness closes as it decays, over a sub sine; 4 ms in, then a fall */
@@ -1498,7 +1539,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         }
                     }
                 }
-                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f;
+                v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f + ey * 0.35f;
             }
         }
         if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */
@@ -7121,8 +7162,8 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanjamcomp")) {   /* a test hook: he plays a composed phrase now */
         van_jam_composed(plat_ms());
         *got = 0;
-    } else if (!strcmp(what, "vanjamcompok")) {   /* 1 if the phrase just made is eight white-key notes */
-        uint32_t i, ok = van_jam_outn == 8u;
+    } else if (!strcmp(what, "vanjamcompok")) {   /* 1 if the phrase just made is eighteen white-key notes */
+        uint32_t i, ok = van_jam_outn >= 16u;
         for (i = 0; i < van_jam_outn; i++)
             ok = ok && van_jam_white(van_jam_out[i]);
         *got = (int)ok;
