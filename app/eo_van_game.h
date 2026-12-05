@@ -6,8 +6,8 @@
 #include "eo_font_v.h"                 /* FONT_V: Van's dialogue font, 19 px with lower case (made by gen_vfont.py) */
 #include "eo_interval.h"
 
-enum { VM_CARDS, VM_ASK, VM_CHOICE, VM_HUM, VM_FISH, VM_BLINK, VM_TEN, VM_TITLE, VM_LISTEN, VM_MOMENT, VM_TVQ };   /* VM_TVQ: the game on the TV and nobody talking, until a point is scored */   /* VM_TITLE: before the chat, where the level is picked */                        /* what the keys do now */
-enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN, VN_MOMENT, VN_RULES, VN_TENEND };                         /* what comes when the cards run out */
+enum { VM_CARDS, VM_ASK, VM_CHOICE, VM_HUM, VM_FISH, VM_BLINK, VM_TEN, VM_TITLE, VM_LISTEN, VM_MOMENT, VM_TVQ, VM_JAM };   /* VM_TVQ: the game on the TV and nobody talking, until a point is scored */   /* VM_TITLE: before the chat, where the level is picked */                        /* what the keys do now */
+enum { VN_BEAT, VN_ASK, VN_CHOICE, VN_HUM, VN_FISH, VN_BLINK, VN_TEN, VN_LISTEN, VN_MOMENT, VN_RULES, VN_TENEND, VN_JAM };                         /* what comes when the cards run out */
 #define VAN_CARDS 24u
 #define VAN_LINES 10u
 #define VAN_CPS 18u                                                  /* the typing speed: letters a second */
@@ -488,6 +488,7 @@ static void van_stop_sound(void)
     voice_fx = 0xFFu;
     eo_drone_set(-1, 0.0f);
 }
+#include "eo_van_jam.h"
 
 
 static void van_pl_show(const char *t);
@@ -778,6 +779,17 @@ static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         *bright |= 1u << van_answer_key[van_q_right];
         if (van_q_pick != van_q_right && van_q_pick < van_q_n)
             *mid |= 1u << van_answer_key[van_q_pick];
+    }
+    if (van_mode == VM_JAM) {            /* the jam: the bottom row glows, C is home, the keys you press and the notes he plays light up */
+        uint32_t i;
+        *dim = van_jam_wmask;
+        *mid = 1u << VAN_PL_ROOT;
+        *bright = ui.keys & van_jam_wmask;
+        if (seq_on)
+            for (i = 0; i < seq_n; i++)
+                if (seq_pos >= seq_at[i] && seq_pos < (uint32_t)seq_at[i] + seq_len[i])
+                    *bright |= 1u << seq_key[i];
+        return;
     }
     if (van_pl && van_pl_ph) {           /* a Play question: the root stays lit; the whole keyboard glows softly while you look for the note; the target lights when you find it */
         *dim = van_pl_ph == 2u ? (1u << NKEYS) - 1u : 0u;
@@ -2012,6 +2024,11 @@ static void van_next_beat(void)
         van_say(P_LOUNGE, VN_CHOICE, van_ten_ask, 0, 0, 0);
         return;
     }
+    if (!pg_on && !mid && !van_jam_on && van_qs >= van_jam_due && van_jam_unlocked()) {   /* late in the game: "wanna jam?" (the first time is not a question) */
+        van_jam_due = (uint8_t)(van_qs + 14u);
+        van_jam_offer();
+        return;
+    }
     if (van_estab) {                     /* right after the intro: one setup, then "That's what I do" */
         van_force = (uint8_t)(VAN_PLAIN + van_rnd(VAN_THREADS - VAN_PLAIN));   /* any of the seven, every time, the first visit too */
         van_estab = 0;
@@ -2248,7 +2265,7 @@ have_beat:
 
 static void van_choice_now(void)         /* an ask beat: pick a reply (lit keys) */
 {
-    const van_beat_t *b = &van_beat[van_cur];
+    const van_beat_t *b = van_cur == VAN_JAMQ ? &van_jam_beat : &van_beat[van_cur];
     uint32_t i;
     van_mode = VM_CHOICE;
     van_chips = 0;
@@ -2300,6 +2317,8 @@ static void van_done_cards(void)
         van_fridge_start();
     else if (a == VN_MOMENT)
         van_mom_start(van_mom);
+    else if (a == VN_JAM)
+        van_jam_start();
     else if (a == VN_RULES) {            /* after "9 is 10-ish": five seconds of nothing but the game, to let it breathe */
         van_tvq_hold = VAN_TVQ_GAP;
         pg_q_t0 = plat_ms();
@@ -2543,7 +2562,17 @@ static void van_answer(uint32_t ix)
 
 static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply */
 {
-    const van_beat_t *b = &van_beat[van_cur];
+    const van_beat_t *b = van_cur == VAN_JAMQ ? &van_jam_beat : &van_beat[van_cur];
+    if (van_cur == VAN_JAMQ) {           /* "Wanna jam?" yeah: the bed starts; nah: another time */
+        van_lock_req = 1;
+        if (ix == 0u) {
+            van_say(P_LOUNGE, VN_JAM, van_jam_again, 0, 0, 0);
+        } else {
+            van_jam_due = (uint8_t)(van_qs + 10u);
+            van_say(P_LOUNGE, VN_BEAT, van_jam_nah[van_rnd(2u)], 0, 0, 0);
+        }
+        return;
+    }
     if (van_cur == VAN_STQ && ix == 1u) {   /* next: the dial again */
         van_mom = 1;
         van_lock_req = 1;                /* a scripted event's talk: not tapped through until it has typed */
@@ -2702,6 +2731,8 @@ static void van_enter(void)
     van_ten_fx = 0;
     van_scan_due = 8u;
     van_scan_hold = 0;
+    van_jam_due = 7u;
+    van_jam_on = 0;
     van_conv_n = van_conv_used = 0;
     {
         uint32_t k;
@@ -2756,6 +2787,7 @@ static void van_begin(void)              /* PLAY on the title: the chat starts, 
 
 static void van_end(void)
 {
+    van_jam_cleanup();
     if (!seq_on)
         voice_fx = 0xFFu;
     van_tvshot = 0;
@@ -2881,6 +2913,14 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
                 van_choose(i);
                 return;
             }
+    } else if (van_mode == VM_JAM) {     /* the jam: any bottom-row key is a note; PLAY says that is enough */
+        if (new_btn & (1u << B_PLAY)) {
+            van_jam_wind(1, now);
+            return;
+        }
+        for (i = 0; i < NKEYS; i++)
+            if (new_keys & (1u << i))
+                van_jam_note(i, now);
     } else if (van_mode == VM_TVQ) {
         if ((new_btn & (1u << B_PLAY)) && !van_tvq_hold)     /* impatient: PLAY brings him back (not during the five-second breather: a second tap on the rules must not skip it), once the little text has faded */
             van_tvq_play = 1;
@@ -2899,6 +2939,11 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
 
 static void van_key_up(uint32_t rel)     /* keys let go: a Play question's note stops with its key */
 {
+    if (van_jam_on && van_jam_held >= 0 && (rel & (1u << (uint32_t)van_jam_held)) && !seq_on && voice_note == KEY_NOTE0 + (int32_t)van_jam_held) {
+        voice_note = -1;
+        van_jam_held = -1;
+        voice_fx = 0xFFu;
+    }
     if (van_pl && van_pl_held >= 0 && (rel & (1u << (uint32_t)van_pl_held)) && !seq_on && voice_note == KEY_NOTE0 + (int32_t)van_pl_held) {
         voice_note = -1;
         van_pl_held = -1;
@@ -2938,7 +2983,7 @@ static void van_vol_nudge(uint32_t now)   /* the volume moved: if he is in the m
 static void van_tick(uint32_t now)
 {
     {   /* the radio plays in the next room: quiet; turned down (never off) before every question, and off only for the long gags */
-        uint32_t gag = van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
+        uint32_t gag = van_mode == VM_JAM || van_mode == VM_HUM || van_mode == VM_FISH || van_mode == VM_BLINK || van_mode == VM_LISTEN || (van_mode == VM_CARDS && van_ci < van_cn && van_song_ix(van_cd[van_ci]) >= 0);
         uint32_t ask = van_mode == VM_ASK || van_chips || (van_mode == VM_CARDS && van_after == VN_ASK);
         uint32_t ceil = van_cur == 87u && (van_mode == VM_CARDS || van_mode == VM_CHOICE);   /* the man upstairs: nearly off, so the thuds are heard */
         uint32_t foot = van_cur == 88u && van_mode == VM_CARDS && van_ci >= 1u;             /* "Hold on. Let me turn down the radio.": it goes nearly off as he says it, and comes back after the footsteps */
@@ -2984,6 +3029,8 @@ static void van_tick(uint32_t now)
             eo_blub_trig++;
         }
     }
+    if (van_mode == VM_JAM)
+        van_jam_step(now);
     if (pg_on)
         van_tenish_step(now);
     if (van_mode == VM_TVQ && van_tvq_hold) {   /* the breather: exactly that long, whatever happens on the glass */
@@ -4615,6 +4662,8 @@ static void van_scene0(uint32_t now)
             }
         }
         (void)i;
+        if (van_mode == VM_JAM && van_jam_st != VJ_END)
+            mtext(8, 224, &FONT_S, "PLAY: that's enough", EO_RGB(110, 120, 130));
         if (van_mode == VM_CARDS && n >= van_len() && ((now / 450u) & 1u)) {
             int32_t r;
             for (r = 0; r < 5; r++)

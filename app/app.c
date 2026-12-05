@@ -124,6 +124,8 @@ static volatile float eo_bass_vel = 1.0f;
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
 static volatile uint32_t eo_knock_trig;   /* a knock at the door's midrange layer: a dry wooden rap a small speaker can play (the low one alone is too low for it) */
+static volatile uint32_t eo_brush_trig;   /* the jam's brush: one soft hiss of noise, counted up */
+static volatile float eo_brush_vel = 1.0f;
 static volatile uint32_t eo_clock_trig;   /* the wall clock: one dry tick, counted up (odd and even ones are a little different: tick, tock) */
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
@@ -598,6 +600,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
+    static uint32_t brs_seen, brs_s = 7771u;
+    static float brs_age = 1.0f, brs_lp, brs_lp2, brs_v = 1.0f;
     static uint32_t clk_seen, clk_s = 9181u;
     static float clk_age = 1.0f, clk_ph, clk_lp;
     static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
@@ -709,6 +713,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         knock_age = 0.0f;
         knock_ph = 0.0f;
         knock_lp = 0.0f;
+    }
+    if (brs_seen != eo_brush_trig) {
+        brs_seen = eo_brush_trig;
+        brs_age = 0.0f;
+        brs_v = eo_brush_vel;
     }
     if (clk_seen != eo_clock_trig) {
         clk_seen = eo_clock_trig;
@@ -988,6 +997,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         step_ph -= 1.0f;
                     bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
                     step_age += 1.0f / 44100.0f;
+                }
+                if (brs_age < 0.16f) {           /* the jam's brush: noise through a band of about 2 to 6 kHz, a soft swish that dies away fast */
+                    float u = brs_age * (1.0f / 0.16f), e = (1.0f - u) * (1.0f - u) * (1.0f - u), nz2;
+                    brs_s ^= brs_s << 13;
+                    brs_s ^= brs_s >> 17;
+                    brs_s ^= brs_s << 5;
+                    nz2 = (float)(int32_t)(brs_s >> 8) / 8388608.0f - 1.0f;
+                    brs_lp += 0.55f * (nz2 - brs_lp);
+                    brs_lp2 += 0.12f * (brs_lp - brs_lp2);
+                    bl += (brs_lp - brs_lp2) * e * (brs_age < 0.004f ? brs_age * 250.0f : 1.0f) * BLUB_GAIN * 1.6f * brs_v;
+                    brs_age += 1.0f / 44100.0f;
                 }
                 if (clk_age < 0.06f) {           /* the wall clock's tick: a hair of high-passed noise for the click, and a short woody tone on top (a little higher on the tick than on the tock), all between 800 Hz and 5 kHz, where a small speaker can play */
                     float u = clk_age * (1.0f / 0.06f), e = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz, hp;
@@ -7052,6 +7072,54 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "vanplset", 8) && what[8] >= '0' && what[8] <= '9') {   /* a test hook: vanplsetN = the N-semitone interval has been found right three times (tier 3) */
         uint32_t sm = (uint32_t)atoi(what + 8);
         van_pl_set_count(sm, 3u);
+        *got = 0;
+    } else if (!strcmp(what, "vanjamunlock")) {   /* a test hook: four intervals played in Play That Interval (the jam opens) */
+        set.van_played |= (uint16_t)((1u << 3) | (1u << 4) | (1u << 7) | (1u << 12));
+        *got = 0;
+    } else if (!strcmp(what, "vanjamunlocked"))
+        *got = van_jam_unlocked();
+    else if (!strcmp(what, "vanjamseen"))     /* 1 once the first jam has been had (saved) */
+        *got = (set.van_seen & VAN_JAM_SEEN) != 0u;
+    else if (!strcmp(what, "vanjamdue0")) {   /* a test hook: the jam is due at the next beat */
+        van_jam_due = 0;
+        *got = 0;
+    } else if (!strcmp(what, "vanjamoffer")) {   /* a test hook: he makes the offer now */
+        van_jam_offer();
+        *got = 0;
+    } else if (!strcmp(what, "vanjamstart")) {   /* a test hook: the jam starts now */
+        van_jam_start();
+        *got = 0;
+    } else if (!strcmp(what, "vanjam"))       /* 1 while the jam is on */
+        *got = van_jam_on;
+    else if (!strcmp(what, "vanjamstate"))    /* 0 your turn, 1 his, 2 winding down */
+        *got = van_jam_st;
+    else if (!strcmp(what, "vanjamex"))       /* his answers so far */
+        *got = van_jam_ex;
+    else if (!strcmp(what, "vanjamask"))      /* the interval he is asking for now (semitones; 0 none) */
+        *got = van_jam_ask;
+    else if (!strncmp(what, "vanjamask", 9) && what[9] >= '0' && what[9] <= '9') {   /* a test hook: he asks for the N-semitone interval now */
+        van_jam_do_ask((uint32_t)atoi(what + 9), plat_ms());
+        *got = 0;
+    } else if (!strcmp(what, "vanjamhits"))   /* intervals he has heard */
+        *got = van_jam_hits;
+    else if (!strcmp(what, "vanjamnn"))       /* notes of your phrase so far */
+        *got = van_jam_nn;
+    else if (!strcmp(what, "vanjamoutn"))     /* the notes of his last answer */
+        *got = van_jam_outn;
+    else if (!strncmp(what, "vanjamout", 9) && what[9] >= '0' && what[9] <= '9')   /* key number of the Nth note of his last answer */
+        *got = van_jam_out[what[9] - '0'];
+    else if (!strcmp(what, "vanjamoutok")) {  /* 1 if his last answer is all white keys, ends on C, E or G, and has no leap of a fourth or more left open */
+        uint32_t i, ok = van_jam_outn >= 3u && van_jam_stable(van_jam_out[van_jam_outn - 1u]);
+        for (i = 0; i < van_jam_outn; i++)
+            ok = ok && van_jam_white(van_jam_out[i]);
+        *got = (int)ok;
+    } else if (!strcmp(what, "vanjambeat"))     /* beats of the bed so far */
+        *got = van_jam_beat_n > 3u ? 3 : (int)van_jam_beat_n;
+    else if (!strcmp(what, "vanjamwind")) {   /* a test hook: he winds down by himself now */
+        van_jam_wind(0, plat_ms());
+        *got = 0;
+    } else if (!strcmp(what, "vanjamex5")) {  /* a test hook: five answers have gone by */
+        van_jam_ex = 5;
         *got = 0;
     } else if (!strcmp(what, "vanplold"))   /* a test hook: the settings saved as the record from before the Play progress */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V3_SIZE);
