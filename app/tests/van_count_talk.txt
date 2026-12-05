@@ -1,0 +1,66 @@
+# Play That Interval: when he counts a note out, the keys light one by one (VAN-757 or 712), then now and then a joke about the two ways of counting
+# (VAN-749 to 756, 760) and once a sitting, for each kind of target (bottom row, top row), the explainer (VAN-758, 759). A key pressed drops the rest.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+# --- a fifth (a bottom-row note): counted out, the explainer is always there the first time
+expect vanplay7 1
+expect vanplexpl 0
+wait 6000
+expect vanplcountforce 0
+key 20 down
+wait 60
+key 20 up
+wait 200
+expect vanplfnok 1
+expect vanplfcheck 1
+wait 2000
+expect vanplseq 1
+wait 20000
+expect vanplfdone 1
+expect vanplexpl 1
+# --- the same again: no explainer a second time
+expect vanplay7 1
+wait 6000
+expect vanplcountforce 0
+key 20 down
+wait 60
+key 20 up
+wait 200
+expect vanplfnle1 1
+expect vanplfcheck 1
+wait 20000
+expect vanplfdone 1
+# --- a minor sixth (a top-row note): its own explainer
+expect vanplay8 1
+wait 6000
+expect vanplcountforce 0
+key 24 down
+wait 60
+key 24 up
+wait 200
+expect vanplfnok 1
+expect vanplfcheck 1
+wait 25000
+expect vanplfdone 1
+expect vanplexpl 3
+# --- a key pressed while the talk is queued drops it
+expect vanplay5 1
+wait 6000
+expect vanplcountforce 0
+key 24 down
+wait 60
+key 24 up
+wait 7000
+key 25 down
+wait 60
+key 25 up
+wait 100
+expect vanplfdone 1

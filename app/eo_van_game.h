@@ -500,22 +500,125 @@ static uint32_t van_pl_pick_cmt(uint32_t g)   /* which of a group's lines: never
     van_pl_last[g] = (uint8_t)r;
     return r;
 }
-static void van_pl_count(void)           /* "Count with me. Seven steps up from the C.": the notes go up by half steps, each key lighting, to the target */
+static char van_pl_fb[3][176];           /* the follow-up cards after a count, filled in */
+static uint8_t van_pl_fn, van_pl_fi, van_pl_expl;   /* how many are queued, the next one, and which explainers were said this sitting (bit 0 bottom row, bit 1 top row) */
+static uint16_t van_pl_hold = 3500u;     /* how long the comment stays before the instruction comes back */
+static void van_pl_lc(char *d, const char *s)   /* copy with the first letter lower case */
+{
+    d[0] = 0;
+    text_cat(d, s);
+    if (d[0] >= 'A' && d[0] <= 'Z')
+        d[0] = (char)(d[0] + 32);
+}
+static const char *van_pl_short(uint32_t sm)   /* "fifth": the name without perfect, minor or major */
+{
+    const char *nm = van_name_lc[sm - 1u];
+    if (nm[0] == 'p' || nm[0] == 'm') {   /* perfect, minor, major: skip the first word */
+        while (*nm && *nm != ' ')
+            nm++;
+        return *nm ? nm + 1 : nm;
+    }
+    return nm;
+}
+static void van_pl_follow_build(void)    /* after the count: now and then a joke about the two ways of counting (VAN-749 to 756, 760), and once a sitting each way, why (VAN-758, 759) */
+{
+    static const uint8_t ORD[13] = {0, 2, 2, 3, 3, 4, 0, 5, 6, 6, 7, 7, 8};   /* the number in the name: a fifth is 5 (a tritone has none) */
+    uint32_t sm = van_q_semi, k;
+    char n[12], o[12], on[12];
+    const char *nm = van_name_lc[sm - 1u], *sh = van_pl_short(sm);
+    van_pl_fn = 0;
+    van_pl_fi = 0;
+    van_pl_lc(n, van_pl_num[sm]);
+    on[0] = 0;
+    o[0] = 0;
+    if (ORD[sm]) {
+        van_pl_lc(o, van_pl_num[ORD[sm]]);
+        text_cat(on, van_pl_num[ORD[sm]]);
+    }
+    if (van_rnd(3u) != 0u) {             /* two times in three: a joke */
+        char *b = van_pl_fb[van_pl_fn];
+        b[0] = 0;
+        if (sm == 12u) {                 /* VAN-760 */
+            text_cat(b, "Twelve steps, every key. Bottom row only, that's eight. Octave. ...Okay, that one's fair.");
+        } else if (sm == 2u) {           /* VAN-756 */
+            text_cat(b, "Two steps. That's a second. Finally, one that makes sense.");
+        } else {
+            k = van_rnd(ORD[sm] ? 5u : 2u);   /* a tritone has no number to be confused by: only the plain ones */
+            if (!ORD[sm])
+                k = k ? 2u : 0u;
+            if (k == 0u) {               /* VAN-749 */
+                text_cat(b, van_pl_num[sm]);
+                text_cat(b, sm == 1u ? " step. That's a " : " steps. That's a ");
+                text_cat(b, nm);
+                text_cat(b, ".");
+            } else if (k == 1u) {        /* VAN-750, and now and then VAN-751 after it */
+                text_cat(b, van_pl_num[sm]);
+                text_cat(b, " equals ");
+                text_cat(b, o);
+                text_cat(b, ". Human math, dude. Wild.");
+                if (van_rnd(10u) < 7u) {
+                    van_pl_fn++;
+                    van_pl_fb[van_pl_fn][0] = 0;
+                    text_cat(van_pl_fb[van_pl_fn], "Don't ask me. I just work here.");
+                }
+            } else if (k == 2u) {        /* VAN-752 */
+                text_cat(b, "Okay, so that's ");
+                text_cat(b, n);
+                text_cat(b, sm == 1u ? " little step. Apparently that's a " : " little steps. Apparently that's a ");
+                text_cat(b, nm);
+                text_cat(b, ". You guys named this stuff?");
+            } else if (k == 3u) {        /* VAN-753 */
+                text_cat(b, "Count's ");
+                text_cat(b, n);
+                text_cat(b, ". Name's ");
+                text_cat(b, sh);
+                text_cat(b, ". Two different numbers for one gap. Bold.");
+            } else {                     /* VAN-754 */
+                text_cat(b, van_pl_num[sm]);
+                text_cat(b, sm == 1u ? " step and you call it " : " steps and you call it ");
+                text_cat(b, o);
+                text_cat(b, ". I measure things for a living and even I'm confused.");
+            }
+        }
+        van_pl_fn++;
+    }
+    if (sm != 2u && sm != 12u) {         /* the explainer, once a sitting for each kind of key */
+        uint32_t top = !van_jam_white(VAN_PL_ROOT + sm);
+        if (!(van_pl_expl & (1u << top))) {
+            char *b = van_pl_fb[van_pl_fn];
+            van_pl_expl |= (uint8_t)(1u << top);
+            b[0] = 0;
+            if (!top) {                  /* VAN-758: a bottom-row target */
+                text_cat(b, "Count only the bottom row and you get ");
+                text_cat(b, o);
+                text_cat(b, ". That's the name. ...");
+                text_cat(b, van_pl_num[sm]);
+                text_cat(b, "'s the real distance if you count to top notes too. Humans wanted both.");
+            } else {                     /* VAN-759: a top-row target */
+                text_cat(b, "The name only counts the bottom row. The distance counts every key. Don't ask me.");
+            }
+            van_pl_fn++;
+        }
+    }
+    (void)on;
+}
+static void van_pl_count(void)           /* "Count with me. Every key, top row too. Seven steps up from the C.": the notes go up by half steps, each key lighting, to the target */
 {
     uint32_t i;
-    static char cb[44];
+    static char cb[84];
     van_pl_cnt = 1;
     van_pl_cnt_force = 0;
     van_pl_lg = 8;
     if (van_rnd(2u) == 0u) {
         cb[0] = 0;
-        text_cat(cb, "Count with me. ");
+        text_cat(cb, "Count with me. Every key, top row too. ");   /* VAN-757 */
         text_cat(cb, van_pl_num[van_q_semi]);
         text_cat(cb, " steps up from the C.");
         van_pl_show(cb);
     } else {
         van_pl_show(van_pl_count_slow);
     }
+    van_pl_follow_build();
     van_stop_sound();
     for (i = 1; i <= van_q_semi; i++)
         mv_sfx(i - 1u, 300u + i * 460u, 380, VAN_PL_ROOT + i, 0xFFu);
@@ -625,7 +728,7 @@ static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the 
     van_snacked = 1;                     /* (the "wait, was that a snack break" line and the ten-second nudge are for the multiple-choice questions) */
     van_reminded = 1;
     van_pl_have_root = van_pl_lastroot = 0;
-    van_pl_miss = van_pl_np = van_pl_cnt = van_pl_shown = van_pl_done = van_pl_out = 0;
+    van_pl_miss = van_pl_np = van_pl_cnt = van_pl_shown = van_pl_done = van_pl_out = van_pl_fn = van_pl_fi = 0;
     van_pl_tier = (uint8_t)van_pl_tier_of(semi);
     van_pl_cmt_t = van_pl_key_t = 0;
     van_pl_ph = 0;
@@ -677,6 +780,7 @@ static void van_pl_show(const char *t)   /* a comment in the question's place; t
     van_ci = 0;
     van_pl_cmt_t = plat_ms();
     van_pl_shown = 1;
+    van_pl_hold = 3500u;
     van_card_start(van_pl_cmt_t);
 }
 static void van_pl_note(uint32_t k, uint32_t now)   /* a key in a Play question */
@@ -685,6 +789,7 @@ static void van_pl_note(uint32_t k, uint32_t now)   /* a key in a Play question 
     int32_t d;
     if (seq_on)                          /* (the demo is playing: the keys are silent) */
         return;
+    van_pl_fn = van_pl_fi = 0;           /* a key played: the rest of the count's talk is dropped */
     voice_fx = V_WARM;                   /* your notes sound in his voice (the same warm synth as the root and the interval he plays) */
     voice_vel = 0.9f;
     voice_note = KEY_NOTE0 + (int32_t)k;
@@ -2770,7 +2875,7 @@ static void van_begin(void)              /* PLAY on the title: the chat starts, 
     van_pl_lvl_seen = 0;
     van_pl = van_pl_ph = van_pl_prev = van_pl_back = van_pl_rem = van_pl_n = 0;   /* (a visit starts with no Play question on) */
     van_pl_held = -1;
-    van_cake = van_brunched = van_joked = van_again2 = 0;
+    van_cake = van_brunched = van_joked = van_again2 = van_pl_expl = 0;
     van_rush_n = van_rush_left = van_rush_said = van_rush_ack = 0;
     van_beat_seen = 0;
     uint32_t seen = (set.van_seen & 1u) && set.van_lvl > 1u;
@@ -3139,7 +3244,10 @@ static void van_tick(uint32_t now)
         van_play_q();
     }
     if (van_pl && van_mode == VM_ASK && !seq_on) {
-        if (van_pl_shown && now - van_pl_cmt_t > 3500u && van_pl_qcard) {   /* the comment has had its time: the instruction comes back */
+        if (van_pl_fi < van_pl_fn && (!van_pl_shown || now - van_pl_cmt_t > van_pl_hold)) {   /* after the count: the next follow-up card, held long enough to read */
+            van_pl_show(van_pl_fb[van_pl_fi++]);
+            van_pl_hold = (uint16_t)(van_len() * 1000u / VAN_CPS + 2600u);   /* the time to type it, and then time to read it */
+        } else if (van_pl_shown && now - van_pl_cmt_t > van_pl_hold && van_pl_qcard) {   /* the comment has had its time: the instruction comes back */
             van_pl_shown = 0;
             van_cd[0] = van_pl_qcard;
             van_cn = 1;

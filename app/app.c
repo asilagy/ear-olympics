@@ -7096,6 +7096,21 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanplnocount")) {   /* a test hook: this Play question has had its count already (so a test of the comments is never interrupted by it) */
         van_pl_cnt = 1;
         *got = 0;
+    } else if (!strcmp(what, "vanplfnok")) {    /* 1 if the count left one to three follow-up cards (a joke and an explainer) */
+        *got = (van_pl_fn >= 1u && van_pl_fn <= 3u) ? 1 : 0;
+    } else if (!strcmp(what, "vanplfnle1")) {   /* 1 if the count left at most one follow-up card (the explainer is once a sitting) */
+        *got = van_pl_fn <= 1u ? 1 : 0;
+    } else if (!strcmp(what, "vanplfdone")) {   /* 1 once every queued follow-up card has been shown */
+        *got = van_pl_fi >= van_pl_fn ? 1 : 0;
+    } else if (!strcmp(what, "vanplexpl")) {    /* the explainers said this sitting (1 bottom row, 2 top row) */
+        *got = van_pl_expl;
+    } else if (!strcmp(what, "vanplfcheck")) {  /* 1 if every follow-up card of the last count is filled in (no square brackets, no empty card) */
+        uint32_t i, ok = 1;
+        for (i = 0; i < van_pl_fn; i++) {
+            const char *t = van_pl_fb[i];
+            ok = ok && t[0] && !strchr(t, '[') && !strchr(t, ']');
+        }
+        *got = (int)ok;
     } else if (!strcmp(what, "vanplcountforce")) {  /* a test hook: the next wrong note in this Play question is counted out */
         van_pl_cnt = 0;
         van_pl_cnt_force = 1;
