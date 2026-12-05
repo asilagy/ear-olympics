@@ -48,7 +48,40 @@ static uint8_t van_hum_seen;
 #define VAN_TV_OUT ((((set.van_seen & 2u) != 0u) && set.van_lvl > 1u) || van_hum_seen)   /* the TV set piece is not offered: seen before (on a later level), or its static has just played this visit */
 static uint8_t van_drop_force, van_drops;   /* the TV static gag this visit; name-drops (the force is a test hook) */    /* name-drops after higher/lower answers (the force is a test hook) */
 #define VAN_SEEN_PLAY 8u                 /* van_seen bit 3: the full set-up for the first Play question has been told */
-#define VAN_PL_ROOT ROOT_MIN             /* a Play question's root is always C (key 7) */
+static uint8_t van_pl_rootk = ROOT_MIN;  /* a Play question's root: C (key 7) on the fixed levels, anywhere it fits in the hard mode */
+#define VAN_PL_ROOT ((uint32_t)van_pl_rootk)
+static uint8_t van_qroot = ROOT_MIN;     /* the root of the question's notes (the hard mode moves it) */
+/* the right, played and tier bits of one interval: the 12 of the fixed levels live in the older fields, the six hard ones (13, 14, 17, 18, 20, 21 semitones) in the newer */
+static int32_t van_hb(uint32_t sm)
+{
+    return sm == 13u ? 0 : sm == 14u ? 1 : sm == 17u ? 2 : sm == 18u ? 3 : sm == 20u ? 4 : sm == 21u ? 5 : -1;
+}
+static uint32_t van_right_get(uint32_t sm)
+{
+    int32_t h = van_hb(sm);
+    return h >= 0 ? (uint32_t)((set.van_hr >> h) & 1u) : sm < 13u ? (uint32_t)((set.van_right >> sm) & 1u) : 0u;
+}
+static void van_right_set(uint32_t sm)
+{
+    int32_t h = van_hb(sm);
+    if (h >= 0)
+        set.van_hr |= (uint8_t)(1u << h);
+    else if (sm < 13u)
+        set.van_right |= (uint16_t)(1u << sm);
+}
+static uint32_t van_played_get(uint32_t sm)
+{
+    int32_t h = van_hb(sm);
+    return h >= 0 ? (uint32_t)((set.van_hp >> h) & 1u) : sm < 13u ? (uint32_t)((set.van_played >> sm) & 1u) : 0u;
+}
+static void van_played_set(uint32_t sm)
+{
+    int32_t h = van_hb(sm);
+    if (h >= 0)
+        set.van_hp |= (uint8_t)(1u << h);
+    else if (sm < 13u)
+        set.van_played |= (uint16_t)(1u << sm);
+}
 #define VAN_PL_QUIET_MS 2000u            /* no new comment this soon after the last one (he does not talk over a fast player) */
 #define VAN_PL_FAST_MS 900u              /* ... nor when the notes are coming faster than this */
 #define VAN_PL_IDLE_MS 20000u            /* this long without a key in a Play question: the keyboard reminder (once a visit) */
@@ -445,6 +478,18 @@ static void van_say(uint32_t pose, uint32_t after, const char *a, const char *b,
 
 /* ---- the sounds */
 static void van_stop_sound(void);
+static uint32_t van_hard_root(uint32_t semi, uint32_t avoid)   /* the hard mode's root for an interval: anywhere from F3 up that keeps the top note on the keyboard (and under G4), never the one just used */
+{
+    uint32_t hi = 26u - semi, r;
+    if (hi > 14u)
+        hi = 14u;
+    if (hi == 0u)
+        return 0;
+    r = van_rnd(hi + 1u);
+    if (r == avoid && hi > 0u)
+        r = (r + 1u + van_rnd(hi)) % (hi + 1u);
+    return r;
+}
 static void van_play_pair(uint32_t root, uint32_t semi)    /* two notes, root then the other: warm, never lit */
 {
     van_stop_sound();
@@ -456,7 +501,7 @@ static void van_play_pair(uint32_t root, uint32_t semi)    /* two notes, root th
 }
 static void van_play_q(void)             /* the question's notes: one pair, or two (a gap, then another gap) */
 {
-    uint32_t r = set.root;
+    uint32_t r = van_qroot;
     if (!van_cmp) {
         van_play_pair(r, van_q_semi);
         return;
@@ -493,6 +538,7 @@ static void van_stop_sound(void)
     eo_drone_set(-1, 0.0f);
 }
 #include "eo_van_jam.h"
+#include "eo_van_hard.h"
 
 
 static void van_pl_show(const char *t);
@@ -529,6 +575,10 @@ static void van_pl_follow_build(void)    /* after the count: now and then a joke
     static const uint8_t ORD[13] = {0, 2, 2, 3, 3, 4, 0, 5, 6, 6, 7, 7, 8};   /* the number in the name: a fifth is 5 (a tritone has none) */
     uint32_t sm = van_q_semi, k;
     char n[12], o[12], on[12];
+    if (sm > 12u) {                      /* the hard intervals: no counting jokes */
+        van_pl_fn = van_pl_fi = 0;
+        return;
+    }
     const char *nm = van_name_lc[sm - 1u], *sh = van_pl_short(sm);
     van_pl_fn = 0;
     van_pl_fi = 0;
@@ -617,7 +667,7 @@ static void van_pl_count(void)           /* "Count with me. Every key, top row t
         cb[0] = 0;
         text_cat(cb, "Count with me. Every key, top row too. ");   /* VAN-757 */
         text_cat(cb, van_pl_num[van_q_semi]);
-        text_cat(cb, " steps up from the C.");
+        text_cat(cb, set.van_lvl >= VAN_LEVELS ? " steps up from the root." : " steps up from the C.");
         van_pl_show(cb);
     } else {
         van_pl_show(van_pl_count_slow);
@@ -633,15 +683,22 @@ static void van_pl_count(void)           /* "Count with me. Every key, top row t
 static void van_answer(uint32_t ix);
 static uint32_t van_pl_count_of(uint32_t sm)   /* Play questions found right for this interval (0 to 3); one done before the tiers counts as one */
 {
-    uint32_t c = ((set.van_t0 >> sm) & 1u) | (((set.van_t1 >> sm) & 1u) << 1);
-    if (!c && ((set.van_played >> sm) & 1u))
+    int32_t h = van_hb(sm);
+    uint32_t c = h >= 0 ? (uint32_t)(((set.van_ht0 >> h) & 1u) | (((set.van_ht1 >> h) & 1u) << 1)) : ((set.van_t0 >> sm) & 1u) | (((set.van_t1 >> sm) & 1u) << 1);
+    if (!c && van_played_get(sm))
         c = 1;
     return c;
 }
 static void van_pl_set_count(uint32_t sm, uint32_t c)
 {
-    set.van_t0 = (uint16_t)((set.van_t0 & ~(1u << sm)) | ((c & 1u) << sm));
-    set.van_t1 = (uint16_t)((set.van_t1 & ~(1u << sm)) | (((c >> 1) & 1u) << sm));
+    int32_t h = van_hb(sm);
+    if (h >= 0) {
+        set.van_ht0 = (uint8_t)((set.van_ht0 & ~(1u << h)) | ((c & 1u) << h));
+        set.van_ht1 = (uint8_t)((set.van_ht1 & ~(1u << h)) | (((c >> 1) & 1u) << h));
+    } else {
+        set.van_t0 = (uint16_t)((set.van_t0 & ~(1u << sm)) | ((c & 1u) << sm));
+        set.van_t1 = (uint16_t)((set.van_t1 & ~(1u << sm)) | (((c >> 1) & 1u) << sm));
+    }
     set_dirty = 1;
 }
 static uint32_t van_pl_tier_of(uint32_t sm)   /* tier 1: the first one (all the notes you like); tier 2: the next two (three tries); tier 3: from then on (one try) */
@@ -656,7 +713,7 @@ static void van_pl_win(uint32_t k)       /* the right note: the interval is name
         if (c < 3u)
             van_pl_set_count(van_q_semi, c + 1u);
     }
-    set.van_played |= (uint16_t)(1u << van_q_semi);
+    van_played_set(van_q_semi);
     set_dirty = 1;
     van_pl_ph = 3;
     van_pl_done = 1;
@@ -700,10 +757,10 @@ static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else th
         return 0;
     for (i = 0; i < lv->pn; i++) {
         uint32_t sm = lv->pool[i];
-        if (!((set.van_right >> sm) & 1u))
+        if (!van_right_get(sm))
             continue;
         c[n++] = sm;
-        if (!((set.van_played >> sm) & 1u))
+        if (!van_played_get(sm))
             cu[nu++] = sm;
     }
     if (!n)
@@ -719,10 +776,11 @@ static uint32_t van_pl_pick_semi(void)   /* a Play question now? 0 = no, else th
 }
 static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the full five the first time ever, one card after), then the keys are live */
 {
-    uint32_t first = !van_pl_told, b;      /* the full set-up: the first Play question of every sitting (it is not kept: every playthrough gets it) */
+    uint32_t first = !van_pl_told && set.van_lvl < VAN_LEVELS, b;      /* the full set-up: the first Play question of every sitting (it is not kept: every playthrough gets it) */
     van_pl = 1;
     van_cmp = 0;
     van_q_semi = (uint8_t)semi;
+    van_pl_rootk = set.van_lvl >= VAN_LEVELS ? (uint8_t)van_hard_root(semi, van_pl_rootk) : (uint8_t)ROOT_MIN;
     van_q_n = 0;
     van_q_right = 0;
     van_q_pick = 0xFFu;
@@ -999,7 +1057,7 @@ static void van_question(void)
     }
     {   /* a new level starts with its new intervals, one by one, until each is first heard and got right: they never sit unheard in a pool of eight */
         const van_level_t *pv = set.van_lvl > 1u ? van_level(set.van_lvl - 1u) : lv;
-        uint32_t first_new = pv->cmp ? 0u : pv->pn, nnew = pn - first_new;
+        uint32_t first_new = (pv->cmp || set.van_lvl >= VAN_LEVELS) ? 0u : pv->pn, nnew = pn > first_new ? pn - first_new : 0u;   /* (the hard level has all its intervals new: one by one, first) */
         if (van_pl_force) {              /* (a test hook asks for a Play question for one interval) */
             correct = van_pl_force;
             van_pl = 1;
@@ -1069,6 +1127,7 @@ static void van_question(void)
             van_q_right = (uint8_t)i;
     }
     van_q_semi = (uint8_t)correct;
+    van_qroot = set.van_lvl >= VAN_LEVELS ? (uint8_t)van_hard_root(correct, van_qroot) : set.root;   /* the hard mode moves the root with every question */
     van_joke_ix = 0xFFu;
     {   /* now and then a made-up name stands in for a wrong answer; each interval's joke shows at least once, then rarely */
         const char *jn = van_joke_name((uint32_t)correct);
@@ -2133,6 +2192,15 @@ static void van_next_beat(void)
         van_say(P_LOUNGE, VN_CHOICE, van_ten_ask, 0, 0, 0);
         return;
     }
+    if (set.van_lvl == VAN_LEVELS && !(set.van_win & VAN_WIN_INTRO) && !mid) {   /* the first time on the hard level: what is new */
+        van_hard_intro();
+        return;
+    }
+    if (van_hard_due && !pg_on && !mid && !van_jam_on && van_qs >= van_hard_due && (set.van_win & VAN_WIN_WON) && set.van_lvl == VAN_FIXED) {   /* won, and said no to the hard mode: a good while later, he asks again */
+        van_hard_due = 0;
+        van_hard_offer_again();
+        return;
+    }
     if (!pg_on && !mid && !van_jam_on && van_qs >= van_jam_due && van_jam_unlocked()) {   /* late in the game: "wanna jam?" (the first time is not a question) */
         van_jam_due = (uint8_t)(van_qs + 14u);
         van_jam_offer();
@@ -2374,7 +2442,7 @@ have_beat:
 
 static void van_choice_now(void)         /* an ask beat: pick a reply (lit keys) */
 {
-    const van_beat_t *b = van_cur == VAN_JAMQ ? &van_jam_beat : &van_beat[van_cur];
+    const van_beat_t *b = van_cur_beat();
     uint32_t i;
     van_mode = VM_CHOICE;
     van_chips = 0;
@@ -2559,10 +2627,14 @@ static void van_answer(uint32_t ix)
         if (set.van_prog < VAN_ROUNDS)
             set.van_prog++;
         if (!van_cmp)
-            set.van_right |= (uint16_t)(1u << van_q_semi);   /* got this one right as a named answer: a Play question may ask for it now */
+            van_right_set(van_q_semi);       /* got this one right as a named answer: a Play question may ask for it now */
         set_dirty = 1;
     }
-    if (count && set.van_prog >= VAN_ROUNDS && set.van_lvl < VAN_LEVELS) {    /* the level is done */
+    if (count && set.van_prog >= VAN_ROUNDS && set.van_lvl == VAN_FIXED && !(set.van_win & VAN_WIN_WON)) {   /* the last fixed level is done: you won */
+        if (set.van_top < set.van_lvl)
+            set.van_top = set.van_lvl;
+        van_hard_win();
+    } else if (count && set.van_prog >= VAN_ROUNDS && set.van_lvl < VAN_FIXED) {    /* the level is done */
         const van_level_t *ol = van_level(set.van_lvl), *nl = van_level(set.van_lvl + 1u);
         if (set.van_top < set.van_lvl)
             set.van_top = set.van_lvl;
@@ -2598,6 +2670,12 @@ static void van_answer(uint32_t ix)
                 text_cat(van_nbuf[1], ".");
         }
         van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_right_line(), van_up[(set.van_lvl >= 2u ? set.van_lvl - 2u : 0u) % 7u], van_nbuf[1]);
+    } else if (count && set.van_prog >= VAN_ROUNDS && set.van_lvl == VAN_LEVELS && !(set.van_win & VAN_WIN_MASTER)) {   /* six of the hard ones: the interval master (once) */
+        set.van_win |= (uint8_t)VAN_WIN_MASTER;
+        set.van_top = (uint8_t)VAN_LEVELS;
+        set_dirty = 1;
+        van_lock_names = 1;
+        van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_hard_master[0], van_hard_master[1], van_hard_master[2]);
     } else if (count && set.van_prog >= VAN_ROUNDS) {
         if (set.van_top < set.van_lvl) {
             set.van_top = set.van_lvl;
@@ -2671,7 +2749,11 @@ static void van_answer(uint32_t ix)
 
 static void van_choose(uint32_t ix)      /* an ask beat: your pick, Van's reply */
 {
-    const van_beat_t *b = van_cur == VAN_JAMQ ? &van_jam_beat : &van_beat[van_cur];
+    const van_beat_t *b = van_cur_beat();
+    if (van_cur == VAN_HARDQ) {          /* the hard-mode offer */
+        van_hard_pick(ix);
+        return;
+    }
     if (van_cur == VAN_JAMQ) {           /* "Wanna jam?" yeah: the bed starts; nah: another time */
         van_lock_req = 1;
         if (ix == 0u) {
@@ -2841,6 +2923,8 @@ static void van_enter(void)
     van_scan_due = 8u;
     van_scan_hold = 0;
     van_jam_due = 7u;
+    van_hard_n = 0;
+    van_hard_due = ((set.van_win & VAN_WIN_WON) && set.van_lvl == VAN_FIXED) ? 8u : 0u;   /* won and not in the hard mode: he asks once the visit is under way */
     van_jam_on = 0;
     van_conv_n = van_conv_used = 0;
     {
@@ -2952,6 +3036,20 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
             set.van_seen |= 1u;
             van_jam_start();
             van_jam_do_ask(7u, plat_ms());
+        } else if (new_keys & (1u << 21)) {   /* hidden: key 22 is the win, with the offer of the hard mode */
+            set.van_seen |= 1u;
+            set.van_lvl = (uint8_t)VAN_FIXED;
+            set.van_win &= (uint8_t)~(VAN_WIN_WON | VAN_WIN_INTRO | VAN_WIN_MASTER);
+            van_nbuf[0][0] = 0;
+            text_cat(van_nbuf[0], "OCTAVE.");
+            van_hard_win();
+        } else if (new_keys & (1u << 22)) {   /* hidden: key 23 is the hard level, with its explanation first */
+            set.van_seen |= 1u;
+            set.van_win |= (uint8_t)VAN_WIN_WON;
+            set.van_win &= (uint8_t)~VAN_WIN_INTRO;
+            set.van_lvl = (uint8_t)VAN_LEVELS;
+            set.van_prog = 0;
+            van_next_beat();
         } else if (new_keys & (1u << 19)) {   /* hidden: key 20 is the jam's first offer, with its four cards */
             set.van_seen |= 1u;
             set.van_seen &= (uint8_t)~VAN_JAM_SEEN;
@@ -3086,6 +3184,8 @@ static void van_level_step(int32_t d)    /* K1, on the title only: another level
         m = VAN_LEVELS;
     if (m > (int32_t)VAN_LEVELS)
         m = VAN_LEVELS;
+    if (m > (int32_t)VAN_FIXED && !(set.van_win & VAN_WIN_WON))   /* the hard level opens with the win */
+        m = VAN_FIXED;
     l = clamp((int32_t)set.van_lvl + d, 1, m);
     if (l == (int32_t)set.van_lvl)
         return;

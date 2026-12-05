@@ -7,7 +7,8 @@
 #pragma once
 #include <stdint.h>
 
-#define VAN_LEVELS 8u
+#define VAN_LEVELS 9u                    /* level 9 is the hard mode, after the win (the root moves; 9ths, 11ths and 13ths) */
+#define VAN_FIXED 8u                     /* the levels before it, the ones that win the game */
 #define VAN_PL_T2_TRIES 3u               /* Play tier 2: the third wrong note ends the tries (no count; Van counts it out) */
 #define VAN_MISS_BACK 2u                 /* a wrong answer (the first miss on a question) sets the level's progress back by this many (never below 0) */
 #define VAN_ROUNDS 6u                    /* intervals named right to graduate a level */
@@ -16,10 +17,11 @@
 static const uint8_t van_answer_key[VAN_MAX_KEYS] = {7, 9, 11, 12};   /* A C4, B D4, C E4, D F4: the white keys from C (they were F4 to B4) */
 
 typedef struct { uint8_t semi; const char *name; const char *joke; } van_iv_t;   /* index = semitones - 1 */
-static const van_iv_t van_iv[12] = {
+static const van_iv_t van_iv[21] = {
     {1, "MINOR 2ND", "A second. Tiny. Goldfish-memory tiny. Three of those and she's forgotten the first."}, {2, "MAJOR 2ND", "A second. Like the time kind. ...Both go by before I'm ready."}, {3, "MINOR 3RD", 0}, {4, "MAJOR 3RD", 0}, {5, "FOURTH", 0},
     {6, "TRITONE", "Tritone? That's the one giving sus."}, {7, "FIFTH", "A fifth's the chill one."}, {8, "MINOR 6TH", 0},
-    {9, "MAJOR 6TH", 0}, {10, "MINOR 7TH", 0}, {11, "MAJOR 7TH", 0}, {12, "OCTAVE", "Octave. Same note, bigger vibes."}};
+    {9, "MAJOR 6TH", 0}, {10, "MINOR 7TH", 0}, {11, "MAJOR 7TH", 0}, {12, "OCTAVE", "Octave. Same note, bigger vibes."},
+    {13, "MINOR 9TH", 0}, {14, "MAJOR 9TH", 0}, {15, "MINOR 10TH", 0}, {16, "MAJOR 10TH", 0}, {17, "11TH", 0}, {18, "SHARP 11TH", 0}, {19, "12TH", 0}, {20, "MINOR 13TH", 0}, {21, "MAJOR 13TH", 0}};   /* hard mode: 9ths, 11ths, 13ths (the 10ths and the 12th are not asked) */
 
 typedef struct {
     uint8_t keys;                        /* how many answer keys are lit (never more than four) */
@@ -27,7 +29,7 @@ typedef struct {
     uint8_t close;                       /* 1: the wrong answers are the nearest neighbours of the right one */
     uint8_t cmp;                         /* 1: no names yet: two gaps, which is bigger (or smaller)? mind: the least difference between them */
     uint8_t mind;
-    uint8_t pool[12];                    /* semitones, the new ones last */
+    uint8_t pool[12];                    /* semitones, the new ones last */   /* (level 9: the hard ones, root moves) */
 } van_level_t;
 static const van_level_t van_level_tab[VAN_LEVELS] = {
     {2, 2, 0, 1, 5, {12, 7}},                                  /* 1: which gap is bigger or smaller (no names): only the octave and the fifth */
@@ -38,8 +40,9 @@ static const van_level_t van_level_tab[VAN_LEVELS] = {
     {4, 8, 0, 0, 0, {12, 7, 4, 3, 5, 2, 9, 10}},
     {4, 10, 1, 0, 0, {12, 7, 4, 3, 5, 2, 9, 10, 1, 6}},
     {4, 12, 1, 0, 0, {12, 7, 4, 3, 5, 2, 9, 10, 1, 6, 8, 11}},
+    {4, 6, 1, 0, 0, {13, 14, 17, 18, 20, 21}},                 /* 9 (hard mode): the 9ths, 11ths and 13ths, the root moves */
 };
-static const char *const van_level_name[VAN_LEVELS] = {"HIGHER OR LOWER, WIDE", "HIGHER OR LOWER, CLOSE", "NAMES: OCTAVE, FIFTH", "+ THIRDS", "+ FOURTH, SECOND", "+ SIXTHS, SEVENTH", "+ HALF STEP, TRITONE", "ALL TWELVE"};
+static const char *const van_level_name[VAN_LEVELS] = {"HIGHER OR LOWER, WIDE", "HIGHER OR LOWER, CLOSE", "NAMES: OCTAVE, FIFTH", "+ THIRDS", "+ FOURTH, SECOND", "+ SIXTHS, SEVENTH", "+ HALF STEP, TRITONE", "ALL TWELVE", "HARD: ROOT MOVES"};
 static const van_level_t *van_level(uint32_t l) { return &van_level_tab[(l >= 1u && l <= VAN_LEVELS ? l : 1u) - 1u]; }
 
 /* ---- the lines */
@@ -328,7 +331,7 @@ static const char *const van_pl_t3miss[3] = {"That was the one try. Level goes b
 static const char *const van_pl_outwin[3] = {"Out of tries on that one. It doesn't count, but you found it.", "That one's on the house. Doesn't count, though.", "Found it. Doesn't count. Van's not keeping score. Okay, a little score."};   /* VAN-770 to 772 */
 static const char *const van_pl_count_slow = "Okay, let's do it the slow way. One, two, three...";   /* VAN-712; VAN-711 is "Count with me. [Seven] steps up from the C." (built in the code) */
 static const char *const van_pl_ok[2] = {"That's the one.", "There it is."};   /* VAN-713, 714; VAN-715 is "Yep. [Perfect fifth]. Nice." (the name is filled in) */
-static const char *const van_pl_num[13] = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"};
+static const char *const van_pl_num[22] = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty", "Twenty-one"};
 /* the set-up (drafts, VAN-716 onward). A: the first Play question ever, five cards. Card 1 is VAN-716 and its alternates 717 to 719, card 2 is VAN-720 and 721, 722, card 3 is VAN-723, card 4 is VAN-724
  * (the interval's name goes in), card 5 is VAN-725 and its alternates 726, 727 (727 has the name too) */
 static const char *const van_pl_a1[3] = {"Okay. We're going to do something different now.", "Okay. Something different now.", "Let's do something a little different this time..."};
@@ -375,7 +378,8 @@ static const char *const van_lead[VAN_LEAD_N] = {"*Van pulls out the tape measur
     "Hey... I gotta quick thing...", "Quick question...", "Interval time. Let's go...", "Homework time.", "It's Terval time!!"};
 static const char *const van_lead_terval2 = "...Yea, that's a new one. Wanted to try it out. ...Anyways.";
 /* the names as a person says them, and what each one sounds like: Van drops these now and then after a higher/lower question, so the names arrive slowly */
-static const char *const van_name_lc[12] = {"minor second", "major second", "minor third", "major third", "perfect fourth", "tritone", "perfect fifth", "minor sixth", "major sixth", "minor seventh", "major seventh", "octave"};
+static const char *const van_name_lc[21] = {"minor second", "major second", "minor third", "major third", "perfect fourth", "tritone", "perfect fifth", "minor sixth", "major sixth", "minor seventh", "major seventh", "octave",
+                                            "minor ninth", "major ninth", "minor tenth", "major tenth", "perfect eleventh", "sharp eleventh", "perfect twelfth", "minor thirteenth", "major thirteenth"};
 static const char *const van_vibe[12] = {"Sounds tense, right? Like someone's about to say something.", "Sounds like a small step. Because it is.", "Sounds a little sad. The cozy kind.", "Sounds pretty happy, right?",
                                          "Sounds like it's about to go somewhere.", "Sounds like a question nobody answered.", "Sounds sturdy. Like a good chair.", "Sounds wistful. Like missing a bus.",
                                          "Sounds like a sunny window.", "Sounds like it wants to keep going.", "Sounds like it's leaning. Hard.", "Same note, bigger. Sounds like home."};

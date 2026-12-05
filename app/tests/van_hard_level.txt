@@ -1,0 +1,26 @@
+# The hard mode (level 9): the 9ths, 11ths and 13ths, the root moves with every question (anywhere from F3 that keeps the top note on the keyboard, and under G4).
+# 300 questions, multiple choice and Play: every one has a hard interval, a root that fits, four chips with the right one among them; all six intervals and many roots show up.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect vanhardsweep 0
+# --- one question to look at: four chips from the hard ones
+expect vanhardq 0
+expect vanlvl 9
+expect vanchips 1
+wait 3000
+shot hard_q.png
+# --- six right at the hard level: "interval master", once
+expect vanprog5 0
+expect vanwin 0
+expect vanwon 7
+expect vanlvl 9
+shot hard_master.png
+wait 20000

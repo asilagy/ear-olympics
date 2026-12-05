@@ -53,8 +53,15 @@ typedef struct {
     uint16_t van_played;                 /* bit n: you have played the n-semitone interval right in a Play question (the first tier is done for it); bit 3 of van_seen: the first-ever set-up has been told */
     uint16_t van_t0;                     /* the Play tiers: bit n is bit 0 of the count of Play questions found right for the n-semitone interval (0 to 3: tier 1, then 2, then 3) */
     uint16_t van_t1;                     /* bit n is bit 1 of that count */
+    uint8_t van_hr;                      /* hard mode (the 9ths, 11ths and 13ths: bit 0 to 5 for 13, 14, 17, 18, 20, 21 semitones): answered right first try, as van_right */
+    uint8_t van_hp;                      /* ... played right in a Play question, as van_played */
+    uint8_t van_ht0;                     /* ... the Play tier counts, as van_t0 and van_t1 */
+    uint8_t van_ht1;
+    uint8_t van_win;                     /* bit 0: the game is won (the last fixed level done); bit 1: the hard mode has been explained; bit 2: the "interval master" line has been said */
+    uint8_t van_hx[3];                   /* (spare) */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
+#define SET_V5_SIZE 44u                  /* the record with the tier counts but not the hard mode's fields */
 #define SET_V4_SIZE 40u                  /* the record with the Play progress but not the tier counts */
 #define SET_V3_SIZE 36u                  /* the record with the named intervals but not the Play progress */
 #define SET_V2_SIZE 34u                  /* the record with the jokes but not the named intervals */
@@ -3287,7 +3294,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     for (g = 0; g < sizeof set; g++)
         ((uint8_t *)&set)[g] = 0;
     n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);   /* (the record from before Van is shorter: its Van fields stay zero) */
-    ok = (n == (int)sizeof set || n == (int)SET_V4_SIZE || n == (int)SET_V3_SIZE || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
+    ok = (n == (int)sizeof set || n == (int)SET_V5_SIZE || n == (int)SET_V4_SIZE || n == (int)SET_V3_SIZE || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
          set.game < GAMES && set.root >= ROOT_MIN && set.root <= ROOT_MAX;
     for (g = 0; ok && g < GAMES; g++)
         if (set.level[g] < 1u || set.level[g] > eo_levels[g] || set.prog[g] > (g == GAME_COPYCAT ? copycat_level(set.level[g])->rounds : g == GAME_DOGTOR ? DOGTOR_ROUNDS : EO_ROUNDS_UP) || set.top[g] > eo_levels[g] ||
@@ -3311,6 +3318,8 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.pad = 0;
     }
     set.van_prog = 0;                    /* the steps toward the next level are not kept: every start begins a level's count again (the level itself is kept) */
+    if (set.van_lvl == VAN_LEVELS && !(set.van_win & 1u))   /* a hard-mode level without the win: not a real record */
+        set.van_lvl = VAN_FIXED;
     if (set.van_lvl < 1u || set.van_lvl > VAN_LEVELS || set.van_prog > VAN_ROUNDS || set.van_top > VAN_LEVELS) {   /* Van's start, or a bad record */
         set.van_lvl = 1;
         set.van_prog = 0;
@@ -3321,6 +3330,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.van_right = 0;
         set.van_played = 0;
         set.van_t0 = set.van_t1 = 0;
+        set.van_hr = set.van_hp = set.van_ht0 = set.van_ht1 = set.van_win = 0;
     }
     if (set.speed < SPEED_MIN || set.speed > SPEED_MAX)
         set.speed = SPEED_DEF;
@@ -7102,6 +7112,50 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "vanplnocount")) {   /* a test hook: this Play question has had its count already (so a test of the comments is never interrupted by it) */
         van_pl_cnt = 1;
         *got = 0;
+    } else if (!strcmp(what, "vanhardq")) {     /* a test hook: the game is won, the hard level is on and explained, and a question comes now */
+        set.van_win |= (uint8_t)(VAN_WIN_WON | VAN_WIN_INTRO);
+        set.van_lvl = (uint8_t)VAN_LEVELS;
+        set.van_prog = 0;
+        van_since = 0;
+        van_question();
+        van_done_cards();
+        *got = 0;
+    } else if (!strcmp(what, "vanwon"))         /* the win bits (1 won, 2 hard mode explained, 4 interval master said) */
+        *got = set.van_win;
+    else if (!strcmp(what, "vanqroot"))         /* the key of the root of the question's notes */
+        *got = van_qroot;
+    else if (!strcmp(what, "vanplroot"))        /* the key of a Play question's root */
+        *got = van_pl_rootk;
+    else if (!strcmp(what, "vanharddue"))       /* the question count when he asks again about the hard mode (0: not planned) */
+        *got = van_hard_due;
+    else if (!strcmp(what, "vanprog5")) {       /* a test hook: five right at this level */
+        set.van_prog = 5;
+        *got = 0;
+    } else if (!strcmp(what, "vanhardsave")) {  /* a test hook: the settings saved as the record from before the hard mode */
+        *got = plat_store_save(OBJ_SETTINGS, &set, SET_V5_SIZE);
+    } else if (!strcmp(what, "vanhardsweep")) { /* a test hook: 300 hard-mode questions (multiple choice and Play): how many were bad (0 is good), and 100000 more if a kind never came up */
+        uint32_t i, bad = 0, seen = 0, roots = 0, pls = 0;
+        set.van_win |= (uint8_t)(VAN_WIN_WON | VAN_WIN_INTRO);
+        set.van_lvl = (uint8_t)VAN_LEVELS;
+        set.van_hr = 0x3Fu;
+        for (i = 0; i < 300u; i++) {
+            uint32_t semi, root, ok;
+            set.van_prog = (uint8_t)(i % 7u);
+            van_since = 0;
+            van_question();
+            semi = van_q_semi;
+            root = van_pl ? van_pl_rootk : van_qroot;
+            ok = van_hb(semi) >= 0 && root + semi <= 26u && root <= 14u;
+            if (!van_pl)
+                ok = ok && van_q_n == 4u && van_q_right < 4u && van_lbl[van_q_right] == van_iv[semi - 1u].name;
+            else
+                pls++;
+            bad += !ok;
+            seen |= 1u << (uint32_t)van_hb(semi);
+            roots |= 1u << root;
+        }
+        set.van_prog = 0;
+        *got = (int)(bad + (seen == 0x3Fu ? 0u : 100000u) + (roots > 0x1FFu ? 0u : 100000u) + (pls ? 0u : 100000u));
     } else if (!strcmp(what, "vanplfnok")) {    /* 1 if the count left one to three follow-up cards (a joke and an explainer) */
         *got = (van_pl_fn >= 1u && van_pl_fn <= 3u) ? 1 : 0;
     } else if (!strcmp(what, "vanplfnle1")) {   /* 1 if the count left at most one follow-up card (the explainer is once a sitting) */
