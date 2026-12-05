@@ -2831,7 +2831,19 @@ static void van_key(uint32_t new_keys, uint32_t new_btn)
     if (van_mode == VM_TITLE) {
         if (new_btn & (1u << B_PLAY))
             van_begin();
-        else {                           /* hidden: a key on the title jumps straight to a set piece (key 1 the fish, 2 Meow, then the rest in order) */
+        else if (new_keys & (1u << 17)) {   /* hidden: key 18 is the wall clock */
+            set.van_seen |= 1u;
+            van_mom = 11;
+            van_lock_req = 1;
+            van_say(P_LOUNGE, VN_MOMENT, "*Van's eyes land on the clock on the wall.", "...Huh.", 0, 0);
+        } else if (new_keys & (1u << 18)) {   /* hidden: key 19 starts a jam at once (no unlock needed) */
+            set.van_seen |= 1u;
+            van_jam_start();
+        } else if (new_keys & (1u << 19)) {   /* hidden: key 20 is the jam's first offer, with its four cards */
+            set.van_seen |= 1u;
+            set.van_seen &= (uint8_t)~VAN_JAM_SEEN;
+            van_jam_offer();
+        } else {                         /* hidden: a key on the title jumps straight to a set piece (key 1 the fish, 2 Meow, then the rest in order) */
             for (i = 0; i < VAN_NSET; i++) {
                 if (new_keys & (1u << i)) {
                     uint32_t th;
