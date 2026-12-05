@@ -10,11 +10,7 @@ export function attach() {
     a.style.cssText = "display:inline-block;margin:.4rem 0 .2rem;padding:.45rem .9rem;border-radius:.5rem;background:#c23a22;color:#fff;font-weight:600;text-decoration:none";
     head.appendChild(a);
   }
-  /* a bigger screen: the panel's picture keeps the 240 x 240 screen at 20% of its width (about 208 px on the page). Here it is
-     enlarged to nearly fill the recess between the knobs and the buttons (25.5%, about 265 px), with a black frame round it and a little room to the buttons */
-  const st = document.createElement("style");
-  st.textContent = ".device canvas { left: 29.0%; top: 5.7%; width: 25.5%; height: 39.8%; border-radius: 3px; box-shadow: 0 0 0 clamp(5px, 1.1vw, 12px) #0f1114; }";
-  document.head.appendChild(st);
+  /* (the bigger screen is in this app's own page, web/emu/index.html, so it is right before Switch on) */
   const bar = document.querySelector(".bar");
   if (!bar) return;
   const d = document.createElement("details");
