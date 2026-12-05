@@ -4843,7 +4843,13 @@ static void van_scene0(uint32_t now)
                 for (i = 0; i < 6u; i++)       /* the lights on the wall */
                     mrect((int32_t)i * 40 + (int32_t)((now / 20u) % 40u) - 40, 0, 20, 144, ((i + beat / 3u) & 1u) ? EO_RGB(52, 20, 66) : EO_RGB(36, 14, 50));
                 spr_pal = EO_CAST_PAL[10];
-                spr_paint(cast_px, EO_MEOWX[((beat & 1u) || !seq_on) ? 1u : 3u], EO_CAST_W, EO_CAST_H, 34, 6 + sway, 9, 5);
+                uint32_t sing = 0, q;
+                for (q = 0; q < seq_n && q < SEQ_MAX; q++)   /* he sings for as long as a note sounds, and a little after (250 ms); the sitting look is only the moment between */
+                    if (seq_on && seq_pos >= seq_at[q] && seq_pos < (uint32_t)seq_at[q] + seq_len[q] + 250u)
+                        sing = 1;
+                if (!seq_on && van_jam_st == VJ_VAN)
+                    sing = 1;
+                spr_paint(cast_px, EO_MEOWX[sing ? 1u : 3u], EO_CAST_W, EO_CAST_H, 34, 6 + sway, 9, 5);
             } else {
                 van_room(1, 1, 0, 0);
                 van_paint(yeah ? P_LOUNGE : van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
