@@ -1,0 +1,152 @@
+# Play That Interval, tiers 2 and 3: the first find is tier 1 (as many notes as you like); the next two finds of the same interval are tier 2
+# (three wrong notes, the third ends the tries: no count, he counts it out, and you still find the note); from the third find it is tier 3
+# (one try: the first wrong note sets the level back one step and the question does not count). A wrong note never costs anything in tiers 1 and 2 before that.
+# The tier counts are kept in the saved settings, and a record from before the tiers still loads.
+wait 600
+tap HOME
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 30
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+# --- tier 1: a fifth, never asked before; four wrong notes and nothing is lost
+expect vanplay7 1
+expect vanplcount7 0
+expect vanpltier 1
+wait 8000
+expect vanplnocount 0
+key 20 down
+wait 60
+key 20 up
+wait 2300
+key 21 down
+wait 60
+key 21 up
+wait 2300
+key 22 down
+wait 60
+key 22 up
+wait 2300
+key 23 down
+wait 60
+key 23 up
+expect vanplmiss 4
+expect vanprog 0
+wait 2300
+key 14 down
+wait 60
+expect vanplph 3
+expect vanprog 1
+expect vanplcount7 1
+key 14 up
+wait 3000
+tap PLAY
+wait 3000
+tap PLAY
+wait 3000
+# --- tier 2: the same interval again; the third wrong note ends the tries
+expect vanplay7 1
+expect vanpltier 2
+wait 7000
+expect vanplnocount 0
+key 20 down
+wait 60
+key 20 up
+wait 2300
+key 21 down
+wait 60
+key 21 up
+wait 2300
+expect vanplmiss 2
+expect vanprog 1
+key 22 down
+wait 60
+key 22 up
+expect vanplmiss 3
+expect vanplcmt 8
+# he counts it out, the keys lighting one by one; then the note is still to find, but it does not count
+wait 6000
+key 14 down
+wait 60
+expect vanplph 3
+expect vanprog 1
+expect vanplcount7 1
+key 14 up
+wait 3000
+tap PLAY
+wait 3000
+tap PLAY
+wait 3000
+# --- tier 2, found within the tries: it counts, twice, and the tier moves to 3
+expect vanplay7 1
+expect vanpltier 2
+wait 7000
+expect vanplnocount 0
+key 20 down
+wait 60
+key 20 up
+wait 2300
+key 14 down
+wait 60
+expect vanprog 2
+expect vanplcount7 2
+key 14 up
+wait 3000
+tap PLAY
+wait 3000
+tap PLAY
+wait 3000
+expect vanplay7 1
+expect vanpltier 2
+wait 7000
+key 14 down
+wait 60
+expect vanprog 3
+expect vanplcount7 3
+key 14 up
+wait 3000
+tap PLAY
+wait 3000
+tap PLAY
+wait 3000
+# --- tier 3: one try; the first wrong note sets the level back one step, and finding the note does not count
+expect vanplay7 1
+expect vanpltier 3
+wait 7000
+expect vanplnocount 0
+key 20 down
+wait 60
+key 20 up
+expect vanplmiss 1
+expect vanplcmt 10
+expect vanprog 2
+wait 2300
+key 21 down
+wait 60
+key 21 up
+expect vanprog 2
+wait 2300
+key 14 down
+wait 60
+expect vanplph 3
+expect vanprog 2
+expect vanplcount7 3
+key 14 up
+wait 3000
+# --- the counts are kept; a record from before the tiers (the Play progress, no counts) still loads and a find counts as one
+tap PLAY
+wait 3000
+tap PLAY
+wait 3000
+reboot
+wait 800
+expect vanplcount7 3
+expect vanplv4 0
+reboot
+wait 800
+expect vanlvl 3
+expect vanplayed 128
+expect vanplcount7 1

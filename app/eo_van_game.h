@@ -52,7 +52,7 @@ static uint8_t van_drop_force, van_drops;   /* the TV static gag this visit; nam
 #define VAN_PL_QUIET_MS 2000u            /* no new comment this soon after the last one (he does not talk over a fast player) */
 #define VAN_PL_FAST_MS 900u              /* ... nor when the notes are coming faster than this */
 #define VAN_PL_IDLE_MS 20000u            /* this long without a key in a Play question: the keyboard reminder (once a visit) */
-static uint8_t van_pl, van_pl_ph, van_pl_intro, van_pl_have_root, van_pl_lastroot, van_pl_miss, van_pl_np, van_pl_prev, van_pl_back, van_pl_rem, van_pl_cnt, van_pl_shown, van_pl_done, van_pl_n;   /* a Play question is on; the lights (0 none, 1 root, 2 whole keyboard, 3 solved); the first-ever set-up; ... */
+static uint8_t van_pl, van_pl_ph, van_pl_intro, van_pl_have_root, van_pl_lastroot, van_pl_miss, van_pl_np, van_pl_prev, van_pl_back, van_pl_rem, van_pl_cnt, van_pl_shown, van_pl_done, van_pl_n, van_pl_tier, van_pl_out;   /* a Play question is on; the lights (0 none, 1 root, 2 whole keyboard, 3 solved); the first-ever set-up; ... */
 static uint8_t van_pl_last[8], van_pl_lg = 0xFFu, van_pl_force, van_pl_cnt_force;   /* the last comment's group (a test reads it); a test hook that forces a Play question for one interval */
 static int8_t van_pl_held = -1;          /* the key whose note is sounding */
 static uint32_t van_pl_cmt_t, van_pl_key_t;
@@ -523,9 +523,31 @@ static void van_pl_count(void)           /* "Count with me. Seven steps up from 
     eo_seq_start(0, 1);                  /* shown: each key lights as it sounds */
 }
 static void van_answer(uint32_t ix);
+static uint32_t van_pl_count_of(uint32_t sm)   /* Play questions found right for this interval (0 to 3); one done before the tiers counts as one */
+{
+    uint32_t c = ((set.van_t0 >> sm) & 1u) | (((set.van_t1 >> sm) & 1u) << 1);
+    if (!c && ((set.van_played >> sm) & 1u))
+        c = 1;
+    return c;
+}
+static void van_pl_set_count(uint32_t sm, uint32_t c)
+{
+    set.van_t0 = (uint16_t)((set.van_t0 & ~(1u << sm)) | ((c & 1u) << sm));
+    set.van_t1 = (uint16_t)((set.van_t1 & ~(1u << sm)) | (((c >> 1) & 1u) << sm));
+    set_dirty = 1;
+}
+static uint32_t van_pl_tier_of(uint32_t sm)   /* tier 1: the first one (all the notes you like); tier 2: the next two (three tries); tier 3: from then on (one try) */
+{
+    uint32_t c = van_pl_count_of(sm);
+    return c == 0u ? 1u : c < 3u ? 2u : 3u;
+}
 static void van_pl_win(uint32_t k)       /* the right note: the interval is named, the question counts, and nothing was ever lost for a wrong note */
 {
-    van_missed = 0;                      /* (a Play question always counts) */
+    if (!van_missed) {                   /* a tier 3 miss or running out of tier 2 tries is a question that does not count (van_missed), and the tier does not move */
+        uint32_t c = van_pl_count_of(van_q_semi);
+        if (c < 3u)
+            van_pl_set_count(van_q_semi, c + 1u);
+    }
     set.van_played |= (uint16_t)(1u << van_q_semi);
     set_dirty = 1;
     van_pl_ph = 3;
@@ -602,7 +624,8 @@ static void van_pl_begin(uint32_t semi)  /* the question: the set-up cards (the 
     van_snacked = 1;                     /* (the "wait, was that a snack break" line and the ten-second nudge are for the multiple-choice questions) */
     van_reminded = 1;
     van_pl_have_root = van_pl_lastroot = 0;
-    van_pl_miss = van_pl_np = van_pl_cnt = van_pl_shown = van_pl_done = 0;
+    van_pl_miss = van_pl_np = van_pl_cnt = van_pl_shown = van_pl_done = van_pl_out = 0;
+    van_pl_tier = (uint8_t)van_pl_tier_of(semi);
     van_pl_cmt_t = van_pl_key_t = 0;
     van_pl_ph = 0;
     van_pl_held = -1;
@@ -692,10 +715,26 @@ static void van_pl_note(uint32_t k, uint32_t now)   /* a key in a Play question 
         for (i = 0; i < VAN_MAX_KEYS; i++)
             if (k == van_answer_key[i]) {
                 van_pl_rem = 1;
+                if (van_pl_tier > 1u && van_pl_miss)   /* (a heads up is not a try) */
+                    van_pl_miss--;
                 van_pl_lg = 9;
                 van_pl_show(van_pl_c[van_rnd(2u)]);
                 return;
             }
+    }
+    if (van_pl_tier == 3u && van_pl_miss == 1u) {   /* tier 3 is one try: the first wrong note sets the level back one step, and the question no longer counts */
+        van_missed = 1;
+        set.van_prog = set.van_prog ? (uint8_t)(set.van_prog - 1u) : 0u;
+        set_dirty = 1;
+        van_pl_lg = 10;
+        van_pl_show(van_pl_t3miss[van_rnd(3u)]);
+        return;
+    }
+    if (van_pl_tier == 2u && van_pl_miss == VAN_PL_T2_TRIES) {   /* tier 2 out of tries: no count, he counts it out and you still find the note */
+        van_missed = 1;
+        van_pl_out = 1;
+        van_pl_count();
+        return;
     }
     if (fast)                            /* he does not talk over a player who is going fast */
         return;
@@ -2438,7 +2477,7 @@ static void van_answer(uint32_t ix)
         }
         van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_pl ? 0 : van_right_line(), (van_cmp || van_pl) ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     } else if (!count) {                 /* got there on a retry: it does not count toward the level, and Van says so, kindly */
-        van_say(P_TALK, VN_BEAT, van_nbuf[0], van_retry_ok[van_pick(4u, 4u)], 0, 0);
+        van_say(P_TALK, VN_BEAT, van_nbuf[0], (van_pl && van_pl_out) ? van_pl_outwin[van_rnd(3u)] : van_retry_ok[van_pick(4u, 4u)], 0, 0);
     } else {
         van_say(P_LAUGH, VN_BEAT, van_nbuf[0], van_pl ? 0 : van_right_line(), (van_cmp || van_pl) ? 0 : van_iv[van_q_semi - 1u].joke, 0);
     }

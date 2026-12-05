@@ -51,8 +51,11 @@ typedef struct {
     uint16_t van_named;                  /* bit n: Van has told you the real name of the n-semitone interval (on the bigger/smaller levels), so it is never a name you meet cold */
     uint16_t van_right;                  /* bit n: you have answered the n-semitone interval right, first try, as a named question: a Play question may ask for it now */
     uint16_t van_played;                 /* bit n: you have played the n-semitone interval right in a Play question (the first tier is done for it); bit 3 of van_seen: the first-ever set-up has been told */
+    uint16_t van_t0;                     /* the Play tiers: bit n is bit 0 of the count of Play questions found right for the n-semitone interval (0 to 3: tier 1, then 2, then 3) */
+    uint16_t van_t1;                     /* bit n is bit 1 of that count */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
+#define SET_V4_SIZE 40u                  /* the record with the Play progress but not the tier counts */
 #define SET_V3_SIZE 36u                  /* the record with the named intervals but not the Play progress */
 #define SET_V2_SIZE 34u                  /* the record with the jokes but not the named intervals */
 #define SET_V1_SIZE 32u                  /* the record with Van's fields but not the jokes */
@@ -3216,7 +3219,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
     for (g = 0; g < sizeof set; g++)
         ((uint8_t *)&set)[g] = 0;
     n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);   /* (the record from before Van is shorter: its Van fields stay zero) */
-    ok = (n == (int)sizeof set || n == (int)SET_V3_SIZE || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
+    ok = (n == (int)sizeof set || n == (int)SET_V4_SIZE || n == (int)SET_V3_SIZE || n == (int)SET_V2_SIZE || n == (int)SET_V1_SIZE || n == (int)SET_OLD_SIZE) && set.magic == SET_MAGIC &&
          set.game < GAMES && set.root >= ROOT_MIN && set.root <= ROOT_MAX;
     for (g = 0; ok && g < GAMES; g++)
         if (set.level[g] < 1u || set.level[g] > eo_levels[g] || set.prog[g] > (g == GAME_COPYCAT ? copycat_level(set.level[g])->rounds : g == GAME_DOGTOR ? DOGTOR_ROUNDS : EO_ROUNDS_UP) || set.top[g] > eo_levels[g] ||
@@ -3249,6 +3252,7 @@ static void settings_load(void)          /* the saved settings, or the defaults 
         set.van_named = 0;
         set.van_right = 0;
         set.van_played = 0;
+        set.van_t0 = set.van_t1 = 0;
     }
     if (set.speed < SPEED_MIN || set.speed > SPEED_MAX)
         set.speed = SPEED_DEF;
@@ -7038,6 +7042,16 @@ int app_expect(const char *what, int *got)
         *got = set.van_right;
     else if (!strcmp(what, "vanplright")) { /* a test hook: say every named interval has been got right (so Play questions may ask for any) */
         set.van_right = 0x1FFEu;
+        *got = 0;
+    } else if (!strcmp(what, "vanplv4"))    /* a test hook: the settings saved as the record from before the Play tiers */
+        *got = plat_store_save(OBJ_SETTINGS, &set, SET_V4_SIZE);
+    else if (!strcmp(what, "vanpltier"))    /* the tier of the question now on (1 to 3) */
+        *got = van_pl_tier;
+    else if (!strncmp(what, "vanplcount", 10) && what[10] >= '0' && what[10] <= '9')   /* the tier count saved for the N-semitone interval (0 to 3; a Play question done before the tiers is 1) */
+        *got = van_pl_count_of((uint32_t)atoi(what + 10));
+    else if (!strncmp(what, "vanplset", 8) && what[8] >= '0' && what[8] <= '9') {   /* a test hook: vanplsetN = the N-semitone interval has been found right three times (tier 3) */
+        uint32_t sm = (uint32_t)atoi(what + 8);
+        van_pl_set_count(sm, 3u);
         *got = 0;
     } else if (!strcmp(what, "vanplold"))   /* a test hook: the settings saved as the record from before the Play progress */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V3_SIZE);

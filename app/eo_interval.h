@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #define VAN_LEVELS 8u
+#define VAN_PL_T2_TRIES 3u               /* Play tier 2: the third wrong note ends the tries (no count; Van counts it out) */
 #define VAN_MISS_BACK 2u                 /* a wrong answer (the first miss on a question) sets the level's progress back by this many (never below 0) */
 #define VAN_ROUNDS 6u                    /* intervals named right to graduate a level */
 #define VAN_MAX_KEYS 4u
@@ -322,6 +323,9 @@ static const char *const van_pl_cmt[8][3] = {
     {"That's under the first note. Other way.", "Wrong direction. Go up from there.", "Wrong direction. Go up from there."},     /* VAN-707, 708 */
     {"That's the first one again. Find it a friend.", "Same note. Go find a different one.", "Same note. Go find a different one."}};   /* VAN-709, 710 */
 static const uint8_t van_pl_cmt_n[8] = {3, 3, 3, 3, 3, 3, 2, 2};   /* how many of each group are real (the last two groups have two) */
+/* Play tiers 2 and 3 (drafts for review): tier 3 is one try, so the first wrong note is told plainly (the level goes back a step); tier 2 running out of tries is a count, then this line when you find it */
+static const char *const van_pl_t3miss[3] = {"That was the one try. Level goes back a step. Find it anyway.", "Nope. One try, that's the deal now. Find it anyway.", "Not that one. That cost a step. Go on, find it."};   /* VAN-767 to 769 */
+static const char *const van_pl_outwin[3] = {"Out of tries on that one. It doesn't count, but you found it.", "That one's on the house. Doesn't count, though.", "Found it. Doesn't count. Van's not keeping score. Okay, a little score."};   /* VAN-770 to 772 */
 static const char *const van_pl_count_slow = "Okay, let's do it the slow way. One, two, three...";   /* VAN-712; VAN-711 is "Count with me. [Seven] steps up from the C." (built in the code) */
 static const char *const van_pl_ok[2] = {"That's the one.", "There it is."};   /* VAN-713, 714; VAN-715 is "Yep. [Perfect fifth]. Nice." (the name is filled in) */
 static const char *const van_pl_num[13] = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"};
