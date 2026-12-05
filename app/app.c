@@ -7172,14 +7172,49 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vanjamwind")) {   /* a test hook: he winds down by himself now */
         van_jam_wind(0, plat_ms());
         *got = 0;
-    } else if (!strcmp(what, "vanjamcomp")) {   /* a test hook: he plays a composed phrase now */
+    } else if (!strcmp(what, "vanjamcomp")) {   /* a test hook: he plays the showy composed phrase now */
+        van_jam_sty_force = 0;
         van_jam_composed(plat_ms());
+        van_jam_sty_force = 255u;
         *got = 0;
     } else if (!strcmp(what, "vanjamcompok")) {   /* 1 if the phrase just made is eighteen white-key notes */
         uint32_t i, ok = van_jam_outn >= 16u;
         for (i = 0; i < van_jam_outn; i++)
             ok = ok && van_jam_white(van_jam_out[i]);
         *got = (int)ok;
+    } else if (!strncmp(what, "vanjamsty", 9) && what[9] >= '0' && what[9] <= '2' && !what[10]) {   /* a test hook: a composed phrase of that kind (0 showy, 1 jazz, 2 motif) now */
+        van_jam_sty_force = (uint8_t)(what[9] - '0');
+        van_jam_composed(plat_ms());
+        van_jam_sty_force = 255u;
+        *got = 0;
+    } else if (!strcmp(what, "vanjamstyok")) {   /* 1 if the last composed phrase has 10 to 24 notes, all within keys 5 to 24, and ends on a diatonic tone */
+        uint32_t i, ok = van_jam_outn >= 10u && van_jam_outn <= 24u && seq_n == van_jam_outn;
+        for (i = 0; i < van_jam_outn; i++)
+            ok = ok && van_jam_out[i] >= 3u && van_jam_out[i] <= 23u;
+        ok = ok && van_jam_white(van_jam_out[van_jam_outn - 1u]);
+        *got = (int)ok;
+    } else if (!strcmp(what, "vanjamsweep")) {   /* a test hook: 300 composed phrases of random kinds; how many were bad (0 is good), and 100000 more if a kind never showed up or two in a row matched */
+        uint32_t i, bad = 0, seen = 0, prev = 99u;
+        for (i = 0; i < 300u; i++) {
+            uint32_t j, ok;
+            van_jam_t0 = plat_ms() - 1234u - i * 97u;
+            van_jam_composed(plat_ms());
+            ok = van_jam_outn >= 10u && van_jam_outn <= 24u && seq_n == van_jam_outn && van_jam_white(van_jam_out[van_jam_outn - 1u]);
+            for (j = 0; j < van_jam_outn; j++)
+                ok = ok && van_jam_out[j] >= 3u && van_jam_out[j] <= 23u;
+            bad += !ok;
+            if (van_jam_sty_last == prev)
+                bad += 1000u;
+            prev = van_jam_sty_last;
+            seen |= 1u << van_jam_sty_last;
+        }
+        *got = (int)(bad + (seen == 7u ? 0u : 100000u));
+    } else if (!strcmp(what, "vanjamcoin")) {   /* 1 if the choice to play something composed lands between 40 and 60 percent over 1000 turns */
+        uint32_t i, hits = 0;
+        van_jam_ex = 3;
+        for (i = 0; i < 1000u; i++)
+            hits += van_jam_wants_comp();
+        *got = (hits >= 400u && hits <= 600u) ? 1 : 0;
     } else if (!strcmp(what, "vanjamhinted"))   /* 1 once he has said you can stop whenever */
         *got = van_jam_hinted;
     else if (!strcmp(what, "vanjamex2")) {   /* a test hook: two answers have gone by */

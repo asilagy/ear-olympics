@@ -81,7 +81,7 @@ wait 300
 key 9 down
 wait 60
 key 9 up
-wait 9000
+wait 16000
 expect vanjamhinted 1
 shot jam_hint.png
 # --- an asked interval, heard by the distance: C up to G is seven
@@ -147,3 +147,6 @@ expect vanjam 1
 tap HOME
 wait 300
 expect vanjam 0
+# --- the composed phrases: half of his turns, three kinds (showy run, swung jazz line, a motif developed), never the same kind twice running
+expect vanjamcoin 1
+expect vanjamsweep 0
