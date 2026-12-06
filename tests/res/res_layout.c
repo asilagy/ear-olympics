@@ -88,12 +88,14 @@ int main(int argc, char **argv)
     check("ROOM_PAL", EO_RES_OFF_ROOM_PAL, EO_ROOM_PAL, sizeof EO_ROOM_PAL);
     check("ROOM_ROW", EO_RES_OFF_ROOM_ROW, EO_ROOM_ROW, sizeof EO_ROOM_ROW);
     check("ROOM_RLE", EO_RES_OFF_ROOM_RLE, EO_ROOM_RLE, sizeof EO_ROOM_RLE);
+    check("LOOK_BODY_PAL", EO_RES_OFF_LOOK_BODY_PAL, EO_LOOK_BODY_PAL, sizeof EO_LOOK_BODY_PAL);
+    check("LOOK_BODY", EO_RES_OFF_LOOK_BODY, EO_LOOK_BODY, sizeof EO_LOOK_BODY);
+    check("LOOK_FACE", EO_RES_OFF_LOOK_FACE, EO_LOOK_FACE, sizeof EO_LOOK_FACE);
+    check("LOOK_ARC", EO_RES_OFF_LOOK_ARC, EO_LOOK_ARC, sizeof EO_LOOK_ARC);
     check("LOOK_ROOM_PAL", EO_RES_OFF_LOOK_ROOM_PAL, EO_LOOK_ROOM_PAL, sizeof EO_LOOK_ROOM_PAL);
     check("LOOK_ROOM", EO_RES_OFF_LOOK_ROOM, EO_LOOK_ROOM, sizeof EO_LOOK_ROOM);
-    check("LOOK_PIX_PAL", EO_RES_OFF_LOOK_PIX_PAL, EO_LOOK_PIX_PAL, sizeof EO_LOOK_PIX_PAL);
-    check("LOOK_PIX", EO_RES_OFF_LOOK_PIX, EO_LOOK_PIX, sizeof EO_LOOK_PIX);
-    check("LOOK_SMO_PAL", EO_RES_OFF_LOOK_SMO_PAL, EO_LOOK_SMO_PAL, sizeof EO_LOOK_SMO_PAL);
-    check("LOOK_SMO", EO_RES_OFF_LOOK_SMO, EO_LOOK_SMO, sizeof EO_LOOK_SMO);
+    check("LOOK_MUG_PAL", EO_RES_OFF_LOOK_MUG_PAL, EO_LOOK_MUG_PAL, sizeof EO_LOOK_MUG_PAL);
+    check("LOOK_MUG", EO_RES_OFF_LOOK_MUG, EO_LOOK_MUG, sizeof EO_LOOK_MUG);
     if (EO_RES_LEN != bin_n || (EO_RES_LEN - cursor) >= 4u) {
         printf("FAIL the file is %zu bytes, the map says %u, the arrays end at %zu\n", bin_n, EO_RES_LEN, cursor);
         fails++;

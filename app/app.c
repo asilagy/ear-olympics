@@ -1699,7 +1699,7 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
-static uint8_t look_pixel = 1, look_glow;     /* the hidden look test: pixel or smooth SpeakHer, and the glow step */
+static uint8_t look_face, look_glow, look_size;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
 enum { TX_READY, TX_ROOT, TX_LISTEN, TX_WATCH, TX_TURN, TX_NICE, TX_MISS, TX_OVER, TX_GOOD };
@@ -3468,19 +3468,22 @@ static void input(void)
         lights();
         return;
     }
-    if (ui.state == ST_LOOK) {               /* the look test: PLAY swaps smooth and pixel, a knob or any key changes the glow, HOME goes back */
+    if (ui.state == ST_LOOK) {               /* the look test: PLAY steps her face, a knob steps the glow, K1 her size, HOME goes back */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
         for (k = 0; k < NE; k++) {
             int32_t e = plat_enc((int)k);
             if (e) {
-                look_glow = (uint8_t)((look_glow + (e > 0 ? 1u : 3u)) & 3u);
+                if (k == EN_K1)
+                    look_size = (uint8_t)((look_size + (e > 0 ? 1u : 2u)) % 3u);
+                else
+                    look_glow = (uint8_t)((look_glow + (e > 0 ? 1u : 3u)) & 3u);
                 ui.redraw = 1;
             }
         }
         if (new_btn & (1u << B_HOME)) {
             sel_enter();
         } else if (new_btn & (1u << B_PLAY)) {
-            look_pixel ^= 1u;
+            look_face = (uint8_t)((look_face + 1u) % EO_LOOK_FACE_N);
             ui.redraw = 1;
         } else if (new_keys) {
             look_glow = (uint8_t)((look_glow + 1u) & 3u);
@@ -4687,11 +4690,15 @@ static int32_t dog_px(const void *s, int32_t x, int32_t y)
 static uint8_t spr_flip;                 /* paint the sprite mirrored (facing the other way) */
 static int32_t spr_jit;          /* a sprite shiver: how far each row may shake, in tenths of a pixel (0 = none) */
 static float spr_jit_t;
+static int32_t spr_shear, spr_shy;   /* a mode-7-like lean: each painted row slides sideways by spr_shear/64 pixels per row away from the middle row; spr_shy = this picture's top row, counted from the body's top, in painted rows */
+static int32_t spr_mid;
 static void spr_paint2(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t nx, int32_t dx, int32_t ny, int32_t dy2)   /* a sprite at its own width and height scale (squash and stretch) */
 {
     int32_t dh = h * ny / dy2, dy;
     for (dy = 0; dy < dh; dy++) {
         int32_t y = oy + dy - mv_oy, sy = dy * dy2 / ny, x = 0, jx = spr_jit ? (int32_t)((float)spr_jit * (fm_sinf((float)dy * 1.7f + spr_jit_t * 0.11f) + 0.6f * fm_sinf(spr_jit_t * 0.083f)) * 0.1f) : 0;
+        if (spr_shear)
+            jx += spr_shear * (dy + spr_shy - spr_mid) / 64;
         if (y < 0 || y >= mv_h)
             continue;
         while (x < w) {
@@ -4893,9 +4900,10 @@ static void movie_tick(uint32_t now)                     /* the music starts wit
 
 
 /* ---- the Pitch Live look test (hidden: FX on the select; HOME leaves). It lays out the stream screen from the design doc (header,
- * chat, the room and SpeakHer) so the look can be judged on the real screen: PLAY swaps SpeakHer between pixel art (drawn at 2x) and
- * the smooth lineup art; a knob or a key steps the glow (none, green, yellow, red), painted in code over her three display lights and
- * the indicator above her eyes. Everything is placeholder: the names and chat lines are not the game's. */
+ * chat, the room and SpeakHer) so the look can be judged on the real screen. SpeakHer is stored once (80 x 125) with small face patches
+ * and two sound-arc patches; she is blown up at draw time (6/5, 7/5 or 8/5 on K1), and the grooving face leans with a per-row sideways
+ * slide (a mode-7-like shear). PLAY steps her face, a knob steps the glow (none, green, yellow, red), painted in code over her three
+ * display lights and the indicator above her eyes. Everything is placeholder: the names and chat lines are not the game's. */
 static const uint16_t *look_pal;
 static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t clear0)
 {
@@ -4903,43 +4911,39 @@ static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t 
     return (clear0 && !v) ? -1 : (int32_t)look_pal[v];
 }
 static int32_t look_px_room(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ROOM_W, 0); }
-static int32_t look_px_pix(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_PIX_W, 1); }
-static int32_t look_px_smo(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_SMO_W, 1); }
+static int32_t look_px_body(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_BODY_W, 1); }
+static int32_t look_px_face(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_FACE_W, 1); }
+static int32_t look_px_arc(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ARC_W, 1); }
+static int32_t look_px_mug(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_MUG_W, 1); }
 
 static void look_enter(void)
 {
     ui.state = ST_LOOK;
     ui.redraw = 1;
 }
-static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left) */
+static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left), drawn at 2x */
 {
     int32_t r, b;
     for (r = 0; r < 7; r++)
         for (b = 0; b < 7; b++)
             if (m[r] & (0x40u >> b))
-                mrect(x + b, y + r, 1, 1, c);
-}
-static int32_t look_count(int32_t x, int32_t y, const uint8_t *icon, uint16_t ic, const char *n)   /* an icon and its number; -> the x after it */
-{
-    look_icon(x, y + 1, icon, ic);
-    mtext(x + 9, y, &FONT_XS, n, EO_RGB(243, 239, 237));
-    return x + 9 + text_w(&FONT_XS, n) + 6;
+                mrect(x + 2 * b, y + 2 * r, 2, 2, c);
 }
 static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg)   /* one chat message; -> the y after it */
 {
     char line[40];
     uint32_t n = 0, i = 0, last = 0;
-    mrect(4, y + 3, 6, 6, sq);
-    mtext(13, y, &FONT_XS, who, nc);
-    y += 12;
-    while (msg[i]) {                       /* wrap at 92 pixels, at spaces */
+    mrect(4, y + 4, 8, 8, sq);
+    mtext(16, y, &FONT_S, who, nc);
+    y += 21;
+    while (msg[i]) {                       /* wrap at 96 pixels, at spaces */
         uint32_t j = i, k;
         n = 0;
         last = 0;
         while (msg[j] && n < 38u) {
             line[n++] = msg[j];
             line[n] = 0;
-            if (text_w(&FONT_XS, line) > 92) {
+            if (text_w(&FONT_S, line) > 96) {
                 n--;
                 break;
             }
@@ -4952,21 +4956,23 @@ static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, c
         line[n] = 0;
         for (k = 0; k < n && line[n - 1 - k] == ' '; k++)
             line[n - 1 - k] = 0;
-        mtext(13, y, &FONT_XS, line, EO_RGB(243, 239, 237));
-        y += 11;
+        mtext(6, y, &FONT_S, line, EO_RGB(243, 239, 237));
+        y += 19;
         i += n;
         while (msg[i] == ' ')
             i++;
     }
-    return y + 2;
+    return y + 13;
 }
 static void look_scene(uint32_t now)
 {
-    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08},
-        I_DOWN[7] = {0x3E, 0x7F, 0x7F, 0x7F, 0x1C, 0x1C, 0x08}, I_STAR[7] = {0x08, 0x08, 0x7F, 0x3E, 0x1C, 0x36, 0x63};
-    const uint16_t PUR = EO_RGB(174, 51, 251), LIL = EO_RGB(233, 220, 247);
+    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F};
+    static const char *const FACES[EO_LOOK_FACE_N] = {"IDLE", "PLAYING", "SURPRISED", "GROOVING", "EXCITED", "CRINGE"};
     static const uint16_t GL[4] = {0, EO_RGB(61, 220, 107), EO_RGB(255, 210, 63), EO_RGB(255, 59, 74)};
-    int32_t ox = 118, oy = 36, x;
+    const uint16_t PUR = EO_RGB(174, 51, 251), LIL = EO_RGB(233, 220, 247);
+    const int32_t NUM = 8 - (int32_t)(look_size % 3u), DEN = 5;      /* 8/5 (first), 7/5 or 6/5 */
+    const int32_t W = EO_LOOK_BODY_W * NUM / DEN, H = EO_LOOK_BODY_H * NUM / DEN;
+    int32_t ox = 108 + (132 - W) / 2, oy = 240 - H, x, lean = look_face == 3u ? 7 : 0;
     uint16_t g = GL[look_glow & 3u];
     (void)now;
     mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
@@ -4974,76 +4980,66 @@ static void look_scene(uint32_t now)
         mctext(110, &FONT_S, "ART NOT INSTALLED", C_WHITE);
         return;
     }
-    /* the stage: the room (66 x 108 at 2x), then her */
+    /* the stage: the room (66 x 108 at 2x), then her, then the mug in front of her pedestal */
     look_pal = EO_LOOK_ROOM_PAL;
     spr_paint(look_px_room, EO_LOOK_ROOM, EO_LOOK_ROOM_W, EO_LOOK_ROOM_H, 108, 24, 2, 1);
-    if (look_pixel) {
-        look_pal = EO_LOOK_PIX_PAL;
-        spr_paint(look_px_pix, EO_LOOK_PIX, EO_LOOK_PIX_W, EO_LOOK_PIX_H, ox, oy, 2, 1);
-        {   /* the indicator: a plus of three art pixels, orange until a colour is lit; the three display lights only when lit */
-            int32_t ix = ox + 2 * EO_LOOK_PIX_IX, iy = oy + 2 * EO_LOOK_PIX_IY, ly = oy + 2 * EO_LOOK_PIX_LY;
-            uint16_t ic = g ? g : EO_RGB(249, 151, 0);
-            mrect(ix, iy - 2, 2, 6, ic);
-            mrect(ix - 2, iy, 6, 2, ic);
-            if (g) {
-                mrect(ox + 2 * EO_LOOK_PIX_LX0 - 1, ly - 1, 4, 4, g);
-                mrect(ox + 2 * EO_LOOK_PIX_LX1 - 1, ly - 1, 4, 4, g);
-                mrect(ox + 2 * EO_LOOK_PIX_LX2 - 1, ly - 1, 4, 4, g);
-            }
-        }
-    } else {
-        look_pal = EO_LOOK_SMO_PAL;
-        spr_paint(look_px_smo, EO_LOOK_SMO, EO_LOOK_SMO_W, EO_LOOK_SMO_H, ox, oy, 1, 1);
-        {
-            int32_t ly = oy + EO_LOOK_SMO_LY;
-            mdisc(ox + EO_LOOK_SMO_IX, oy + EO_LOOK_SMO_IY, 7, EO_RGB(22, 11, 34));
-            mdisc(ox + EO_LOOK_SMO_IX, oy + EO_LOOK_SMO_IY, 5, g ? g : EO_RGB(249, 151, 0));
-            if (g) {
-                mdisc(ox + EO_LOOK_SMO_LX0, ly, 2, g);
-                mdisc(ox + EO_LOOK_SMO_LX1, ly, 2, g);
-                mdisc(ox + EO_LOOK_SMO_LX2, ly, 2, g);
-            }
+    look_pal = EO_LOOK_BODY_PAL;
+    spr_mid = H / 2;
+    spr_shear = lean;
+    spr_shy = 0;
+    spr_paint(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, oy, NUM, DEN);
+    spr_shy = EO_LOOK_FACE_Y * NUM / DEN;
+    spr_paint(look_px_face, EO_LOOK_FACE + (uint32_t)look_face * (EO_LOOK_FACE_W * EO_LOOK_FACE_H / 2u), EO_LOOK_FACE_W, EO_LOOK_FACE_H,
+              ox + EO_LOOK_FACE_X * NUM / DEN, oy + EO_LOOK_FACE_Y * NUM / DEN, NUM, DEN);
+    if (look_face == 1u) {                   /* playing: the two sound arcs beside the speaker */
+        uint32_t a;
+        spr_shy = EO_LOOK_ARC_Y * NUM / DEN;
+        for (a = 0; a < 2u; a++)
+            spr_paint(look_px_arc, EO_LOOK_ARC + a * ((EO_LOOK_ARC_W * EO_LOOK_ARC_H + 1u) / 2u), EO_LOOK_ARC_W, EO_LOOK_ARC_H,
+                      ox + (a ? EO_LOOK_ARC_X1 : EO_LOOK_ARC_X0) * NUM / DEN, oy + EO_LOOK_ARC_Y * NUM / DEN, NUM, DEN);
+    }
+    {   /* the indicator above her eyes and the three display lights, in code (the art has them dark), leaning with her */
+        int32_t iy = oy + EO_LOOK_IY * NUM / DEN, ly = oy + EO_LOOK_LY * NUM / DEN;
+        int32_t ish = lean * (EO_LOOK_IY * NUM / DEN - spr_mid) / 64, lsh = lean * (EO_LOOK_LY * NUM / DEN - spr_mid) / 64;
+        int32_t r = 3 * NUM / DEN + 1;
+        mdisc(ox + EO_LOOK_IX * NUM / DEN + ish, iy, r + 2, EO_RGB(22, 11, 34));
+        mdisc(ox + EO_LOOK_IX * NUM / DEN + ish, iy, r, g ? g : EO_RGB(249, 151, 0));
+        if (g) {
+            mdisc(ox + EO_LOOK_LX0 * NUM / DEN + lsh, ly, r - 1, g);
+            mdisc(ox + EO_LOOK_LX1 * NUM / DEN + lsh, ly, r - 1, g);
+            mdisc(ox + EO_LOOK_LX2 * NUM / DEN + lsh, ly, r - 1, g);
         }
     }
-    /* the chat: a dark box with its purple edge, and an input bar */
-    mrect(0, 26, 106, 214, EO_RGB(24, 13, 35));
-    mrect(106, 26, 2, 214, EO_RGB(93, 58, 126));
+    spr_shear = 0;
+    spr_shy = 0;
+    look_pal = EO_LOOK_MUG_PAL;
+    spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
+    /* the chat: a dark box with its purple edge, and a bar that names her face */
+    mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
+    mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
     {
-        int32_t y = 30;
+        int32_t y = 46;
         y = look_chat(y, "tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255), "is this thing on?");
         y = look_chat(y, "new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255), "anyone here??");
-        y = look_chat(y, "oldcable", EO_RGB(105, 188, 250), EO_RGB(166, 216, 252), "...?");
-        (void)look_chat(y, "pitchbot", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212), "Welcome to SpeakHer's channel!");
+        (void)look_chat(y, "pitchbot", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212), "Welcome!");
     }
-    mrect(4, 222, 98, 14, EO_RGB(125, 82, 200));
-    mrect(5, 223, 96, 12, EO_RGB(24, 13, 35));
-    mtext(10, 224, &FONT_XS, "...", EO_RGB(176, 138, 230));
-    /* the stage's own counters (followers, subscribers) and what is being shown */
-    {
-        int32_t cx = 112;
-        mrect(110, 28, 44, 12, EO_RGB(22, 11, 34));
-        cx = look_count(cx, 29, I_VIEW, EO_RGB(126, 224, 255), "87");
-        mrect(cx - 4, 28, 40, 12, EO_RGB(22, 11, 34));
-        (void)look_count(cx, 29, I_STAR, EO_RGB(255, 210, 63), "14");
-    }
-    mrect(190, 226, 46, 12, EO_RGB(22, 11, 34));
-    mtext(194, 227, &FONT_XS, look_pixel ? "PIXEL" : "SMOOTH", EO_RGB(233, 220, 247));
-    /* the header, over the room's top two rows */
-    mrect(0, 0, 240, 24, EO_RGB(30, 15, 44));
-    mrect(0, 24, 240, 2, EO_RGB(101, 58, 136));
-    mrect(3, 4, 14, 14, PUR);
-    mtext(6, 6, &FONT_XS, "P", C_WHITE);
-    mtext(20, 6, &FONT_XS, "Pitch", C_WHITE);
-    x = 20 + text_w(&FONT_XS, "Pitch") + 5;
-    mrect(x, 5, 32, 13, EO_RGB(250, 50, 99));
-    mrect(x + 3, 10, 3, 3, C_WHITE);
-    mtext(x + 8, 6, &FONT_XS, "LIVE", C_WHITE);
-    x += 36;
-    x = look_count(x, 6, I_VIEW, LIL, "128");
-    x = look_count(x, 6, I_HEART, LIL, "412");
-    (void)look_count(x, 6, I_DOWN, LIL, "9");
-    mrect(188, 4, 49, 16, PUR);
-    mtext(195, 6, &FONT_XS, "Follow", C_WHITE);
+    mrect(4, 214, 98, 22, EO_RGB(125, 82, 200));
+    mrect(5, 215, 96, 20, EO_RGB(24, 13, 35));
+    mtext(10, 218, &FONT_S, FACES[look_face % EO_LOOK_FACE_N], EO_RGB(176, 138, 230));
+    /* the header: taller, so everything in it is bigger (the heart count is left out for now) */
+    mrect(0, 0, 240, 38, EO_RGB(30, 15, 44));
+    mrect(0, 38, 240, 2, EO_RGB(101, 58, 136));
+    mrect(4, 4, 30, 30, PUR);
+    mtext(12, 7, &FONT_M, "P", C_WHITE);
+    x = 40;
+    mrect(x, 6, 66, 26, EO_RGB(250, 50, 99));
+    mrect(x + 6, 16, 6, 6, C_WHITE);
+    mtext(x + 17, 7, &FONT_M, "LIVE", C_WHITE);
+    x += 74;
+    look_icon(x, 11, I_VIEW, LIL);
+    mtext(x + 18, 7, &FONT_M, "87", C_WHITE);
+    mrect(166, 5, 70, 28, PUR);
+    mtext(173, 10, &FONT_S, "FOLLOW", C_WHITE);
 }
 
 static void sel_enter(void)

@@ -41,12 +41,14 @@ ITEMS = [
     ("ROOM_PAL", "eo_van.h", "EO_ROOM_PAL", "u16"),
     ("ROOM_ROW", "eo_van.h", "EO_ROOM_ROW", "u16"),
     ("ROOM_RLE", "eo_van.h", "EO_ROOM_RLE", "u8"),
-    ("LOOK_ROOM_PAL", "eo_look.h", "EO_LOOK_ROOM_PAL", "u16"),      # the Pitch Live look test (hidden screen): the pixel room, and SpeakHer in pixel and smooth
+    ("LOOK_BODY_PAL", "eo_look.h", "EO_LOOK_BODY_PAL", "u16"),      # the Pitch Live look test (hidden screen): SpeakHer once (body) plus face and arc patches, the room, the mug
+    ("LOOK_BODY", "eo_look.h", "EO_LOOK_BODY", "u8"),
+    ("LOOK_FACE", "eo_look.h", "EO_LOOK_FACE", "u8"),
+    ("LOOK_ARC", "eo_look.h", "EO_LOOK_ARC", "u8"),
+    ("LOOK_ROOM_PAL", "eo_look.h", "EO_LOOK_ROOM_PAL", "u16"),
     ("LOOK_ROOM", "eo_look.h", "EO_LOOK_ROOM", "u8"),
-    ("LOOK_PIX_PAL", "eo_look.h", "EO_LOOK_PIX_PAL", "u16"),
-    ("LOOK_PIX", "eo_look.h", "EO_LOOK_PIX", "u8"),
-    ("LOOK_SMO_PAL", "eo_look.h", "EO_LOOK_SMO_PAL", "u16"),
-    ("LOOK_SMO", "eo_look.h", "EO_LOOK_SMO", "u8"),
+    ("LOOK_MUG_PAL", "eo_look.h", "EO_LOOK_MUG_PAL", "u16"),
+    ("LOOK_MUG", "eo_look.h", "EO_LOOK_MUG", "u8"),
 ]
 SIZE = {"u8": 1, "u16": 2, "char": 1}
 NUM = re.compile(r"(?<![\w.])(0[xX][0-9a-fA-F]+|\d+)(?![\w.])")
