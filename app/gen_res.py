@@ -45,8 +45,6 @@ ITEMS = [
     ("LOOK_BODY", "eo_look.h", "EO_LOOK_BODY", "u8"),
     ("LOOK_FACE", "eo_look.h", "EO_LOOK_FACE", "u8"),
     ("LOOK_ARC", "eo_look.h", "EO_LOOK_ARC", "u8"),
-    ("LOOK_ROOM_PAL", "eo_look.h", "EO_LOOK_ROOM_PAL", "u16"),
-    ("LOOK_ROOM", "eo_look.h", "EO_LOOK_ROOM", "u8"),
     ("LOOK_MUG_PAL", "eo_look.h", "EO_LOOK_MUG_PAL", "u16"),
     ("LOOK_MUG", "eo_look.h", "EO_LOOK_MUG", "u8"),
 ]

@@ -1699,7 +1699,7 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
-static uint8_t look_face, look_glow, look_size;   /* the hidden look test: her expression (0..5), the glow step, her size step */
+static uint8_t look_face, look_glow, look_size, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
 enum { TX_READY, TX_ROOT, TX_LISTEN, TX_WATCH, TX_TURN, TX_NICE, TX_MISS, TX_OVER, TX_GOOD };
@@ -3473,7 +3473,9 @@ static void input(void)
         for (k = 0; k < NE; k++) {
             int32_t e = plat_enc((int)k);
             if (e) {
-                if (k == EN_K1)
+                if (k == EN_K2)
+                    look_cnt = (uint8_t)((look_cnt + (e > 0 ? 1u : 4u)) % 5u);
+                else if (k == EN_K1)
                     look_size = (uint8_t)((look_size + (e > 0 ? 1u : 2u)) % 3u);
                 else
                     look_glow = (uint8_t)((look_glow + (e > 0 ? 1u : 3u)) & 3u);
@@ -4910,7 +4912,6 @@ static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t 
     uint32_t i = (uint32_t)y * (uint32_t)w + (uint32_t)x, b = ((const uint8_t *)s)[i >> 1], v = (i & 1u) ? b & 15u : b >> 4;
     return (clear0 && !v) ? -1 : (int32_t)look_pal[v];
 }
-static int32_t look_px_room(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ROOM_W, 0); }
 static int32_t look_px_body(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_BODY_W, 1); }
 static int32_t look_px_face(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_FACE_W, 1); }
 static int32_t look_px_arc(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ARC_W, 1); }
@@ -4964,9 +4965,29 @@ static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, c
     }
     return y + 13;
 }
+static const uint32_t LOOK_V[5] = {87u, 412u, 999u, 12400u, 99000u}, LOOK_H[5] = {412u, 999u, 9999u, 99000u, 87u};   /* placeholders: the real counts come from the game */
+static void look_num(char *o, uint32_t n)        /* a count that always fits: 87, 999, 9K, 12K, 99K */
+{
+    uint32_t i = 0, d[5], c = 0, k = n >= 1000u;
+    if (k) {
+        n /= 1000u;
+        if (n > 99u)
+            n = 99u;
+    }
+    do {
+        d[c++] = n % 10u;
+        n /= 10u;
+    } while (n);
+    while (c)
+        o[i++] = (char)('0' + d[--c]);
+    if (k)
+        o[i++] = 'K';
+    o[i] = 0;
+}
 static void look_scene(uint32_t now)
 {
-    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F};
+    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
+    char buf[8];
     static const char *const FACES[EO_LOOK_FACE_N] = {"IDLE", "PLAYING", "SURPRISED", "GROOVING", "EXCITED", "CRINGE"};
     static const uint16_t GL[4] = {0, EO_RGB(61, 220, 107), EO_RGB(255, 210, 63), EO_RGB(255, 59, 74)};
     const uint16_t PUR = EO_RGB(174, 51, 251), LIL = EO_RGB(233, 220, 247);
@@ -4981,8 +5002,9 @@ static void look_scene(uint32_t now)
         return;
     }
     /* the stage: the room (66 x 108 at 2x), then her, then the mug in front of her pedestal */
-    look_pal = EO_LOOK_ROOM_PAL;
-    spr_paint(look_px_room, EO_LOOK_ROOM, EO_LOOK_ROOM_W, EO_LOOK_ROOM_H, 108, 24, 2, 1);
+    mrect(108, 40, 132, 144, EO_RGB(97, 39, 151));       /* the wall */
+    mrect(108, 184, 132, 16, EO_RGB(134, 57, 146));      /* the table's edge */
+    mrect(108, 200, 132, 40, EO_RGB(168, 59, 145));      /* the table top */
     look_pal = EO_LOOK_BODY_PAL;
     spr_mid = H / 2;
     spr_shear = lean;
@@ -5026,7 +5048,7 @@ static void look_scene(uint32_t now)
     mrect(4, 214, 98, 22, EO_RGB(125, 82, 200));
     mrect(5, 215, 96, 20, EO_RGB(24, 13, 35));
     mtext(10, 218, &FONT_S, FACES[look_face % EO_LOOK_FACE_N], EO_RGB(176, 138, 230));
-    /* the header: taller, so everything in it is bigger (the heart count is left out for now) */
+    /* the header: P badge, LIVE, viewers on the left, hearts on the right; counts are plain up to 999, then 1K to 99K */
     mrect(0, 0, 240, 38, EO_RGB(30, 15, 44));
     mrect(0, 38, 240, 2, EO_RGB(101, 58, 136));
     mrect(4, 4, 30, 30, PUR);
@@ -5035,11 +5057,14 @@ static void look_scene(uint32_t now)
     mrect(x, 6, 66, 26, EO_RGB(250, 50, 99));
     mrect(x + 6, 16, 6, 6, C_WHITE);
     mtext(x + 17, 7, &FONT_M, "LIVE", C_WHITE);
-    x += 74;
+    x += 70;
     look_icon(x, 11, I_VIEW, LIL);
-    mtext(x + 18, 7, &FONT_M, "87", C_WHITE);
-    mrect(166, 5, 70, 28, PUR);
-    mtext(173, 10, &FONT_S, "FOLLOW", C_WHITE);
+    look_num(buf, LOOK_V[look_cnt % 5u]);
+    mtext(x + 18, 7, &FONT_M, buf, C_WHITE);
+    look_num(buf, LOOK_H[look_cnt % 5u]);
+    x = 236 - text_w(&FONT_M, buf);
+    mtext(x, 7, &FONT_M, buf, C_WHITE);
+    look_icon(x - 18, 11, I_HEART, EO_RGB(255, 90, 160));
 }
 
 static void sel_enter(void)

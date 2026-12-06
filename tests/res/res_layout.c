@@ -92,8 +92,6 @@ int main(int argc, char **argv)
     check("LOOK_BODY", EO_RES_OFF_LOOK_BODY, EO_LOOK_BODY, sizeof EO_LOOK_BODY);
     check("LOOK_FACE", EO_RES_OFF_LOOK_FACE, EO_LOOK_FACE, sizeof EO_LOOK_FACE);
     check("LOOK_ARC", EO_RES_OFF_LOOK_ARC, EO_LOOK_ARC, sizeof EO_LOOK_ARC);
-    check("LOOK_ROOM_PAL", EO_RES_OFF_LOOK_ROOM_PAL, EO_LOOK_ROOM_PAL, sizeof EO_LOOK_ROOM_PAL);
-    check("LOOK_ROOM", EO_RES_OFF_LOOK_ROOM, EO_LOOK_ROOM, sizeof EO_LOOK_ROOM);
     check("LOOK_MUG_PAL", EO_RES_OFF_LOOK_MUG_PAL, EO_LOOK_MUG_PAL, sizeof EO_LOOK_MUG_PAL);
     check("LOOK_MUG", EO_RES_OFF_LOOK_MUG, EO_LOOK_MUG, sizeof EO_LOOK_MUG);
     if (EO_RES_LEN != bin_n || (EO_RES_LEN - cursor) >= 4u) {
