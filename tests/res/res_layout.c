@@ -14,6 +14,7 @@
 #include "../../app/res/eo_title.h"
 #include "../../app/res/eo_dog.h"
 #include "../../app/res/eo_van.h"
+#include "../../app/res/eo_look.h"
 #include "eo_res_map.h"
 
 static const uint8_t *bin;
@@ -87,6 +88,12 @@ int main(int argc, char **argv)
     check("ROOM_PAL", EO_RES_OFF_ROOM_PAL, EO_ROOM_PAL, sizeof EO_ROOM_PAL);
     check("ROOM_ROW", EO_RES_OFF_ROOM_ROW, EO_ROOM_ROW, sizeof EO_ROOM_ROW);
     check("ROOM_RLE", EO_RES_OFF_ROOM_RLE, EO_ROOM_RLE, sizeof EO_ROOM_RLE);
+    check("LOOK_ROOM_PAL", EO_RES_OFF_LOOK_ROOM_PAL, EO_LOOK_ROOM_PAL, sizeof EO_LOOK_ROOM_PAL);
+    check("LOOK_ROOM", EO_RES_OFF_LOOK_ROOM, EO_LOOK_ROOM, sizeof EO_LOOK_ROOM);
+    check("LOOK_PIX_PAL", EO_RES_OFF_LOOK_PIX_PAL, EO_LOOK_PIX_PAL, sizeof EO_LOOK_PIX_PAL);
+    check("LOOK_PIX", EO_RES_OFF_LOOK_PIX, EO_LOOK_PIX, sizeof EO_LOOK_PIX);
+    check("LOOK_SMO_PAL", EO_RES_OFF_LOOK_SMO_PAL, EO_LOOK_SMO_PAL, sizeof EO_LOOK_SMO_PAL);
+    check("LOOK_SMO", EO_RES_OFF_LOOK_SMO, EO_LOOK_SMO, sizeof EO_LOOK_SMO);
     if (EO_RES_LEN != bin_n || (EO_RES_LEN - cursor) >= 4u) {
         printf("FAIL the file is %zu bytes, the map says %u, the arrays end at %zu\n", bin_n, EO_RES_LEN, cursor);
         fails++;

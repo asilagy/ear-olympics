@@ -1675,7 +1675,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
 }
 
 /* ----------------------------------------------------------------- the game --- */
-enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN };
+enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK };
 #define MV_PRES_MS 1700u                 /* the movie: ASilagy presents (up 0.5 s, still 0.9 s, a block dissolve 0.3 s) */
 #define MV_MUSIC_MS 1800u                /* then a beat of black, and the music starts: the montage */
 #define MV_ROSTER 5600u                  /* (in the music) the montage ends and the whole cast builds up, one by one */
@@ -1698,6 +1698,8 @@ static void van_scene(uint32_t now);
 static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
+static void look_enter(void);
+static uint8_t look_pixel = 1, look_glow;     /* the hidden look test: pixel or smooth SpeakHer, and the glow step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
 enum { TX_READY, TX_ROOT, TX_LISTEN, TX_WATCH, TX_TURN, TX_NICE, TX_MISS, TX_OVER, TX_GOOD };
@@ -3458,6 +3460,31 @@ static void input(void)
                 mv_end();
         } else if (new_btn & (1u << B_PLAY)) {
             sel_go();
+        } else if (new_btn & (1u << B_FX)) {                 /* the hidden Pitch Live look test */
+            look_enter();
+        }
+        ui.keys = keys;
+        ui.btn = btn;
+        lights();
+        return;
+    }
+    if (ui.state == ST_LOOK) {               /* the look test: PLAY swaps smooth and pixel, a knob or any key changes the glow, HOME goes back */
+        uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
+        for (k = 0; k < NE; k++) {
+            int32_t e = plat_enc((int)k);
+            if (e) {
+                look_glow = (uint8_t)((look_glow + (e > 0 ? 1u : 3u)) & 3u);
+                ui.redraw = 1;
+            }
+        }
+        if (new_btn & (1u << B_HOME)) {
+            sel_enter();
+        } else if (new_btn & (1u << B_PLAY)) {
+            look_pixel ^= 1u;
+            ui.redraw = 1;
+        } else if (new_keys) {
+            look_glow = (uint8_t)((look_glow + 1u) & 3u);
+            ui.redraw = 1;
         }
         ui.keys = keys;
         ui.btn = btn;
@@ -4864,6 +4891,161 @@ static void movie_tick(uint32_t now)                     /* the music starts wit
     }
 }
 
+
+/* ---- the Pitch Live look test (hidden: FX on the select; HOME leaves). It lays out the stream screen from the design doc (header,
+ * chat, the room and SpeakHer) so the look can be judged on the real screen: PLAY swaps SpeakHer between pixel art (drawn at 2x) and
+ * the smooth lineup art; a knob or a key steps the glow (none, green, yellow, red), painted in code over her three display lights and
+ * the indicator above her eyes. Everything is placeholder: the names and chat lines are not the game's. */
+static const uint16_t *look_pal;
+static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t clear0)
+{
+    uint32_t i = (uint32_t)y * (uint32_t)w + (uint32_t)x, b = ((const uint8_t *)s)[i >> 1], v = (i & 1u) ? b & 15u : b >> 4;
+    return (clear0 && !v) ? -1 : (int32_t)look_pal[v];
+}
+static int32_t look_px_room(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ROOM_W, 0); }
+static int32_t look_px_pix(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_PIX_W, 1); }
+static int32_t look_px_smo(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_SMO_W, 1); }
+
+static void look_enter(void)
+{
+    ui.state = ST_LOOK;
+    ui.redraw = 1;
+}
+static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left) */
+{
+    int32_t r, b;
+    for (r = 0; r < 7; r++)
+        for (b = 0; b < 7; b++)
+            if (m[r] & (0x40u >> b))
+                mrect(x + b, y + r, 1, 1, c);
+}
+static int32_t look_count(int32_t x, int32_t y, const uint8_t *icon, uint16_t ic, const char *n)   /* an icon and its number; -> the x after it */
+{
+    look_icon(x, y + 1, icon, ic);
+    mtext(x + 9, y, &FONT_XS, n, EO_RGB(243, 239, 237));
+    return x + 9 + text_w(&FONT_XS, n) + 6;
+}
+static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg)   /* one chat message; -> the y after it */
+{
+    char line[40];
+    uint32_t n = 0, i = 0, last = 0;
+    mrect(4, y + 3, 6, 6, sq);
+    mtext(13, y, &FONT_XS, who, nc);
+    y += 12;
+    while (msg[i]) {                       /* wrap at 92 pixels, at spaces */
+        uint32_t j = i, k;
+        n = 0;
+        last = 0;
+        while (msg[j] && n < 38u) {
+            line[n++] = msg[j];
+            line[n] = 0;
+            if (text_w(&FONT_XS, line) > 92) {
+                n--;
+                break;
+            }
+            if (msg[j] == ' ')
+                last = n;
+            j++;
+        }
+        if (msg[j] && last)
+            n = last;
+        line[n] = 0;
+        for (k = 0; k < n && line[n - 1 - k] == ' '; k++)
+            line[n - 1 - k] = 0;
+        mtext(13, y, &FONT_XS, line, EO_RGB(243, 239, 237));
+        y += 11;
+        i += n;
+        while (msg[i] == ' ')
+            i++;
+    }
+    return y + 2;
+}
+static void look_scene(uint32_t now)
+{
+    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08},
+        I_DOWN[7] = {0x3E, 0x7F, 0x7F, 0x7F, 0x1C, 0x1C, 0x08}, I_STAR[7] = {0x08, 0x08, 0x7F, 0x3E, 0x1C, 0x36, 0x63};
+    const uint16_t PUR = EO_RGB(174, 51, 251), LIL = EO_RGB(233, 220, 247);
+    static const uint16_t GL[4] = {0, EO_RGB(61, 220, 107), EO_RGB(255, 210, 63), EO_RGB(255, 59, 74)};
+    int32_t ox = 118, oy = 36, x;
+    uint16_t g = GL[look_glow & 3u];
+    (void)now;
+    mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
+    if (!eo_res_ok()) {
+        mctext(110, &FONT_S, "ART NOT INSTALLED", C_WHITE);
+        return;
+    }
+    /* the stage: the room (66 x 108 at 2x), then her */
+    look_pal = EO_LOOK_ROOM_PAL;
+    spr_paint(look_px_room, EO_LOOK_ROOM, EO_LOOK_ROOM_W, EO_LOOK_ROOM_H, 108, 24, 2, 1);
+    if (look_pixel) {
+        look_pal = EO_LOOK_PIX_PAL;
+        spr_paint(look_px_pix, EO_LOOK_PIX, EO_LOOK_PIX_W, EO_LOOK_PIX_H, ox, oy, 2, 1);
+        {   /* the indicator: a plus of three art pixels, orange until a colour is lit; the three display lights only when lit */
+            int32_t ix = ox + 2 * EO_LOOK_PIX_IX, iy = oy + 2 * EO_LOOK_PIX_IY, ly = oy + 2 * EO_LOOK_PIX_LY;
+            uint16_t ic = g ? g : EO_RGB(249, 151, 0);
+            mrect(ix, iy - 2, 2, 6, ic);
+            mrect(ix - 2, iy, 6, 2, ic);
+            if (g) {
+                mrect(ox + 2 * EO_LOOK_PIX_LX0 - 1, ly - 1, 4, 4, g);
+                mrect(ox + 2 * EO_LOOK_PIX_LX1 - 1, ly - 1, 4, 4, g);
+                mrect(ox + 2 * EO_LOOK_PIX_LX2 - 1, ly - 1, 4, 4, g);
+            }
+        }
+    } else {
+        look_pal = EO_LOOK_SMO_PAL;
+        spr_paint(look_px_smo, EO_LOOK_SMO, EO_LOOK_SMO_W, EO_LOOK_SMO_H, ox, oy, 1, 1);
+        {
+            int32_t ly = oy + EO_LOOK_SMO_LY;
+            mdisc(ox + EO_LOOK_SMO_IX, oy + EO_LOOK_SMO_IY, 7, EO_RGB(22, 11, 34));
+            mdisc(ox + EO_LOOK_SMO_IX, oy + EO_LOOK_SMO_IY, 5, g ? g : EO_RGB(249, 151, 0));
+            if (g) {
+                mdisc(ox + EO_LOOK_SMO_LX0, ly, 2, g);
+                mdisc(ox + EO_LOOK_SMO_LX1, ly, 2, g);
+                mdisc(ox + EO_LOOK_SMO_LX2, ly, 2, g);
+            }
+        }
+    }
+    /* the chat: a dark box with its purple edge, and an input bar */
+    mrect(0, 26, 106, 214, EO_RGB(24, 13, 35));
+    mrect(106, 26, 2, 214, EO_RGB(93, 58, 126));
+    {
+        int32_t y = 30;
+        y = look_chat(y, "tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255), "is this thing on?");
+        y = look_chat(y, "new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255), "anyone here??");
+        y = look_chat(y, "oldcable", EO_RGB(105, 188, 250), EO_RGB(166, 216, 252), "...?");
+        (void)look_chat(y, "pitchbot", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212), "Welcome to SpeakHer's channel!");
+    }
+    mrect(4, 222, 98, 14, EO_RGB(125, 82, 200));
+    mrect(5, 223, 96, 12, EO_RGB(24, 13, 35));
+    mtext(10, 224, &FONT_XS, "...", EO_RGB(176, 138, 230));
+    /* the stage's own counters (followers, subscribers) and what is being shown */
+    {
+        int32_t cx = 112;
+        mrect(110, 28, 44, 12, EO_RGB(22, 11, 34));
+        cx = look_count(cx, 29, I_VIEW, EO_RGB(126, 224, 255), "87");
+        mrect(cx - 4, 28, 40, 12, EO_RGB(22, 11, 34));
+        (void)look_count(cx, 29, I_STAR, EO_RGB(255, 210, 63), "14");
+    }
+    mrect(190, 226, 46, 12, EO_RGB(22, 11, 34));
+    mtext(194, 227, &FONT_XS, look_pixel ? "PIXEL" : "SMOOTH", EO_RGB(233, 220, 247));
+    /* the header, over the room's top two rows */
+    mrect(0, 0, 240, 24, EO_RGB(30, 15, 44));
+    mrect(0, 24, 240, 2, EO_RGB(101, 58, 136));
+    mrect(3, 4, 14, 14, PUR);
+    mtext(6, 6, &FONT_XS, "P", C_WHITE);
+    mtext(20, 6, &FONT_XS, "Pitch", C_WHITE);
+    x = 20 + text_w(&FONT_XS, "Pitch") + 5;
+    mrect(x, 5, 32, 13, EO_RGB(250, 50, 99));
+    mrect(x + 3, 10, 3, 3, C_WHITE);
+    mtext(x + 8, 6, &FONT_XS, "LIVE", C_WHITE);
+    x += 36;
+    x = look_count(x, 6, I_VIEW, LIL, "128");
+    x = look_count(x, 6, I_HEART, LIL, "412");
+    (void)look_count(x, 6, I_DOWN, LIL, "9");
+    mrect(188, 4, 49, 16, PUR);
+    mtext(195, 6, &FONT_XS, "Follow", C_WHITE);
+}
+
 static void sel_enter(void)
 {
     ui.state = ST_SELECT;
@@ -5977,6 +6159,10 @@ static void draw(void)
         van_bands(now);
         return;
     }
+    if (ui.state == ST_LOOK) {
+        mv_bands(look_scene, now);
+        return;
+    }
     if (ui.state == ST_SELECT) {
         mv_bands(sel_scene, now);
         return;
@@ -6354,7 +6540,7 @@ void app_frame(void)
     } else {
         eo_water = eo_van_water, eo_rev = 0, eo_sleep = 0;
     }
-    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT) {
+    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK) {
         static uint32_t last_breath;
         uint32_t br = now / 600u;
         static uint32_t last_pose = 99u;
@@ -6401,7 +6587,7 @@ void app_frame(void)
             ui.redraw = 1;
         }
     }
-    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN) {   /* the cat's animation */
+    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK) {   /* the cat's animation */
         static uint32_t last_pose = 99u, last_frame;
         uint32_t pose = eo_pose(now), fr = eo_frame(now, pose);
         if (copycat_level(eo_level())->contour) {    /* the contour: a note comes out, or the sounding one changes */

@@ -45,6 +45,13 @@ static void eo_res_refresh(void)
 #define EO_ROOM_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_ROOM_PAL))
 #define EO_ROOM_ROW ((const uint16_t *)EO_RES_AT(EO_RES_OFF_ROOM_ROW))
 #define EO_ROOM_RLE EO_RES_AT(EO_RES_OFF_ROOM_RLE)
+/* the Pitch Live look test (the hidden screen): the room 66 x 108, SpeakHer in pixel art (drawn at 2x) and smooth (at 1x), 4 bits a pixel, a palette each */
+#define EO_LOOK_ROOM_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_ROOM_PAL))
+#define EO_LOOK_ROOM EO_RES_AT(EO_RES_OFF_LOOK_ROOM)
+#define EO_LOOK_PIX_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_PIX_PAL))
+#define EO_LOOK_PIX EO_RES_AT(EO_RES_OFF_LOOK_PIX)
+#define EO_LOOK_SMO_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_SMO_PAL))
+#define EO_LOOK_SMO EO_RES_AT(EO_RES_OFF_LOOK_SMO)
 #define EO_DOG ((const char(*)[EO_DOG_H][EO_DOG_W + 1])EO_RES_AT(EO_RES_OFF_DOG))
 
 /* Chord Dogtor: the poses (the pictures are the region's EO_DOG, in this order) and the colour of each letter */

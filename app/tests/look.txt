@@ -1,0 +1,31 @@
+# The hidden Pitch Live look test (state 14): FX on the select opens it; PLAY swaps pixel and smooth SpeakHer; a knob steps the glow
+# (none, green, yellow, red) over her display lights and indicator; HOME goes back to the select (state 10).
+wait 600
+tap HOME
+wait 50
+expect state 10
+tap FX
+wait 100
+expect state 14
+shot look_pixel.png
+turn PRESET 1
+wait 60
+shot look_pixel_green.png
+turn PRESET 1
+wait 60
+shot look_pixel_yellow.png
+turn PRESET 1
+wait 60
+shot look_pixel_red.png
+tap PLAY
+wait 100
+shot look_smooth_red.png
+turn PRESET 1
+wait 60
+shot look_smooth_none.png
+turn PRESET 1
+wait 60
+shot look_smooth_green.png
+tap HOME
+wait 100
+expect state 10
