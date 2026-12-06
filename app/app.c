@@ -5073,8 +5073,21 @@ static void look_scene(uint32_t now)
     /* the header: P badge, LIVE, viewers on the left, hearts on the right; counts are plain up to 999, then 1K to 99K */
     mrect(0, 0, 240, 38, EO_RGB(30, 15, 44));
     mrect(0, 38, 240, 2, EO_RGB(101, 58, 136));
-    mrect(4, 4, 30, 30, PUR);
-    mtext(12, 7, &FONT_M, "P", C_WHITE);
+    {   /* the Pitch logo: a chat bubble with a tail, and a chunky P whose hole is a pink dot (a wink at Twitch's bubble, not a copy) */
+        static const uint8_t P6[7] = {0x3E, 0x33, 0x33, 0x3E, 0x30, 0x30, 0x30};
+        int32_t r, b;
+        mrect(6, 3, 26, 1, PUR);
+        mrect(4, 5, 30, 22, PUR);
+        mrect(5, 4, 28, 24, PUR);
+        mrect(7, 28, 12, 2, PUR);
+        mrect(7, 30, 7, 2, PUR);
+        mrect(7, 32, 3, 2, PUR);
+        for (r = 0; r < 7; r++)
+            for (b = 0; b < 6; b++)
+                if (P6[r] & (0x20u >> b))
+                    mrect(8 + 3 * b, 5 + 3 * r, 3, 3, C_WHITE);
+        mrect(14, 8, 6, 6, EO_RGB(250, 50, 99));
+    }
     x = 40;
     mrect(x, 6, 66, 26, EO_RGB(250, 50, 99));
     mrect(x + 6, 16, 6, 6, C_WHITE);

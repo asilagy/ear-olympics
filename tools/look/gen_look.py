@@ -46,6 +46,9 @@ def sat(c):
 def load_pose(i):
     im = Image.open(HERE / "poses" / f"pose{i}.png").convert("RGBA")
     a = np.array(im)
+    if i == 4:                           # the grooving picture sat 17 px left of the others and a hair turned: line it up with idle (measured on the grille and display)
+        a = np.stack([ndi.shift(ndi.rotate(a[:, :, c].astype(float), -0.5, reshape=False, order=1, cval=0), (0, -17), order=1, cval=0) for c in range(4)], -1)
+        a = np.clip(np.round(a), 0, 255).astype(np.uint8)
     # the indicator light and its outline are painted over with the casing colour (the game paints that light)
     yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
     ring = (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) > 27 ** 2) & (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) < 33 ** 2) & (a[:, :, 3] > 128)
