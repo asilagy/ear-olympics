@@ -93,6 +93,12 @@ def main():
 
     body = quant(small[1], small[1][:, :, 3])
     faces = [quant(small[i][fy:fy + fh, fx:fx + fw], small[i][fy:fy + fh, fx:fx + fw, 3]) for i in order]
+    for f in faces[1:]:                  # the rim of every face is the idle one's: a tilted pose brings its own casing edge, which showed as a ridge
+        f[:, :3] = faces[0][:, :3]
+        f[:, -3:] = faces[0][:, -3:]
+        f[:2, :] = faces[0][:2, :]
+        f[:8, :8] = faces[0][:8, :8]       # the corner bolts too
+        f[:8, -8:] = faces[0][:8, -8:]
     arcp = [quant(small[2][a[1]:a[3], a[0]:a[2]], small[2][a[1]:a[3], a[0]:a[2], 3]) for a in arcs]
     pal = [(0, 0, 0)] + [tuple(c) for c in cent]
     # where the lights are, in stored pixels
