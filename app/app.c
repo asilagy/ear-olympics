@@ -5047,8 +5047,25 @@ static void look_scene(uint32_t now)
         int32_t ix = ox + EO_LOOK_IX * NUM / DEN, iy = oy + EO_LOOK_IY * NUM / DEN, ly = oy + EO_LOOK_LY * NUM / DEN, k;
         int32_t lxs[3] = {ox + EO_LOOK_LX0 * NUM / DEN, ox + EO_LOOK_LX1 * NUM / DEN, ox + EO_LOOK_LX2 * NUM / DEN};
         int32_t r = 3 * NUM / DEN + 1, rx = ix - spr_rx, ry = iy - spr_ry;
-        mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r + 2, EO_RGB(22, 11, 34));
-        mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r, g ? g : EO_RGB(249, 151, 0));
+        int32_t icx = spr_rx + (rx * spr_rc - ry * spr_rs) / 256, icy = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
+        if (g) {      /* the glow: soft rings round each light, the glow colour mixed into what is under it (casing round the indicator, the dark display round the three) */
+            int32_t gr = (g >> 11) << 3, gg = ((g >> 5) & 63) << 2, gb = (g & 31) << 3, ring, w;
+            for (ring = 3; ring >= 1; ring--) {
+                w = 22 * (4 - ring) ;               /* percent: 22, 44, 66 from the outside in */
+                mdisc(icx, icy, r + 1 + 3 * ring, EO_RGB((205 * (100 - w) + gr * w) / 100, (172 * (100 - w) + gg * w) / 100, (142 * (100 - w) + gb * w) / 100));
+            }
+            for (k = 0; k < 3; k++) {
+                rx = lxs[k] - spr_rx;
+                ry = ly - spr_ry;
+                for (ring = 2; ring >= 1; ring--) {
+                    w = 30 * (3 - ring);
+                    mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r - 1 + 2 * ring,
+                          EO_RGB((36 * (100 - w) + gr * w) / 100, (34 * (100 - w) + gg * w) / 100, (34 * (100 - w) + gb * w) / 100));
+                }
+            }
+        }
+        mdisc(icx, icy, r + 2, EO_RGB(22, 11, 34));
+        mdisc(icx, icy, r, g ? g : EO_RGB(249, 151, 0));
         if (g)
             for (k = 0; k < 3; k++) {
                 rx = lxs[k] - spr_rx;
