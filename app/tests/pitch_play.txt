@@ -1,0 +1,102 @@
+# Pitch Please gameplay prototype (FX on the look test, then FX again). Echo: she plays a note, you play it back (5 notes: C G E C F).
+# Foundation: the chord loop C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
+wait 600
+tap HOME
+wait 50
+tap FX
+wait 100
+tap FX
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 900
+expect ppphase 1
+# a wrong note first (D4 = key 9), then the right one
+key 9 down
+wait 50
+key 9 up
+wait 100
+expect ppphase 2
+wait 1000
+expect ppecho 0
+wait 900
+key 7 down
+wait 50
+key 7 up
+wait 100
+expect ppphase 2
+shot pp_echo_green.png
+wait 1000
+expect ppecho 1
+# the other four: G (key 14), E (11), C (7), F (12)
+wait 900
+key 14 down
+wait 50
+key 14 up
+wait 1000
+wait 900
+key 11 down
+wait 50
+key 11 up
+wait 1000
+wait 900
+key 7 down
+wait 50
+key 7 up
+wait 1000
+wait 900
+key 12 down
+wait 50
+key 12 up
+wait 1200
+expect ppphase 3
+expect ppphase 3
+# silence: the score falls
+wait 1000
+shot pp_nothing.png
+# hold the chord roots: C (key 7) for bar 1, A (key 4) bar 2, F (key 0) bar 3, G (key 2) bar 4, twice
+key 7 down
+wait 3200
+shot pp_green.png
+key 7 up
+key 4 down
+wait 3200
+key 4 up
+key 0 down
+wait 3200
+key 0 up
+key 2 down
+wait 3200
+key 2 up
+key 7 down
+wait 3200
+key 7 up
+key 4 down
+wait 3200
+key 4 up
+key 0 down
+wait 3200
+key 0 up
+key 2 down
+wait 3200
+key 2 up
+wait 300
+expect ppphase 4
+expect pppass 1
+shot pp_pass.png
+tap PLAY
+wait 100
+expect pplvl 1
+expect ppphase 3
+# level 2: say nothing: it fails and retries level 2
+wait 21500
+expect ppphase 4
+expect pppass 0
+shot pp_fail.png
+tap PLAY
+wait 100
+expect pplvl 1
+tap HOME
+wait 100
+expect state 10

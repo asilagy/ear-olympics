@@ -1699,6 +1699,10 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
+static uint8_t pp_on;                     /* Pitch Please's gameplay prototype is running (entered with FX on the look test) */
+static void pp_enter(void);
+static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
+static void pp_exit(void);
 static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
@@ -2686,7 +2690,7 @@ static void simon_win(void)
 static void simon_miss(void)             /* the key you should have played sounds and lights, then the game ends */
 {
     if (set.mode) {                          /* practice: the sequence again, and try once more */
-        app_say("TRY AGAIN", "");
+        app_say("AGAIN", "");
         simon_play();
         return;
     }
@@ -3470,6 +3474,22 @@ static void input(void)
     }
     if (ui.state == ST_LOOK) {               /* the look test: PLAY steps her face, a knob steps the glow, K1 her size, HOME goes back */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
+        if (pp_on) {                         /* the gameplay prototype: keys play, PLAY goes on, HOME leaves */
+            for (k = 0; k < NE; k++)
+                (void)plat_enc((int)k);
+            pp_frame(plat_ms(), new_keys, keys, new_btn);
+            ui.keys = keys;
+            ui.btn = btn;
+            lights();
+            return;
+        }
+        if (new_btn & (1u << B_FX)) {
+            pp_enter();
+            ui.keys = keys;
+            ui.btn = btn;
+            lights();
+            return;
+        }
         for (k = 0; k < NE; k++) {
             int32_t e = plat_enc((int)k);
             if (e) {
@@ -4478,7 +4498,7 @@ static void draw_round(uint32_t now, uint32_t pct)
     key_levels(&bright, &mid, &dim);
     cv_begin(240, 24, C_BLACK);          /* the mode and level, or a message for a moment (voice, speed, mode changed) */
     if (now < ui.msg_until && !eo_streq(ui.msg[0], "YOUR TURN") && !eo_streq(ui.msg[0], "LISTEN") &&
-        !eo_streq(ui.msg[0], "ROOT") && !eo_streq(ui.msg[0], "LEVEL") && !eo_streq(ui.msg[0], "TRY AGAIN")) {
+        !eo_streq(ui.msg[0], "ROOT") && !eo_streq(ui.msg[0], "LEVEL") && !eo_streq(ui.msg[0], "AGAIN")) {
         int32_t x = cv_text(10, 4, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 4, &FONT_B, ui.msg[1], C_HI);
     } else {
@@ -4961,6 +4981,191 @@ static void look_enter(void)
     ui.state = ST_LOOK;
     ui.redraw = 1;
 }
+
+/* ---- Pitch Please, the gameplay prototype (on the look test's screen) ----
+ * Echo: SpeakHer plays a note (relative to the root, C) and you play it back. Foundation: a chord loop plays and you hold the chord's
+ * root under it. A rolling score (0..100) rises while the root is held, falls a little on a chord tone (yellow), more when nothing is
+ * held, most on a wrong note (red). To move on to the next level the score at the end must reach PP_PASS. */
+#define PP_PASS 60000
+#define PP_BARS 8u
+enum { PP_SAY, PP_WAIT, PP_RES, PP_PLAY, PP_END };
+static uint8_t pp_ph, pp_lvl, pp_ei, pp_ok, pp_pass, pp_bar, pp_ph_ok;
+static int8_t pp_cur;
+static uint32_t pp_t0, pp_last;
+static int32_t pp_score;
+static const uint8_t PP_DEG[5] = {0, 7, 4, 0, 5};                       /* the notes she asks for: root, fifth, third, root, fourth */
+static const uint8_t PP_CH[4][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}};   /* C, Am, F, G (pitch classes) */
+static const uint8_t PP_SEQ[3][4] = {{0, 1, 2, 3}, {0, 3, 1, 2}, {0, 2, 3, 1}};
+static const uint16_t PP_BAR_MS[3] = {3200u, 2600u, 2000u};
+
+static void pp_chord(uint32_t ix)            /* the chord of this bar sounds (low), -1 = off */
+{
+    uint32_t j;
+    for (j = 0; j < CHORD_VOICES; j++)
+        eo_chord_note[j] = -1;
+    if (ix < 4u)
+        for (j = 0; j < 3u; j++)
+            eo_chord_note[j] = 48 + (int32_t)PP_CH[ix][j];
+}
+static void pp_say_begin(uint32_t now)       /* she plays the note she is asking for */
+{
+    pp_ph = PP_SAY;
+    pp_t0 = now;
+    voice_note = 60 + (int32_t)PP_DEG[pp_ei % 5u];
+    look_face = 1u;
+    look_glow = 0u;
+}
+static void pp_found_begin(uint32_t now)
+{
+    pp_ph = PP_PLAY;
+    pp_t0 = now;
+    pp_bar = 0xFFu;
+    pp_score = 50000;
+    voice_note = -1;
+    look_glow = 0u;
+    look_face = 0u;
+}
+static void pp_enter(void)
+{
+    pp_on = 1;
+    pp_lvl = 0;
+    pp_ei = 0;
+    pp_last = plat_ms();
+    pp_cur = -1;
+    pp_score = 50000;
+    pp_say_begin(pp_last);
+    ui.redraw = 1;
+}
+static void pp_exit(void)
+{
+    pp_on = 0;
+    voice_note = -1;
+    pp_chord(4u);
+    look_glow = 0u;
+    look_face = 0u;
+}
+static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn)
+{
+    uint32_t dt = now - pp_last, k;
+    pp_last = now;
+    if (dt > 100u)
+        dt = 100u;
+    if (new_btn & (1u << B_HOME)) {
+        pp_exit();
+        sel_enter();
+        return;
+    }
+    if (new_keys) {                          /* the newest key you press is the note you are playing */
+        for (k = 0; k < 32u; k++)
+            if (new_keys & (1u << k)) {
+                pp_cur = (int8_t)k;
+                break;
+            }
+    } else if (pp_cur >= 0 && !(keys & (1u << (uint32_t)pp_cur))) {
+        pp_cur = -1;
+        for (k = 0; k < 32u; k++)
+            if (keys & (1u << k)) {
+                pp_cur = (int8_t)k;
+                break;
+            }
+    }
+    if (pp_ph != PP_SAY)
+        voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur : -1;
+    if (pp_ph == PP_SAY) {
+        if (now - pp_t0 >= 800u) {
+            voice_note = -1;
+            pp_ph = PP_WAIT;
+            pp_t0 = now;
+            look_face = 0u;
+        }
+    } else if (pp_ph == PP_WAIT) {
+        if (new_keys && pp_cur >= 0) {
+            pp_ok = (uint8_t)(((KEY_NOTE0 + pp_cur) % 12) == (int32_t)PP_DEG[pp_ei % 5u]);
+            look_glow = pp_ok ? 1u : 3u;
+            look_face = pp_ok ? 4u : 5u;
+            pp_ph = PP_RES;
+            pp_t0 = now;
+        } else if (now - pp_t0 >= 8000u) {   /* too long: she asks again */
+            look_glow = 2u;
+            pp_say_begin(now);
+        }
+    } else if (pp_ph == PP_RES) {
+        if (now - pp_t0 >= 900u) {
+            if (pp_ok && ++pp_ei >= 5u)
+                pp_found_begin(now);
+            else
+                pp_say_begin(now);
+        }
+    } else if (pp_ph == PP_PLAY) {
+        uint32_t bl = PP_BAR_MS[pp_lvl % 3u], bar = (now - pp_t0) / bl, root, j;
+        int32_t rate;
+        uint8_t kind = 0;                    /* 0 nothing held, 1 root, 2 chord tone, 3 wrong */
+        if (bar >= PP_BARS) {
+            pp_ph = PP_END;
+            pp_t0 = now;
+            pp_chord(4u);
+            voice_note = -1;
+            pp_pass = (uint8_t)(pp_score >= PP_PASS);
+            look_glow = pp_pass ? 1u : 3u;
+            look_face = pp_pass ? 3u : 5u;
+        } else {
+            if (bar != pp_bar) {
+                pp_bar = (uint8_t)bar;
+                pp_chord(PP_SEQ[pp_lvl % 3u][bar & 3u]);
+            }
+            root = PP_CH[PP_SEQ[pp_lvl % 3u][bar & 3u]][0];
+            if (pp_cur >= 0) {
+                uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u;
+                kind = 3;
+                for (j = 0; j < 3u; j++)
+                    if (PP_CH[PP_SEQ[pp_lvl % 3u][bar & 3u]][j] == pc)
+                        kind = j == 0u ? 1 : 2;
+                (void)root;
+            }
+            rate = kind == 1 ? 9 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
+            pp_score += rate * (int32_t)dt;
+            pp_score = clamp(pp_score, 0, 100000);
+            look_glow = kind == 1 ? 1u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
+            look_face = pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
+        }
+    } else if (pp_ph == PP_END) {
+        if (new_btn & (1u << B_PLAY)) {
+            if (pp_pass && pp_lvl < 2u)
+                pp_lvl++;
+            pp_found_begin(now);
+        }
+    }
+    ui.redraw = 1;
+}
+static void pp_panel(void)                   /* the left panel: level, the score meter with the pass mark, what to do */
+{
+    static const char *const CN[4] = {"C", "AM", "F", "G"};
+    char b[16];
+    int32_t sc = pp_score / 1000, w = pp_score * 90 / 100000;
+    uint16_t bc = pp_score >= PP_PASS ? EO_RGB(61, 220, 107) : EO_RGB(249, 57, 177);
+    b[0] = 'L'; b[1] = 'E'; b[2] = 'V'; b[3] = 'E'; b[4] = 'L'; b[5] = ' '; b[6] = (char)('1' + pp_lvl % 3u); b[7] = 0;
+    mtext(8, 48, &FONT_M, b, EO_RGB(214, 166, 255));
+    if (pp_ph <= PP_RES) {
+        b[0] = 'E'; b[1] = 'C'; b[2] = 'H'; b[3] = 'O'; b[4] = ' '; b[5] = (char)('1' + pp_ei % 5u); b[6] = '/'; b[7] = '5'; b[8] = 0;
+        mtext(8, 90, &FONT_M, b, C_WHITE);
+        mtext(8, 130, &FONT_S, pp_ph == PP_SAY ? "LISTEN" : pp_ph == PP_WAIT ? "PLAY IT BACK" : pp_ok ? "YES" : "NOPE", EO_RGB(185, 176, 255));
+        return;
+    }
+    mtext(8, 78, &FONT_S, "SCORE", EO_RGB(185, 176, 255));
+    b[0] = (char)('0' + sc / 100 % 10); b[1] = (char)('0' + sc / 10 % 10); b[2] = (char)('0' + sc % 10); b[3] = 0;
+    mtext(60, 72, &FONT_M, sc >= 100 ? "100" : b + (sc >= 10 ? 1 : 2), C_WHITE);
+    mrect(7, 104, 92, 18, EO_RGB(125, 82, 200));
+    mrect(8, 105, 90, 16, EO_RGB(24, 13, 35));
+    mrect(8, 105, w, 16, bc);
+    mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
+    if (pp_ph == PP_PLAY) {
+        mtext(8, 140, &FONT_S, "HOLD THE ROOT", EO_RGB(185, 176, 255));
+        mtext(8, 160, &FONT_M, CN[PP_SEQ[pp_lvl % 3u][pp_bar & 3u]], EO_RGB(255, 210, 63));
+    } else {
+        mtext(8, 140, &FONT_M, pp_pass ? "PASSED" : "AGAIN", pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74));
+        mtext(8, 180, &FONT_S, pp_pass ? "PLAY: NEXT LEVEL" : "PLAY: RETRY", EO_RGB(185, 176, 255));
+    }
+}
 static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left), drawn at 2x */
 {
     int32_t r, b;
@@ -5122,9 +5327,13 @@ static void look_scene(uint32_t now)
     mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
     {
         int32_t y = 46;
-        y = look_chat(y, "tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255), "is this thing on?");
-        y = look_chat(y, "new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255), "anyone here??");
-        (void)look_chat(y, "pitchbot", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212), "Welcome!");
+        if (pp_on) {
+            pp_panel();
+        } else {
+            y = look_chat(y, "tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255), "is this thing on?");
+            y = look_chat(y, "new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255), "anyone here??");
+            (void)look_chat(y, "pitchbot", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212), "Welcome!");
+        }
     }
     mrect(4, 214, 98, 22, EO_RGB(125, 82, 200));
     mrect(5, 215, 96, 20, EO_RGB(24, 13, 35));
@@ -5163,6 +5372,7 @@ static void look_scene(uint32_t now)
 
 static void sel_enter(void)
 {
+    pp_on = 0;
     ui.state = ST_SELECT;
     sel_cur = set.game == GAME_COPYCAT ? 0u : set.game == GAME_DOGTOR ? 1u : 2u;
     ui.redraw = 1;
@@ -6615,7 +6825,7 @@ void app_frame(void)
             } else {
                 eo_say("Again. Focus.", 2500u);
             }
-            app_say("TRY AGAIN", "");
+            app_say("AGAIN", "");
         } else if (ui.state == ST_MISS) {
             eo_drone_set(-1, 0.0f);
             if (set.game == GAME_SIMON) {
@@ -7774,6 +7984,18 @@ int app_expect(const char *what, int *got)
         movie_wave(&wb, &wm, &wd);
         *got = (int)wb;
     }
+    else if (!strcmp(what, "ppscore"))       /* Pitch Please prototype: the score (0..100), the phase, the level, passed */
+        *got = (int)(pp_score / 1000);
+    else if (!strcmp(what, "ppphase"))
+        *got = (int)pp_ph;
+    else if (!strcmp(what, "pplvl"))
+        *got = (int)pp_lvl;
+    else if (!strcmp(what, "pppass"))
+        *got = (int)pp_pass;
+    else if (!strcmp(what, "ppecho"))
+        *got = (int)pp_ei;
+    else if (!strcmp(what, "ppon"))
+        *got = (int)pp_on;
     else if (!strcmp(what, "dim"))
         *got = (int)dim;
     else
