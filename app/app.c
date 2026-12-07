@@ -4988,6 +4988,7 @@ static void look_enter(void)
  * held, most on a wrong note (red). To move on to the next level the score at the end must reach PP_PASS. */
 #define PP_PASS 60000
 #define PP_BARS 8u
+#define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_SAY, PP_WAIT, PP_RES, PP_PLAY, PP_END };
 static uint8_t pp_ph, pp_lvl, pp_ei, pp_ok, pp_pass, pp_bar, pp_ph_ok;
 static int8_t pp_cur;
@@ -5005,13 +5006,14 @@ static void pp_chord(uint32_t ix)            /* the chord of this bar sounds (lo
         eo_chord_note[j] = -1;
     if (ix < 4u)
         for (j = 0; j < 3u; j++)
-            eo_chord_note[j] = 48 + (int32_t)PP_CH[ix][j];
+            eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[ix][j];
 }
 static void pp_say_begin(uint32_t now)       /* she plays the note she is asking for */
 {
     pp_ph = PP_SAY;
     pp_t0 = now;
-    voice_note = 60 + (int32_t)PP_DEG[pp_ei % 5u];
+    voice_note = PP_OCT + (int32_t)PP_DEG[pp_ei % 5u];
+    voice_fx = V_WARM;
     look_face = 1u;
     look_glow = 0u;
 }
@@ -5040,6 +5042,7 @@ static void pp_exit(void)
 {
     pp_on = 0;
     voice_note = -1;
+    voice_fx = 0xFFu;
     pp_chord(4u);
     look_glow = 0u;
     look_face = 0u;
@@ -5070,7 +5073,10 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             }
     }
     if (pp_ph != PP_SAY)
-        voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur : -1;
+    {   /* every note you play sounds in the chords' octave (C3 to B3), whatever key you press, so your root is the chord's own root */
+        voice_note = pp_cur >= 0 ? PP_OCT + (KEY_NOTE0 + pp_cur) % 12 : -1;
+        voice_fx = V_WARM;                   /* a warm tone, not the meow */
+    }
     if (pp_ph == PP_SAY) {
         if (now - pp_t0 >= 800u) {
             voice_note = -1;
