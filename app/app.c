@@ -5008,7 +5008,7 @@ static void look_num(char *o, uint32_t n)        /* a count that always fits: 87
         o[i++] = 'K';
     o[i] = 0;
 }
-static void look_lit(int32_t cx, int32_t cy, int32_t R, uint16_t g, int32_t ox, int32_t oy, int32_t num, int32_t den)   /* light her casing round (cx, cy): a pixel of the body is mixed toward g, more the closer it is; outline, wall and anything outside her are left alone */
+static void look_lit(int32_t cx, int32_t cy, int32_t R, int32_t pct, uint16_t g, int32_t ox, int32_t oy, int32_t num, int32_t den)   /* a light at (cx, cy) shining on what is under it: every pixel of her body within R is lit with g, more the closer it is (pct = strength at the light); the wall and anything outside her are left alone */
 {
     int32_t gr = (g >> 11) << 3, gg = ((g >> 5) & 63) << 2, gb = (g & 31) << 3, y, x;
     for (y = cy - R; y <= cy + R; y++) {
@@ -5026,11 +5026,18 @@ static void look_lit(int32_t cx, int32_t cy, int32_t R, uint16_t g, int32_t ox, 
             cr = (c >> 11) << 3;
             cg = ((c >> 5) & 63) << 2;
             cb = (c & 31) << 3;
-            if (cr + cg + cb < 330)               /* outline and shading stay dark */
+            if (cr + cg + cb < 80)                 /* the black outline stays black */
                 continue;
-            w = 80 * (R * R - d2) / (R * R);      /* percent, strongest at the light */
-            w = w * w / 80;
-            cv_rect(x, yy, 1, 1, EO_RGB((cr * (100 - w) + gr * w) / 100, (cg * (100 - w) + gg * w) / 100, (cb * (100 - w) + gb * w) / 100));
+            w = pct * (R * R - d2) / (R * R);     /* percent, strongest at the light */
+            w = w * w / pct;
+            {   /* light over what is there: pale pixels take the colour, dark ones (outline, display) are lit by it */
+                int32_t mr = (cr * (100 - w) + gr * w) / 100, mg = (cg * (100 - w) + gg * w) / 100, mb = (cb * (100 - w) + gb * w) / 100;
+                int32_t ar = cr + gr * w * 7 / 1000, ag = cg + gg * w * 7 / 1000, ab = cb + gb * w * 7 / 1000;
+                mr = mr > ar ? mr : ar;
+                mg = mg > ag ? mg : ag;
+                mb = mb > ab ? mb : ab;
+                cv_rect(x, yy, 1, 1, EO_RGB(mr > 255 ? 255 : mr, mg > 255 ? 255 : mg, mb > 255 ? 255 : mb));
+            }
         }
     }
 }
@@ -5075,16 +5082,11 @@ static void look_scene(uint32_t now)
         int32_t r = 3 * NUM / DEN + 1, rx = ix - spr_rx, ry = iy - spr_ry;
         int32_t icx = spr_rx + (rx * spr_rc - ry * spr_rs) / 256, icy = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
         if (g) {      /* the glow: soft rings round each light, the glow colour mixed into what is under it (casing round the indicator, the dark display round the three) */
-            int32_t gr = (g >> 11) << 3, gg = ((g >> 5) & 63) << 2, gb = (g & 31) << 3, ring, w;
-            look_lit(icx, icy, 22, g, ox, oy, NUM, DEN);   /* the indicator lights her casing (never beyond her edge) */
+            look_lit(icx, icy, 34, 60, g, ox, oy, NUM, DEN);   /* the indicator shines on her (never beyond her edge) */
             for (k = 0; k < 3; k++) {
                 rx = lxs[k] - spr_rx;
                 ry = ly - spr_ry;
-                for (ring = 2; ring >= 1; ring--) {
-                    w = 30 * (3 - ring);
-                    mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r - 1 + 2 * ring,
-                          EO_RGB((36 * (100 - w) + gr * w) / 100, (34 * (100 - w) + gg * w) / 100, (34 * (100 - w) + gb * w) / 100));
-                }
+                look_lit(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, 16, 45, g, ox, oy, NUM, DEN);
             }
         }
         mdisc(icx, icy, r + 2, EO_RGB(22, 11, 34));
@@ -5093,7 +5095,7 @@ static void look_scene(uint32_t now)
             for (k = 0; k < 3; k++) {
                 rx = lxs[k] - spr_rx;
                 ry = ly - spr_ry;
-                mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r - 1, g);
+                mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r, g);
             }
     }
     look_pal = EO_LOOK_MUG_PAL;
