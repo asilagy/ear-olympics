@@ -117,7 +117,7 @@ def families(report):
     got = {}
     after = report.split("FLASH BY FAMILY")[1].split("BIGGEST")[0].splitlines()[1:]
     for ln in after:
-        if ln.strip():
+        if ln.strip() and "symbols" in ln and not ln.strip().startswith("("):
             parts = ln.split()
             got[ln.split("symbols")[1].strip()] = (int(parts[0].replace(",", "")), int(parts[4]))
     return got
@@ -151,6 +151,11 @@ def main():
                       fam.get("Name That Interval, Van (van_, int_)") == (1500, 2) and
                       fam.get("fonts") == (2000, 1) and fam.get("other") == (100, 1) and fam.get("C library") == (64, 1),
                       str(fam))
+                check(f"{kind}: the unnamed part of the image is a row of its own",
+                      f"{560128 - 5114:>11,} B" in rep and "not named by any symbol" in rep)
+                check(f"{kind}: input, draw and main belong to the app core",
+                      size_report.family("input").startswith("app core") and size_report.family("draw").startswith("app core")
+                      and size_report.family("main").startswith("app core") and size_report.family("drawing_x") == "other")
                 check(f"{kind}: .bss symbols are not counted as flash", "fb " not in rep.split("BIGGEST")[1])
         # no sizes.json: the image from the .bin next to it, the slot from the linker script, RAM and pool from the symbols
         d = tmp / "nosizes"

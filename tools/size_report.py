@@ -112,7 +112,7 @@ FAMILIES = [
     ("intro movie (mv_, movie_)", r"(mv|movie)_"),
     ("drawing and sprites (cv_, text_, spr_, art_, cast_, draw_)", r"(cv|text|spr|art|cast|draw|wrap|png|himg)_"),
     ("menus, settings, help (sel_, key_, vol_, ann_, store_)", r"(sel|key|vol|ann|controls|settings|set|store|btn|port|enc|note)_"),
-    ("app core and sound (app_, eo_)", r"(app|eo)_"),
+    ("app core and sound (app_, eo_, input, draw, main)", r"((app|eo)_|(input|draw|main)$)"),
     ("platform: base, USB, Bluetooth, audio (plat_, fm1_, usb_...)",
      r"(plat|fm1b?|usbh?|ble|bt|bta|hal|boot|crash|sys|sfc|flash|midi|ota|rfm1|dsp|audio|timer|irq|uart|lcd|disp|batt\w*)_"),
 ]
@@ -235,10 +235,16 @@ def build_report(elf_path):
     for _n, size, f in rows:
         b, c = fam.get(f, (0, 0))
         fam[f] = (b + size, c + 1)
-    out += ["", f"FLASH BY FAMILY (code and constants, symbols' sizes: {total:,} B in all"
+    out += ["", f"FLASH BY FAMILY (code and constants; symbols' sizes: {total:,} B in all"
                 + (f"; the image is {image:,} B)" if image is not None else ")")]
+    GAP = "not named by any symbol (mostly text strings, some padding)"
+    if image is not None and image > total:
+        fam[GAP] = (image - total, 0)                 # the image holds more than the named symbols add up to
+    base = image if image is not None and image > total else max(total, 1)
     for f, (b, c) in sorted(fam.items(), key=lambda kv: -kv[1][0]):
-        out.append(f"{b:>11,} B {b * 100 / max(total, 1):>6.1f} % {c:>6} symbols  {f}")
+        out.append(f"{b:>11,} B {b * 100 / base:>6.1f} % {c:>6} symbols  {f}" if c else
+                   f"{b:>11,} B {b * 100 / base:>6.1f} %           {f}")
+    out.append("            (small functions are folded into app_render and app_frame, so a game can look smaller than it is)")
 
     # --- the biggest single things (so "other" can be told what it is)
     out += ["", "BIGGEST SYMBOLS IN THE FLASH"]
