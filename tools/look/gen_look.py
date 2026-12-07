@@ -63,7 +63,21 @@ def main():
     s = STORE_H / (BOX[3] - BOX[1])
     bw = round((BOX[2] - BOX[0]) * s)
     poses = {i: load_pose(i) for i in range(1, 7)}
-    small = {i: np.array(p.crop(BOX).resize((bw, STORE_H), Image.LANCZOS)) for i, p in poses.items()}
+    def shrink(p):                       # LANCZOS, then thin dark strokes (brows, eye rims) are pulled toward the darkest pixel of their block, so they don't fade
+        big = np.array(p.crop(BOX)).astype(float)
+        mean = np.array(p.crop(BOX).resize((bw, STORE_H), Image.LANCZOS)).astype(float)
+        f = big[:, :, :3].copy()
+        k = int(round(BOX[3] - BOX[1]) / STORE_H) + 1
+        mn = ndi.minimum_filter(f.sum(-1), size=k)
+        idx = np.array(Image.fromarray(np.where(f.sum(-1) == mn, 255, 0).astype(np.uint8)).resize((1, 1)))   # placeholder (unused)
+        darkest = np.stack([ndi.minimum_filter(f[:, :, c], size=k) for c in range(3)], -1)
+        dk = np.array(Image.fromarray(darkest.astype(np.uint8)).resize((bw, STORE_H), Image.BOX)).astype(float)
+        lum = dk.sum(-1) / 3
+        w = np.clip((110 - lum) / 110, 0, 1)[:, :, None] * 0.7          # only where the block holds near-black ink
+        out = mean.copy()
+        out[:, :, :3] = mean[:, :, :3] * (1 - w) + dk * w
+        return np.clip(np.round(out), 0, 255).astype(np.uint8)
+    small = {i: shrink(p) for i, p in poses.items()}
     fx, fy = round((FACE[0] - BOX[0]) * s), round((FACE[1] - BOX[1]) * s)
     fw, fh = round((FACE[2] - FACE[0]) * s), round((FACE[3] - FACE[1]) * s)
     order = [1, 2, 3, 4, 5, 6]           # idle, playing, surprised, grooving, excited, cringe
