@@ -67,3 +67,9 @@ The art and the intro music are not in the app image; they live in a region of t
 after the app. `./build.sh` also writes `app/build/earolympics-res.bin`. If the screen says ART NOT INSTALLED after an install,
 write it by hand: `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin`. Details and the device
 checklist: docs/RESOURCE-REGION.md. `python3 tools/budget.py` shows how full each place is.
+
+## The dev size report
+
+After `./build.sh`, `python3 tools/size_report.py` prints how full the flash, RAM and pool are, the sections, and the flash by
+family (which game or part uses how much), and saves it to `app/build/size_report.txt`. It reads `app/build/earolympics.elf`
+itself, so it needs no extra tools. `tests/size_report_test.py` checks it on small files built by hand.

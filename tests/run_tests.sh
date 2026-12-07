@@ -50,6 +50,14 @@ else
     grep FAIL app/build/host/res_test.log | head -10 | sed 's/^/       /'
     FAIL=1
 fi
+# the dev size report (tools/size_report.py), on small firmware files the test builds by hand: it needs no toolchain
+if python3 tests/size_report_test.py > app/build/host/size_report_test.log 2>&1; then
+    echo "  ok   size_report_test"
+else
+    echo "  FAIL size_report_test (see app/build/host/size_report_test.log)"
+    grep FAIL app/build/host/size_report_test.log | head -10 | sed 's/^/       /'
+    FAIL=1
+fi
 # the flash budget: a summary, never a failure (tools/budget.py has the table and the plans)
 if command -v python3 > /dev/null; then
     python3 tools/budget.py > app/build/budget.txt 2>&1 || true
