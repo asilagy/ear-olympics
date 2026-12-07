@@ -1699,7 +1699,7 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
-static uint8_t look_face, look_glow, look_size, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
+static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
 enum { TX_READY, TX_ROOT, TX_LISTEN, TX_WATCH, TX_TURN, TX_NICE, TX_MISS, TX_OVER, TX_GOOD };
@@ -3475,8 +3475,6 @@ static void input(void)
             if (e) {
                 if (k == EN_K2)
                     look_cnt = (uint8_t)((look_cnt + (e > 0 ? 1u : 4u)) % 5u);
-                else if (k == EN_K1)
-                    look_size = (uint8_t)((look_size + (e > 0 ? 1u : 2u)) % 3u);
                 else
                     look_glow = (uint8_t)((look_glow + (e > 0 ? 1u : 3u)) & 3u);
                 ui.redraw = 1;
@@ -4936,9 +4934,26 @@ static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t 
     uint32_t i = (uint32_t)y * (uint32_t)w + (uint32_t)x, b = ((const uint8_t *)s)[i >> 1], v = (i & 1u) ? b & 15u : b >> 4;
     return (clear0 && !v) ? -1 : (int32_t)look_pal[v];
 }
-static int32_t look_px_body(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_BODY_W, 1); }
-static int32_t look_px_face(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_FACE_W, 1); }
-static int32_t look_px_arc(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_ARC_W, 1); }
+static int32_t look_rle(const void *s, int32_t x, int32_t y)    /* a run-length picture (see tools/look/gen_look.py): u16 w, u16 h, a u16 offset per row, then runs of (colour << 4 | length - 1); colour 0 is clear */
+{
+    const uint8_t *b = (const uint8_t *)s, *p;
+    int32_t w = b[0] | b[1] << 8, h = b[2] | b[3] << 8, at = 0, v;
+    if (x < 0 || y < 0 || x >= w || y >= h)
+        return -1;
+    p = b + 4 + 2 * h + (b[4 + 2 * y] | b[5 + 2 * y] << 8);
+    for (;;) {
+        int32_t n = (*p & 15) + 1;
+        if (x < at + n) {
+            v = *p >> 4;
+            return v ? (int32_t)look_pal[v] : -1;
+        }
+        at += n;
+        p++;
+    }
+}
+static int32_t look_px_body(const void *s, int32_t x, int32_t y) { return look_rle(s, x, y); }
+static int32_t look_px_face(const void *s, int32_t x, int32_t y) { return look_rle(s, x, y); }
+static int32_t look_px_arc(const void *s, int32_t x, int32_t y) { return look_rle(s, x, y); }
 static int32_t look_px_mug(const void *s, int32_t x, int32_t y) { return look_px4(s, x, y, EO_LOOK_MUG_W, 1); }
 
 static void look_enter(void)
@@ -5045,10 +5060,11 @@ static void look_scene(uint32_t now)
 {
     static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
     char buf[8];
+    static const uint16_t FACE_OFF[EO_LOOK_FACE_N] = {EO_LOOK_FACE_OFF0, EO_LOOK_FACE_OFF1, EO_LOOK_FACE_OFF2, EO_LOOK_FACE_OFF3, EO_LOOK_FACE_OFF4, EO_LOOK_FACE_OFF5};
     static const char *const FACES[EO_LOOK_FACE_N] = {"IDLE", "PLAYING", "SURPRISED", "GROOVING", "EXCITED", "CRINGE"};
     static const uint16_t GL[4] = {0, EO_RGB(61, 220, 107), EO_RGB(255, 210, 63), EO_RGB(255, 59, 74)};
     const uint16_t PUR = EO_RGB(174, 51, 251), LIL = EO_RGB(233, 220, 247);
-    const int32_t NUM = 8 - (int32_t)(look_size % 3u), DEN = 5;      /* 8/5 (first), 7/5 or 6/5 */
+    const int32_t NUM = 5, DEN = 4;         /* stored at 4/5 of the drawn size */
     const int32_t W = EO_LOOK_BODY_W * NUM / DEN, H = EO_LOOK_BODY_H * NUM / DEN;
     int32_t ox = 108 + (132 - W) / 2, oy = 240 - H, x;
     uint16_t g = GL[look_glow & 3u];
@@ -5068,26 +5084,27 @@ static void look_scene(uint32_t now)
     spr_rc = look_face == 3u ? 255 : 256;
     spr_rs = look_face == 3u ? 27 : 0;
     spr_paint_rot(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, oy, NUM, DEN);
-    spr_paint_rot(look_px_face, EO_LOOK_FACE + (uint32_t)look_face * (EO_LOOK_FACE_W * EO_LOOK_FACE_H / 2u), EO_LOOK_FACE_W, EO_LOOK_FACE_H,
-                  ox + EO_LOOK_FACE_X * NUM / DEN, oy + EO_LOOK_FACE_Y * NUM / DEN, NUM, DEN);
-    if (look_face == 1u) {                   /* playing: the two sound arcs beside the speaker */
-        uint32_t a;
-        for (a = 0; a < 2u; a++)
-            spr_paint_rot(look_px_arc, EO_LOOK_ARC + a * ((EO_LOOK_ARC_W * EO_LOOK_ARC_H + 1u) / 2u), EO_LOOK_ARC_W, EO_LOOK_ARC_H,
-                          ox + (a ? EO_LOOK_ARC_X1 : EO_LOOK_ARC_X0) * NUM / DEN, oy + EO_LOOK_ARC_Y * NUM / DEN, NUM, DEN);
-    }
     {   /* the indicator above her eyes and the three display lights, in code (the art has them dark), turned with her */
         int32_t ix = ox + EO_LOOK_IX * NUM / DEN, iy = oy + EO_LOOK_IY * NUM / DEN, ly = oy + EO_LOOK_LY * NUM / DEN, k;
         int32_t lxs[3] = {ox + EO_LOOK_LX0 * NUM / DEN, ox + EO_LOOK_LX1 * NUM / DEN, ox + EO_LOOK_LX2 * NUM / DEN};
         int32_t r = 3 * NUM / DEN + 1, rx = ix - spr_rx, ry = iy - spr_ry;
         int32_t icx = spr_rx + (rx * spr_rc - ry * spr_rs) / 256, icy = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
         if (g) {      /* the glow: soft rings round each light, the glow colour mixed into what is under it (casing round the indicator, the dark display round the three) */
-            look_lit(icx, icy, 34, 60, g, ox, oy, NUM, DEN);   /* the indicator shines on her (never beyond her edge) */
+            look_lit(icx, icy, 26, 62, g, ox, oy, NUM, DEN);   /* the indicator shines on her (never beyond her edge) */
             for (k = 0; k < 3; k++) {
                 rx = lxs[k] - spr_rx;
                 ry = ly - spr_ry;
                 look_lit(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, 16, 45, g, ox, oy, NUM, DEN);
             }
+        }
+        /* the face goes on after the glow, so the glow never paints over it */
+        spr_paint_rot(look_px_face, EO_LOOK_FACE + FACE_OFF[look_face % EO_LOOK_FACE_N], EO_LOOK_FACE_W, EO_LOOK_FACE_H,
+                      ox + EO_LOOK_FACE_X * NUM / DEN, oy + EO_LOOK_FACE_Y * NUM / DEN, NUM, DEN);
+        if (look_face == 1u) {                   /* playing: the two sound arcs beside the speaker */
+            uint32_t a;
+            for (a = 0; a < 2u; a++)
+                spr_paint_rot(look_px_arc, EO_LOOK_ARC + (a ? EO_LOOK_ARC_OFF1 : EO_LOOK_ARC_OFF0), EO_LOOK_ARC_W, EO_LOOK_ARC_H,
+                              ox + (a ? EO_LOOK_ARC_X1 : EO_LOOK_ARC_X0) * NUM / DEN, oy + EO_LOOK_ARC_Y * NUM / DEN, NUM, DEN);
         }
         mdisc(icx, icy, r + 2, EO_RGB(22, 11, 34));
         mdisc(icx, icy, r, g ? g : EO_RGB(249, 151, 0));

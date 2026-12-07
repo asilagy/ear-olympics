@@ -1,0 +1,113 @@
+wait 600
+tap HOME
+wait 50
+tap FX
+wait 100
+shot vid_00.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_01.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_02.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_03.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60
+shot vid_04.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_05.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_06.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_07.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60
+shot vid_08.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_09.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_10.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_11.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60
+shot vid_12.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_13.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_14.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_15.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60
+shot vid_16.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_17.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_18.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_19.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60
+shot vid_20.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_21.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_22.png
+wait 40
+turn PRESET 1
+wait 60
+shot vid_23.png
+wait 40
+turn PRESET 1
+wait 60
+tap PLAY
+wait 60

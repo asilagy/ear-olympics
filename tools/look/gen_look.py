@@ -24,11 +24,35 @@ BOX = (30, 108, 330, 578)                # the body on the aligned canvas (x0, y
 FACE = (58, 150, 274, 276)               # brows, eyes, mouth
 IND = (168, 147)                         # the indicator light, canvas pixels
 DOTS = [(138, 405), (160, 405), (182, 405)]   # the display's three lights (x, y)
-STORE_H = 125
+STORE_H = 160                            # stored at 4/5 of the size she is drawn (drawn 5/4); run-length coded 4-bit pictures
 
 
 def rgb565(c):
     return ((int(c[0]) & 0xF8) << 8) | ((int(c[1]) & 0xFC) << 3) | (int(c[2]) >> 3)
+
+
+def rle_pic(idx):
+    """One picture, run-length coded: u16 width, u16 height, a u16 offset per row, then runs (colour << 4 | (length - 1)), a row at a time."""
+    h, w = idx.shape
+    rows, offs = [], []
+    pos = 0
+    for r in range(h):
+        offs.append(pos)
+        out = []
+        x = 0
+        while x < w:
+            v = int(idx[r, x])
+            n = 1
+            while x + n < w and int(idx[r, x + n]) == v and n < 16:
+                n += 1
+            out.append(v << 4 | (n - 1))
+            x += n
+        rows.append(out)
+        pos += len(out)
+    head = [w & 255, w >> 8, h & 255, h >> 8]
+    for o in offs:
+        head += [o & 255, o >> 8]
+    return head + sum(rows, [])
 
 
 def pack4(idx):
@@ -51,9 +75,11 @@ def load_pose(i):
         a = np.clip(np.round(a), 0, 255).astype(np.uint8)
     # the indicator light and its outline are painted over with the casing colour (the game paints that light)
     yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    ring = (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) > 27 ** 2) & (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) < 33 ** 2) & (a[:, :, 3] > 128)
+    ring = (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) > 30 ** 2) & (((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) < 36 ** 2) & (a[:, :, 3] > 128)
     casing = np.median(a[ring][:, :3], axis=0).astype(np.uint8)
-    inside = ((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) <= 21 ** 2
+    inside = ((xx - IND[0]) ** 2 + (yy - IND[1]) ** 2) <= 26 ** 2
+    smudge = (xx >= IND[0] - 46) & (xx <= IND[0] - 25) & (yy >= IND[1] - 17) & (yy <= IND[1] + 17)   # the grey curved line left of the light
+    inside = inside | smudge
     a[inside, :3] = casing
     a[inside, 3] = 255
     return Image.fromarray(a)
@@ -101,8 +127,13 @@ def main():
         pieces.append(small[2][a[1]:a[3], a[0]:a[2], :3].reshape(-1, 3))
     px = np.vstack(pieces).astype(float)
     sa = np.array([sat(p) for p in px])
-    cent, _ = kmeans2(np.vstack([px[::2]] + [px[sa > 0.5]] * 3), 15, minit="++", seed=3)
+    cent, _ = kmeans2(np.vstack([px[::2]] + [px[sa > 0.2]] * 3), 15, minit="++", seed=3)
     cent = np.round(cent).astype(int)
+    pk = small[2][fy:fy + fh, fx:fx + fw, :3].reshape(-1, 3).astype(int)           # the tongue and the o: make sure pink is in the palette
+    pk = pk[(pk[:, 0] > 190) & (pk[:, 0] - pk[:, 1] > 60) & (pk[:, 2] > 80) & (pk[:, 0] - pk[:, 2] > 40)]
+    if len(pk) and (((cent - pk.mean(0)) ** 2).sum(-1) ** .5).min() > 35:
+        used = np.bincount((((px[::3, None, :] - cent[None]) ** 2).sum(-1)).argmin(-1), minlength=len(cent))
+        cent[used.argmin()] = np.round(pk.mean(0)).astype(int)
 
     def quant(rgb, alpha=None):
         idx = ((rgb[:, :, None, :3].astype(int) - cent[None, None]) ** 2).sum(-1).argmin(-1) + 1
@@ -127,8 +158,17 @@ def main():
             ("EO_LOOK_FACE_X", fx), ("EO_LOOK_FACE_Y", fy), ("EO_LOOK_ARC_W", aw), ("EO_LOOK_ARC_H", ah), ("EO_LOOK_ARC_Y", ay),
             ("EO_LOOK_ARC_X0", arcs[0][0]), ("EO_LOOK_ARC_X1", arcs[1][0]), ("EO_LOOK_LX0", lx[0]), ("EO_LOOK_LX1", lx[1]), ("EO_LOOK_LX2", lx[2]),
             ("EO_LOOK_LY", ly), ("EO_LOOK_IX", ix), ("EO_LOOK_IY", iy)]
-    arrs = [("EO_LOOK_BODY_PAL", "uint16_t", [rgb565(c) for c in pal]), ("EO_LOOK_BODY", "uint8_t", pack4(body)),
-            ("EO_LOOK_FACE", "uint8_t", sum([pack4(f) for f in faces], [])), ("EO_LOOK_ARC", "uint8_t", sum([pack4(a) for a in arcp], []))]
+    foff, o_ = [], 0
+    for f_ in faces:
+        foff.append(o_)
+        o_ += len(rle_pic(f_))
+    aoff, o_ = [], 0
+    for a_ in arcp:
+        aoff.append(o_)
+        o_ += len(rle_pic(a_))
+    defs += [(f"EO_LOOK_FACE_OFF{k}", v) for k, v in enumerate(foff)] + [(f"EO_LOOK_ARC_OFF{k}", v) for k, v in enumerate(aoff)]
+    arrs = [("EO_LOOK_BODY_PAL", "uint16_t", [rgb565(c) for c in pal]), ("EO_LOOK_BODY", "uint8_t", rle_pic(body)),
+            ("EO_LOOK_FACE", "uint8_t", sum([rle_pic(f) for f in faces], [])), ("EO_LOOK_ARC", "uint8_t", sum([rle_pic(a) for a in arcp], []))]
 
     # the room, with the mug cut out; the mug as its own small sprite (tinted purple a little to sit in the room)
     room = np.array(Image.open(HERE / "room_pixel.png").convert("RGB"))
