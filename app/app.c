@@ -1607,10 +1607,40 @@ static volatile uint32_t seq_lit;        /* the key sounding now, as a bit (0 wh
 static volatile uint32_t seq_root_ms;    /* 0, or: the drone is loud for this long, then soft */
 static volatile uint8_t seq_on, seq_done, seq_show;
 
+static volatile uint8_t pp_beat_on;                  /* Pitch Please's backing beat: on, the length of an eighth in ms, and a count that restarts the bar */
+static volatile uint16_t pp_beat_per = 333u;
+static volatile uint32_t pp_beat_sig;
+static void pp_beat_tick(void)                       /* a kick on 1, the 'and' of 2 and 3, a brush on 2 and 4 with a soft one between: 8 eighths a bar */
+{
+    static uint32_t seen, acc, step;
+    uint32_t fire = 0;
+    if (!pp_beat_on) {
+        seen = pp_beat_sig;
+        return;
+    }
+    if (seen != pp_beat_sig) {
+        seen = pp_beat_sig;
+        acc = 0u;
+        step = 0u;
+        fire = 1u;
+    } else if (++acc >= pp_beat_per) {
+        acc = 0u;
+        step = (step + 1u) & 7u;
+        fire = 1u;
+    }
+    if (!fire)
+        return;
+    if (step == 0u || step == 3u || step == 4u)
+        eo_step_trig++;
+    eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : 0.22f;
+    eo_brush_trig++;
+}
+
 void app_tick(void)
 {
     uint32_t i, p;
     int32_t act = -1;
+    pp_beat_tick();
     if (!seq_on)
         return;
     p = seq_pos++;
@@ -1699,7 +1729,7 @@ static void van_bands(uint32_t now);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
-static uint8_t pp_on;                     /* Pitch Please's gameplay prototype is running (entered with FX on the look test) */
+static uint8_t pp_on;                     /* Pitch Please's gameplay prototype is running (a slot on the select screen) */
 static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
 static void pp_exit(void);
@@ -3483,13 +3513,6 @@ static void input(void)
             lights();
             return;
         }
-        if (new_btn & (1u << B_FX)) {
-            pp_enter();
-            ui.keys = keys;
-            ui.btn = btn;
-            lights();
-            return;
-        }
         for (k = 0; k < NE; k++) {
             int32_t e = plat_enc((int)k);
             if (e) {
@@ -4632,7 +4655,8 @@ static const eo_char_t eo_chars[12] = {      /* in the order of the montage */
 static const uint16_t MV_B[13] = {0, 820, 1650, 2070, 2380, 2800, 3310, 3730, 3940, 4560, 4980, 5390, 5600};   /* the music's hits */
 static int32_t mv_oy, mv_h;
 #define SEL_VAN 100                      /* a select slot that is not one of the three games: Van's hangout */
-static const int8_t sel_game[6] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, -1, -1};
+#define SEL_PITCH 101                    /* Pitch Please: in development, its own state */
+static const int8_t sel_game[6] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, -1};
 static const uint8_t sel_ch[6] = {0, 1, 2, 4, 3, 5};     /* the slot's character (eo_chars is in the montage's order) */
 
 static void mrect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { cv_rect(x, y - mv_oy, w, h, c); }
@@ -4995,16 +5019,16 @@ static int8_t pp_cur;
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
 static const uint8_t PP_DEG[5] = {0, 7, 4, 0, 5};                       /* the notes she asks for: root, fifth, third, root, fourth */
-static const uint8_t PP_CH[4][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}};   /* C, Am, F, G (pitch classes) */
-static const uint8_t PP_SEQ[3][4] = {{0, 1, 2, 3}, {0, 3, 1, 2}, {0, 2, 3, 1}};
-static const uint16_t PP_BAR_MS[3] = {3200u, 2600u, 2000u};
+static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}};   /* C, Am, F, G, Dm (pitch classes) */
+static const uint8_t PP_SEQ[3][4] = {{0, 4, 0, 4}, {0, 1, 2, 3}, {0, 3, 1, 2}};   /* level 1: a vamp, C to Dm, no notes in common */
+static const uint16_t PP_PER[3] = {333u, 300u, 250u};              /* an eighth in ms: 90, 100 and 120 bpm */
 
 static void pp_chord(uint32_t ix)            /* the chord of this bar sounds (low), -1 = off */
 {
     uint32_t j;
     for (j = 0; j < CHORD_VOICES; j++)
         eo_chord_note[j] = -1;
-    if (ix < 4u)
+    if (ix < 5u)
         for (j = 0; j < 3u; j++)
             eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[ix][j];
 }
@@ -5023,6 +5047,8 @@ static void pp_found_begin(uint32_t now)
     pp_t0 = now;
     pp_bar = 0xFFu;
     pp_score = 50000;
+    pp_beat_per = PP_PER[pp_lvl % 3u];
+    pp_beat_on = 1;
     voice_note = -1;
     look_glow = 0u;
     look_face = 0u;
@@ -5041,9 +5067,10 @@ static void pp_enter(void)
 static void pp_exit(void)
 {
     pp_on = 0;
+    pp_beat_on = 0;
     voice_note = -1;
     voice_fx = 0xFFu;
-    pp_chord(4u);
+    pp_chord(9u);
     look_glow = 0u;
     look_face = 0u;
 }
@@ -5103,13 +5130,14 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pp_say_begin(now);
         }
     } else if (pp_ph == PP_PLAY) {
-        uint32_t bl = PP_BAR_MS[pp_lvl % 3u], bar = (now - pp_t0) / bl, root, j;
+        uint32_t bl = 8u * PP_PER[pp_lvl % 3u], bar = (now - pp_t0) / bl, root, j;
         int32_t rate;
         uint8_t kind = 0;                    /* 0 nothing held, 1 root, 2 chord tone, 3 wrong */
         if (bar >= PP_BARS) {
             pp_ph = PP_END;
             pp_t0 = now;
-            pp_chord(4u);
+            pp_beat_on = 0;
+            pp_chord(9u);
             voice_note = -1;
             pp_pass = (uint8_t)(pp_score >= PP_PASS);
             look_glow = pp_pass ? 1u : 3u;
@@ -5117,6 +5145,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         } else {
             if (bar != pp_bar) {
                 pp_bar = (uint8_t)bar;
+                pp_beat_sig++;                 /* the beat starts its bar again, with the chord */
                 pp_chord(PP_SEQ[pp_lvl % 3u][bar & 3u]);
             }
             root = PP_CH[PP_SEQ[pp_lvl % 3u][bar & 3u]][0];
@@ -5145,7 +5174,6 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
 }
 static void pp_panel(void)                   /* the left panel: level, the score meter with the pass mark, what to do */
 {
-    static const char *const CN[4] = {"C", "AM", "F", "G"};
     char b[16];
     int32_t sc = pp_score / 1000, w = pp_score * 90 / 100000;
     uint16_t bc = pp_score >= PP_PASS ? EO_RGB(61, 220, 107) : EO_RGB(249, 57, 177);
@@ -5165,8 +5193,8 @@ static void pp_panel(void)                   /* the left panel: level, the score
     mrect(8, 105, w, 16, bc);
     mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
     if (pp_ph == PP_PLAY) {
-        mtext(8, 140, &FONT_S, "HOLD THE ROOT", EO_RGB(185, 176, 255));
-        mtext(8, 160, &FONT_M, CN[PP_SEQ[pp_lvl % 3u][pp_bar & 3u]], EO_RGB(255, 210, 63));
+        mtext(8, 140, &FONT_S, "FIND THE ROOT", EO_RGB(185, 176, 255));
+        mtext(8, 158, &FONT_S, "AND HOLD IT", EO_RGB(185, 176, 255));
     } else {
         mtext(8, 140, &FONT_M, pp_pass ? "PASSED" : "AGAIN", pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74));
         mtext(8, 180, &FONT_S, pp_pass ? "PLAY: NEXT LEVEL" : "PLAY: RETRY", EO_RGB(185, 176, 255));
@@ -5747,6 +5775,11 @@ static void sel_go(void)
         van_enter();
         return;
     }
+    if (g == SEL_PITCH) {                                /* Pitch Please, in development: the stream screen and the prototype */
+        look_enter();
+        pp_enter();
+        return;
+    }
     if (g != (int32_t)set.game) {
         set.game = (uint8_t)g;
         set_dirty = 1;
@@ -5777,7 +5810,7 @@ static const char *const sel_desc[6][2] = {
     {"Help Dr. Diggie Diagnose the Chord", "Major, minor, or something worse?"},
     {"Simon~ says. You play it back.", "She's a goldfish. She forgot already."},
     {"Van's place. Hang out a while.", "Name the notes. Eventually."},
-    {"Still warming up.", "A new game is on the way."},
+    {"SpeakHer asks. You play the root.", "IN DEVELOPMENT"},
     {"Still warming up.", "A new game is on the way."},
 };
 
@@ -5807,6 +5840,17 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
         cast_paint(0u, 0u, 24, 30 + bob, 2, 1);
     else if (cur == SEL_VAN)                             /* Van, here for the snacks */
         cast_paint(2u, 0u, 24, 30 + bob, 2, 1);
+    else if (cur == SEL_PITCH && eo_res_ok()) {          /* SpeakHer, the listener: the painted body and her idle face, a bit smaller to fit */
+        int32_t ox = 120 - EO_LOOK_BODY_W * 4 / 10, oy = 30 + bob;
+        look_pal = EO_LOOK_BODY_PAL;
+        spr_rx = 120;
+        spr_ry = oy + 64;
+        spr_rc = 256;
+        spr_rs = 0;
+        spr_paint_rot(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, oy, 4, 5);
+        spr_paint_rot(look_px_face, EO_LOOK_FACE + EO_LOOK_FACE_OFF0, EO_LOOK_FACE_W, EO_LOOK_FACE_H, ox + EO_LOOK_FACE_X * 4 / 5, oy + EO_LOOK_FACE_Y * 4 / 5, 4, 5);
+        mdisc(ox + EO_LOOK_IX * 4 / 5, oy + EO_LOOK_IY * 4 / 5, 3, EO_RGB(249, 151, 0));
+    }
     else
         mctext(70 + bob, &FONT_L, "?", C_WHITE);
     if (!eo_res_ok() && cur >= 0) {                      /* the art is in the resource region and this FM-1 does not hold it */

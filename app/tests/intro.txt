@@ -83,9 +83,9 @@ wait 30
 shot select_simon.png
 turn PRESET -1
 wait 30
-turn PRESET 3
+turn PRESET 4
 wait 30
-expect sel 4
+expect sel 5
 shot select_soon.png
 tap PLAY
 wait 100

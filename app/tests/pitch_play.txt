@@ -1,12 +1,13 @@
-# Pitch Please gameplay prototype (FX on the look test, then FX again). Echo: she plays a note, you play it back (5 notes: C G E C F).
-# Foundation: the chord loop C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). Echo: she plays a note, you play it back (5 notes: C G E C F).
+# Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
 tap HOME
 wait 50
-tap FX
-wait 100
-tap FX
+turn PRESET 4
+wait 30
+shot sel_pitch.png
+tap PLAY
 wait 100
 expect ppon 1
 expect ppphase 0
@@ -49,38 +50,35 @@ wait 900
 key 12 down
 wait 50
 key 12 up
-wait 1200
-expect ppphase 3
-expect ppphase 3
-# silence: the score falls
 wait 1000
+expect ppphase 3
+expect ppphase 3
 shot pp_nothing.png
-# hold the chord roots: C (key 7) for bar 1, A (key 4) bar 2, F (key 0) bar 3, G (key 2) bar 4, twice
+# hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each, eight bars
 key 7 down
-wait 3200
-shot pp_green.png
+wait 2664
 key 7 up
-key 4 down
-wait 3200
-key 4 up
-key 0 down
-wait 3200
-key 0 up
-key 2 down
-wait 3200
-key 2 up
+key 9 down
+wait 2664
+key 9 up
 key 7 down
-wait 3200
+wait 2664
 key 7 up
-key 4 down
-wait 3200
-key 4 up
-key 0 down
-wait 3200
-key 0 up
-key 2 down
-wait 3200
-key 2 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
 wait 300
 expect ppphase 4
 expect pppass 1
