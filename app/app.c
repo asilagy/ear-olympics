@@ -1610,31 +1610,11 @@ static volatile uint8_t seq_on, seq_done, seq_show;
 static volatile uint8_t pp_beat_on;                  /* Pitch Please's backing beat: on, the length of an eighth in ms, and a count that restarts the bar */
 static volatile uint16_t pp_beat_per = 333u;
 static volatile uint32_t pp_beat_sig;
-static void pp_beat_tick(void)                       /* a kick on 1, the 'and' of 2 and 3, a brush on 2 and 4 with a soft one between: 8 eighths a bar */
-{
-    static uint32_t seen, acc, step;
-    uint32_t fire = 0;
-    if (!pp_beat_on) {
-        seen = pp_beat_sig;
-        return;
-    }
-    if (seen != pp_beat_sig) {
-        seen = pp_beat_sig;
-        acc = 0u;
-        step = 0u;
-        fire = 1u;
-    } else if (++acc >= pp_beat_per) {
-        acc = 0u;
-        step = (step + 1u) & 7u;
-        fire = 1u;
-    }
-    if (!fire)
-        return;
-    if (step == 0u || step == 3u || step == 4u)
-        eo_step_trig++;
-    eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : 0.22f;
-    eo_brush_trig++;
-}
+static volatile uint8_t pp_pro_on, pp_pro_done, pp_pro_step;   /* the sound check that opens Pitch Please: she counts in and plays with you, no hearing first */
+static volatile uint32_t pp_pro_sig, pp_pro_beat;
+static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
+static void pp_beat_tick(void);                      /* below, with the chord tables */
+static volatile uint8_t pp_ch_now, pp_ch_next;       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
 
 void app_tick(void)
 {
@@ -2114,7 +2094,7 @@ static void lights(void)
 {
     uint32_t bright, mid, dim, btn = ui.btn;
     key_levels(&bright, &mid, &dim);
-    if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE)
+    if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_LOOK)
         bright = mid = dim = 0u;     /* no game yet: the keys stay dark */
     if (ui.state == ST_MOVIE)
         movie_wave(&bright, &mid, &dim);
@@ -5013,31 +4993,132 @@ static void look_enter(void)
 #define PP_PASS 60000
 #define PP_BARS 8u
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
-enum { PP_SAY, PP_WAIT, PP_RES, PP_PLAY, PP_END };
-static uint8_t pp_ph, pp_lvl, pp_ei, pp_ok, pp_pass, pp_bar, pp_ph_ok;
+enum { PP_CHECK, PP_RES, PP_PLAY, PP_END };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
+static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar;
+static uint32_t pp_match;                 /* ms of the sound check that you were on her note */
 static int8_t pp_cur;
+static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
-static const uint8_t PP_DEG[5] = {0, 7, 4, 0, 5};                       /* the notes she asks for: root, fifth, third, root, fourth */
+/* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
+static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
+static const uint8_t PP_SCN[2] = {1, 2};
 static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}};   /* C, Am, F, G, Dm (pitch classes) */
-static const uint8_t PP_SEQ[3][4] = {{0, 4, 0, 4}, {0, 1, 2, 3}, {0, 3, 1, 2}};   /* level 1: a vamp, C to Dm, no notes in common */
-static const uint16_t PP_PER[3] = {333u, 300u, 250u};              /* an eighth in ms: 90, 100 and 120 bpm */
+#define PP_NLVL 6u
+/* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
+static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}};
+static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4};   /* bars in one go round of the chords */
+static const uint16_t PP_PER[PP_NLVL] = {333u, 333u, 333u, 333u, 333u, 333u};   /* an eighth in ms: 90 bpm for every level */
 
-static void pp_chord(uint32_t ix)            /* the chord of this bar sounds (low), -1 = off */
+static void pp_chord(uint32_t ix)            /* the chord of this bar (the riff plays it); 9 = none: the stabs stop */
 {
     uint32_t j;
-    for (j = 0; j < CHORD_VOICES; j++)
-        eo_chord_note[j] = -1;
-    if (ix < 5u)
-        for (j = 0; j < 3u; j++)
-            eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[ix][j];
+    pp_ch_now = (uint8_t)ix;
+    if (ix >= 5u)
+        for (j = 0; j < CHORD_VOICES; j++)
+            eo_chord_note[j] = -1;
 }
-static void pp_say_begin(uint32_t now)       /* she plays the note she is asking for */
+static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
-    pp_ph = PP_SAY;
+    static uint32_t seen, acc, step;
+    uint32_t fire = 0, j, r, nr;
+    if (pp_pro_on) {                         /* the sound check: quarter notes; four of count-in (brush clicks), then a bar a note, she plays on chord voices */
+        static uint32_t pacc, pseen;
+        uint32_t q = 2u * pp_beat_per, b;
+        if (pseen != pp_pro_sig) {
+            pseen = pp_pro_sig;
+            pacc = 0u;
+            pp_pro_beat = 0u;
+        } else if (++pacc >= q) {
+            pacc = 0u;
+            pp_pro_beat++;
+        } else {
+            return;
+        }
+        b = pp_pro_beat;
+        if (b < 4u) {
+            eo_brush_vel = b == 0u ? 0.95f : 0.65f;
+            eo_brush_trig++;
+        } else if (b < 4u + 4u * PP_SCN[pp_pro_step]) {
+            if ((b - 4u) % 4u == 0u) {       /* a bar starts: her note, kick */
+                int32_t d = PP_SC[pp_pro_step][(b - 4u) / 4u];
+                pp_pro_deg = d;
+                for (j = 0; j < CHORD_VOICES; j++)
+                    eo_chord_note[j] = j == 0u ? PP_OCT + d : j == 1u ? PP_OCT + 12 + d : -1;
+                eo_step_trig++;
+                eo_brush_vel = 0.9f;
+            } else {
+                eo_brush_vel = 0.3f;
+            }
+            eo_brush_trig++;
+        } else {                             /* the check is over */
+            pp_pro_deg = -1;
+            for (j = 0; j < CHORD_VOICES; j++)
+                eo_chord_note[j] = -1;
+            pp_pro_done = 1;
+        }
+        return;
+    }
+    if (!pp_beat_on) {
+        seen = pp_beat_sig;
+        return;
+    }
+    if (seen != pp_beat_sig) {
+        seen = pp_beat_sig;
+        acc = 0u;
+        step = 0u;
+        fire = 1u;
+    } else if (++acc >= pp_beat_per) {
+        acc = 0u;
+        step = (step + 1u) & 7u;
+        fire = 1u;
+    } else if (acc == pp_beat_per * 2u / 5u) {           /* a stab is short */
+        for (j = 0; j < CHORD_VOICES; j++)
+            eo_chord_note[j] = -1;
+    }
+    if (!fire)
+        return;
+    if (step == 0u || step == 3u || step == 4u)
+        eo_step_trig++;
+    eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : 0.22f;
+    eo_brush_trig++;
+    if (pp_ch_now >= 5u)
+        return;
+    r = PP_CH[pp_ch_now][0];
+    nr = pp_ch_next < 5u ? PP_CH[pp_ch_next][0] : r;
+    if (step == 2u || step == 5u)                        /* the chord, a stab */
+        for (j = 0; j < 3u; j++)
+            eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
+    {   /* the riff: root, octave, fifth, third, then a step from above and a half step above the next root: the music points where it goes */
+        int32_t n = -1;
+        float v = 0.8f;
+        switch (step) {
+        case 0: n = 36 + (int32_t)r; v = 0.95f; break;
+        case 2: n = 48 + (int32_t)r; v = 0.6f; break;
+        case 4: n = 36 + (int32_t)((r + 7u) % 12u); v = 0.75f; break;
+        case 5: n = 36 + (int32_t)PP_CH[pp_ch_now][1]; v = 0.55f; break;
+        case 6: n = 36 + (int32_t)((nr + 2u) % 12u); v = 0.65f; break;
+        case 7: n = 36 + (int32_t)((nr + 1u) % 12u); v = 0.7f; break;
+        default: break;
+        }
+        if (n >= 0) {
+            eo_bass_note = n;
+            eo_bass_vel = v;
+            eo_bass_trig++;
+        }
+    }
+}
+static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check starts: a count of four, then she plays and you play with her */
+{
+    pp_ph = PP_CHECK;
     pp_t0 = now;
-    voice_note = PP_OCT + (int32_t)PP_DEG[pp_ei % 5u];
-    voice_fx = V_WARM;
+    pp_match = 0u;
+    pp_pro_done = 0;
+    pp_pro_step = (uint8_t)step;
+    pp_beat_per = 333u;
+    pp_pro_sig++;
+    pp_pro_on = 1;
+    voice_note = -1;
     look_face = 1u;
     look_glow = 0u;
 }
@@ -5047,7 +5128,8 @@ static void pp_found_begin(uint32_t now)
     pp_t0 = now;
     pp_bar = 0xFFu;
     pp_score = 50000;
-    pp_beat_per = PP_PER[pp_lvl % 3u];
+    pp_pro_on = 0;
+    pp_beat_per = PP_PER[pp_lvl];
     pp_beat_on = 1;
     voice_note = -1;
     look_glow = 0u;
@@ -5057,17 +5139,17 @@ static void pp_enter(void)
 {
     pp_on = 1;
     pp_lvl = 0;
-    pp_ei = 0;
     pp_last = plat_ms();
     pp_cur = -1;
     pp_score = 50000;
-    pp_say_begin(pp_last);
+    pp_check_begin(pp_last, 0u);
     ui.redraw = 1;
 }
 static void pp_exit(void)
 {
     pp_on = 0;
     pp_beat_on = 0;
+    pp_pro_on = 0;
     voice_note = -1;
     voice_fx = 0xFFu;
     pp_chord(9u);
@@ -5099,41 +5181,43 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 break;
             }
     }
-    if (pp_ph != PP_SAY)
-    {   /* every note you play sounds in the chords' octave (C3 to B3), whatever key you press, so your root is the chord's own root */
-        voice_note = pp_cur >= 0 ? PP_OCT + (KEY_NOTE0 + pp_cur) % 12 : -1;
-        voice_fx = V_WARM;                   /* a warm tone, not the meow */
-    }
-    if (pp_ph == PP_SAY) {
-        if (now - pp_t0 >= 800u) {
-            voice_note = -1;
-            pp_ph = PP_WAIT;
-            pp_t0 = now;
-            look_face = 0u;
+    voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 12 : -1;   /* every note you play sounds one octave down: C4 sounds as C3, the root of the chords, and the keys stay in order all the way up */
+    voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
+    if (pp_ph == PP_CHECK) {
+        int32_t d = pp_pro_deg;
+        if (d >= 0 && pp_cur >= 0 && (KEY_NOTE0 + pp_cur) % 12 == d) {
+            pp_match += dt;
+            look_glow = 1u;
+            look_face = 4u;
+        } else if (d >= 0 && pp_cur >= 0) {
+            look_glow = 3u;
+            look_face = 5u;
+        } else {
+            look_glow = 0u;
+            look_face = 1u;
         }
-    } else if (pp_ph == PP_WAIT) {
-        if (new_keys && pp_cur >= 0) {
-            pp_ok = (uint8_t)(((KEY_NOTE0 + pp_cur) % 12) == (int32_t)PP_DEG[pp_ei % 5u]);
-            look_glow = pp_ok ? 1u : 3u;
-            look_face = pp_ok ? 4u : 5u;
+        if (pp_pro_done) {                   /* her notes are over: were you with her for about half of them? */
+            pp_pro_on = 0;
+            pp_ok = (uint8_t)(pp_match >= 1300u * PP_SCN[pp_pro_step]);
+            look_glow = pp_ok ? 1u : 2u;
+            look_face = pp_ok ? 4u : 0u;
             pp_ph = PP_RES;
             pp_t0 = now;
-        } else if (now - pp_t0 >= 8000u) {   /* too long: she asks again */
-            look_glow = 2u;
-            pp_say_begin(now);
         }
     } else if (pp_ph == PP_RES) {
-        if (now - pp_t0 >= 900u) {
-            if (pp_ok && ++pp_ei >= 5u)
+        if (now - pp_t0 >= 1400u) {
+            if (pp_ok && pp_pro_step == 0u)
+                pp_check_begin(now, 1u);
+            else if (pp_ok)
                 pp_found_begin(now);
             else
-                pp_say_begin(now);
+                pp_check_begin(now, pp_pro_step);
         }
     } else if (pp_ph == PP_PLAY) {
-        uint32_t bl = 8u * PP_PER[pp_lvl % 3u], bar = (now - pp_t0) / bl, root, j;
+        uint32_t bl = 8u * PP_PER[pp_lvl], bar = (now - pp_t0) / bl, root, j, lis = 2u * PP_CYC[pp_lvl];
         int32_t rate;
         uint8_t kind = 0;                    /* 0 nothing held, 1 root, 2 chord tone, 3 wrong */
-        if (bar >= PP_BARS) {
+        if (bar >= lis + PP_BARS) {
             pp_ph = PP_END;
             pp_t0 = now;
             pp_beat_on = 0;
@@ -5145,27 +5229,34 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         } else {
             if (bar != pp_bar) {
                 pp_bar = (uint8_t)bar;
+                pp_ch_next = PP_SEQ[pp_lvl][(bar + 1u) & 3u];   /* the riff leads to this one */
+                pp_chord(PP_SEQ[pp_lvl][bar & 3u]);
                 pp_beat_sig++;                 /* the beat starts its bar again, with the chord */
-                pp_chord(PP_SEQ[pp_lvl % 3u][bar & 3u]);
             }
-            root = PP_CH[PP_SEQ[pp_lvl % 3u][bar & 3u]][0];
+            root = PP_CH[PP_SEQ[pp_lvl][bar & 3u]][0];
             if (pp_cur >= 0) {
                 uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u;
                 kind = 3;
                 for (j = 0; j < 3u; j++)
-                    if (PP_CH[PP_SEQ[pp_lvl % 3u][bar & 3u]][j] == pc)
+                    if (PP_CH[PP_SEQ[pp_lvl][bar & 3u]][j] == pc)
                         kind = j == 0u ? 1 : 2;
                 (void)root;
             }
-            rate = kind == 1 ? 9 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
-            pp_score += rate * (int32_t)dt;
-            pp_score = clamp(pp_score, 0, 100000);
-            look_glow = kind == 1 ? 1u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
-            look_face = pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
+            pp_listen = (uint8_t)(bar < lis);
+            if (pp_listen) {                 /* hear the pattern twice first: no score, no judging, play along if you like */
+                look_glow = 0u;
+                look_face = 1u;
+            } else {
+                rate = kind == 1 ? 9 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
+                pp_score += rate * (int32_t)dt;
+                pp_score = clamp(pp_score, 0, 100000);
+                look_glow = kind == 1 ? 1u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
+                look_face = pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
+            }
         }
     } else if (pp_ph == PP_END) {
         if (new_btn & (1u << B_PLAY)) {
-            if (pp_pass && pp_lvl < 2u)
+            if (pp_pass && pp_lvl + 1u < PP_NLVL)
                 pp_lvl++;
             pp_found_begin(now);
         }
@@ -5177,24 +5268,32 @@ static void pp_panel(void)                   /* the left panel: level, the score
     char b[16];
     int32_t sc = pp_score / 1000, w = pp_score * 90 / 100000;
     uint16_t bc = pp_score >= PP_PASS ? EO_RGB(61, 220, 107) : EO_RGB(249, 57, 177);
-    b[0] = 'L'; b[1] = 'E'; b[2] = 'V'; b[3] = 'E'; b[4] = 'L'; b[5] = ' '; b[6] = (char)('1' + pp_lvl % 3u); b[7] = 0;
-    mtext(8, 48, &FONT_M, b, EO_RGB(214, 166, 255));
-    if (pp_ph <= PP_RES) {
-        b[0] = 'E'; b[1] = 'C'; b[2] = 'H'; b[3] = 'O'; b[4] = ' '; b[5] = (char)('1' + pp_ei % 5u); b[6] = '/'; b[7] = '5'; b[8] = 0;
-        mtext(8, 90, &FONT_M, b, C_WHITE);
-        mtext(8, 130, &FONT_S, pp_ph == PP_SAY ? "LISTEN" : pp_ph == PP_WAIT ? "PLAY IT BACK" : pp_ok ? "YES" : "NOPE", EO_RGB(185, 176, 255));
+    b[0] = 'L'; b[1] = 'E'; b[2] = 'V'; b[3] = 'E'; b[4] = 'L'; b[5] = ' '; b[6] = (char)('1' + pp_lvl); b[7] = 0;
+    if (pp_ph >= PP_PLAY)                    /* the sound check is not a level */
+        mtext(8, 48, &FONT_M, b, EO_RGB(214, 166, 255));
+    if (pp_ph <= PP_RES) {                   /* the sound check says nothing about what to do: SpeakHer counts and plays, and the chat is all the words */
+        uint32_t cb = pp_pro_beat < 4u ? pp_pro_beat : 4u;
+        mtext(8, 70, &FONT_S, "speakher", EO_RGB(249, 57, 177));
+        mtext(8, 88, &FONT_S, "just testing", EO_RGB(214, 166, 255));
+        mtext(8, 104, &FONT_S, "some things out", EO_RGB(214, 166, 255));
+        if (pp_ph == PP_CHECK && pp_pro_beat < 4u) {
+            b[0] = (char)('1' + cb); b[1] = 0;
+            mtext(40, 140, &FONT_M, b, C_WHITE);
+        }
         return;
     }
-    mtext(8, 78, &FONT_S, "SCORE", EO_RGB(185, 176, 255));
-    b[0] = (char)('0' + sc / 100 % 10); b[1] = (char)('0' + sc / 10 % 10); b[2] = (char)('0' + sc % 10); b[3] = 0;
-    mtext(60, 72, &FONT_M, sc >= 100 ? "100" : b + (sc >= 10 ? 1 : 2), C_WHITE);
-    mrect(7, 104, 92, 18, EO_RGB(125, 82, 200));
-    mrect(8, 105, 90, 16, EO_RGB(24, 13, 35));
-    mrect(8, 105, w, 16, bc);
-    mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
+    if (!(pp_ph == PP_PLAY && pp_listen)) {      /* no score while you are still listening */
+        mtext(8, 78, &FONT_S, "SCORE", EO_RGB(185, 176, 255));
+        b[0] = (char)('0' + sc / 100 % 10); b[1] = (char)('0' + sc / 10 % 10); b[2] = (char)('0' + sc % 10); b[3] = 0;
+        mtext(60, 72, &FONT_M, sc >= 100 ? "100" : b + (sc >= 10 ? 1 : 2), C_WHITE);
+        mrect(7, 104, 92, 18, EO_RGB(125, 82, 200));
+        mrect(8, 105, 90, 16, EO_RGB(24, 13, 35));
+        mrect(8, 105, w, 16, bc);
+        mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
+    }
     if (pp_ph == PP_PLAY) {
-        mtext(8, 140, &FONT_S, "FIND THE ROOT", EO_RGB(185, 176, 255));
-        mtext(8, 158, &FONT_S, "AND HOLD IT", EO_RGB(185, 176, 255));
+        mtext(8, 140, &FONT_S, pp_listen ? "LISTEN FIRST" : "FIND THE ROOT", EO_RGB(185, 176, 255));
+        mtext(8, 158, &FONT_S, pp_listen ? "IT WILL REPEAT" : "AND HOLD IT", EO_RGB(185, 176, 255));
     } else {
         mtext(8, 140, &FONT_M, pp_pass ? "PASSED" : "AGAIN", pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74));
         mtext(8, 180, &FONT_S, pp_pass ? "PLAY: NEXT LEVEL" : "PLAY: RETRY", EO_RGB(185, 176, 255));
@@ -8042,8 +8141,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_lvl;
     else if (!strcmp(what, "pppass"))
         *got = (int)pp_pass;
-    else if (!strcmp(what, "ppecho"))
-        *got = (int)pp_ei;
+    else if (!strcmp(what, "ppstep"))        /* the sound check's step (0, 1) */
+        *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))
         *got = (int)pp_on;
     else if (!strcmp(what, "dim"))

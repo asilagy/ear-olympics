@@ -1,4 +1,4 @@
-# Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). Echo: she plays a note, you play it back (5 notes: C G E C F).
+# Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
@@ -11,49 +11,37 @@ tap PLAY
 wait 100
 expect ppon 1
 expect ppphase 0
-wait 900
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+shot pp_check_play.png
+key 7 down
+wait 2400
+key 7 up
+wait 300
 expect ppphase 1
-# a wrong note first (D4 = key 9), then the right one
+shot pp_check_ok.png
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then C, then a tone up, D (key 9)
+wait 2800
+key 7 down
+wait 2664
+key 7 up
 key 9 down
-wait 50
+wait 2400
 key 9 up
-wait 100
+wait 300
+expect ppphase 1
+wait 1500
 expect ppphase 2
-wait 1000
-expect ppecho 0
-wait 900
-key 7 down
-wait 50
-key 7 up
-wait 100
-expect ppphase 2
-shot pp_echo_green.png
-wait 1000
-expect ppecho 1
-# the other four: G (key 14), E (11), C (7), F (12)
-wait 900
-key 14 down
-wait 50
-key 14 up
-wait 1000
-wait 900
-key 11 down
-wait 50
-key 11 up
-wait 1000
-wait 900
-key 7 down
-wait 50
-key 7 up
-wait 1000
-wait 900
-key 12 down
-wait 50
-key 12 up
-wait 1000
-expect ppphase 3
-expect ppphase 3
 shot pp_nothing.png
+# the first two go-rounds of the chords are for listening: no score
+expect ppscore 50
+wait 9800
+expect ppscore 50
+wait 500
 # hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each, eight bars
 key 7 down
 wait 2664
@@ -80,16 +68,16 @@ key 9 down
 wait 2664
 key 9 up
 wait 300
-expect ppphase 4
+expect ppphase 3
 expect pppass 1
 shot pp_pass.png
 tap PLAY
 wait 100
 expect pplvl 1
-expect ppphase 3
+expect ppphase 2
 # level 2: say nothing: it fails and retries level 2
-wait 21500
-expect ppphase 4
+wait 32500
+expect ppphase 3
 expect pppass 0
 shot pp_fail.png
 tap PLAY
