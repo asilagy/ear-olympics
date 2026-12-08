@@ -16,9 +16,13 @@ expect ppstep 0
 wait 2800
 shot pp_check_play.png
 key 7 down
-wait 2400
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
 key 7 up
 wait 300
+expect pplit 0
 expect ppphase 1
 shot pp_check_ok.png
 wait 1500

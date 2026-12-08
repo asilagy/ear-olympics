@@ -1710,6 +1710,7 @@ static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
 static uint8_t pp_on;                     /* Pitch Please's gameplay prototype is running (a slot on the select screen) */
+static uint32_t pp_lit;                   /* the key you hold lights up while it is the right one (nothing else is lit) */
 static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
 static void pp_exit(void);
@@ -2095,7 +2096,9 @@ static void lights(void)
     uint32_t bright, mid, dim, btn = ui.btn;
     key_levels(&bright, &mid, &dim);
     if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_LOOK)
-        bright = mid = dim = 0u;     /* no game yet: the keys stay dark */
+        bright = mid = dim = 0u;
+    if (ui.state == ST_LOOK && pp_on)
+        bright = pp_lit;     /* no game yet: the keys stay dark */
     if (ui.state == ST_MOVIE)
         movie_wave(&bright, &mid, &dim);
     if (set.game == GAME_SIMON && sim_in_preroll())
@@ -5148,6 +5151,7 @@ static void pp_enter(void)
 static void pp_exit(void)
 {
     pp_on = 0;
+    pp_lit = 0u;
     pp_beat_on = 0;
     pp_pro_on = 0;
     voice_note = -1;
@@ -5261,6 +5265,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             pp_found_begin(now);
         }
     }
+    pp_lit = (pp_cur >= 0 && look_glow == 1u && (pp_ph == PP_CHECK || pp_ph == PP_PLAY)) ? 1u << (uint32_t)pp_cur : 0u;
     ui.redraw = 1;
 }
 static void pp_panel(void)                   /* the left panel: level, the score meter with the pass mark, what to do */
@@ -8141,6 +8146,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_lvl;
     else if (!strcmp(what, "pppass"))
         *got = (int)pp_pass;
+    else if (!strcmp(what, "pplit"))         /* the key that is lit (a bit mask), 0 = none */
+        *got = (int)pp_lit;
     else if (!strcmp(what, "ppstep"))        /* the sound check's step (0, 1) */
         *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))
