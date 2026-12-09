@@ -45,6 +45,9 @@ shot pp_nothing.png
 expect ppscore 50
 wait 9800
 expect ppscore 50
+# the last bar of listening counts 4 3 2 1: this far in (about 2 s) it is on the last beat, 1
+expect ppcount 1
+shot pp_join.png
 wait 500
 # hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each. The round is 24 scored bars: A (8), A' (8), B (4), A'' (3 and a last held C)
 expect ppsec 0
@@ -64,13 +67,17 @@ key 7 down
 wait 2664
 key 7 up
 key 9 down
-wait 2664
+wait 1000
+expect ppfill 0
+wait 1664
 key 9 up
 key 7 down
 wait 2664
 key 7 up
 key 9 down
-wait 2664
+wait 1000
+expect ppfill 1
+wait 1664
 key 9 up
 key 7 down
 wait 2664

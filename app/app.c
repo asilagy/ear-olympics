@@ -124,6 +124,7 @@ static volatile uint32_t eo_gong_trig;  /* Simone's success: a low gong (MIDI no
 static volatile int32_t eo_gong_note;
 static volatile uint32_t eo_bass_trig;  /* the select's bass: a plucked synth note (MIDI note, and how hard), one per trigger */
 static volatile int32_t eo_bass_note;
+static volatile uint8_t eo_pppad;           /* Pitch Please: the last bar's soft pad: quieter, and it fades out slowly */
 static volatile uint8_t eo_ppmode;          /* Pitch Please: the chord voices play a filtered saw (a stab) with a reverb send, and the top voice is darker still: a different sound from your warm pad */
 static volatile int32_t eo_pad_n[3] = {-1, -1, -1};   /* the select's pad: a major triad (MIDI notes), and how loud (swells and fades) */
 static volatile float eo_pad_vol;
@@ -854,7 +855,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (voice_level > 0.00002f) {
             switch (vc) {
             case V_WARM:
-                v = eo_lookup(eo_wt, voice_phase);
+                if (eo_ppmode) {         /* Pitch Please: your part is a bass: the warm tone for weight plus a saw rounded off at about 800 Hz, so the harmonics still carry on the small speaker */
+                    static float pbl;
+                    pbl += 0.11f * (eo_lookup(eo_wt_saw, voice_phase) - pbl);
+                    v = 0.6f * eo_lookup(eo_wt, voice_phase) + 0.9f * pbl;
+                } else {
+                    v = eo_lookup(eo_wt, voice_phase);
+                }
                 break;
             case V_TRI:
                 v = eo_lookup(eo_wt_tri, voice_phase);
@@ -935,10 +942,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         {   /* Chord Dogtor: the chord's notes (a soft pad), and the heart monitor's beep (1 kHz, 0.1 s, fading) */
             uint32_t j;
             float cs = 0.0f, bv = 0.0f, tb = 0.0f, tw = 0.0f;
-            static float pp_lp_a, pp_lp_b;
+            static float pp_lp_a, pp_lp_b, pp_glide;
             for (j = 0; j < CHORD_VOICES; j++) {
-                eo_clev[j] += (ctgt[j] - eo_clev[j]) * 0.0012f;
-                eo_cph[j] += cinc[j] * bend;
+                eo_clev[j] += (ctgt[j] - eo_clev[j]) * (eo_pppad ? 0.0003f : 0.0012f);
+                if (j == 3u && eo_ppmode) {      /* the top voice glides from note to note (portamento, about a third of a second) */
+                    if (eo_clev[3] < 0.0005f || cinc[3] <= 0.0f)
+                        pp_glide = cinc[3] > 0.0f ? cinc[3] : pp_glide;
+                    else
+                        pp_glide += (cinc[3] - pp_glide) * 0.00006f;
+                    eo_cph[j] += pp_glide * bend;
+                } else {
+                    eo_cph[j] += cinc[j] * bend;
+                }
                 if (eo_cph[j] >= 1.0f)
                     eo_cph[j] -= 1.0f;
                 if (eo_clev[j] > 0.00002f) {
@@ -956,7 +971,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (eo_ppmode) {
                 pp_lp_a += 0.16f * (tb - pp_lp_a);           /* about 1.1 kHz: the stabs are round, not buzzy */
                 pp_lp_b += 0.07f * (tw - pp_lp_b);           /* about 500 Hz: the top line is dark and sits back */
-                cs += pp_lp_a * 0.55f + pp_lp_b * 0.45f;
+                cs += pp_lp_a * (eo_pppad ? 0.3f : 0.55f) + pp_lp_b * 0.16f;
             } else {
                 pp_lp_a = pp_lp_b = 0.0f;
             }
@@ -968,7 +983,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 beep_age += 1.0f / 44100.0f;
             }
             {   /* the voice (the ostinato's send only) through the reverb, then the chord and the beep, dry */
-                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode ? pp_lp_b * 2.2f + pp_lp_a * 0.5f : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float vo = v * voice_level, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode ? pp_lp_b * 0.6f + pp_lp_a * 0.25f : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -1633,7 +1648,7 @@ static volatile uint32_t pp_pro_sig, pp_pro_beat;
 static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
 static void pp_beat_tick(void);                      /* below, with the chord tables */
 static volatile uint8_t pp_ch_now, pp_ch_next;
-static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held, pp_phr, pp_tbar;   /* pp_tbar: the bar the beat is in: the beat counts the bars, so the chord and the downbeat can never disagree */   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
+static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held, pp_phr, pp_tbar, pp_fill;   /* pp_tbar: the bar the beat is in: the beat counts the bars, so the chord and the downbeat can never disagree */   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
 
 void app_tick(void)
 {
@@ -5023,6 +5038,7 @@ static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
+static uint32_t pp_bar_t;                   /* when the frame saw the bar start (for the countdown) */
 static uint32_t pp_ok_t;                    /* when the root was last held: letting go for a moment (pulsing to the beat) is not punished */
 static uint32_t pp_grace_end;               /* until this time the root of the chord before is not punished */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
@@ -5067,6 +5083,8 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
     pp_phr = (uint8_t)(b & 3u);
     pp_sec = (uint8_t)(b < lis ? 0u : sc < 8u ? 0u : sc < 16u ? 1u : sc < 20u ? 2u : 3u);
     pp_final = (uint8_t)(b >= lis && sc == PP_BARS - 1u);
+    /* a sixteenth-note drum fill ramps into the downbeat at the end of a section (bars 8, 16, 20), and at bars 4 and 12 once the lift is on: here and there, not every change */
+    pp_fill = (uint8_t)(b >= lis && (sc == 7u || sc == 15u || sc == 19u || (pp_emb >= 2u && (sc == 3u || sc == 11u))));
 }
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
@@ -5128,8 +5146,14 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_tbar++;
             pp_tick_bar();
         }
-    } else if (acc == pp_beat_per * 2u / 5u) {           /* a stab is short (in B and at the end the chord rings) */
-        for (j = 0; j < CHORD_VOICES; j++)
+    } else if (acc == pp_beat_per / 2u && pp_fill && (step == 6u || step == 7u) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat */
+        eo_brush_vel = step == 6u ? 0.7f : 1.0f;
+        eo_brush_trig++;
+        if (step == 7u)
+            eo_step_trig++;
+        return;
+    } else if (acc == pp_beat_per * 2u / 5u && !pp_final) {           /* a stab is short (in the bridge the top voice is left to sing; the last bar is a pad) */
+        for (j = 0; j < (pp_sec == 2u ? 3u : CHORD_VOICES); j++)
             eo_chord_note[j] = -1;
     }
     if (!fire || pp_tbar >= 2u * PP_CYC[pp_lvl] + PP_BARS)
@@ -5146,18 +5170,22 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 eo_step_trig++;
                 eo_brush_vel = 0.4f;
                 eo_brush_trig++;
+                eo_pppad = 1;                /* a gentle pad: C, G and E, held and fading slowly */
                 eo_chord_note[0] = PP_OCT;
                 eo_chord_note[1] = PP_OCT + 7;
+                eo_chord_note[2] = PP_OCT + 4;
+                eo_chord_note[3] = -1;
             }
             return;
         }
         if (step == 0u || (!bm && (step == 3u || step == 4u)) || (bm && step == 4u) || (emb >= 1u && step == 6u))
             eo_step_trig++;
-        else if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step >= 5u)   /* a drum fill into the change */
-            eo_step_trig++;                  /* B is half-time: kick on 1 and 3 only; a lift adds one on the and of 3 */
+                  /* B is half-time: kick on 1 and 3 only; a lift adds one on the and of 3 */
         eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : (held ? 0.4f : 0.22f);
-        if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step >= 5u)
-            eo_brush_vel = step == 7u ? 1.0f : 0.8f;
+        if (pp_fill && step == 6u)
+            eo_brush_vel = 0.55f;
+        if (pp_fill && step == 7u)
+            eo_brush_vel = 0.85f;
         if (bm && step != 2u && step != 6u)
             eo_brush_vel = 0.12f;
         eo_brush_trig++;
@@ -5168,6 +5196,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         if (step == 2u || step == 5u)        /* the chord, a stab */
             for (j = 0; j < 3u; j++)
                 eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
+        if (bm && step == 0u) {              /* the bridge: one long note on top a bar, gliding to the next: third, fifth, the root an octave up, fifth */
+            static const uint8_t BT[4] = {1, 2, 3, 2};
+            uint32_t k = (uint32_t)pp_tbar - 2u * PP_CYC[pp_lvl] - 16u, t = BT[k & 3u];
+            eo_chord_note[3] = PP_OCT + 24 + (int32_t)PP_CH[pp_ch_now][t % 3u] + (t == 3u ? 12 : 0);
+        }
         if (emb >= 2u && !bm) {              /* a lift: an arpeggio two octaves up; in the last bar of every four it runs up the scale instead (a fill) */
             static const uint8_t SC[14] = {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23};   /* C major over two octaves: the song stays in C, so every run note is in the key */
             uint32_t si = 0;
@@ -5223,6 +5256,7 @@ static void pp_found_begin(uint32_t now)
     pp_emb = 0;
     pp_final = 0;
     pp_held = 0;
+    eo_pppad = 0;
     pp_grace_end = 0u;
     pp_ok_t = 0u;
     pp_pro_on = 0;
@@ -5249,6 +5283,7 @@ static void pp_exit(void)
 {
     pp_on = 0;
     eo_ppmode = 0;
+    eo_pppad = 0;
     pp_lit = 0u;
     pp_beat_on = 0;
     pp_pro_on = 0;
@@ -5343,6 +5378,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             if (bar != pp_bar) {
                 uint32_t target;
                 pp_bar = (uint8_t)bar;
+                pp_bar_t = now;
                 pp_grace_end = now + PP_GRACE;
                 /* the lift follows how you are doing, one step a bar, and only falls gently when you are far off: it is never taken away at once */
                 target = pp_score >= 78000 ? 3u : pp_score >= 66000 ? 2u : pp_score >= 54000 ? 1u : 0u;
@@ -5369,7 +5405,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 look_glow = 0u;
                 look_face = 1u;
             } else {
-                int32_t gr = (now < pp_grace_end && kind != 1) || (kind == 0 && now - pp_ok_t < 450u);
+                int32_t gr = (now < pp_grace_end && kind != 1) || (kind == 0 && now - pp_ok_t < 450u) || (pp_final && kind != 1);   /* the last bar is only a landing: nothing is lost */
                 if (kind == 1)
                     pp_ok_t = now;   /* just after a change: no punishing, the old note gets a moment to move */
                 rate = kind == 1 ? 9 : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
@@ -5388,6 +5424,14 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     }
     pp_lit = (pp_cur >= 0 && look_glow == 1u && (pp_ph == PP_CHECK || pp_ph == PP_PLAY)) ? 1u << (uint32_t)pp_cur : 0u;
     ui.redraw = 1;
+}
+static uint32_t pp_count(void)               /* 4, 3, 2, 1 on the four beats of the last listening bar (your cue to join in); 0 at any other time */
+{
+    uint32_t b;
+    if (pp_ph != PP_PLAY || !pp_listen || pp_bar != 2u * PP_CYC[pp_lvl] - 1u)
+        return 0u;
+    b = (plat_ms() - pp_bar_t) / (2u * pp_beat_per);
+    return b < 4u ? 4u - b : 1u;
 }
 static void pp_panel(void)                   /* the left panel: level, the score meter with the pass mark, what to do */
 {
@@ -5423,8 +5467,16 @@ static void pp_panel(void)                   /* the left panel: level, the score
         mrect(8, 210, done * 90 / (int32_t)PP_BARS, 3, EO_RGB(185, 176, 255));
     }
     if (pp_ph == PP_PLAY) {
-        mtext(8, 140, &FONT_S, pp_listen ? "LISTEN FIRST" : "FIND THE ROOT", EO_RGB(185, 176, 255));
-        mtext(8, 158, &FONT_S, pp_listen ? "IT WILL REPEAT" : "AND HOLD IT", EO_RGB(185, 176, 255));
+        uint32_t cd = pp_count();
+        if (cd) {                            /* until the chat can say it: join in */
+            b[0] = (char)('0' + cd); b[1] = 0;
+            mtext(40, 78, &FONT_M, b, C_WHITE);
+            mtext(8, 140, &FONT_S, "JOIN THE", EO_RGB(249, 57, 177));
+            mtext(8, 158, &FONT_S, "STREAM NOW", EO_RGB(249, 57, 177));
+        } else {
+            mtext(8, 140, &FONT_S, pp_listen ? "LISTEN FIRST" : "FIND THE ROOT", EO_RGB(185, 176, 255));
+            mtext(8, 158, &FONT_S, pp_listen ? "IT WILL REPEAT" : "AND HOLD IT", EO_RGB(185, 176, 255));
+        }
     } else {
         mtext(8, 140, &FONT_M, pp_pass ? "PASSED" : "AGAIN", pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74));
         mtext(8, 180, &FONT_S, pp_pass ? "PLAY: NEXT LEVEL" : "PLAY: RETRY", EO_RGB(185, 176, 255));
@@ -8274,6 +8326,10 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_pass;
     else if (!strcmp(what, "pplit"))         /* the key that is lit (a bit mask), 0 = none */
         *got = (int)pp_lit;
+    else if (!strcmp(what, "ppfill"))
+        *got = pp_fill;
+    else if (!strcmp(what, "ppcount"))
+        *got = (int)pp_count();
     else if (!strcmp(what, "ppemb"))
         *got = pp_emb;
     else if (!strcmp(what, "ppsec"))
