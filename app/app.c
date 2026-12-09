@@ -1615,7 +1615,7 @@ static volatile uint32_t pp_pro_sig, pp_pro_beat;
 static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
 static void pp_beat_tick(void);                      /* below, with the chord tables */
 static volatile uint8_t pp_ch_now, pp_ch_next;
-static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held;   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
+static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held, pp_phr;   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
 
 void app_tick(void)
 {
@@ -5005,6 +5005,7 @@ static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
+static uint32_t pp_ok_t;                    /* when the root was last held: letting go for a moment (pulsing to the beat) is not punished */
 static uint32_t pp_grace_end;               /* until this time the root of the chord before is not punished */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
@@ -5114,8 +5115,12 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             return;
         }
         if (step == 0u || (!bm && (step == 3u || step == 4u)) || (bm && step == 4u) || (emb >= 1u && step == 6u))
+            eo_step_trig++;
+        else if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step >= 5u)   /* a drum fill into the change */
             eo_step_trig++;                  /* B is half-time: kick on 1 and 3 only; a lift adds one on the and of 3 */
         eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : (held ? 0.4f : 0.22f);
+        if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step >= 5u)
+            eo_brush_vel = step == 7u ? 1.0f : 0.8f;
         if (bm && step != 2u && step != 6u)
             eo_brush_vel = 0.12f;
         eo_brush_trig++;
@@ -5126,10 +5131,13 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         if (step == 2u || step == 5u)        /* the chord, a stab */
             for (j = 0; j < 3u; j++)
                 eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
-        if (emb >= 2u && (step == 1u || step == 3u || step == 7u))   /* a lift: an arpeggio on the top voice */
-            eo_chord_note[3] = PP_OCT + 12 + (int32_t)PP_CH[pp_ch_now][(step / 2u) % 3u];
-        if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step == 6u)   /* a hint of the next root high up, just before it comes */
-            eo_chord_note[3] = PP_OCT + 12 + (int32_t)nr;
+        if (emb >= 2u) {                     /* a lift: an arpeggio two octaves up; in the last bar of every four it runs up the scale instead (a fill) */
+            static const uint8_t SC[8] = {0, 2, 4, 5, 7, 9, 11, 12};   /* the major scale, one note a step */
+            if (pp_phr == 3u && step >= 3u)
+                eo_chord_note[3] = PP_OCT + 24 + (int32_t)r + (int32_t)SC[step];
+            else if (step == 1u || step == 3u || step == 7u)
+                eo_chord_note[3] = PP_OCT + 24 + (int32_t)PP_CH[pp_ch_now][(step / 2u) % 3u];
+        }
         {   /* the riff: root, octave, fifth, third, then a step from above and a half step above the next root: the music points where it goes */
             int32_t n = -1;
             float v = 0.8f;
@@ -5176,6 +5184,7 @@ static void pp_found_begin(uint32_t now)
     pp_final = 0;
     pp_held = 0;
     pp_grace_end = 0u;
+    pp_ok_t = 0u;
     pp_pro_on = 0;
     pp_beat_per = PP_PER[pp_lvl];
     pp_beat_on = 1;
@@ -5205,6 +5214,7 @@ static void pp_exit(void)
     pp_held = 0;
     voice_note = -1;
     voice_fx = 0xFFu;
+    voice_vel = 0.8f;
     pp_chord(9u);
     look_glow = 0u;
     look_face = 0u;
@@ -5235,6 +5245,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             }
     }
     voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 12 : -1;   /* every note you play sounds one octave down: C4 sounds as C3, the root of the chords, and the keys stay in order all the way up */
+    voice_vel = 0.42f;                       /* quiet enough to sit inside her music */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
     if (pp_ph == PP_CHECK) {
         int32_t d = pp_pro_deg;
@@ -5290,6 +5301,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pp_bar = (uint8_t)bar;
                 pp_ch_next = (uint8_t)(bar + 1u < lis + PP_BARS ? pp_chord_for(pp_lvl, bar + 1u) : 0u);   /* the riff leads to this one */
                 pp_grace_end = now + PP_GRACE;
+                pp_phr = (uint8_t)(bar & 3u);
                 pp_sec = (uint8_t)(bar < lis ? 0u : sc < 8u ? 0u : sc < 16u ? 1u : sc < 20u ? 2u : 3u);
                 pp_final = (uint8_t)(bar >= lis && sc == PP_BARS - 1u);
                 /* the lift follows how you are doing, one step a bar, and only falls gently when you are far off: it is never taken away at once */
@@ -5318,7 +5330,9 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 look_glow = 0u;
                 look_face = 1u;
             } else {
-                int32_t gr = now < pp_grace_end && kind != 1;   /* just after a change: no punishing, the old note gets a moment to move */
+                int32_t gr = (now < pp_grace_end && kind != 1) || (kind == 0 && now - pp_ok_t < 450u);
+                if (kind == 1)
+                    pp_ok_t = now;   /* just after a change: no punishing, the old note gets a moment to move */
                 rate = kind == 1 ? 9 : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
