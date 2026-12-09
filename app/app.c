@@ -1614,7 +1614,8 @@ static volatile uint8_t pp_pro_on, pp_pro_done, pp_pro_step;   /* the sound chec
 static volatile uint32_t pp_pro_sig, pp_pro_beat;
 static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
 static void pp_beat_tick(void);                      /* below, with the chord tables */
-static volatile uint8_t pp_ch_now, pp_ch_next;       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
+static volatile uint8_t pp_ch_now, pp_ch_next;
+static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held;   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
 
 void app_tick(void)
 {
@@ -4994,7 +4995,8 @@ static void look_enter(void)
  * root under it. A rolling score (0..100) rises while the root is held, falls a little on a chord tone (yellow), more when nothing is
  * held, most on a wrong note (red). To move on to the next level the score at the end must reach PP_PASS. */
 #define PP_PASS 60000
-#define PP_BARS 8u
+#define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
+#define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
 static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar;
@@ -5003,6 +5005,7 @@ static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
+static uint32_t pp_grace_end;               /* until this time the root of the chord before is not punished */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
 static const uint8_t PP_SCN[2] = {1, 2};
@@ -5010,9 +5013,23 @@ static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2},
 #define PP_NLVL 6u
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
 static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}};
+/* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
+static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}};
 static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4};   /* bars in one go round of the chords */
 static const uint16_t PP_PER[PP_NLVL] = {333u, 333u, 333u, 333u, 333u, 333u};   /* an eighth in ms: 90 bpm for every level */
 
+static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a bar of the round: the loop while you listen, then A, A', B, A'' and a last C */
+{
+    uint32_t lis = 2u * PP_CYC[lvl], sc;
+    if (bar < lis)
+        return PP_SEQ[lvl][bar & 3u];
+    sc = bar - lis;
+    if (sc >= PP_BARS - 1u)
+        return 0u;
+    if (sc >= 16u && sc < 20u)
+        return PP_B[lvl][sc - 16u];
+    return PP_SEQ[lvl][sc & 3u];
+}
 static void pp_chord(uint32_t ix)            /* the chord of this bar (the riff plays it); 9 = none: the stabs stop */
 {
     uint32_t j;
@@ -5075,39 +5092,62 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         acc = 0u;
         step = (step + 1u) & 7u;
         fire = 1u;
-    } else if (acc == pp_beat_per * 2u / 5u) {           /* a stab is short */
+    } else if (acc == pp_beat_per * 2u / 5u && pp_sec != 2u && !pp_final) {           /* a stab is short (in B and at the end the chord rings) */
         for (j = 0; j < CHORD_VOICES; j++)
             eo_chord_note[j] = -1;
     }
     if (!fire)
         return;
-    if (step == 0u || step == 3u || step == 4u)
-        eo_step_trig++;
-    eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : 0.22f;
-    eo_brush_trig++;
-    if (pp_ch_now >= 5u)
-        return;
-    r = PP_CH[pp_ch_now][0];
-    nr = pp_ch_next < 5u ? PP_CH[pp_ch_next][0] : r;
-    if (step == 2u || step == 5u)                        /* the chord, a stab */
-        for (j = 0; j < 3u; j++)
-            eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
-    {   /* the riff: root, octave, fifth, third, then a step from above and a half step above the next root: the music points where it goes */
-        int32_t n = -1;
-        float v = 0.8f;
-        switch (step) {
-        case 0: n = 36 + (int32_t)r; v = 0.95f; break;
-        case 2: n = 48 + (int32_t)r; v = 0.6f; break;
-        case 4: n = 36 + (int32_t)((r + 7u) % 12u); v = 0.75f; break;
-        case 5: n = 36 + (int32_t)PP_CH[pp_ch_now][1]; v = 0.55f; break;
-        case 6: n = 36 + (int32_t)((nr + 2u) % 12u); v = 0.65f; break;
-        case 7: n = 36 + (int32_t)((nr + 1u) % 12u); v = 0.7f; break;
-        default: break;
+    {
+        uint32_t emb = pp_emb, sec = pp_sec, fin = pp_final, bm = (sec == 2u), held = pp_held;
+        if (fin) {                           /* the last bar: C is struck once and left to ring, the music comes to rest */
+            if (step == 0u) {
+                eo_step_trig++;
+                eo_brush_vel = 0.5f;
+                eo_brush_trig++;
+                eo_bass_note = 36;
+                eo_bass_vel = 0.95f;
+                eo_bass_trig++;
+                for (j = 0; j < 3u; j++)
+                    eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[0][j];
+            }
+            return;
         }
-        if (n >= 0) {
-            eo_bass_note = n;
-            eo_bass_vel = v;
-            eo_bass_trig++;
+        if (step == 0u || (!bm && (step == 3u || step == 4u)) || (bm && step == 4u) || (emb >= 1u && step == 6u))
+            eo_step_trig++;                  /* B is half-time: kick on 1 and 3 only; a lift adds one on the and of 3 */
+        eo_brush_vel = (step == 2u || step == 6u) ? 0.9f : (held ? 0.4f : 0.22f);
+        if (bm && step != 2u && step != 6u)
+            eo_brush_vel = 0.12f;
+        eo_brush_trig++;
+        if (pp_ch_now >= 5u)
+            return;
+        r = PP_CH[pp_ch_now][0];
+        nr = pp_ch_next < 5u ? PP_CH[pp_ch_next][0] : r;
+        if (step == 2u || step == 5u)        /* the chord, a stab */
+            for (j = 0; j < 3u; j++)
+                eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
+        if (emb >= 2u && (step == 1u || step == 3u || step == 7u))   /* a lift: an arpeggio on the top voice */
+            eo_chord_note[3] = PP_OCT + 12 + (int32_t)PP_CH[pp_ch_now][(step / 2u) % 3u];
+        if (pp_ch_next != pp_ch_now && pp_ch_next < 5u && step == 6u)   /* a hint of the next root high up, just before it comes */
+            eo_chord_note[3] = PP_OCT + 12 + (int32_t)nr;
+        {   /* the riff: root, octave, fifth, third, then a step from above and a half step above the next root: the music points where it goes */
+            int32_t n = -1;
+            float v = 0.8f;
+            switch (step) {
+            case 0: n = 36 + (int32_t)r; v = 0.95f; break;
+            case 2: n = 48 + (int32_t)r; v = held ? 0.85f : 0.6f; break;
+            case 3: if (emb >= 3u && !bm) { n = 36 + (int32_t)((r + 5u) % 12u); v = 0.5f; } break;   /* a passing tone */
+            case 4: n = 36 + (int32_t)((r + 7u) % 12u); v = 0.75f; break;
+            case 5: if (!bm) { n = 36 + (int32_t)PP_CH[pp_ch_now][1]; v = 0.55f; } break;
+            case 6: n = 36 + (int32_t)((nr + 2u) % 12u); v = 0.65f; break;
+            case 7: n = 36 + (int32_t)((nr + 1u) % 12u); v = 0.7f; break;
+            default: break;
+            }
+            if (n >= 0) {
+                eo_bass_note = n;
+                eo_bass_vel = v;
+                eo_bass_trig++;
+            }
         }
     }
 }
@@ -5131,6 +5171,11 @@ static void pp_found_begin(uint32_t now)
     pp_t0 = now;
     pp_bar = 0xFFu;
     pp_score = 50000;
+    pp_sec = 0;
+    pp_emb = 0;
+    pp_final = 0;
+    pp_held = 0;
+    pp_grace_end = 0u;
     pp_pro_on = 0;
     pp_beat_per = PP_PER[pp_lvl];
     pp_beat_on = 1;
@@ -5154,6 +5199,10 @@ static void pp_exit(void)
     pp_lit = 0u;
     pp_beat_on = 0;
     pp_pro_on = 0;
+    pp_sec = 0;
+    pp_emb = 0;
+    pp_final = 0;
+    pp_held = 0;
     voice_note = -1;
     voice_fx = 0xFFu;
     pp_chord(9u);
@@ -5225,36 +5274,55 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             pp_ph = PP_END;
             pp_t0 = now;
             pp_beat_on = 0;
+            pp_sec = 0;
+            pp_emb = 0;
+            pp_final = 0;
+            pp_held = 0;
             pp_chord(9u);
             voice_note = -1;
             pp_pass = (uint8_t)(pp_score >= PP_PASS);
             look_glow = pp_pass ? 1u : 3u;
             look_face = pp_pass ? 3u : 5u;
         } else {
+            uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
             if (bar != pp_bar) {
+                uint32_t target;
                 pp_bar = (uint8_t)bar;
-                pp_ch_next = PP_SEQ[pp_lvl][(bar + 1u) & 3u];   /* the riff leads to this one */
-                pp_chord(PP_SEQ[pp_lvl][bar & 3u]);
+                pp_ch_next = (uint8_t)(bar + 1u < lis + PP_BARS ? pp_chord_for(pp_lvl, bar + 1u) : 0u);   /* the riff leads to this one */
+                pp_grace_end = now + PP_GRACE;
+                pp_sec = (uint8_t)(bar < lis ? 0u : sc < 8u ? 0u : sc < 16u ? 1u : sc < 20u ? 2u : 3u);
+                pp_final = (uint8_t)(bar >= lis && sc == PP_BARS - 1u);
+                /* the lift follows how you are doing, one step a bar, and only falls gently when you are far off: it is never taken away at once */
+                target = pp_score >= 78000 ? 3u : pp_score >= 66000 ? 2u : pp_score >= 54000 ? 1u : 0u;
+                if (bar < lis)
+                    pp_emb = 0;
+                else if (target > pp_emb)
+                    pp_emb++;
+                else if (pp_score < 40000 && pp_emb > 0u)
+                    pp_emb--;
+                pp_chord(cix);
                 pp_beat_sig++;                 /* the beat starts its bar again, with the chord */
             }
-            root = PP_CH[PP_SEQ[pp_lvl][bar & 3u]][0];
+            root = PP_CH[cix][0];
             if (pp_cur >= 0) {
                 uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u;
                 kind = 3;
                 for (j = 0; j < 3u; j++)
-                    if (PP_CH[PP_SEQ[pp_lvl][bar & 3u]][j] == pc)
+                    if (PP_CH[cix][j] == pc)
                         kind = j == 0u ? 1 : 2;
                 (void)root;
             }
             pp_listen = (uint8_t)(bar < lis);
+            pp_held = (uint8_t)(!pp_listen && kind == 1);
             if (pp_listen) {                 /* hear the pattern twice first: no score, no judging, play along if you like */
                 look_glow = 0u;
                 look_face = 1u;
             } else {
-                rate = kind == 1 ? 9 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
+                int32_t gr = now < pp_grace_end && kind != 1;   /* just after a change: no punishing, the old note gets a moment to move */
+                rate = kind == 1 ? 9 : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
-                look_glow = kind == 1 ? 1u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
+                look_glow = kind == 1 ? 1u : gr ? 0u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
                 look_face = pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
             }
         }
@@ -5295,6 +5363,11 @@ static void pp_panel(void)                   /* the left panel: level, the score
         mrect(8, 105, 90, 16, EO_RGB(24, 13, 35));
         mrect(8, 105, w, 16, bc);
         mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
+    }
+    if (pp_ph == PP_PLAY && !pp_listen && pp_bar != 0xFFu) {   /* how far through the song: a thin line, no numbers */
+        int32_t done = (int32_t)pp_bar - (int32_t)(2u * PP_CYC[pp_lvl]) + 1;
+        mrect(8, 210, 90, 3, EO_RGB(60, 36, 90));
+        mrect(8, 210, done * 90 / (int32_t)PP_BARS, 3, EO_RGB(185, 176, 255));
     }
     if (pp_ph == PP_PLAY) {
         mtext(8, 140, &FONT_S, pp_listen ? "LISTEN FIRST" : "FIND THE ROOT", EO_RGB(185, 176, 255));
@@ -8148,6 +8221,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_pass;
     else if (!strcmp(what, "pplit"))         /* the key that is lit (a bit mask), 0 = none */
         *got = (int)pp_lit;
+    else if (!strcmp(what, "ppemb"))
+        *got = pp_emb;
+    else if (!strcmp(what, "ppsec"))
+        *got = pp_sec;
+    else if (!strcmp(what, "ppbar"))
+        *got = pp_bar;
     else if (!strcmp(what, "ppstep"))        /* the sound check's step (0, 1) */
         *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))

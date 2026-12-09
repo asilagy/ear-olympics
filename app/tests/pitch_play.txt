@@ -46,7 +46,8 @@ expect ppscore 50
 wait 9800
 expect ppscore 50
 wait 500
-# hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each, eight bars
+# hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each. The round is 24 scored bars: A (8), A' (8), B (4), A'' (3 and a last held C)
+expect ppsec 0
 key 7 down
 wait 2664
 key 7 up
@@ -71,6 +72,57 @@ key 7 up
 key 9 down
 wait 2664
 key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+expect ppsec 2
+expect ppemb 3
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 2664
+key 7 up
+# the last bar: C is held once and left to ring
+key 7 down
+wait 2400
+key 7 up
 wait 300
 expect ppphase 3
 expect pppass 1
@@ -79,8 +131,10 @@ tap PLAY
 wait 100
 expect pplvl 1
 expect ppphase 2
-# level 2: say nothing: it fails and retries level 2
-wait 32500
+# level 2: say nothing. Just after each chord change nothing is punished (667 ms), so about 2.3 s into the scored part the score is 41, not 38
+wait 12900
+expect ppscore 41
+wait 62000
 expect ppphase 3
 expect pppass 0
 shot pp_fail.png
