@@ -580,6 +580,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         vk = target > voice_level ? 0.0011f : 0.0004f;
     if (eo_jam_fx && vc == V_MEOW)       /* Meow in the jam: a gentle ADSR, a soft attack (about 35 ms) and a longer release (about 90 ms), so there are no clicks */
         vk = target > voice_level ? 0.0007f : 0.00025f;
+    if (eo_ppmode && vc == V_WARM)       /* Pitch Please, your part: it eases in (about 30 ms) and out (about 80 ms): no bite, but quick enough to pulse a rhythm */
+        vk = target > voice_level ? 0.0008f : 0.00028f;
     if (vc == V_GONG)                    /* the gong: a soft strike (~7 ms) and a long release, ringing on */
         vk = target > voice_level ? 0.003f : 0.00006f;
     if (vc == V_BELL && !eo_soft_env)    /* the bell: a quick strike (~5 ms) and a softer release (~25 ms), so it never clicks */
@@ -857,7 +859,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             case V_WARM:
                 if (eo_ppmode) {         /* Pitch Please: your part is a bass: the warm tone for weight plus a saw rounded off at about 800 Hz, so the harmonics still carry on the small speaker */
                     static float pbl;
-                    pbl += 0.11f * (eo_lookup(eo_wt_saw, voice_phase) - pbl);
+                    float full = VOICE_GAIN * voice_vel * eo_voice_gain[vc] * eo_voice_trim, op = full > 0.0f ? voice_level / full : 0.0f;
+                    op = op > 1.0f ? 1.0f : op;
+                    pbl += (0.03f + 0.09f * op) * (eo_lookup(eo_wt_saw, voice_phase) - pbl);   /* the filter opens as the note comes in (about 400 Hz to 1.5 kHz) and closes as it lets go */
                     v = 0.6f * eo_lookup(eo_wt, voice_phase) + 0.9f * pbl;
                 } else {
                     v = eo_lookup(eo_wt, voice_phase);
