@@ -5323,7 +5323,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 break;
             }
     }
-    voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 12 : -1;   /* every note you play sounds one octave down: C4 sounds as C3, the root of the chords, and the keys stay in order all the way up */
+    voice_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 24 : -1;   /* every note you play sounds two octaves down: C4 sounds as C2, a bass under the music (the notes under the lowest C of the keyboard sit best), and the keys stay in order all the way up */
     voice_vel = 0.42f;                       /* quiet enough to sit inside her music */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
     if (pp_ph == PP_CHECK) {
