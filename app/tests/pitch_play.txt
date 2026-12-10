@@ -109,13 +109,19 @@ key 7 up
 expect ppsec 2
 expect ppemb 3
 key 9 down
-wait 2664
+wait 1000
+# early in a phrase (bar 21): not yet, however well you play
+expect ppgon 0
+wait 1664
 key 9 up
 key 7 down
 wait 2664
 key 7 up
 key 9 down
-wait 2664
+wait 1000
+# late in a phrase (bar 23), playing well: the groove is sounding
+expect ppgon 1
+wait 1664
 key 9 up
 key 7 down
 wait 2664

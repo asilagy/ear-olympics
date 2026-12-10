@@ -1,4 +1,4 @@
-# Pitch Please: holding the right root turns your sustained note into this level's bass groove (after about 1.5 s, full at 3 s); a wrong note for a while undoes it. Based on pitch_play.txt (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
+# Pitch Please: holding the right root turns your sustained note into this level's bass groove (after about 3 s, full at 4.5 s; it only sounds late in a phrase when the music has its lift on); a wrong note for a while undoes it. Based on pitch_play.txt (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
@@ -57,11 +57,14 @@ key 9 up
 key 7 down
 wait 1400
 expect ppgroove 255
+# it sounds now: a long hold, the music's lift is on, and this is the third bar of its phrase
+expect ppgon 1
 key 7 up
 # a wrong note (E, key 11) for a few seconds lets it go again
 key 11 down
 wait 4000
 expect ppgroove 0
+expect ppgon 0
 tap HOME
 wait 100
 expect state 10
