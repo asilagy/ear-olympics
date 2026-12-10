@@ -1799,6 +1799,7 @@ static uint32_t pp_lit;                   /* the key you hold lights up while it
 static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
 static void pp_exit(void);
+static void pp_knob(int32_t e);
 static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
@@ -3572,9 +3573,12 @@ static void input(void)
     }
     if (ui.state == ST_LOOK) {               /* the look test: PLAY steps her face, a knob steps the glow, K1 her size, HOME goes back */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
-        if (pp_on) {                         /* the gameplay prototype: keys play, PLAY goes on, HOME leaves */
-            for (k = 0; k < NE; k++)
-                (void)plat_enc((int)k);
+        if (pp_on) {                         /* the gameplay prototype: keys play, PLAY goes on, HOME leaves, knob 1 picks a level you have passed (or the next one) */
+            for (k = 0; k < NE; k++) {
+                int32_t e = plat_enc((int)k);
+                if (e && k == EN_K1)
+                    pp_knob(e);
+            }
             pp_frame(plat_ms(), new_keys, keys, new_btn);
             ui.keys = keys;
             ui.btn = btn;
@@ -5422,6 +5426,15 @@ static void pp_exit(void)
     pp_chord(9u);
     look_glow = 0u;
     look_face = 0u;
+}
+static void pp_knob(int32_t e)               /* knob 1: any level you have passed, and the next one; the level starts at once (not in the sound check) */
+{
+    int32_t top = (int32_t)(PP_TOP > PP_NLVL ? 0u : PP_TOP), mx = top >= (int32_t)PP_NLVL ? (int32_t)PP_NLVL - 1 : top, n = clamp((int32_t)pp_lvl + (e > 0 ? 1 : -1), 0, mx);
+    if (pp_ph <= PP_RES || n == (int32_t)pp_lvl)
+        return;
+    pp_lvl = (uint8_t)n;
+    pp_cur = -1;
+    pp_found_begin(plat_ms());
 }
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn)
 {

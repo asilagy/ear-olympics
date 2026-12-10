@@ -146,6 +146,13 @@ tap PLAY
 wait 100
 expect pplvl 1
 expect ppphase 2
+# knob 1 picks any level you have passed, and the next: back to level 1, forward to 2, and no further (3 is locked)
+turn K1 -1
+expect pplvl 0
+turn K1 1
+expect pplvl 1
+turn K1 1
+expect pplvl 1
 # level 2: say nothing. Just after each chord change nothing is punished (667 ms), so about 2.3 s into the scored part the score is 41, not 38
 wait 12900
 expect ppscore 41
