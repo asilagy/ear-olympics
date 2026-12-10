@@ -49,7 +49,7 @@ expect ppscore 50
 expect ppcount 1
 shot pp_join.png
 wait 500
-# hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each. The round is 24 scored bars: A (8), A' (8), B (4), A'' (3 and a last held C)
+# hold the chord roots (level 1 is a vamp, C to Dm: C = key 7, D = key 9), one bar (2664 ms) each. The round is 24 scored bars: A (8), A' (8), B (4), A'' (4); the last bar is a D like any other
 expect ppsec 0
 key 7 down
 wait 2664
@@ -126,13 +126,15 @@ key 9 up
 key 7 down
 wait 2664
 key 7 up
-# the last bar: C is held once and left to ring
-key 7 down
+# the last bar (D): the round just ends, the stream cuts to the card
+key 9 down
 wait 2400
-key 7 up
+key 9 up
 wait 300
 expect ppphase 3
 expect pppass 1
+# passing a level is kept
+expect pptop 1
 shot pp_pass.png
 tap PLAY
 wait 100
@@ -148,6 +150,18 @@ shot pp_fail.png
 tap PLAY
 wait 100
 expect pplvl 1
+tap HOME
+wait 100
+expect state 10
+# coming back: the saved level, no sound check (level 2, straight into the listening)
+turn PRESET 4
+wait 30
+tap PLAY
+wait 200
+expect ppon 1
+expect pplvl 1
+expect ppphase 2
+expect pptop 1
 tap HOME
 wait 100
 expect state 10

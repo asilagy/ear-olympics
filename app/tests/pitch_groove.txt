@@ -1,0 +1,67 @@
+# Pitch Please: holding the right root turns your sustained note into this level's bass groove (after about 1.5 s, full at 3 s); a wrong note for a while undoes it. Based on pitch_play.txt (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
+# Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+shot sel_pitch.png
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+shot pp_check_play.png
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+shot pp_check_ok.png
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then C, then a tone up, D (key 9)
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+shot pp_nothing.png
+# the first two go-rounds of the chords are for listening: no score
+expect ppscore 50
+wait 9800
+expect ppscore 50
+wait 500
+# hold the roots, one bar each (C, D, C): the groove is on once the root has been held for 3 seconds in all
+expect ppgroove 0
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2664
+key 9 up
+key 7 down
+wait 1400
+expect ppgroove 255
+key 7 up
+# a wrong note (E, key 11) for a few seconds lets it go again
+key 11 down
+wait 4000
+expect ppgroove 0
+tap HOME
+wait 100
+expect state 10
