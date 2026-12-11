@@ -61,9 +61,11 @@ key 7 up
 key 9 down
 wait 2664
 key 9 up
+peakreset
 key 7 down
 wait 1400
 expect ppgroove 255
+expect peak_db_max -6
 # it sounds now: a long hold, the music's lift is on, and this is the third bar of its phrase
 expect ppgon 1
 key 7 up

@@ -79,3 +79,7 @@ wait 9000
 expect ppmel 0
 shot pp_lvl7_scored.png
 expect ppmsg >2
+expect ppsnr >4
+peakreset
+wait 8000
+expect peak_db_max -6

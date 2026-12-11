@@ -173,6 +173,8 @@ static volatile uint8_t eo_jam_fx;       /* in the jam: your notes glide (portam
 static volatile uint32_t eo_brush_trig;   /* the jam's brush: one soft hiss of noise, counted up */
 static volatile float eo_brush_vel = 1.0f;
 static volatile uint32_t eo_clock_trig;   /* the wall clock: one dry tick, counted up (odd and even ones are a little different: tick, tock) */
+static volatile uint32_t eo_snare_trig;   /* Pitch Please: a snare (a noise burst over a short tone), counted up */
+static volatile float eo_snare_vel;
 static volatile uint32_t eo_step_trig;   /* a footstep's midrange layer: a dull thump a small speaker can play (the low one alone is too low for it) */
 static volatile uint32_t eo_blub_trig;   /* her typing: a short bubbly chirp; its MIDI note */
 static volatile int32_t eo_blub_note;
@@ -662,6 +664,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
+    static uint32_t snr_seen, snr_s = 0x1234567u;
+    static float snr_age = 1.0f, snr_ph, snr_lp, snr_lp2, snr_v = 0.7f, kck_lp, pp_duck = 1.0f;
     static float g_inc, dl_buf[3859], dl_acc;   /* the jam: the gliding pitch of your notes, and an echo line (350 ms, kept at a quarter of the sample rate: 15 KB) */
     static uint32_t g_sil, dl_wp, dl_ph;
     static uint8_t dl_on;
@@ -789,6 +793,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         clk_age = 0.0f;
         clk_ph = 0.0f;
         clk_lp = 0.0f;
+    }
+    if (snr_seen != eo_snare_trig) {
+        snr_seen = eo_snare_trig;
+        snr_age = 0.0f;
+        snr_ph = 0.0f;
+        snr_v = eo_snare_vel;
     }
     if (step_seen != eo_step_trig) {
         step_seen = eo_step_trig;
@@ -1014,7 +1024,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             }
                             tw += w * eo_clev[3] * mel_env;
                         } else {
-                            tb += eo_lookup(pp_wtsel(pg->st_wt), eo_cph[j]) * eo_clev[j];
+                            static float pp_c2[3];       /* a second, slightly sharp copy of each chord note: a unison that thickens a single oscillator */
+                            pp_c2[j] += cinc[j] * bend * 1.0045f;
+                            if (pp_c2[j] >= 1.0f)
+                                pp_c2[j] -= 1.0f;
+                            tb += (eo_lookup(pp_wtsel(pg->st_wt), eo_cph[j]) + 0.6f * eo_lookup(pp_wtsel(pg->st_wt), pp_c2[j])) * 0.8f * eo_clev[j];
                         }
                     } else {
                         cs += eo_lookup(eo_wt, eo_cph[j]) * eo_clev[j];
@@ -1022,9 +1036,22 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
             }
             if (eo_ppmode) {
-                pp_lp_a += pg->st_lp * (tb - pp_lp_a);       /* each level filters its stabs and its melody its own way */
+                static float pp_stenv;
+                static uint8_t pp_stwas;
+                float sa;
+                {                                    /* a stab is a pluck: the filter opens on each new chord and closes again (about 150 ms) */
+                    uint8_t on = ctgt[0] > 0.01f;
+                    if (on && !pp_stwas)
+                        pp_stenv = 1.0f;
+                    pp_stwas = on;
+                    pp_stenv *= 0.99985f;
+                }
+                sa = pg->st_lp * (1.0f + 1.6f * pp_stenv);
+                sa = sa > 0.7f ? 0.7f : sa;
+                pp_duck = step_age < 0.09f ? 1.0f - 0.28f * (1.0f - step_age * (1.0f / 0.09f)) : 1.0f;   /* the chords and the tune breathe out of the kick's way (a little pump) */
+                pp_lp_a += sa * (tb - pp_lp_a);       /* each level filters its stabs and its melody its own way */
                 pp_lp_b += pg->mel_lp * (tw - pp_lp_b);
-                cs += pp_clip(pp_lp_a, pg->st_drv ? 3.0f : 0.0f) * pg->st_g + pp_clip(pp_lp_b, pg->mel_drv ? 3.0f : 0.0f) * pg->mel_g;
+                cs += (pp_clip(pp_lp_a, pg->st_drv ? 3.0f : 0.0f) * pg->st_g + pp_clip(pp_lp_b, pg->mel_drv ? 3.0f : 0.0f) * pg->mel_g) * pp_duck;
             } else {
                 pp_lp_a = pp_lp_b = 0.0f;
             }
@@ -1148,7 +1175,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     step_ph += (170.0f - 85.0f * (u > 0.5f ? 1.0f : u * 2.0f)) / 44100.0f;
                     if (step_ph >= 1.0f)
                         step_ph -= 1.0f;
-                    bl += (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * BLUB_GAIN * 1.1f * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
+                    {
+                        float kb = (fm_sinf(6.2831853f * step_ph) + 0.55f * fm_sinf(6.2831853f * (step_ph * 2.0f - (step_ph >= 0.5f ? 1.0f : 0.0f))) + 0.22f * fm_sinf(6.2831853f * (step_ph * 3.0f - (step_ph >= 0.6667f ? 2.0f : step_ph >= 0.3333f ? 1.0f : 0.0f)))) * e * (step_age < 0.004f ? step_age * 250.0f : 1.0f);
+                        if (eo_ppmode) {         /* Pitch Please's kick: the same thump pushed into a soft clip (more weight a small speaker can hear, the harmonics carry the low end) and a beater click on the front (3 ms of bright noise) */
+                            snr_s ^= snr_s << 13;
+                            snr_s ^= snr_s >> 17;
+                            snr_s ^= snr_s << 5;
+                            kck_lp += 0.5f * ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp);
+                            kb = pp_clip(kb * 1.6f, 1.2f) * 0.8f + (step_age < 0.003f ? ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp) * 0.55f * (1.0f - step_age * 333.0f) : 0.0f);
+                        }
+                        bl += kb * BLUB_GAIN * 1.1f;
+                    }
                     step_age += 1.0f / 44100.0f;
                 }
                 if (brs_age < pg->brs_len) {     /* the jam's brush: noise through a band of about 2 to 6 kHz, a soft swish that dies away fast (Pitch Please: a tight hat or an open one) */
@@ -1161,6 +1198,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     brs_lp2 += 0.12f * (brs_lp - brs_lp2);
                     bl += (brs_lp - brs_lp2) * e * (brs_age < 0.004f ? brs_age * 250.0f : 1.0f) * BLUB_GAIN * 1.6f * brs_v * pg->brs_g;
                     brs_age += 1.0f / 44100.0f;
+                }
+                if (eo_ppmode && snr_age < 0.14f) {  /* Pitch Please's snare: a noise burst (mid band with some air on top) over a short tone that falls from 200 to 160 Hz, so the backbeat has a body and not only a hiss */
+                    float u = snr_age * (1.0f / 0.14f), en = (1.0f - u) * (1.0f - u) * (1.0f - u), eb = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz3;
+                    snr_s ^= snr_s << 13;
+                    snr_s ^= snr_s >> 17;
+                    snr_s ^= snr_s << 5;
+                    nz3 = (float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f;
+                    snr_lp += 0.35f * (nz3 - snr_lp);
+                    snr_lp2 += 0.07f * (snr_lp - snr_lp2);
+                    snr_ph += (200.0f - 40.0f * (u > 0.25f ? 1.0f : u * 4.0f)) / 44100.0f;
+                    if (snr_ph >= 1.0f)
+                        snr_ph -= 1.0f;
+                    bl += (((snr_lp - snr_lp2) * 1.3f + (nz3 - snr_lp) * 0.5f) * en + fm_sinf(6.2831853f * snr_ph) * eb * 0.9f) * BLUB_GAIN * 1.3f * snr_v * (snr_age < 0.002f ? snr_age * 500.0f : 1.0f);
+                    snr_age += 1.0f / 44100.0f;
                 }
                 if (clk_age < 0.06f) {           /* the wall clock's tick: a hair of high-passed noise for the click, and a short woody tone on top (a little higher on the tick than on the tock), all between 800 Hz and 5 kHz, where a small speaker can play */
                     float u = clk_age * (1.0f / 0.06f), e = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz, hp;
@@ -1669,7 +1720,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
             }
         }
-        s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now;
+        s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now * (eo_ppmode ? 1.5f : 1.0f);   /* Pitch Please's music peaked near -19 dBFS in the simulator (the other games peak near -3): +3.5 dB, still far from clipping */
         s = eo_underwater(s);
         lr[2 * i] = (int32_t)s;
         lr[2 * i + 1] = (int32_t)s;
@@ -5184,6 +5235,8 @@ static void pp_chord(uint32_t ix)            /* the chord of this bar (the riff 
 /* THE SIX LEVELS' MUSIC (all DRAFT, to be judged by ear). Eight eighth-note steps a bar; bit n of a mask is step n (0 is beat 1, 2 beat 2, 4 beat 3, 6 beat 4).
  * 1 lo-fi, 2 pop, 3 funk, 4 offbeat (reggae), 5 rock, 6 dreamy. Each has its own kick, brush, stab, bass line and a melody. */
 static const uint8_t PP_KICK[PP_NLVL] = {0x21, 0x55, 0x29, 0x10, 0x19, 0x11, 0x51, 0x55};    /* kick: lo-fi 1 and the and of 3; pop four on the floor; funk 1, and of 2, and of 3; offbeat on 3 only; rock 1, and of 2, 3; dreamy 1 and 3 */
+static const uint8_t PP_SNR[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x00, 0x44, 0x44};   /* the snare (steps of the bar): the backbeat on 2 and 4; reggae the one drop on 3; dreamy none */
+static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60};            /* and how hard, in hundredths */
 static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA};     /* the loud brush (a backbeat) */
 static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 35, 25};                 /* the quiet brush, in hundredths */
 static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x44, 0x12, 0x88, 0x11, 0x01, 0xFF, 0xAA};   /* the chord stabs */
@@ -5357,6 +5410,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 eo_chord_note[j] = -1;
         if (((km >> step) & 1u) || (!bm && emb >= 1u && step == 6u))
             eo_step_trig++;
+        if (((bm ? PP_SNR[lv] & 0x10u : PP_SNR[lv]) >> step) & 1u) {
+            eo_snare_vel = (float)PP_SNV[lv] * 0.01f;
+            eo_snare_trig++;
+        }
         eo_brush_vel = ((PP_ACC[lv] >> step) & 1u) ? (bm ? 0.55f : 0.9f) : (held ? bv + 0.15f : bv);
         if (pp_fill && step == 6u)
             eo_brush_vel = 0.55f;
@@ -9786,6 +9843,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_vox_n;
     else if (!strcmp(what, "ppjam"))         /* steps of the ad's jingle so far */
         *got = (int)pp_jam_n;
+    else if (!strcmp(what, "ppsnr"))         /* snare hits so far */
+        *got = (int)eo_snare_trig;
     else if (!strcmp(what, "ppbed"))         /* notes of the sound check's bed so far */
         *got = (int)pp_bed_n;
     else if (!strcmp(what, "ppsys"))         /* system lines posted this level (the bot, the kicks) */
