@@ -6202,6 +6202,56 @@ static void pp_logo(int32_t x, int32_t y, int32_t sc)   /* the Pitch logo: a cha
                 mrect(x + (8 + 3 * b) * sc, y + (5 + 3 * r) * sc, 3 * sc, 3 * sc, C_WHITE);
     mrect(x + 14 * sc, y + 8 * sc, 6 * sc, 6 * sc, EO_RGB(250, 50, 99));
 }
+static void pp_rd(int32_t cx, int32_t cy, int32_t r, uint16_t c)   /* a round disc without the stub at its top and bottom */
+{
+    int32_t dy;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t dx = (int32_t)fm_sqrtf((float)(r * r + r - dy * dy));
+        mrect(cx - dx, cy + dy, 2 * dx + 1, 1, c);
+    }
+}
+static void pp_word(int32_t x0, int32_t ty, uint16_t fg, uint16_t bg)   /* "pitch" drawn from shapes in a heavy, round, lowercase sans (like Twitch's wordmark); ty = top of the tall letters; bg is the flat colour behind it, used to cut the holes */
+{
+    const int32_t S = 12, R = 21, XT = ty + 18, BL = XT + 2 * R, CY = XT + R;
+    int32_t x = x0;
+    pp_rd(x + R, CY, R, fg);                             /* p: a round bowl and a stem that drops below the line */
+    pp_rd(x + R, CY, R - S, bg);
+    mrect(x, XT, S, 2 * R + 16, fg);
+    x += 2 * R + 7;
+    pp_rd(x + S / 2, ty + 7, 7, fg);                     /* i: a round dot over a stem */
+    mrect(x, XT, S, 2 * R, fg);
+    x += S + 13;
+    mrect(x, ty + 8, S, BL - ty - 8, fg);                  /* t: a tall stem, a crossbar and a little foot */
+    mrect(x - 4, XT, S + 14, S - 2, fg);
+    mrect(x + S, BL - S, 5, S, fg);
+    pp_rd(x + S + 5, BL - S / 2, S / 2, fg);
+    x += S + 16;
+    pp_rd(x + R, CY, R, fg);                             /* c: a ring that is open on the right */
+    pp_rd(x + R, CY, R - S, bg);
+    mrect(x + R, CY - 9, R + 2, 18, bg);
+    x += 2 * R + 7;
+    pp_rd(x + R, CY, R, fg);                             /* h: a tall stem and an arch */
+    pp_rd(x + R, CY, R - S, bg);
+    mrect(x + S, CY, 2 * R, R + 1, bg);
+    mrect(x, ty, S, 2 * R + 18, fg);
+    mrect(x + 2 * R - S, CY, S, R, fg);
+}
+static void pp_live_pill(int32_t cx, int32_t y)         /* a small red "LIVE" tag, its letters drawn from a 5 by 7 grid */
+{
+    static const uint8_t G[4][7] = {{0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}, {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E},
+                                    {0x11, 0x11, 0x11, 0x11, 0x0A, 0x0A, 0x04}, {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}};
+    int32_t g, r, b, x = cx - 31;
+    mrect(cx - 33, y, 66, 20, EO_RGB(235, 4, 4));
+    mdisc(x + 4, y + 10, 3, C_WHITE);
+    x += 13;
+    for (g = 0; g < 4; g++) {
+        for (r = 0; r < 7; r++)
+            for (b = 0; b < 5; b++)
+                if (G[g][r] & (0x10u >> b))
+                    mrect(x + b * 2, y + 3 + r * 2, 2, 2, C_WHITE);
+        x += 13;
+    }
+}
 static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Live splash (START), then the list of new creators with SpeakHer among them */
 {
     static const uint8_t I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08}, I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F};
@@ -6209,15 +6259,14 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
     static const uint8_t VW[3] = {0, 127, 84};
     int32_t i;
     if (pp_pre == 1u) {
-        for (i = 0; i < 8; i++)              /* a purple glow, darker toward the bottom */
-            mrect(0, i * 30, 240, 30, EO_RGB((uint32_t)(84 - i * 7), (uint32_t)(30 - i * 2), (uint32_t)(130 - i * 9)));
+        mrect(0, 0, 240, 240, EO_RGB(100, 65, 165));
         for (i = 0; i < 5; i++) {            /* a few hearts float up, like a stream's reactions */
             int32_t hy = 236 - (int32_t)((now / 14u + (uint32_t)i * 61u) % 250u);
-            look_icon(14 + i * 48 + (i & 1) * 10, hy, I_HEART, EO_RGB(160, 60, 160));
+            look_icon(14 + i * 48 + (i & 1) * 10, hy, I_HEART, EO_RGB(214, 130, 220));
         }
-        pp_logo(69, 14, 3);
-        pp_ad_text(122, &FONT_L, "Pitch Live", C_WHITE, EO_RGB(125, 82, 200));
-        mctext(160, &FONT_S, "the place to be heard. sort of.", EO_RGB(214, 166, 255));
+        pp_word(20, 32, C_WHITE, EO_RGB(100, 65, 165));
+        pp_live_pill(120, 124);
+        mctext(160, &FONT_S, "the place to be heard. sort of.", EO_RGB(235, 215, 255));
         if ((now / 500u) & 1u) {
             mrect(50, 190, 140, 28, EO_RGB(250, 50, 99));
             mctext(194, &FONT_M, "PLAY: START", C_WHITE);
@@ -6245,27 +6294,19 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
         uint32_t v = VW[i], n = 0;
         mrect(6, y0, 228, 46, i == (int32_t)pp_csel ? EO_RGB(249, 57, 177) : EO_RGB(93, 58, 126));
         mrect(8, y0 + 2, 224, 42, EO_RGB(36, 20, 52));
-        if (i == 0) {                        /* SpeakHer: the speaker with her grille and two eyes */
-            mrect(tx, ty, 40, 40, EO_RGB(97, 39, 151));
-            mrect(tx + 8, ty + 3, 24, 34, EO_RGB(190, 160, 130));
-            mdisc(tx + 20, ty + 26, 7, EO_RGB(70, 55, 50));
-            mdisc(tx + 14, ty + 14, 4, C_WHITE);
-            mdisc(tx + 26, ty + 14, 4, C_WHITE);
-            mdisc(tx + 14, ty + 14, 2, EO_RGB(25, 10, 15));
-            mdisc(tx + 26, ty + 14, 2, EO_RGB(25, 10, 15));
-        } else if (i == 1) {                 /* Van: a green alien with big black eyes */
-            mrect(tx, ty, 40, 40, EO_RGB(20, 60, 70));
-            mell(tx + 20, ty + 22, 14, 16, EO_RGB(90, 220, 110));
-            mell(tx + 13, ty + 20, 4, 6, EO_RGB(25, 10, 15));
-            mell(tx + 27, ty + 20, 4, 6, EO_RGB(25, 10, 15));
-        } else {                             /* Copycat: an orange cat face */
-            mrect(tx, ty, 40, 40, EO_RGB(120, 60, 20));
-            mrect(tx + 7, ty + 5, 7, 9, EO_RGB(255, 170, 60));
-            mrect(tx + 26, ty + 5, 7, 9, EO_RGB(255, 170, 60));
-            mdisc(tx + 20, ty + 24, 14, EO_RGB(255, 170, 60));
-            mdisc(tx + 14, ty + 21, 2, EO_RGB(25, 10, 15));
-            mdisc(tx + 26, ty + 21, 2, EO_RGB(25, 10, 15));
-            mrect(tx + 18, ty + 26, 4, 3, EO_RGB(255, 120, 140));
+        mrect(tx, ty, 40, 40, i == 0 ? EO_RGB(97, 39, 151) : i == 1 ? EO_RGB(20, 60, 70) : EO_RGB(120, 60, 20));
+        if (eo_res_ok()) {                   /* the thumbnails are the sprites the game already has, drawn small: no new pictures in flash */
+            if (i == 0) {                    /* SpeakHer: her painted body and idle face at a quarter size */
+                int32_t ox = tx + 7;
+                look_pal = EO_LOOK_BODY_PAL;
+                spr_paint(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, ty, 1, 4);
+                spr_paint(look_px_face, EO_LOOK_FACE + EO_LOOK_FACE_OFF0, EO_LOOK_FACE_W, EO_LOOK_FACE_H, ox + EO_LOOK_FACE_X / 4, ty + EO_LOOK_FACE_Y / 4, 1, 4);
+            } else {                         /* Van (the alien) and Copycat: their cast sprites, cropped to the square by repainting the card's edges */
+                cast_paint(i == 1 ? 2u : (uint32_t)EO_CAST_CAT, 0u, tx - 7, ty, 5, 9);
+                mrect(6, y0 + 2, 6, 42, EO_RGB(36, 20, 52));
+                mrect(6, y0, 2, 46, EO_RGB(93, 58, 126));
+                mrect(52, y0 + 2, 8, 42, EO_RGB(36, 20, 52));
+            }
         }
         mtext(60, y0 + 4, &FONT_S, NM[i], C_WHITE);
         mtext(60, y0 + 24, &FONT_S, TT[i], EO_RGB(214, 166, 255));
