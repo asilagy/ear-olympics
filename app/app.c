@@ -5130,6 +5130,8 @@ static uint8_t pc_who[PC_N], pc_cnt;
 static uint8_t pc_trl, pc_trw, pc_kicked;     /* the prank in progress (0 none, 1 a prankster spoke, 2 the mod has warned), who it is, and how many have been kicked this level */
 static char pc_sb[2][40];                       /* the system lines that are built from names */
 static uint8_t pc_sbi, pc_nsys;
+static uint8_t pc_cv, pc_cvl, pc_ncv, pc_nnudge;   /* the chatters talking to each other: the exchange in progress, the line it is on, how many lines were said, and the help ladder's chatter nudges */
+static volatile uint8_t pp_thin_req, pp_thin_on, pp_thin_n;   /* the help ladder's first step: the next bar is thinned (like the bridge), once */
 static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
 static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
@@ -5314,6 +5316,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         if (step == 0u) {
             pp_tbar++;
             pp_tick_bar();
+            pp_thin_on = pp_thin_req;           /* a bar the help ladder thins: for one bar, then it is over */
+            if (pp_thin_on && pp_thin_n < 255u)
+                pp_thin_n++;
+            pp_thin_req = 0u;
         }
     } else if (acc == pp_beat_per / 2u && pp_fill && (step == 6u || step == 7u) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat */
         eo_brush_vel = step == 6u ? 0.7f : 1.0f;
@@ -5329,7 +5335,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         return;
     {
         static uint32_t stab_age = 99u;
-        uint32_t emb = pp_emb, bm = (pp_sec == 2u), held = pp_held, lv = pp_lvl, gg = (pp_emb >= 2u && pp_phr >= 2u) ? pp_groove : 0u, km = PP_KICK[lv], sm = PP_STABM[lv];
+        uint32_t emb = pp_emb, bm = (pp_sec == 2u) || pp_thin_on, held = pp_held, lv = pp_lvl, gg = (pp_emb >= 2u && pp_phr >= 2u) ? pp_groove : 0u, km = PP_KICK[lv], sm = PP_STABM[lv];
         float bv = (float)PP_BRV[lv] * 0.01f;
         if (bm) {                            /* the bridge: half-time, thinner, one stab */
             km &= 0x11u;
@@ -5369,12 +5375,12 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         {   /* the melody (one voice, up top): beat-1 and beat-3 notes only until the music has its lift, then all of it */
             uint32_t d = PP_MEL[lv][pp_tbar & 1u][step], si = pp_sidx(r), nsi = pp_sidx(nr);
             int32_t note = -2;               /* -2 leave it, -1 rest */
-            if (bm) {                        /* the bridge: one long note a bar, gliding: third, fifth, the octave, fifth */
+            if (pp_sec == 2u) {              /* the bridge: one long note a bar, gliding: third, fifth, the octave, fifth */
                 static const uint8_t BT[4] = {3, 5, 8, 5};
                 if (step == 0u)
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + BT[(pp_tbar - 2u * PP_CYC[lv] - 16u) & 3u] - 1u];
             } else {
-                if (emb == 0u)               /* the start of a song is stripped down: the chord vamp, the bass and the drums, no tune and no arpeggio, so the ear goes to the roots first; the top line comes in with the lift */
+                if (emb == 0u || pp_thin_on)   /* (a bar the help ladder thins has no tune either) the start of a song is stripped down: the chord vamp, the bass and the drums, no tune and no arpeggio, so the ear goes to the roots first; the top line comes in with the lift */
                     d = R_;
                 if (step == 0u && (d == 0u || d == R_))
                     d = R_;
@@ -5475,6 +5481,13 @@ static void pc_clear(void)
 {
     pc_cnt = 0u;
     pc_trl = 0u;
+    pc_cv = 0u;
+    pc_cvl = 3u;
+    pc_ncv = 0u;
+    pc_nnudge = 0u;
+    pp_thin_req = 0u;
+    pp_thin_on = 0u;
+    pp_thin_n = 0u;
     pc_kicked = 0u;
     pc_nsys = 0u;
     pc_nmsg = 0u;
@@ -5518,7 +5531,7 @@ static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how
     if (pp_cur >= 0) {
         uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u, d = (PP_CH[cix][0] + 12u - pc) % 12u;
         uint32_t up = d <= 6u, n = up ? d : 12u - d;
-        if (pp_score < 25000 || pc_hintn >= 2u) {            /* really lost: now he says exactly how many half steps */
+        if ((pp_score < 25000 && pc_hintn >= 3u) || pc_hintn >= 5u) {            /* really lost: now he says exactly how many half steps */
             char *o = pc_hb[pc_hbi];
             uint32_t m = 0;
             pc_hbi = (uint8_t)((pc_hbi + 1u) % (PC_N + 1u));
@@ -5547,21 +5560,33 @@ static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how
     pc_helped = 1u;
     pc_cool = 2u;
 }
-static void pc_help(uint32_t now, uint32_t cix, uint32_t kind, uint32_t gr, uint32_t dt)   /* the Helper, every frame of the scored part: quick to speak when you are lost, quick to cheer when you find it */
+static const char *const PC_NUDGE[3] = {"listen for the note the bass keeps coming back to", "try humming it first", "the bass knows where home is"};
+static void pc_help(uint32_t now, uint32_t cix, uint32_t kind, uint32_t gr, uint32_t dt)   /* the guide: the smallest help first, one step at a time, only while you are still lost. 1 the music thins for a bar, 2 a chatter nudges, 3 and on the Helper names the way */
 {
     if (kind == 1u) {
         pc_offt = 0u;
         pc_ont += dt;
         if (pc_helped && pc_ont >= 600u) {
-            pc_say(1u, "yes! that's it!");
+            if (pc_hintn >= 2u)
+                pc_say(1u, "yes! that's it!");
             pc_helped = 0u;
             pc_hintn = 0u;
         }
     } else if (!gr) {
         pc_ont = 0u;
         pc_offt += dt;
-        if (pc_offt >= 1800u && now - pc_hint_t >= 4500u) {     /* under two seconds off the root, and then every four and a half while you are still lost */
-            pc_hint(cix);
+        if (pc_offt >= 1800u && now - pc_hint_t >= (pc_hintn >= 2u ? 4500u : 3000u)) {
+            if (pc_hintn == 0u) {                            /* step 1: the music gets simpler for a bar. Nothing is said */
+                pp_thin_req = 1u;
+                pc_hintn = 1u;
+                pc_helped = 1u;
+            } else if (pc_hintn == 1u) {                     /* step 2: someone in the room says something useful */
+                pc_say((uint8_t)(2u + pp_lvl % 3u), PC_NUDGE[pp_lvl % 3u]);
+                pc_nnudge++;
+                pc_hintn = 2u;
+            } else {
+                pc_hint(cix);                                /* step 3: the Helper */
+            }
             pc_hint_t = now;
         }
     }                                        /* just after a chord change (the grace): neither counted nor reset */
@@ -5579,6 +5604,15 @@ static const char *const PC_LURK[2] = {"first message ever. hi", "i have been he
 static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes"};
 static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K"};
 static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors"};
+static const struct { uint8_t w[3]; const char *t[3]; } PC_CONV[8] = {
+    {{6, 3, 6}, {"well actually the bass is the root", "in my day we had one note. it was enough", "which note"}},
+    {{9, 8, 9}, {"my moth likes this one", "aw whats its name", "gerald. he does the sound"}},
+    {{5, 7, 5}, {"ASDFASDF", "LETS GOOO", "that was a word i promise"}},
+    {{4, 3, 4}, {"wait whats a root", "the note the song goes home to", "oh. i was home the whole time"}},
+    {{8, 2, 8}, {"speakher looks so nice tonight", "is that rim lighting", "its called a good mood"}},
+    {{10, 6, 10}, {"lurking. still lurking", "you could just type hi", "this is hi"}},
+    {{7, 9, 7}, {"CLIP IT", "clip what", "i dont know. CLIP IT"}},
+    {{2, 6, 2}, {"the bass is mid", "mid is a place not a quality", "ok the bass is lit then"}}};
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
@@ -5655,6 +5689,16 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_say(7u, PC_WAVE[0]);
         pc_say(8u, PC_WAVE[1]);
         pc_say(9u, PC_WAVE[2]);
+    } else if (pc_cvl < 3u) {                            /* a conversation going on between chatters: one line a bar, and it waits if something bigger happens */
+        pc_say(PC_CONV[pc_cv].w[pc_cvl], PC_CONV[pc_cv].t[pc_cvl]);
+        pc_cvl++;
+        pc_ncv++;
+    } else if (lv >= 1u && (sc % 7u == 1u || (lv >= 4u && sc % 7u == 4u))) {
+        pc_cv = (uint8_t)((sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 8u);
+        pc_cvl = 0u;
+        pc_say(PC_CONV[pc_cv].w[0], PC_CONV[pc_cv].t[0]);
+        pc_cvl = 1u;
+        pc_ncv++;
     } else if (sc % 3u == 1u && pp_score >= 62000) {
         if (h % 3u == 0u)
             pc_say(8u, PC_SUP[h % 5u]);
@@ -9714,6 +9758,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_bed_n;
     else if (!strcmp(what, "ppsys"))         /* system lines posted this level (the bot, the kicks) */
         *got = pc_nsys;
+    else if (!strcmp(what, "ppconv"))        /* lines chatters have said to each other this level */
+        *got = pc_ncv;
+    else if (!strcmp(what, "ppnudge"))       /* the help ladder's chatter nudges */
+        *got = pc_nnudge;
+    else if (!strcmp(what, "ppthin"))        /* bars the help ladder has thinned */
+        *got = pp_thin_n;
     else if (!strcmp(what, "ppkick"))        /* pranksters the mod has kicked this level */
         *got = pc_kicked;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */

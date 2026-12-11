@@ -85,10 +85,14 @@ shot pp_chat_count.png
 # play nothing at all: while she is still listening nobody judges; about two seconds into the scored part, off the root, the Helper speaks up, and again every four and a half seconds while you are lost
 expect pphint 0
 wait 4500
+expect ppthin >0
+wait 3000
+expect ppnudge 1
+wait 4700
 expect pphint 1
 shot pp_chat_hint.png
-wait 8000
-expect pphint >2
+wait 9000
+expect pphint >1
 # the viewers have fallen with the score; no hearts for a player who holds nothing
 expect ppview <8
 expect pphearts 0

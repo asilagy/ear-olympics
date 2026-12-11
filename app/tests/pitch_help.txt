@@ -74,9 +74,17 @@ wait 11000
 # the start of a song is stripped down: no tune in the listening rounds
 expect ppmel 0
 key 0 down
+# the guide, smallest help first: (1) the music thins for a bar and nothing is said, (2) a chatter nudges, (3) then the Helper
 wait 3200
+expect pphint 0
+wait 2600
+expect ppthin >0
+wait 3300
+expect ppnudge 1
+expect pphint 0
+wait 3400
 expect pphint 1
-wait 5200
+wait 6000
 expect pphint >1
 # and with no lift (you are lost) there is still no tune: roots first
 expect ppmel 0
