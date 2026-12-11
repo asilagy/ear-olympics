@@ -5205,24 +5205,56 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
     /* a sixteenth-note drum fill ramps into the downbeat at the end of a section (bars 8, 16, 20) and out of the round (bar 24: the stream cuts to the card), and at bars 4 and 12 once the lift is on: here and there, not every change */
     pp_fill = (uint8_t)(b >= lis && (sc == 7u || sc == 15u || sc == 19u || sc == 23u || (pp_emb >= 2u && (sc == 3u || sc == 11u))));
 }
+static volatile uint32_t pp_bed_n;           /* how many notes the sound check's bed has played (the tests count them) */
+static void pp_bed(uint32_t e)               /* one eighth of the sound check's bed (0..7 in a bar) */
+{
+    static const int8_t BASS[8] = {0, -1, 7, 12, -1, 0, 7, -1};    /* the root and the fifth, hopping */
+    static const int8_t BLOOP[8] = {-1, -1, -1, 79, -1, -1, 72, 84};
+    if (BASS[e] >= 0) {
+        eo_bass_note = 36 + BASS[e];
+        eo_bass_vel = e == 0u ? 0.85f : 0.6f;
+        eo_bass_trig++;
+        pp_bed_n++;
+    }
+    if (e & 1u) {
+        eo_brush_vel = 0.32f;
+        eo_brush_trig++;
+    }
+    if (BLOOP[e] >= 0) {
+        eo_blub_soft = 1;
+        eo_blub_glide = (e == 7u) ? 0.8f : -0.4f;
+        eo_blub_note = BLOOP[e];
+        eo_blub_trig++;
+        pp_bed_n++;
+    }
+}
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
     static uint32_t seen, acc, step;
     uint32_t fire = 0, j, r, nr;
     if (pp_pro_on) {                         /* the sound check: quarter notes; four of count-in (brush clicks), then a bar a note, she plays on chord voices */
-        static uint32_t pacc, pseen;
-        uint32_t q = 2u * pp_beat_per, b;
+        static uint32_t pacc, pseen, ph;
+        uint32_t b, half = 0u;
         if (pseen != pp_pro_sig) {
             pseen = pp_pro_sig;
             pacc = 0u;
+            ph = 0u;
             pp_pro_beat = 0u;
-        } else if (++pacc >= q) {
+        } else if (++pacc >= pp_beat_per) {  /* an eighth: the even ones are the beats of the check, the odd ones belong to the bed */
             pacc = 0u;
-            pp_pro_beat++;
+            ph++;
+            if (ph & 1u)
+                half = 1u;
+            else
+                pp_pro_beat = ph / 2u;
         } else {
             return;
         }
         b = pp_pro_beat;
+        if (b >= 4u && b < 4u + 4u * PP_SCN[pp_pro_step])   /* the bed: a bouncy, wobbly little bass line, ticks on the off-beats and a bubbly bloop now and then, all on the root and the fifth so it never fights her note */
+            pp_bed((b - 4u) % 4u * 2u + half);
+        if (half)
+            return;
         if (b < 4u) {
             eo_brush_vel = b == 0u ? 0.95f : 0.65f;
             eo_brush_trig++;
@@ -5534,8 +5566,73 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
 static const uint16_t PP_INTRO_T[PP_INTRO_N] = {0u, 3600u, 6300u, 8900u, 11300u};
 static const char *const PP_INTRO_S[PP_INTRO_N] = {"hey! you're my first viewer. thanks so much for umm... joining?", "just working out a few technical details", "before i officially start my stream.", "just wanted to test a few things.", "just play along with me if you can hear my audio, k?"};
 #define PP_INTRO_MS 14600u
-#define PP_AD_CARD_MS 3000u                  /* an ad is two cards: the thumbnail, then a call to action */
-#define PP_AD_MS 6000u                       /* the whole ad; PLAY skips it after the first two seconds */
+#define PP_AD_CARD_MS 4500u                  /* an ad is two cards: the thumbnail, then a call to action */
+#define PP_AD_MS 9000u                       /* the whole ad; PLAY skips it after the first two seconds */
+static volatile uint32_t pp_vox_n, pp_jam_n;   /* the ad's voice syllables and music steps so far (the tests count them) */
+static void pp_ad_snd(uint32_t el, uint32_t k)   /* an ad's sound: a loud, pushy jingle and a hype patter in Van's voice that goes up at the end of every phrase, like a grifter asking you to believe it */
+{
+    static const int8_t MEL[2][16] = {{0, 4, 7, 4, 12, 7, 4, 7, 5, 9, 12, 9, 17, 12, 9, 12}, {0, 7, 12, 7, 4, 7, 12, 16, 7, 11, 14, 11, 5, 9, 12, 17}};
+    static const uint8_t PENT[5] = {0, 2, 4, 7, 9};
+    static uint32_t lstep = 0xFFFFu, vnext, vn, vph;
+    uint32_t per = k ? 165u : 190u, st = el / per, ce = el % PP_AD_CARD_MS;
+    if (el < 40u) {
+        lstep = 0xFFFFu;
+        vnext = 300u;
+        vn = 0u;
+        vph = 0u;
+    }
+    if (st != lstep) {                       /* the jingle: kick on the beat, a hat on every step, stabs on the off-beats, a bouncy bass and a bright riff on top */
+        uint32_t s16 = st & 15u, bar = s16 >> 3, j;
+        int32_t root = bar ? 5 : 0, third = bar ? 9 : 4, fifth = bar ? 12 : 7;
+        lstep = st;
+        eo_pplvl = 1u;                       /* the pop level's bright saws */
+        if (!(s16 & 1u)) {
+            eo_step_trig++;
+            for (j = 0; j < 3u; j++)
+                eo_chord_note[j] = -1;
+        } else {
+            eo_chord_note[0] = PP_OCT + root;
+            eo_chord_note[1] = PP_OCT + third;
+            eo_chord_note[2] = PP_OCT + fifth;
+        }
+        eo_brush_vel = (s16 & 1u) ? 1.0f : 0.75f;
+        eo_brush_trig++;
+        eo_chord_note[3] = PP_OCT + 12 + MEL[k & 1u][s16];
+        eo_mtrig++;
+        eo_bass_note = 36 + root + ((s16 & 1u) ? 12 : 0);
+        eo_bass_vel = 1.0f;
+        eo_bass_trig++;
+        pp_jam_n++;
+    }
+    if (ce >= 250u && ce < PP_AD_CARD_MS - 500u && el >= vnext) {   /* the patter: a phrase of 5 to 8 "wah"s that speeds up, stresses every third, then a big rising one */
+        uint32_t len = 5u + (vph & 3u);
+        int32_t n = 60 + PENT[(vn * 2u + vph) % 5u] + ((vn % 3u) == 0u ? 7 : 0);
+        float gl = (vn & 1u) ? -0.3f : 0.4f;
+        if (vn + 1u == len) {
+            n += 9;
+            gl = 1.1f;
+        }
+        eo_blub_soft = 1;
+        eo_blub_note = n;
+        eo_blub_glide = gl;
+        eo_blub_trig++;
+        pp_vox_n++;
+        if (vn + 1u == len) {
+            vn = 0u;
+            vph++;
+            vnext = el + 420u;
+        } else {
+            vnext = el + 140u - vn * 6u;
+            vn++;
+        }
+    }
+}
+static void pp_ad_hush(void)                 /* the ad is over: the music and the voice stop */
+{
+    uint32_t j;
+    for (j = 0; j < CHORD_VOICES; j++)
+        eo_chord_note[j] = -1;
+}
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
 {
     pp_ph = PP_AD;
@@ -5864,7 +5961,9 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     } else if (pp_ph == PP_AD) {
         pp_ad_el = now - pp_ad_t0;
         voice_note = -1;
+        pp_ad_snd(pp_ad_el, pp_ad_k);
         if (pp_ad_el >= PP_AD_MS || (pp_ad_el >= 2000u && (new_btn & (1u << B_PLAY)))) {
+            pp_ad_hush();
             if (pp_ad_next) {
                 pp_ph = PP_END;
                 pp_t0 = now;
@@ -9140,6 +9239,12 @@ int app_expect(const char *what, int *got)
         *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
     else if (!strcmp(what, "ppadcard"))      /* which card of the ad: 1 the thumbnail, 2 the call to action */
         *got = pp_ph == PP_AD ? (pp_ad_el >= PP_AD_CARD_MS ? 2 : 1) : 0;
+    else if (!strcmp(what, "ppvox"))         /* syllables of the ad's voice so far */
+        *got = (int)pp_vox_n;
+    else if (!strcmp(what, "ppjam"))         /* steps of the ad's jingle so far */
+        *got = (int)pp_jam_n;
+    else if (!strcmp(what, "ppbed"))         /* notes of the sound check's bed so far */
+        *got = (int)pp_bed_n;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */
         *got = (int)pc_nmsg;
     else if (!strcmp(what, "pphint"))        /* of those, the Helper's hints */

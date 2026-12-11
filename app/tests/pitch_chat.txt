@@ -55,6 +55,8 @@ shot pp_chat_rays2.png
 wait 1620
 key 7 up
 wait 300
+# the bed under the check: a hopping bass and bloops
+expect ppbed >2
 # the sound check's result is a line from her too
 expect ppphase 1
 expect ppmsg 7

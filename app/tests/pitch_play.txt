@@ -154,6 +154,9 @@ shot pp_ad_gear.png
 tap PLAY
 wait 100
 expect ppad 1
+wait 1500
+expect ppjam >5
+expect ppvox >3
 wait 3000
 expect ppadcard 2
 shot pp_ad_cta_gear.png
@@ -175,11 +178,11 @@ expect pplvl 1
 expect ppad 2
 shot pp_ad_ai.png
 expect ppadcard 1
-# an ad is two cards: the thumbnail for three seconds, then a call to action; it ends by itself after six
-wait 3100
+# an ad is two cards: the thumbnail for four and a half seconds, then a call to action; it ends by itself after nine
+wait 4600
 expect ppadcard 2
 shot pp_ad_cta.png
-wait 3000
+wait 4500
 expect ppad 0
 expect ppphase 2
 # knob 1 picks any level you have passed, and the next: back to level 1, forward to 2, and no further (3 is locked)
