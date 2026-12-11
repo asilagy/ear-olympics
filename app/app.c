@@ -6731,7 +6731,10 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
                 spr_paint(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, tx - 4, ty + 2, 1, 2);
                 spr_paint(look_px_face, EO_LOOK_FACE + EO_LOOK_FACE_OFF0, EO_LOOK_FACE_W, EO_LOOK_FACE_H, tx - 4 + EO_LOOK_FACE_X / 2, ty + 2 + EO_LOOK_FACE_Y / 2, 1, 2);
             } else {                         /* Van (the alien) and Copycat: their cast sprites */
-                cast_paint(i == 1 ? 2u : (uint32_t)EO_CAST_CAT, 0u, tx - 14, ty + 4, 5, 7);
+                if (i == 1)
+                    cast_paint(2u, 0u, tx - 47, ty - 11, 7, 5);
+                else
+                    cast_paint((uint32_t)EO_CAST_CAT, 0u, tx - 47, ty - 11, 7, 5);
             }
             spr_clip_on = 0;
         }
