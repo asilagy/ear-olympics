@@ -203,10 +203,15 @@ expect ppscore 41
 wait 4000
 expect ppfx 2
 shot pp_fx_tremble.png
-wait 58000
+wait 24500
+shot pp_chat_room.png
+wait 33500
 expect ppphase 3
 expect pppass 0
 shot pp_fail.png
+# the room: the bot welcomed everyone, one prankster was warned by the mod and kicked (never the player)
+expect ppsys >1
+expect ppkick 1
 tap PLAY
 wait 100
 expect pplvl 1

@@ -76,9 +76,9 @@ expect ppphase 2
 # level 1: she says her line as the music starts; the chat is cleared for each level
 expect ppmsg 1
 shot pp_chat_listen.png
-# the Drive-by comes in during the listening bars
+# the bot welcomes the room, then the Drive-by comes in, during the listening bars
 wait 6000
-expect ppmsg 2
+expect ppmsg 3
 wait 3800
 expect ppcount 1
 shot pp_chat_count.png
@@ -92,3 +92,6 @@ expect pphint >2
 # the viewers have fallen with the score; no hearts for a player who holds nothing
 expect ppview <8
 expect pphearts 0
+# level 1 is gentle: the bot's welcome is the only system line, and no pranksters yet
+expect ppsys 1
+expect ppkick 0

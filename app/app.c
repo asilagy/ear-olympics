@@ -5127,6 +5127,9 @@ static uint32_t pp_grace_end;               /* until this time the root of the c
 #define PC_N 5
 static const char *pc_txt[PC_N];            /* oldest first */
 static uint8_t pc_who[PC_N], pc_cnt;
+static uint8_t pc_trl, pc_trw, pc_kicked;     /* the prank in progress (0 none, 1 a prankster spoke, 2 the mod has warned), who it is, and how many have been kicked this level */
+static char pc_sb[2][40];                       /* the system lines that are built from names */
+static uint8_t pc_sbi, pc_nsys;
 static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
 static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
@@ -5446,9 +5449,34 @@ static const char *const SH_LIFT[3] = {"wait is that a melody", "ok that fill wa
 static const char *const SH_BASS = "oh the bass is you!";
 static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week."};
 static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?"};
+/* THE ROSTER. 0 SpeakHer, 1 the Helper, 2 to 4 the Drive-by (by level), then the regulars: 5 a spammer, 6 a pedant, 7 a hype goblin, 8 a supporter, 9 a weirdo, 10 a lurker, 11 to 13 the pranksters (the only ones the mod kicks), 14 the mod. 15 and 16 are the system (the bot, and the mod's actions): drawn as a dim band with a stripe, not as a chatter. */
+#define PC_MOD 14u
+#define PC_SYS 15u
+#define PC_KICKLN 16u
+static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[17] = {
+    {"speakher", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212)},
+    {"synth_sage", EO_RGB(61, 220, 107), EO_RGB(150, 235, 175)},
+    {"tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255)},
+    {"oldcable", EO_RGB(255, 190, 60), EO_RGB(255, 222, 150)},
+    {"new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255)},
+    {"chordzilla", EO_RGB(255, 120, 60), EO_RGB(255, 175, 130)},
+    {"well_actually", EO_RGB(120, 170, 200), EO_RGB(180, 210, 230)},
+    {"HYPE_GOBLIN", EO_RGB(255, 225, 40), EO_RGB(255, 240, 140)},
+    {"vibes_only", EO_RGB(255, 140, 190), EO_RGB(255, 190, 215)},
+    {"moth_dad", EO_RGB(190, 150, 110), EO_RGB(220, 195, 165)},
+    {"lurk_lord", EO_RGB(110, 110, 140), EO_RGB(160, 160, 185)},
+    {"totally_a_bot", EO_RGB(90, 200, 200), EO_RGB(150, 225, 225)},
+    {"freebird_guy", EO_RGB(210, 90, 90), EO_RGB(235, 150, 150)},
+    {"first_lol", EO_RGB(150, 200, 90), EO_RGB(190, 225, 150)},
+    {"mod_mallow", EO_RGB(30, 170, 90), EO_RGB(110, 230, 160)},
+    {"pitchbot", EO_RGB(70, 190, 220), EO_RGB(70, 190, 220)},
+    {"mod", EO_RGB(255, 170, 50), EO_RGB(255, 170, 50)}};
 static void pc_clear(void)
 {
     pc_cnt = 0u;
+    pc_trl = 0u;
+    pc_kicked = 0u;
+    pc_nsys = 0u;
     pc_nmsg = 0u;
     pc_nhint = 0u;
     pc_bad = 0u;
@@ -5480,6 +5508,8 @@ static void pc_say(uint8_t who, const char *t)
         pc_nmsg++;
     if (who == 1u && pc_nhint < 255u)
         pc_nhint++;
+    if (who >= PC_SYS && pc_nsys < 255u)
+        pc_nsys++;
     ui.redraw = 1;
 }
 static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how far only roughly; the note itself is never named */
@@ -5536,17 +5566,57 @@ static void pc_help(uint32_t now, uint32_t cix, uint32_t kind, uint32_t gr, uint
         }
     }                                        /* just after a chord change (the grace): neither counted nor reset */
 }
-static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at most one thing is said by the chat */
+static const char *const PC_SPAM[6] = {"aaaaaaaaaaaaaaa", "kkkkkkkkkkkk", "skibidi skibidi skibidi", "asdfghjkl", "W W W W W W W", "boop boop boop"};
+static const char *const PC_PEDANT[4] = {"well actually that was a major third", "technically the root is a pitch class", "ok but is the bass mid or lit", "actually i prefer the other chord"};
+static const char *const PC_HYPE[4] = {"LETS GOOOOO", "SKIBIDI FIRMWARE IS LIT", "NO CAP THIS SLAPS", "CLIP IT CLIP IT"};
+static const char *const PC_SUP[5] = {"you got this fr", "love this stream", "speakher is so valid", "this is so cozy", "player 1 is cooking"};
+static const char *const PC_WEIRD[6] = {"my moth is here", "bro brought a goat", "is the drummer a fish", "rizz level: root note", "my cat is on the keys", "do the notes have feelings"};
+static const char *const PC_TROLL[3] = {"this stream is mid", "can you play freebird", "first!! (it is minute 3)"};
+static const char *const PC_MODSAY[3] = {"ok no pranks in the room please", "we do not do that here. warning", "friendly mod voice: knock it off"};
+static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good"};
+static const char *const PC_GREET[4] = {"hi chat", "hello hello", "o/", "just got here. what did i miss"};
+static const char *const PC_LURK[2] = {"first message ever. hi", "i have been here for 3 streams. hi"};
+static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes"};
+static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
+static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
-    uint32_t sc;
-    uint8_t db = (uint8_t)(2u + pp_lvl % 3u);
+    uint32_t h = a * 2654435761u + b * 40503u + 12345u;
+    return (h >> 11) & 0xffffu;
+}
+static void pc_kick_line(const char *name)         /* "mod_mallow kicked NAME (pranks)" built into one of two buffers */
+{
+    const char *p = "mod_mallow kicked ";
+    char *o = pc_sb[pc_sbi & 1u];
+    uint32_t n = 0u;
+    while (*p && n < 20u)
+        o[n++] = *p++;
+    while (*name && n < 30u)
+        o[n++] = *name++;
+    p = "";
+    while (*p && n < 38u)
+        o[n++] = *p++;
+    o[n] = 0;
+    pc_say((uint8_t)PC_KICKLN, o);
+    pc_sbi++;
+}
+static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the chat. Quiet at the start, busier and weirder as the levels go on. One thing a bar, a few more at the biggest moments */
+{
+    uint32_t sc, h, lv = pp_lvl;
+    uint8_t db = (uint8_t)(2u + lv % 3u);
+    (void)cix;
     if (bar == 0u) {
-        pc_say(0u, SH_LISTEN[pp_lvl]);
+        pc_say(0u, SH_LISTEN[lv]);
         return;
     }
     if (bar < lis) {
-        if (bar == 2u)
-            pc_say(db, DB_IN[pp_lvl]);
+        if (bar == 1u)
+            pc_say((uint8_t)PC_SYS, PC_WELCOME[lv]);
+        else if (bar == 2u)
+            pc_say(db, DB_IN[lv]);
+        else if (bar == 3u && lv >= 1u)
+            pc_say((uint8_t)(lv >= 3u ? 8u : 10u), lv >= 3u ? PC_GREET[lv & 3u] : PC_LURK[lv & 1u]);
+        else if (bar >= 4u && lv >= 4u)
+            pc_say((uint8_t)(bar == 4u ? 9u : 7u), bar == 4u ? PC_WEIRD[lv % 6u] : PC_HYPE[lv & 3u]);
         return;
     }
     sc = bar - lis;
@@ -5557,15 +5627,47 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at 
     pc_prev = pp_score;
     if (pc_cool)
         pc_cool--;
-    (void)cix;
-    if (sc == 16u) {
-        pc_say(0u, SH_BRIDGE[pp_lvl]);
+    h = pc_h(sc, lv);
+    if (pc_trl == 1u) {                                  /* the mod answers a prank, in her own voice */
+        pc_say((uint8_t)PC_MOD, PC_MODSAY[(pc_trw + lv) % 3u]);
+        pc_trl = 2u;
+    } else if (pc_trl == 2u) {                           /* and then the system line. Only ever about the prankster, never about the player */
+        pc_kick_line(PC_WHO[11u + pc_trw].nm);
+        pc_kicked++;
+        pc_trl = 0u;
+    } else if (lv >= 1u && sc == 5u) {                   /* the sponsor read: she is a creator now */
+        pc_say(0u, PC_SPONSOR[lv]);
+    } else if (sc == 16u) {
+        pc_say(0u, SH_BRIDGE[lv]);
     } else if (sc == 22u) {
-        pc_say(db, DB_OUT[pp_lvl]);
+        pc_say(db, DB_OUT[lv]);
+    } else if (lv >= 1u && (sc == 9u || (sc == 13u && lv >= 3u) || (sc == 19u && lv >= 5u))) {
+        pc_trw = (uint8_t)((sc + lv) % 3u);              /* a prankster: harmless, about the stream, never about you */
+        pc_say((uint8_t)(11u + pc_trw), PC_TROLL[pc_trw]);
+        pc_trl = 1u;
+    } else if (lv >= 2u && sc % 6u == 3u && pp_score >= 62000) {   /* a wave: when it is going well the room piles on */
+        pc_say(7u, PC_WAVE[0]);
+        pc_say(8u, PC_WAVE[1]);
+        pc_say(9u, PC_WAVE[2]);
     } else if (sc % 3u == 1u && pp_score >= 62000) {
-        pc_say(db, PC_GOOD[(sc / 3u + pp_lvl) & 3u]);
+        if (h % 3u == 0u)
+            pc_say(8u, PC_SUP[h % 5u]);
+        else if (h % 3u == 1u && lv >= 2u)
+            pc_say(7u, PC_HYPE[h % 4u]);
+        else
+            pc_say(db, PC_GOOD[(sc / 3u + lv) & 3u]);
     } else if (sc % 5u == 4u && pp_score >= 40000 && pp_score < 55000) {
-        pc_say(db, PC_MEH[(sc / 5u + pp_lvl) % 3u]);
+        pc_say(h & 1u ? 8u : db, h & 1u ? PC_SUP[h % 5u] : PC_MEH[(sc / 5u + lv) % 3u]);
+    } else if (lv >= 1u && (h % 10u) < 1u + lv) {        /* the room being the room: the busier the level, the more of it */
+        uint32_t k = h % 4u;
+        if (k == 0u)
+            pc_say(5u, PC_SPAM[h % 6u]);
+        else if (k == 1u && lv >= 2u)
+            pc_say(6u, PC_PEDANT[h % 4u]);
+        else if (k == 2u)
+            pc_say(9u, PC_WEIRD[h % 6u]);
+        else
+            pc_say(8u, PC_SUP[h % 5u]);
     }
 }
 static void pp_counts(uint32_t dt)           /* the viewers follow how you are doing (up and down, a few at a time); the sound check has its three */
@@ -6027,13 +6129,18 @@ static uint32_t pp_count(void)               /* 4, 3, 2, 1 on the four beats of 
     b = (plat_ms() - pp_bar_t) / (2u * pp_beat_per);
     return b < 4u ? 4u - b : 1u;
 }
-static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[5] = {
-    {"speakher", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212)},
-    {"synth_sage", EO_RGB(61, 220, 107), EO_RGB(150, 235, 175)},
-    {"tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255)},
-    {"oldcable", EO_RGB(255, 190, 60), EO_RGB(255, 222, 150)},
-    {"new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255)}};
 static int32_t look_chat_x(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg, int32_t gap, int32_t draw);
+static int32_t look_wrap(int32_t x, int32_t y, int32_t wpx, const char *msg, uint16_t col, int32_t draw);
+static int32_t pp_sys_x(int32_t y, uint32_t w, const char *msg, int32_t draw)   /* a system line (the bot, a kick): no name, a dim band with a coloured stripe, small grey-lilac text. It reads as the room talking, not a person */
+{
+    int32_t e = look_wrap(10, y + 3, 90, msg, EO_RGB(176, 166, 205), 0);
+    if (draw) {
+        mrect(3, y, 100, e - y, EO_RGB(38, 30, 60));
+        mrect(3, y, 3, e - y, PC_WHO[w].sq);
+        (void)look_wrap(10, y + 3, 90, msg, EO_RGB(176, 166, 205), 1);
+    }
+    return e - y + 6;
+}
 static void pp_panel(void)                   /* the left panel: only the chat. No score, no meter, no instructions: she and the chat say it all */
 {
     char b[4];
@@ -6060,11 +6167,19 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
     }
     for (i = (int32_t)pc_cnt - 1; i >= 0; i--) {         /* newest at the bottom; older ones scroll up and off */
         uint32_t w = pc_who[i];
-        int32_t h = look_chat_x(0, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 0);
+        int32_t h = w >= PC_SYS ? pp_sys_x(0, w, pc_txt[i], 0) : look_chat_x(0, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 0);
         if (y - h < 44)
             break;
         y -= h;
-        (void)look_chat_x(y, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 1);
+        if (w >= PC_SYS)
+            (void)pp_sys_x(y, w, pc_txt[i], 1);
+        else {
+            (void)look_chat_x(y, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 1);
+            if (w == PC_MOD) {                           /* the mod's badge: a white diamond on her green square */
+                mrect(7, y + 5, 2, 6, C_WHITE);
+                mrect(5, y + 7, 6, 2, C_WHITE);
+            }
+        }
     }
 }
 static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left), drawn at 2x */
@@ -9591,6 +9706,10 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_jam_n;
     else if (!strcmp(what, "ppbed"))         /* notes of the sound check's bed so far */
         *got = (int)pp_bed_n;
+    else if (!strcmp(what, "ppsys"))         /* system lines posted this level (the bot, the kicks) */
+        *got = pc_nsys;
+    else if (!strcmp(what, "ppkick"))        /* pranksters the mod has kicked this level */
+        *got = pc_kicked;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */
         *got = (int)pc_nmsg;
     else if (!strcmp(what, "pphint"))        /* of those, the Helper's hints */
