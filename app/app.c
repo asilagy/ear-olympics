@@ -5633,6 +5633,13 @@ static void pp_ad_hush(void)                 /* the ad is over: the music and th
     for (j = 0; j < CHORD_VOICES; j++)
         eo_chord_note[j] = -1;
 }
+static uint8_t pp_ad_seq;                    /* the ads come round in turn: the two thumbnails, then the pool */
+static uint32_t pp_ad_pick(void)
+{
+    uint32_t k = pp_ad_seq;
+    pp_ad_seq = (uint8_t)((pp_ad_seq + 1u) % 7u);
+    return k;
+}
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
 {
     pp_ph = PP_AD;
@@ -5895,7 +5902,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             look_glow = pp_pass ? 1u : 3u;
             look_face = pp_pass ? 4u : 5u;
             if (pp_pass)                     /* a pass gets an ad before SpeakHer's card; a miss goes straight to the card */
-                pp_ad_begin(now, 0u, 1u);
+                pp_ad_begin(now, pp_ad_pick(), 1u);
         } else {
             uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
             if (bar != pp_bar) {
@@ -5977,7 +5984,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             if (moved)
                 pp_lvl++;
             if (moved)                       /* on to the next level: an ad interrupts first */
-                pp_ad_begin(now, 1u, 0u);
+                pp_ad_begin(now, pp_ad_pick(), 0u);
             else
                 pp_found_begin(now);
         }
@@ -6191,12 +6198,17 @@ static void pp_ad_cta(int32_t k)             /* the second card of an ad: a call
     mrect(0, 222, 240, 18, RED);
     mctext(223, &FONT_S, FINE[k], C_WHITE);
 }
+static void pp_adx_draw(uint32_t n, uint32_t el);
 static void pp_ad_draw(void)                 /* a fake ad on Pitch Live: a satire of a loud video thumbnail. A made-up face, mouth wide open, one finger pointing up at the headline; all drawn in code */
 {
     static const char *const H1[2] = {"5 PIECES", "NOW"}, *const H2[2] = {"OF GEAR", "WITH AI"}, *const BAND[2] = {"THAT CHANGED MY LIFE", "(IT DID NOT NEED IT)"};
     const uint16_t SKIN = EO_RGB(255, 205, 160), DARK = EO_RGB(25, 10, 15), WHITE = C_WHITE;
     int32_t k = pp_ad_k & 1u, i;
     uint32_t el = pp_ad_el;
+    if (pp_ad_k >= 2u) {
+        pp_adx_draw((uint32_t)pp_ad_k - 2u, el);
+        return;
+    }
     if (el >= PP_AD_CARD_MS) {                /* the second card */
         pp_ad_cta(k);
         pp_ad_tag(el);
@@ -6262,27 +6274,40 @@ static void spr_warp_build(uint32_t now, uint32_t mode, int32_t cy)   /* fill th
     spr_warp_on = (uint8_t)(mode != 0u);
     if (!mode)
         return;
-    if (mode == 1u) {                        /* grooving: she sways on the beat, hips one way and shoulders the other, and breathes in width with it */
-        uint32_t beat = 2u * pp_beat_per, t = (now - pp_bar_t) % beat;
-        ph = 6.2832f * (float)t / (float)beat;
-        amp = 3.0f + (float)(pp_score - 70000) / 10000.0f;
-        if (amp > 6.0f)
-            amp = 6.0f;
+    if (mode == 1u) {                        /* grooving: she dances. Her whole body leans one way then the other every two beats, the head going further than the feet (the shear), and she is a touch wider when she lands; the bounce itself is in pp_fx_bob */
+        uint32_t beat = 2u * pp_beat_per, t2 = (now - pp_bar_t) % (2u * beat), t = t2 % beat;
+        float lean = 4.0f + (float)(pp_score - 70000) / 10000.0f, sw = fm_sinf(6.2832f * (float)t2 / (float)(2u * beat)), land = 1.0f - (float)t / (float)beat;
+        if (lean > 8.0f)
+            lean = 8.0f;
         for (y = 0; y < 240; y++) {
-            float v = (float)(y - cy);
-            spr_wsh[y] = (int16_t)(amp * fm_sinf(ph + v * 0.022f));
-            spr_wsc[y] = (int16_t)(256.0f + 9.0f * fm_sinf(2.0f * ph) + v * 0.07f * fm_sinf(ph));
+            float up = (float)(240 - y) / 150.0f;
+            if (up > 1.2f)
+                up = 1.2f;
+            if (up < 0.0f)
+                up = 0.0f;
+            spr_wsh[y] = (int16_t)(lean * sw * up * up);
+            spr_wsc[y] = (int16_t)(256.0f + 7.0f * land * land);
         }
-    } else {                                 /* trembling: each row shivers on its own, faster and wider the worse it goes */
-        float tm = (float)(now % 100000u);
-        amp = 1.5f + (float)(30000 - pp_score) / 12000.0f;
-        if (amp > 3.0f)
-            amp = 3.0f;
+    } else {                                 /* trembling: a shiver. The whole body shakes together by a pixel or two, in short bursts with a rest between, and hunches in a little while it does */
+        float tm = (float)(now % 100000u), env = 0.5f + 0.5f * fm_sinf(tm * 0.0042f), sh;
+        amp = 1.2f + (float)(30000 - pp_score) / 20000.0f;
+        if (amp > 2.2f)
+            amp = 2.2f;
+        env = env * env;
+        sh = amp * env * (fm_sinf(tm * 0.055f) > 0.0f ? 1.0f : -1.0f);
         for (y = 0; y < 240; y++) {
-            spr_wsh[y] = (int16_t)(amp * (fm_sinf((float)y * 1.9f + tm * 0.09f) * 0.7f + 0.5f * fm_sinf((float)y * 0.7f - tm * 0.13f)));
-            spr_wsc[y] = 256;
+            spr_wsh[y] = (int16_t)sh;
+            spr_wsc[y] = (int16_t)(256.0f - 7.0f * env);
         }
     }
+}
+static int32_t pp_fx_bob(uint32_t now)       /* how many pixels she is lifted when she dances: she bounces on every beat, down on the beat, up between */
+{
+    uint32_t beat = 2u * pp_beat_per, t = (now - pp_bar_t) % beat;
+    float x = (float)t / (float)beat, b = fm_sinf(3.1416f * x);
+    if (pp_fx_mode() != 1u)
+        return 0;
+    return (int32_t)(5.0f * b * b);
 }
 static void pp_logo(int32_t x, int32_t y, int32_t sc)   /* the Pitch logo: a chat bubble with a tail, and a chunky P whose hole is a pink dot, at sc times the header's size */
 {
@@ -6350,6 +6375,243 @@ static void pp_live_pill(int32_t cx, int32_t y)         /* a small red "LIVE" ta
                     mrect(x + b * 2, y + 3 + r * 2, 2, 2, C_WHITE);
         x += 13;
     }
+}
+/* ---- the ad pool: five more fake ads from the creator economy. Each is two cards (the hook, then the offer) drawn from this table by a few reusable layouts; a new ad is a new row. ---- */
+typedef struct { uint8_t art; const char *brand, *h1, *h2, *h3, *sub, *b1, *b2, *b3, *b4, *price, *price2, *tag, *foot; } pp_adx_t;
+enum { ART_GEAR, ART_GURU, ART_KNOB, ART_GRID, ART_FUNNEL };
+#define PP_ADX_N 5u
+#define PP_AD_POOL (2u + PP_ADX_N)
+static const pp_adx_t PP_ADX[PP_ADX_N] = {
+    {ART_GEAR, "GEAR TUBE", "DO YOU REALLY", "NEED THIS?", "", "A 38-minute review of a $29 cable.",
+     "PROS: premium copper.", "PROS: excellent packaging.", "PROS: comes in black.", "CONS: doesn't come in white.", "9.8 / 10", "", "SUBSCRIBE FOR MORE OBJECTIVE REVIEWS.", "Affiliate links below. Obviously."},
+    {ART_GURU, "THE EXPERT METHOD", "I'VE BEEN MAKING", "MUSIC FOR", "3 MONTHS.", "",
+     "Sound like you know what you're talking about.", "The art of saying \"it depends.\"", "Advanced Gear Acquisition Syndrome.", "", "ONLY $799", "Everything i know, in 90 minutes.", "WHY SPEND YEARS DEVELOPING A SKILL WHEN YOU CAN MONETIZE IT IMMEDIATELY?", "Lifetime access. Updates need annual renewal."},
+    {ART_KNOB, "NEW PLUGIN!", "SOUNDBETTERIZER", "MAKE YOUR MIX SOUND", "MORE BETTER.", "",
+     "Professionalizer Engine.", "Loudness Confidence.", "Analog-ish Mode.", "Overprocessing Protection: not included.", "ONLY $199", "STACK 4 INSTANCES FOR PRO RESULTS", "STACK 4. TRUST THE PROCESS.", "Your mix may peak. Your confidence will not."},
+    {ART_GRID, "PLUG-INFINITY", "YOU HAVE", "1,247 PLUGINS.", "", "Why aren't you making better music?",
+     "400 compressors.", "89 vintage EQs.", "12,000 presets.", "One limiter you'll actually use.", "$39.99 / MONTH", "", "YOU NEED MORE PLUGINS.", "CANCEL ANYTIME. YOUR PROJECTS WILL NO LONGER OPEN."},
+    {ART_FUNNEL, "GURUCEPTION ACADEMY", "HOW TO SELL A COURSE", "ABOUT SELLING A COURSE", "ABOUT SELLING A MUSIC COURSE.", "",
+     "Module 1: find your niche.", "Module 2: become an authority.", "Module 3: teach others to be authorities.", "Modules 5-17: funnel optimization.", "$1,997", "12 x $199.99. Math is premium.", "STOP MAKING MUSIC. START TEACHING OTHERS TO SELL MUSIC COURSES.", "No musical experience. No teaching experience. No course content."}};
+static const uint16_t PP_ADX_C[5][2] = {{EO_RGB(190, 25, 35), EO_RGB(255, 214, 10)}, {EO_RGB(20, 40, 90), EO_RGB(240, 190, 40)}, {EO_RGB(28, 28, 36), EO_RGB(255, 190, 40)}, {EO_RGB(24, 20, 78), EO_RGB(90, 220, 255)}, {EO_RGB(66, 22, 98), EO_RGB(255, 215, 40)}};
+static int32_t pp_wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, const char *s, uint16_t c, int32_t lh, int32_t centre)   /* words onto lines of at most w pixels, drawn with the scene's offset; returns the y below the last line */
+{
+    char line[80];
+    while (*s == ' ')
+        s++;
+    while (*s) {
+        uint32_t len = 0;
+        for (;;) {
+            char cand[80];
+            uint32_t m = 0, k;
+            const char *e = s, *start = s;
+            while (*e && *e != ' ')
+                e++;
+            for (k = 0; k < len; k++)
+                cand[m++] = line[k];
+            if (len)
+                cand[m++] = ' ';
+            for (; s < e && m < 78u; s++)
+                cand[m++] = *s;
+            cand[m] = 0;
+            if (len && text_w(f, cand) > w) {
+                s = start;
+                break;
+            }
+            for (k = 0; k <= m; k++)
+                line[k] = cand[k];
+            len = m;
+            while (*s == ' ')
+                s++;
+            if (!*s)
+                break;
+        }
+        mtext(centre ? x + (w - text_w(f, line)) / 2 : x, y, f, line, c);
+        y += lh;
+    }
+    return y;
+}
+static int32_t pp_adx_fit(int32_t y, const char *s, uint16_t c, uint16_t sh, int32_t lmax)   /* one centred line in the biggest font that fits (L, M, S); returns the y below it */
+{
+    const felucca_font_t *f = lmax && text_w(&FONT_L, s) <= 228 ? &FONT_L : text_w(&FONT_M, s) <= 228 ? &FONT_M : &FONT_S;
+    pp_ad_text(y, f, s, c, sh);
+    return y + (f == &FONT_L ? 30 : f == &FONT_M ? 22 : 17);
+}
+static void pp_adx_bar(const pp_adx_t *a, uint32_t el, uint32_t flash)   /* the top bar: who is paying, "sponsored" (or a flashing offer), and how long until you can skip */
+{
+    const uint16_t DARK = EO_RGB(25, 10, 15);
+    char b[10];
+    mrect(0, 0, 240, 18, DARK);
+    mtext(4, 2, &FONT_S, a->brand, EO_RGB(185, 176, 255));
+    if (el < 2000u) {
+        b[0] = 's'; b[1] = 'k'; b[2] = 'i'; b[3] = 'p'; b[4] = ' '; b[5] = 'i'; b[6] = 'n'; b[7] = ' ';
+        b[8] = (char)('1' + (2000u - el) / 1000u); b[9] = 0;
+        mtext(236 - text_w(&FONT_S, b), 2, &FONT_S, b, EO_RGB(150, 140, 190));
+    } else {
+        const char *t = flash && ((el / 400u) & 1u) ? "ONLY 3 SEATS LEFT!" : "PLAY: SKIP AD";
+        mtext(236 - text_w(&FONT_S, t), 2, &FONT_S, t, flash && ((el / 400u) & 1u) ? EO_RGB(255, 80, 80) : C_WHITE);
+    }
+}
+static void pp_adx_art(const pp_adx_t *a, uint32_t el, uint16_t bg, uint16_t ac)   /* the hook card: the headline and a drawing, per layout */
+{
+    const uint16_t DARK = EO_RGB(25, 10, 15), SKIN = EO_RGB(255, 205, 160), RED = EO_RGB(230, 30, 60);
+    int32_t y, i, j, cx, cy;
+    uint32_t pulse = (el / 300u) & 1u;
+    if (a->art == ART_GEAR) {
+        y = pp_adx_fit(22, a->h1, ac, DARK, 1);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        pp_wrap(6, y + 2, 228, &FONT_S, a->sub, C_WHITE, 15, 1);
+        pp_rd(62, 150, 38, DARK);            /* the cable: a fat loop with two plugs */
+        pp_rd(62, 150, 26, bg);
+        mrect(46, 184, 12, 18, DARK);
+        mrect(66, 184, 12, 18, DARK);
+        mrect(49, 200, 6, 6, ac);
+        mrect(69, 200, 6, 6, ac);
+        for (i = 0; i < 13; i++)             /* an arrow pointing at it */
+            mrect(112 + i, 150 - i, 1, 2 * i + 1, ac);
+        mrect(125, 145, 34, 10, ac);
+        pp_rd(200, 128, 27, DARK);           /* a shocked face */
+        pp_rd(200, 128, 25, SKIN);
+        pp_rd(190, 120, 7, C_WHITE);
+        pp_rd(210, 120, 7, C_WHITE);
+        pp_rd(190, 121, 3, DARK);
+        pp_rd(210, 121, 3, DARK);
+        mrect(180, 106, 16, 4, DARK);
+        mrect(206, 106, 16, 4, DARK);
+        mell(200, 144, 7, 10, DARK);
+        pp_rd(200, 190, 25 + (int32_t)pulse, ac);   /* the score badge */
+        mctext(0, &FONT_S, "", bg);
+        mtext(200 - text_w(&FONT_M, "9.8") / 2, 174, &FONT_M, "9.8", DARK);
+        mtext(200 - text_w(&FONT_S, "/ 10") / 2, 194, &FONT_S, "/ 10", DARK);
+        mrect(88, 206, 84, 16, DARK);        /* a small affiliate stamp */
+        mtext(94, 207, &FONT_S, "AFFILIATE", RED);
+    } else if (a->art == ART_GURU) {
+        y = pp_adx_fit(22, a->h1, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h3, ac, DARK, 1);
+        for (i = 0; i < 3; i++)              /* a serious silhouette with a halo */
+            pp_rd(62, 150, 34 - i * 5, i & 1 ? bg : EO_RGB(60, 80, 150));
+        pp_rd(62, 140, 15, DARK);
+        mell(62, 186, 24, 20, DARK);
+        mrect(108, 120, 124, 64, ac);        /* a gold certificate */
+        mrect(111, 123, 118, 58, EO_RGB(255, 240, 190));
+        mtext(170 - text_w(&FONT_S, "CERTIFIED EXPERT") / 2, 128, &FONT_S, "CERTIFIED EXPERT", DARK);
+        mtext(170 - text_w(&FONT_S, "(3 months)") / 2, 150, &FONT_S, "(3 months)", RED);
+        pp_rd(170, 172, 6 + (int32_t)pulse, RED);
+        mrect(10, 198, 220, 20, RED);
+        mctext(200, &FONT_S, "3 MONTHS EXPERIENCE", C_WHITE);
+    } else if (a->art == ART_KNOB) {
+        pp_adx_fit(22, a->h1, ac, DARK, 1);
+        cx = 120;
+        cy = 106;
+        pp_rd(cx, cy, 40, ac);               /* one giant knob that turns past its maximum */
+        pp_rd(cx, cy, 34, EO_RGB(60, 60, 74));
+        for (j = 0; j < 9; j++) {
+            float an = 2.4f + (float)j * 0.55f - 3.1416f;
+            pp_rd(cx + (int32_t)(46.0f * fm_sinf(an + 1.5708f)), cy + (int32_t)(-46.0f * fm_sinf(an)), 2, EO_RGB(180, 180, 190));
+        }
+        {
+            float an = 2.4f + (float)(el % 3000u) / 3000.0f * 5.2f - 3.1416f;
+            for (i = 8; i < 32; i += 3)
+                pp_rd(cx + (int32_t)((float)i * fm_sinf(an + 1.5708f)), cy + (int32_t)((float)(-i) * fm_sinf(an)), 3, C_WHITE);
+        }
+        for (i = 0; i < 4; i++) {            /* four plugin windows stacked up on the left */
+            mrect(8 + i * 6, 84 + i * 8, 40, 30, DARK);
+            mrect(10 + i * 6, 86 + i * 8, 36, 5, ac);
+        }
+        {
+            char t[8];
+            uint32_t pc = 100u + (el / 12u) % 301u;
+            t[0] = (char)('0' + pc / 100u);
+            t[1] = (char)('0' + pc / 10u % 10u);
+            t[2] = (char)('0' + pc % 10u);
+            t[3] = '%';
+            t[4] = 0;
+            mrect(172, 84, 62, 40, DARK);
+            mtext(203 - text_w(&FONT_M, t) / 2, 86, &FONT_M, t, pc > 280u ? RED : ac);
+            mtext(203 - text_w(&FONT_S, "BETTER") / 2, 106, &FONT_S, "BETTER", C_WHITE);
+        }
+        mrect(8, 154, 224, 10, DARK);        /* a meter in the red, labelled PRO */
+        mrect(10, 156, 150, 6, EO_RGB(61, 220, 107));
+        mrect(160, 156, 30, 6, ac);
+        mrect(190, 156, 40, 6, RED);
+        mtext(212 - text_w(&FONT_S, "PRO") / 2, 164, &FONT_S, "PRO", RED);
+        pp_adx_fit(172, a->h2, C_WHITE, DARK, 0);
+        pp_adx_fit(192, a->h3, ac, DARK, 1);
+    } else if (a->art == ART_GRID) {
+        y = pp_adx_fit(22, a->h1, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h2, ac, DARK, 1);
+        pp_wrap(6, y + 2, 228, &FONT_S, a->sub, C_WHITE, 15, 1);
+        for (j = 0; j < 5; j++)              /* a wall of plugin tiles */
+            for (i = 0; i < 8; i++)
+                mrect(6 + i * 29, 112 + j * 17, 26, 14, (uint16_t)(((i * 5 + j * 3) % 4u) == 0u ? EO_RGB(120, 70, 200) : ((i + j) & 1) ? EO_RGB(50, 50, 130) : EO_RGB(70, 60, 160)));
+        mrect(20, 143, 200, 24, pulse ? RED : EO_RGB(190, 20, 50));
+        mctext(147, &FONT_S, "NEW PLUGINS ADDED DAILY", C_WHITE);
+        mrect(6, 200, 228, 14, DARK);        /* a loading bar that never quite gets there */
+        {
+            int32_t fw = (int32_t)(el / 20u);
+            mrect(8, 202, fw > 220 ? 220 : fw, 10, ac);
+        }
+    } else {
+        pp_wrap(6, 22, 228, &FONT_S, a->h1, C_WHITE, 15, 1);
+        pp_wrap(6, 37, 228, &FONT_S, a->h2, ac, 15, 1);
+        pp_wrap(6, 52, 228, &FONT_S, a->h3, C_WHITE, 15, 1);
+        {
+            static const char *const L[4] = {"YOU", "YOUR COURSE", "THEIR COURSE", "THEIR COURSE ABOUT COURSES"};
+            for (i = 0; i < 4; i++) {        /* a sales funnel that feeds itself */
+                int32_t w = 218 - i * 8;
+                mrect(6, 72 + i * 22, w, 20, i == (int32_t)((el / 500u) & 3u) ? ac : EO_RGB(150, 70, 210));
+                mtext(10, 74 + i * 22, &FONT_S, L[i], i == (int32_t)((el / 500u) & 3u) ? DARK : C_WHITE);
+            }
+        }
+        pp_rd(120, 180, 22, ac);             /* the dollar sign at the bottom */
+        mctext(166, &FONT_L, "$", DARK);
+        mrect(226, 82, 5, 100, ac);          /* and back up to the top: infinite recursion */
+        mrect(144, 180, 82, 5, ac);
+        for (i = 0; i < 9; i++)
+            mrect(216 + i, 76 + i, 1, 18 - 2 * i < 1 ? 1 : 1 + 2 * (8 - i), ac);
+        {
+            int32_t bw = text_w(&FONT_S, "CERTIFIED COURSEPRENEUR") + 12;
+            mrect(8, 205, bw, 18, ac);
+            mtext(14, 206, &FONT_S, "CERTIFIED COURSEPRENEUR", DARK);
+        }
+    }
+}
+static void pp_adx_offer(const pp_adx_t *a, uint32_t el, uint16_t bg, uint16_t ac)   /* the offer card: what you get, the price, the punchline */
+{
+    const uint16_t DARK = EO_RGB(25, 10, 15);
+    const char *const B[4] = {a->b1, a->b2, a->b3, a->b4};
+    int32_t y = 24, i, ty;
+    (void)el;
+    for (i = 0; i < 4; i++) {
+        if (!*B[i])
+            continue;
+        mrect(8, y + 5, 5, 5, ac);
+        y = pp_wrap(18, y, 216, &FONT_S, B[i], C_WHITE, 14, 0) + 2;
+    }
+    mrect(20, 114, 200, 32, DARK);           /* the price */
+    mrect(23, 117, 194, 26, EO_RGB(61, 220, 107));
+    if (text_w(&FONT_L, a->price) <= 186)
+        mctext(116, &FONT_L, a->price, DARK);
+    else
+        mctext(121, &FONT_M, a->price, DARK);
+    ty = 148;
+    if (*a->price2)
+        ty = pp_wrap(6, ty, 228, &FONT_S, a->price2, EO_RGB(255, 255, 255), 14, 1) + 2;
+    pp_wrap(6, ty, 228, &FONT_S, a->tag, ac, 14, 1);
+    mrect(0, 208, 240, 32, DARK);
+    pp_wrap(6, 211, 228, &FONT_S, a->foot, EO_RGB(190, 180, 230), 14, 1);
+    (void)bg;
+}
+static void pp_adx_draw(uint32_t n, uint32_t el)   /* one of the pool's ads: the hook card, then the offer card */
+{
+    const pp_adx_t *a = &PP_ADX[n % PP_ADX_N];
+    uint16_t bg = PP_ADX_C[n % PP_ADX_N][0], ac = PP_ADX_C[n % PP_ADX_N][1];
+    mrect(0, 0, 240, 240, bg);
+    if (el >= PP_AD_CARD_MS)
+        pp_adx_offer(a, el, bg, ac);
+    else
+        pp_adx_art(a, el, bg, ac);
+    pp_adx_bar(a, el, a->art == ART_FUNNEL && el < PP_AD_CARD_MS);
 }
 static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Live splash (START), then the list of new creators with SpeakHer among them */
 {
@@ -6448,6 +6710,7 @@ static void look_scene(uint32_t now)
     int32_t ox = 108 + (132 - W) / 2, oy = 240 - H, x;
     uint16_t g = GL[look_glow & 3u];
     (void)now;
+    oy -= pp_fx_bob(now);
     mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
     if (!eo_res_ok()) {
         mctext(110, &FONT_S, "ART NOT INSTALLED", C_WHITE);
@@ -9239,6 +9502,16 @@ int app_expect(const char *what, int *got)
         *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
     else if (!strcmp(what, "ppadcard"))      /* which card of the ad: 1 the thumbnail, 2 the call to action */
         *got = pp_ph == PP_AD ? (pp_ad_el >= PP_AD_CARD_MS ? 2 : 1) : 0;
+    else if (!strncmp(what, "ppadseq", 7)) {   /* "ppadseqN": the next ad is number N (0 and 1 the thumbnails, 2 to 6 the pool); the test names it */
+        pp_ad_seq = (uint8_t)(what[7] - '0');
+        *got = (int)pp_ad_seq;
+    }
+    else if (!strncmp(what, "ppadshow", 8)) {  /* "ppadshowN": swap the ad on screen for number N and start it again (the screenshots of each ad) */
+        pp_ad_k = (uint8_t)(what[8] - '0');
+        pp_ad_t0 = plat_ms();
+        pp_ad_el = 0u;
+        *got = (int)pp_ad_k;
+    }
     else if (!strcmp(what, "ppvox"))         /* syllables of the ad's voice so far */
         *got = (int)pp_vox_n;
     else if (!strcmp(what, "ppjam"))         /* steps of the ad's jingle so far */
