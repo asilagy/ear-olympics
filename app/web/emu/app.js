@@ -25,10 +25,9 @@ export function attach() {
         <tr><th scope="row">P</th><td>PLAY: picks the game on the game select screen; in a game it starts, plays it again, or moves the talk along</td></tr>
         <tr><th scope="row">Esc</th><td>HOME: back to the game select screen (during the talk it skips instead)</td></tr>
         <tr><th scope="row">Up / Down arrow</th><td>The SELECT knob: on the game select screen it chooses the game; inside a game it does something different in each (in Copycat it picks the root note)</td></tr>
-        <tr><th scope="row">Q W E R T Y U I</th><td>The bottom row of keys, the first eight</td></tr>
-        <tr><th scope="row">A S D F G H J K</th><td>The bottom row, the next eight</td></tr>
-        <tr><th scope="row">1 2 3 4 5 6 7 8 9 0 -</th><td>The top row of keys, all eleven</td></tr>
-        <tr><th scope="row">Z / X</th><td>OCT- / OCT+ (the games don't use them)</td></tr>
+        <tr><th scope="row">Z X C V B N M , .</th><td>The white keys F3 up to G4, like a piano (the black keys are on the row above: S D F are F# G# A#, H J are C# D#, L ; are F# G#)</td></tr>
+        <tr><th scope="row">Q W E R T Y U I O</th><td>The white keys F4 up to G5 (F4 is also on the comma). Their black keys are on the number row: 2 3 4 are F# G# A#, 6 7 are C# D#, 9 is F#</td></tr>
+        <tr><th scope="row">The key left of 1</th><td>REC</td></tr>
         <tr><th scope="row">Tab, then arrows</th><td>Move to any knob or button, then turn it with the arrow keys (Page Up and Page Down are faster) or press it with Space.</td></tr>
       </tbody>
     </table>

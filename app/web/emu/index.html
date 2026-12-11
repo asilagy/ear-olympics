@@ -403,11 +403,13 @@ for (const [c, kind] of [...Object.values(buttons).map((b) => [b, "btn"]), ...ke
 
 // shortcuts: single letters, only while the panel has focus, and they can be turned off
 const KEYMAP = {};
-"qwertyui".split("").forEach((c, i) => KEYMAP["Key" + c.toUpperCase()] = { key: WHITE_K[i] });
-"asdfghjk".split("").forEach((c, i) => KEYMAP["Key" + c.toUpperCase()] = { key: WHITE_K[8 + i] });
-"1234567890".split("").forEach((c, i) => KEYMAP["Digit" + c] = { key: BLACK_K[i] });
-KEYMAP.Minus = { key: BLACK_K[10] };
-Object.assign(KEYMAP, { KeyP: { btn: BTN.PLAY }, KeyO: { btn: BTN.REC }, Escape: { btn: BTN.HOME }, KeyZ: { btn: BTN["OCT-"] }, KeyX: { btn: BTN["OCT+"] } });
+/* the computer keyboard laid out like a piano: the lower row Z X C V B N M , . is the white keys F3 to G4, with the black keys on the row above in the same places (S D F = F# G# A#, H J = C# D#, L ; = F# G#);
+   the row Q W E R T Y U I O is F4 to G5, with its black keys on the number row (2 3 4 = F# G# A#, 6 7 = C# D#, 9 = F#). F4 is on both rows */
+[["KeyZ", 0], ["KeyX", 1], ["KeyC", 2], ["KeyV", 3], ["KeyB", 4], ["KeyN", 5], ["KeyM", 6], ["Comma", 7], ["Period", 8],
+ ["KeyQ", 7], ["KeyW", 8], ["KeyE", 9], ["KeyR", 10], ["KeyT", 11], ["KeyY", 12], ["KeyU", 13], ["KeyI", 14], ["KeyO", 15]].forEach(([c, i]) => KEYMAP[c] = { key: WHITE_K[i] });
+[["KeyS", 0], ["KeyD", 1], ["KeyF", 2], ["KeyH", 3], ["KeyJ", 4], ["KeyL", 5], ["Semicolon", 6],
+ ["Digit2", 5], ["Digit3", 6], ["Digit4", 7], ["Digit6", 8], ["Digit7", 9], ["Digit9", 10]].forEach(([c, i]) => KEYMAP[c] = { key: BLACK_K[i] });
+Object.assign(KEYMAP, { KeyP: { btn: BTN.PLAY }, Backquote: { btn: BTN.REC }, Escape: { btn: BTN.HOME } });
 const shortcuts = $("shortcuts");
 if (prefs.shortcuts === false) shortcuts.checked = false;
 shortcuts.addEventListener("change", () => { prefs.shortcuts = shortcuts.checked; savePrefs(); });
