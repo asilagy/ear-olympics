@@ -9,6 +9,9 @@ wait 30
 shot sel_pitch.png
 tap PLAY
 wait 100
+# the opening (she talks to her one viewer) is skipped with PLAY
+tap PLAY
+wait 100
 expect ppon 1
 expect ppphase 0
 expect ppstep 0
@@ -199,14 +202,37 @@ expect pplvl 1
 tap HOME
 wait 100
 expect state 10
-# coming back: the saved level, no sound check (level 2, straight into the listening)
+# coming back: for now the opening plays every time (she talks to her one viewer, then the sound check); afterwards the saved level is where you go on (level 2)
 turn PRESET 4
 wait 30
 tap PLAY
 wait 200
 expect ppon 1
+expect ppphase 0
 expect pplvl 1
+expect pptop 1
+tap PLAY
+wait 100
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
 expect ppphase 2
+expect pplvl 1
 expect pptop 1
 tap HOME
 wait 100

@@ -5119,6 +5119,8 @@ static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted 
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
 static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
 static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
+static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to her one viewer before the sound check (until it ends or PLAY skips it) */
+static uint32_t pp_intro_t;
 static uint8_t pp_ad_k, pp_ad_next;         /* the ad on screen (0 gear, 1 AI) and what follows it (0 the level, 1 the end card) */
 static uint32_t pp_ad_t0, pp_ad_el;         /* when it began, and how long it has been up */
 static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
@@ -5467,7 +5469,7 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at 
 static void pp_counts(uint32_t dt)           /* the viewers follow how you are doing (up and down, a few at a time); the sound check has its three */
 {
     static const uint16_t BASE[PP_NLVL] = {12, 30, 80, 200, 500, 1200};
-    int32_t tv = 3, d, s;
+    int32_t tv = 1, d, s;
     pp_vacc += dt;
     while (pp_vacc >= 200u) {
         pp_vacc -= 200u;
@@ -5483,6 +5485,11 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
         pp_view = (uint32_t)((int32_t)pp_view + s);
     }
 }
+/* THE OPENING. You are her first and only viewer: she says hello, says what she is doing, and asks you to play along; then the sound check begins (the count of four). DRAFT copy. */
+#define PP_INTRO_N 5u
+static const uint16_t PP_INTRO_T[PP_INTRO_N] = {0u, 3600u, 6300u, 8900u, 11300u};
+static const char *const PP_INTRO_S[PP_INTRO_N] = {"hey! you're my first viewer. thanks so much for umm... joining?", "just working out a few technical details", "before i officially start my stream.", "just wanted to test a few things.", "just play along with me if you can hear my audio, k?"};
+#define PP_INTRO_MS 14600u
 #define PP_AD_CARD_MS 3000u                  /* an ad is two cards: the thumbnail, then a call to action */
 #define PP_AD_MS 6000u                       /* the whole ad; PLAY skips it after the first two seconds */
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
@@ -5498,6 +5505,24 @@ static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream
     voice_note = -1;
     look_glow = 0u;
     ui.redraw = 1;
+}
+static void pp_check_begin(uint32_t now, uint32_t step);
+static void pp_intro_begin(uint32_t now)     /* the opening: the chat, her words, no music yet */
+{
+    eo_pplvl = pp_lvl;
+    pp_ph = PP_CHECK;
+    pp_t0 = now;
+    pp_match = 0u;
+    pp_pro_done = 0;
+    pp_pro_step = 0u;
+    pp_pro_on = 0;
+    voice_note = -1;
+    look_face = 0u;
+    look_glow = 0u;
+    pp_intro = 1u;
+    pp_intro_n = 0u;
+    pp_intro_t = now;
+    pp_first = 1u;
 }
 static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check starts: a count of four, then she plays and you play with her */
 {
@@ -5558,13 +5583,8 @@ static void pp_enter(void)
     pp_view = 3u;
     pp_vacc = 0u;
     pc_clear();
-    if (top) {                               /* no sound check for someone who has been through it */
-        pp_view = 12u;
-        pp_found_begin(pp_last);
-    } else {
-        pp_check_begin(pp_last, 0u);
-        pc_say(0u, "hey um. just testing some stuff out");
-    }
+    pp_view = 1u;                            /* the opening is always played, for now (the saved level is where you go on afterwards): you are her only viewer */
+    pp_intro_begin(pp_last);
     ui.redraw = 1;
 }
 static void pp_exit(void)
@@ -5630,7 +5650,17 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     voice_note = pp_cur >= 0 ? pp_key_note + pp_off : -1;   /* every note you play sounds two octaves down: C4 sounds as C2, a bass under the music (the notes under the lowest C of the keyboard sit best), and the keys stay in order all the way up */
     voice_vel = 0.32f * pp_gate;             /* quiet enough to sit inside her music (the groove shapes it, once it is going) */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
-    if (pp_ph == PP_CHECK) {
+    if (pp_ph == PP_CHECK && pp_intro) {     /* her opening words, one by one */
+        uint32_t el = now - pp_intro_t;
+        while (pp_intro_n < PP_INTRO_N && el >= PP_INTRO_T[pp_intro_n]) {
+            pc_say(0u, PP_INTRO_S[pp_intro_n]);
+            pp_intro_n++;
+        }
+        if (el >= PP_INTRO_MS || (new_btn & (1u << B_PLAY))) {   /* PLAY skips ahead to the count of four */
+            pp_intro = 0u;
+            pp_check_begin(now, 0u);
+        }
+    } else if (pp_ph == PP_CHECK) {
         int32_t d = pp_pro_deg;
         if (d >= 0 && pp_cur >= 0 && (KEY_NOTE0 + pp_cur) % 12 == d) {
             pp_match += dt;
@@ -5643,14 +5673,15 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             look_glow = 0u;
             look_face = 1u;
         }
-        if (!pc_noted && pp_pro_beat >= 4u && pp_pro_step == 0u && pc_nmsg <= 1u) {   /* her notes begin: she asks, once */
+        if (!pc_noted && pp_pro_beat >= 4u && pp_pro_step == 0u && pp_first) {   /* her notes begin: one line, once */
             pc_noted = 1u;
-            pc_say(0u, "if you can hear me, can you play the same note?");
+            pp_first = 0u;
+            pc_say(0u, "ok. here's a note.");
         }
         if (pp_pro_done) {                   /* her notes are over: were you with her for about half of them? */
             pp_pro_on = 0;
             pp_ok = (uint8_t)(pp_match >= 1300u * PP_SCN[pp_pro_step]);
-            pc_say(0u, !pp_ok ? "hm. one more time?" : pp_pro_step == 0u ? "oh!! hi. you can hear me?" : "ok the sound works. one sec");
+            pc_say(0u, !pp_ok ? "hm. one more time?" : pp_pro_step == 0u ? "oh! it works! you can hear me!" : "ok the sound works. one sec");
             look_glow = pp_ok ? 1u : 2u;
             look_face = pp_ok ? 4u : 0u;
             pp_ph = PP_RES;
@@ -5688,7 +5719,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 store_now();
             }
             look_glow = pp_pass ? 1u : 3u;
-            look_face = pp_pass ? 3u : 5u;
+            look_face = pp_pass ? 4u : 5u;
             if (pp_pass)                     /* a pass gets an ad before SpeakHer's card; a miss goes straight to the card */
                 pp_ad_begin(now, 0u, 1u);
         } else {
@@ -5797,6 +5828,14 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
     char b[4];
     int32_t y = 210, i;
     uint32_t cd = pp_ph == PP_PLAY ? pp_count() : 0u;
+    if (pp_ph == PP_END) {                   /* the end of a level: LEVEL UP or TRY AGAIN, and what she says in a text box, beside her */
+        uint16_t hc = pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74);
+        mtext(8, 46, &FONT_M, pp_pass ? "LEVEL UP" : "NOT YET", hc);
+        mrect(3, 74, 101, 134, EO_RGB(125, 82, 200));
+        mrect(4, 75, 99, 132, EO_RGB(36, 20, 52));
+        (void)look_chat_x(80, PC_WHO[0].nm, PC_WHO[0].sq, PC_WHO[0].nc, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], 0, 1);
+        return;
+    }
     if (cd) {                                /* the one thing said in words: join in (it replaces the chat for a bar) */
         b[0] = (char)('0' + cd); b[1] = 0;
         mtext(40, 78, &FONT_M, b, C_WHITE);
@@ -5804,7 +5843,7 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
         mtext(8, 158, &FONT_S, "STREAM NOW", EO_RGB(249, 57, 177));
         return;
     }
-    if (pp_ph == PP_CHECK && pp_pro_beat < 4u) {          /* the sound check's count of four */
+    if (pp_ph == PP_CHECK && !pp_intro && pp_pro_beat < 4u) {          /* the sound check's count of four */
         b[0] = (char)('1' + (pp_pro_beat < 4u ? pp_pro_beat : 3u)); b[1] = 0;
         mtext(40, 52, &FONT_M, b, C_WHITE);
     }
@@ -5921,27 +5960,6 @@ static void look_lit(int32_t cx, int32_t cy, int32_t R, int32_t pct, uint16_t g,
             }
         }
     }
-}
-static void pp_card(void)                    /* the end of a level: a full-screen card from SpeakHer. LEVEL UP or TRY AGAIN, what she says, and what the stream gave you */
-{
-    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
-    char b[12];
-    uint16_t hc = pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74);
-    uint32_t gain = pp_hearts - pc_h0;
-    mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
-    mrect(0, 0, 240, 40, EO_RGB(30, 15, 44));
-    mrect(0, 38, 240, 2, hc);
-    mctext(7, &FONT_M, pp_pass ? "LEVEL UP" : "TRY AGAIN", hc);
-    mrect(12, 60, 8, 8, EO_RGB(249, 57, 177));
-    mtext(26, 56, &FONT_S, "speakher", EO_RGB(251, 136, 212));
-    (void)look_wrap(12, 84, 216, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], EO_RGB(243, 239, 237), 1);
-    look_icon(40, 172, I_HEART, EO_RGB(255, 90, 160));
-    look_num(b, gain);
-    mtext(60, 168, &FONT_M, b, C_WHITE);
-    look_icon(140, 172, I_VIEW, EO_RGB(233, 220, 247));
-    look_num(b, pp_view);
-    mtext(160, 168, &FONT_M, b, C_WHITE);
-    mctext(208, &FONT_S, pp_pass ? (pp_lvl + 1u < PP_NLVL ? "PLAY: NEXT LEVEL" : "PLAY: ONCE MORE") : "PLAY: RETRY", EO_RGB(185, 176, 255));
 }
 static void mell(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)   /* a filled ellipse */
 {
@@ -6095,10 +6113,6 @@ static void look_scene(uint32_t now)
         pp_ad_draw();
         return;
     }
-    if (pp_on && pp_ph == PP_END) {
-        pp_card();
-        return;
-    }
     static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
     char buf[8];
     static const uint16_t FACE_OFF[EO_LOOK_FACE_N] = {EO_LOOK_FACE_OFF0, EO_LOOK_FACE_OFF1, EO_LOOK_FACE_OFF2, EO_LOOK_FACE_OFF3, EO_LOOK_FACE_OFF4, EO_LOOK_FACE_OFF5};
@@ -6202,6 +6216,8 @@ static void look_scene(uint32_t now)
         if (pp_ph <= PP_RES) {
             lb[0] = 0;
             mtext(10, 218, &FONT_S, "SOUND CHECK", EO_RGB(176, 138, 230));
+        } else if (pp_ph == PP_END) {
+            mtext(10, 218, &FONT_S, pp_pass && pp_lvl + 1u < PP_NLVL ? "PLAY: NEXT" : pp_pass ? "PLAY: AGAIN" : "PLAY: RETRY", EO_RGB(185, 176, 255));
         } else {
             lb[n++] = 'L'; lb[n++] = 'V'; lb[n++] = (char)('1' + pp_lvl); lb[n++] = ' ';
             for (k = 0; NM[pp_lvl][k] && n < 15u; k++)

@@ -9,6 +9,9 @@ wait 30
 shot sel_pitch.png
 tap PLAY
 wait 100
+# the opening (she talks to her one viewer) is skipped with PLAY
+tap PLAY
+wait 100
 expect ppon 1
 expect ppphase 0
 expect ppstep 0
