@@ -5134,7 +5134,7 @@ static uint8_t pc_who[PC_N], pc_cnt;
 static uint8_t pc_trl, pc_trw, pc_kicked;     /* the prank in progress (0 none, 1 a prankster spoke, 2 the mod has warned), who it is, and how many have been kicked this level */
 static char pc_sb[2][40];                       /* the system lines that are built from names */
 static uint8_t pc_sbi, pc_nsys;
-static uint8_t pc_cv, pc_cvl, pc_ncv, pc_nnudge;   /* the chatters talking to each other: the exchange in progress, the line it is on, how many lines were said, and the help ladder's chatter nudges */
+static uint8_t pc_cv, pc_cvl, pc_ncv, pc_nnudge, pc_nvan;   /* the chatters talking to each other: the exchange in progress, the line it is on, how many lines were said, and the help ladder's chatter nudges */
 static volatile uint8_t pp_thin_req, pp_thin_on, pp_thin_n;   /* the help ladder's first step: the next bar is thinned (like the bridge), once */
 static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
@@ -5463,9 +5463,10 @@ static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous
 static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "the wave got us. again? i will bring a towel.", "the ball spun without us. again?"};
 /* THE ROSTER. 0 SpeakHer, 1 the Helper, 2 to 4 the Drive-by (by level), then the regulars: 5 a spammer, 6 a pedant, 7 a hype goblin, 8 a supporter, 9 a weirdo, 10 a lurker, 11 to 13 the pranksters (the only ones the mod kicks), 14 the mod. 15 and 16 are the system (the bot, and the mod's actions): drawn as a dim band with a stripe, not as a chatter. */
 #define PC_MOD 14u
-#define PC_SYS 15u
-#define PC_KICKLN 16u
-static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[17] = {
+#define PC_VAN 15u                           /* Van, a viewer: he drops in now and then (a few lines a level), never a channel of his own here */
+#define PC_SYS 16u
+#define PC_KICKLN 17u
+static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[18] = {
     {"speakher", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212)},
     {"synth_sage", EO_RGB(61, 220, 107), EO_RGB(150, 235, 175)},
     {"tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255)},
@@ -5481,6 +5482,7 @@ static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[17] = {
     {"freebird_guy", EO_RGB(210, 90, 90), EO_RGB(235, 150, 150)},
     {"first_lol", EO_RGB(150, 200, 90), EO_RGB(190, 225, 150)},
     {"mod_mallow", EO_RGB(30, 170, 90), EO_RGB(110, 230, 160)},
+    {"ivan_terval", EO_RGB(150, 215, 60), EO_RGB(205, 240, 120)},
     {"pitchbot", EO_RGB(70, 190, 220), EO_RGB(70, 190, 220)},
     {"mod", EO_RGB(255, 170, 50), EO_RGB(255, 170, 50)}};
 static void pc_clear(void)
@@ -5491,6 +5493,7 @@ static void pc_clear(void)
     pc_cvl = 3u;
     pc_ncv = 0u;
     pc_nnudge = 0u;
+    pc_nvan = 0u;
     pp_thin_req = 0u;
     pp_thin_on = 0u;
     pp_thin_n = 0u;
@@ -5610,7 +5613,7 @@ static const char *const PC_LURK[2] = {"first message ever. hi", "i have been he
 static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo"};
 static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the surf safe lighting kit. 6500K", "glowforge pro disco edition. affiliate link below"};
 static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality"};
-static const struct { uint8_t w[3]; const char *t[3]; } PC_CONV[8] = {
+static const struct { uint8_t w[3]; const char *t[3]; } PC_CONV[11] = {
     {{6, 3, 6}, {"well actually the bass is the root", "in my day we had one note. it was enough", "which note"}},
     {{9, 8, 9}, {"my moth likes this one", "aw whats its name", "gerald. he does the sound"}},
     {{5, 7, 5}, {"ASDFASDF", "LETS GOOO", "that was a word i promise"}},
@@ -5618,7 +5621,14 @@ static const struct { uint8_t w[3]; const char *t[3]; } PC_CONV[8] = {
     {{8, 2, 8}, {"speakher looks so nice tonight", "is that rim lighting", "its called a good mood"}},
     {{10, 6, 10}, {"lurking. still lurking", "you could just type hi", "this is hi"}},
     {{7, 9, 7}, {"CLIP IT", "clip what", "i dont know. CLIP IT"}},
-    {{2, 6, 2}, {"the bass is mid", "mid is a place not a quality", "ok the bass is lit then"}}};
+    {{2, 6, 2}, {"the bass is mid", "mid is a place not a quality", "ok the bass is lit then"}},
+    {{9, 15, 9}, {"my moth is named gerald", "solid name. very moth", "he says thanks"}},
+    {{6, 15, 6}, {"actually that was a tritone", "cool. is that a snack", "no"}},
+    {{8, 15, 8}, {"player 1 is doing great", "agreed. ten out of ten roots", "thanks van"}}};
+static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "so this is a wave. cool. wet", "the ball keeps spinning and nobody stops it. respect"};
+static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon"};
+static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
+static const char *const PC_VAN_BACK = "still here. chat got bigger. nice";
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
@@ -5695,12 +5705,24 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_say(7u, PC_WAVE[0]);
         pc_say(8u, PC_WAVE[1]);
         pc_say(9u, PC_WAVE[2]);
+    } else if (lv >= 1u && sc == 3u) {                   /* Van drops in: a treat, a few times a level, at set bars that nothing else uses */
+        pc_say((uint8_t)PC_VAN, PC_VAN_LV[lv]);
+        pc_nvan++;
+    } else if (lv >= 1u && sc == 6u) {
+        pc_say((uint8_t)PC_VAN, PC_VAN_SP[lv]);
+        pc_nvan++;
+    } else if (lv >= 1u && sc == 12u && pc_kicked) {
+        pc_say((uint8_t)PC_VAN, PC_VAN_MOD[lv % 3u]);
+        pc_nvan++;
+    } else if (lv >= 4u && sc == 20u) {
+        pc_say((uint8_t)PC_VAN, PC_VAN_BACK);
+        pc_nvan++;
     } else if (pc_cvl < 3u) {                            /* a conversation going on between chatters: one line a bar, and it waits if something bigger happens */
         pc_say(PC_CONV[pc_cv].w[pc_cvl], PC_CONV[pc_cv].t[pc_cvl]);
         pc_cvl++;
         pc_ncv++;
     } else if (lv >= 1u && (sc % 7u == 1u || (lv >= 4u && sc % 7u == 4u))) {
-        pc_cv = (uint8_t)((sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 8u);
+        pc_cv = (uint8_t)((sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 11u);
         pc_cvl = 0u;
         pc_say(PC_CONV[pc_cv].w[0], PC_CONV[pc_cv].t[0]);
         pc_cvl = 1u;
@@ -9774,6 +9796,8 @@ int app_expect(const char *what, int *got)
         *got = pc_nnudge;
     else if (!strcmp(what, "ppthin"))        /* bars the help ladder has thinned */
         *got = pp_thin_n;
+    else if (!strcmp(what, "ppvan"))         /* lines Van has said this level */
+        *got = pc_nvan;
     else if (!strcmp(what, "ppkick"))        /* pranksters the mod has kicked this level */
         *got = pc_kicked;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */

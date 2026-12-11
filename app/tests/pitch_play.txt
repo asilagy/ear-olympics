@@ -214,6 +214,9 @@ expect ppsys >1
 expect ppkick 1
 # and the chatters talk to each other (short exchanges, a line a bar)
 expect ppconv >3
+# Van drops in a few times a level, never many
+expect ppvan >1
+expect ppvan <5
 tap PLAY
 wait 100
 expect pplvl 1
