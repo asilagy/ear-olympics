@@ -5577,6 +5577,8 @@ static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice.
 static const char *const PC_GREET[4] = {"hi chat", "hello hello", "o/", "just got here. what did i miss"};
 static const char *const PC_LURK[2] = {"first message ever. hi", "i have been here for 3 streams. hi"};
 static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes"};
+static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K"};
+static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors"};
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
@@ -5635,6 +5637,10 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_kick_line(PC_WHO[11u + pc_trw].nm);
         pc_kicked++;
         pc_trl = 0u;
+    } else if (lv >= 3u && sc == 7u) {                   /* more sponsor each level: first the one read, then an affiliate link, then a second sponsor */
+        pc_say(0u, PC_AFF[lv]);
+    } else if (lv >= 4u && sc == 18u) {
+        pc_say(0u, PC_AFF2[lv]);
     } else if (lv >= 1u && sc == 5u) {                   /* the sponsor read: she is a creator now */
         pc_say(0u, PC_SPONSOR[lv]);
     } else if (sc == 16u) {
