@@ -130,6 +130,8 @@ wait 1000
 expect ppgon 1
 # doing really well: she grooves (a mode-7 sway on the beat)
 expect ppfx 1
+# once the music has its lift, the tune comes in
+expect ppmel >0
 shot pp_fx_groove.png
 wait 1664
 key 9 up

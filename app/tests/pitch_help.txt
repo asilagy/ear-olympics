@@ -71,11 +71,15 @@ wait 1500
 expect ppphase 2
 # level 1 (C then Dm): listen through, then hold F the whole time (a wrong note over C)
 wait 11000
+# the start of a song is stripped down: no tune in the listening rounds
+expect ppmel 0
 key 0 down
 wait 3200
 expect pphint 1
 wait 5200
 expect pphint >1
+# and with no lift (you are lost) there is still no tune: roots first
+expect ppmel 0
 shot pp_help_exact.png
 # find the root (C = key 7 over the C bars): he cheers
 key 0 up

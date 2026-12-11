@@ -5205,6 +5205,7 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
     /* a sixteenth-note drum fill ramps into the downbeat at the end of a section (bars 8, 16, 20) and out of the round (bar 24: the stream cuts to the card), and at bars 4 and 12 once the lift is on: here and there, not every change */
     pp_fill = (uint8_t)(b >= lis && (sc == 7u || sc == 15u || sc == 19u || sc == 23u || (pp_emb >= 2u && (sc == 3u || sc == 11u))));
 }
+static volatile uint32_t pp_mel_n;           /* the melody notes played since this level began (the tests count them) */
 static volatile uint32_t pp_bed_n;           /* how many notes the sound check's bed has played (the tests count them) */
 static void pp_bed(uint32_t e)               /* one eighth of the sound check's bed (0..7 in a bar) */
 {
@@ -5363,8 +5364,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 if (step == 0u)
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + BT[(pp_tbar - 2u * PP_CYC[lv] - 16u) & 3u] - 1u];
             } else {
-                if (emb == 0u && step != 0u && step != 4u)
-                    d = 0u;
+                if (emb == 0u)               /* the start of a song is stripped down: the chord vamp, the bass and the drums, no tune and no arpeggio, so the ear goes to the roots first; the top line comes in with the lift */
+                    d = R_;
                 if (step == 0u && (d == 0u || d == R_))
                     d = R_;
                 if (d == R_)
@@ -5379,8 +5380,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             if (note != -2)
                 {
                     eo_chord_note[3] = note;
-                    if (note >= 0)
+                    if (note >= 0) {
                         eo_mtrig++;
+                        pp_mel_n++;
+                    }
                 }
         }
         {   /* the bass line of the level: the music points where it goes */
@@ -5689,6 +5692,7 @@ static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check sta
 }
 static void pp_found_begin(uint32_t now)
 {
+    pp_mel_n = 0u;
     eo_pplvl = pp_lvl;
     pc_clear();
     pc_h0 = pp_hearts;
@@ -9512,6 +9516,8 @@ int app_expect(const char *what, int *got)
         pp_ad_el = 0u;
         *got = (int)pp_ad_k;
     }
+    else if (!strcmp(what, "ppmel"))         /* melody notes since the level began */
+        *got = (int)pp_mel_n;
     else if (!strcmp(what, "ppvox"))         /* syllables of the ad's voice so far */
         *got = (int)pp_vox_n;
     else if (!strcmp(what, "ppjam"))         /* steps of the ad's jingle so far */
