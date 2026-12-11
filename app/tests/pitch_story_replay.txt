@@ -1,0 +1,87 @@
+# Pitch Please: replaying level 8 (all levels passed) tells no story beat again.
+# Pitch Please's Helper: lost on a wrong note, he first points the way, and when you are really lost he says exactly how many half steps.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+expect pptopset8 8
+tap PLAY
+wait 100
+expect pppre 1
+shot pp_splash.png
+tap PLAY
+wait 100
+expect pppre 2
+expect ppcsel 0
+shot pp_creators.png
+# the others are not live: the list stays, with a note
+turn K1 1
+expect ppcsel 1
+tap PLAY
+wait 100
+expect pppre 2
+shot pp_offline.png
+turn K1 -1
+expect ppcsel 0
+tap PLAY
+wait 100
+expect pppre 0
+# the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
+expect ppmsg 1
+expect ppview 1
+expect pphearts 0
+expect ppphase 0
+shot pp_chat_open.png
+wait 3700
+expect ppmsg 2
+wait 2700
+expect ppmsg 3
+wait 2700
+expect ppmsg 4
+wait 2500
+expect ppmsg 5
+shot pp_chat_intro.png
+# no count yet: the music has not started
+wait 2000
+expect ppstep 0
+# the count of four, then her first note: one line from her
+wait 3900
+expect ppmsg 6
+shot pp_chat_ask.png
+key 7 down
+wait 500
+wait 80
+wait 1620
+key 7 up
+wait 300
+# the sound check's result is a line from her too
+expect ppphase 1
+expect ppmsg 7
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+# level 8 is disco: C then Am, a pumping octave bass; it starts stripped down like all the others
+expect pplvl 7
+wait 3000
+shot pp_lvl8r_listen.png
+wait 9000
+expect ppmel 0
+shot pp_lvl8r_scored.png
+expect ppmsg >2
+# a replay of level 8: no story beat, a callback instead ("remember when this stream had like 3 people")
+expect ppstory 0
+expect ppsnr >4
+peakreset
+wait 8000
+expect peak_db_max -6

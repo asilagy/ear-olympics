@@ -79,7 +79,10 @@ wait 9000
 expect ppmel 0
 shot pp_lvl8_scored.png
 expect ppmsg >2
+# the first time on level 8: the last story beat ("remember when this stream had like 3 people")
 expect ppsnr >4
 peakreset
 wait 8000
 expect peak_db_max -6
+expect ppstory 3
+shot pp_story8.png

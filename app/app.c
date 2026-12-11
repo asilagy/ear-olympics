@@ -5185,7 +5185,7 @@ static uint8_t pc_who[PC_N], pc_cnt;
 static uint8_t pc_trl, pc_trw, pc_kicked;     /* the prank in progress (0 none, 1 a prankster spoke, 2 the mod has warned), who it is, and how many have been kicked this level */
 static char pc_sb[2][40];                       /* the system lines that are built from names */
 static uint8_t pc_sbi, pc_nsys;
-static uint8_t pc_cv, pc_cvl, pc_ncv, pc_nnudge, pc_nvan;   /* the chatters talking to each other: the exchange in progress, the line it is on, how many lines were said, and the help ladder's chatter nudges */
+static uint8_t pc_cv, pc_cvl, pc_ncv, pc_nnudge, pc_nvan, pc_nstory;   /* the chatters talking to each other: the exchange in progress, the line it is on, how many lines were said, and the help ladder's chatter nudges */
 static volatile uint8_t pp_thin_req, pp_thin_on, pp_thin_n;   /* the help ladder's first step: the next bar is thinned (like the bridge), once */
 static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
@@ -5551,6 +5551,7 @@ static void pc_clear(void)
     pc_ncv = 0u;
     pc_nnudge = 0u;
     pc_nvan = 0u;
+    pc_nstory = 0u;
     pp_thin_req = 0u;
     pp_thin_on = 0u;
     pp_thin_n = 0u;
@@ -5670,7 +5671,9 @@ static const char *const PC_LURK[2] = {"first message ever. hi", "i have been he
 static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo"};
 static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the surf safe lighting kit. 6500K", "glowforge pro disco edition. affiliate link below"};
 static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality"};
-static const struct { uint8_t w[3]; const char *t[3]; } PC_CONV[11] = {
+typedef struct { uint8_t w[3]; const char *t[3]; } pc_conv_t;
+static const pc_conv_t *pc_cvp;                /* the exchange being said (a chatter conversation or a story beat) */
+static const pc_conv_t PC_CONV[11] = {
     {{6, 3, 6}, {"well actually the bass is the root", "in my day we had one note. it was enough", "which note"}},
     {{9, 8, 9}, {"my moth likes this one", "aw whats its name", "gerald. he does the sound"}},
     {{5, 7, 5}, {"ASDFASDF", "LETS GOOO", "that was a word i promise"}},
@@ -5687,6 +5690,17 @@ static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drin
 static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
 static const char *const PC_VAN_BACK = "still here. chat got bigger. nice";
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
+/* SPEAKHER'S JOURNEY. One story beat a level, said in chat during the listening bars, only the first time you play that level (a replay gets a small callback instead). The player is never named: they are the first viewer, and the last beat remembers it. 0 speakher, 7 HYPE_GOBLIN, 8 vibes_only, 9 moth_dad, 6 well_actually, 14 mod_mallow, 15 Van, 16 pitchbot (a system line) */
+static const pc_conv_t PC_STORY[PP_NLVL] = {
+    {{8, 0, 8}, {"hi. is this a music stream", "yes! um. hi! welcome!", "ok. staying"}},
+    {{0, 8, 16}, {"wait. vibes_only. you came back", "i said i was staying", "vibes_only is speakher's first follower"}},
+    {{9, 6, 14}, {"gerald is back", "a moth is not a viewer", "gerald has watched more streams than you"}},
+    {{0, 7, 0}, {"i tried a new intro today. did anyone notice", "NOTICED. LOVED IT. WHAT WAS IT", "i said hi a little louder"}},
+    {{16, 0, 15}, {"tone_ninja raided with 40 viewers", "a raid?? hi! there are snacks. no there arent", "there are never snacks here. its fine"}},
+    {{0, 8, 0}, {"chat is so big. i dont know everyones name anymore", "you know mine", "i know yours"}},
+    {{16, 0, 15}, {"stream health: poor. speakher is buffering", "sorry chat. my wifi is a drive through", "honestly she sounds the same"}},
+    {{8, 14, 0}, {"remember when this stream had like 3 people", "two of them were bots", "and the third one is still here"}}};
+static const char *const PC_REPLAY[3] = {"rewatching the classics", "this is the one where it got good", "i was here for this one"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
     uint32_t h = a * 2654435761u + b * 40503u + 12345u;
@@ -5720,8 +5734,20 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
     if (bar < lis) {
         if (bar == 1u)
             pc_say((uint8_t)PC_SYS, PC_WELCOME[lv]);
-        else if (bar == 2u)
+        else if (bar == 2u && pp_lvl >= PP_TOP) {    /* the first time on this level: her story moves on */
+            pc_cvp = &PC_STORY[lv];
+            pc_say(pc_cvp->w[0], pc_cvp->t[0]);
+            pc_cvl = 1u;
+            pc_nstory++;
+        } else if (bar >= 3u && pc_cvl < 3u) {
+            pc_say(pc_cvp->w[pc_cvl], pc_cvp->t[pc_cvl]);
+            pc_cvl++;
+            if (pc_cvp >= PC_STORY && pc_cvp < PC_STORY + PP_NLVL)
+                pc_nstory++;
+        } else if (bar == 2u)
             pc_say(db, DB_IN[lv]);
+        else if (bar == 3u && pp_lvl < PP_TOP)        /* a replay: someone has seen this one before */
+            pc_say(lv & 1u ? 10u : 8u, PC_REPLAY[lv % 3u]);
         else if (bar == 3u && lv >= 1u)
             pc_say((uint8_t)(lv >= 3u ? 8u : 10u), lv >= 3u ? PC_GREET[lv & 3u] : PC_LURK[lv & 1u]);
         else if (bar >= 4u && lv >= 4u)
@@ -5775,12 +5801,15 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_say((uint8_t)PC_VAN, PC_VAN_BACK);
         pc_nvan++;
     } else if (pc_cvl < 3u) {                            /* a conversation going on between chatters: one line a bar, and it waits if something bigger happens */
-        pc_say(PC_CONV[pc_cv].w[pc_cvl], PC_CONV[pc_cv].t[pc_cvl]);
+        if (pc_cvp >= PC_STORY && pc_cvp < PC_STORY + PP_NLVL)
+            pc_nstory++;
+        pc_say(pc_cvp->w[pc_cvl], pc_cvp->t[pc_cvl]);
         pc_cvl++;
         pc_ncv++;
     } else if (lv >= 1u && (sc % 7u == 1u || (lv >= 4u && sc % 7u == 4u))) {
         pc_cv = (uint8_t)((sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 11u);
         pc_cvl = 0u;
+        pc_cvp = &PC_CONV[pc_cv];
         pc_say(PC_CONV[pc_cv].w[0], PC_CONV[pc_cv].t[0]);
         pc_cvl = 1u;
         pc_ncv++;
@@ -9855,6 +9884,8 @@ int app_expect(const char *what, int *got)
         *got = pc_nnudge;
     else if (!strcmp(what, "ppthin"))        /* bars the help ladder has thinned */
         *got = pp_thin_n;
+    else if (!strcmp(what, "ppstory"))       /* lines of her story said this level */
+        *got = pc_nstory;
     else if (!strcmp(what, "ppvan"))         /* lines Van has said this level */
         *got = pc_nvan;
     else if (!strcmp(what, "ppkick"))        /* pranksters the mod has kicked this level */
