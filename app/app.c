@@ -5087,7 +5087,7 @@ static void look_enter(void)
 #define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
 #define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
-enum { PP_CHECK, PP_RES, PP_PLAY, PP_END };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
+enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
 static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar;
 static uint32_t pp_match;                 /* ms of the sound check that you were on her note */
 static int8_t pp_cur;
@@ -5106,6 +5106,8 @@ static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted 
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
 static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
 static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
+static uint8_t pp_ad_k, pp_ad_next;         /* the ad on screen (0 gear, 1 AI) and what follows it (0 the level, 1 the end card) */
+static uint32_t pp_ad_t0, pp_ad_el;         /* when it began, and how long it has been up */
 static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
@@ -5468,6 +5470,21 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
         pp_view = (uint32_t)((int32_t)pp_view + s);
     }
 }
+#define PP_AD_MS 5000u                       /* an ad lasts this long; PLAY skips it after the first two seconds */
+static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
+{
+    pp_ph = PP_AD;
+    pp_ad_k = (uint8_t)k;
+    pp_ad_next = (uint8_t)next;
+    pp_ad_t0 = now;
+    pp_ad_el = 0u;
+    pp_beat_on = 0;
+    pp_lit = 0u;
+    pp_chord(9u);
+    voice_note = -1;
+    look_glow = 0u;
+    ui.redraw = 1;
+}
 static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check starts: a count of four, then she plays and you play with her */
 {
     eo_pplvl = pp_lvl;
@@ -5658,6 +5675,8 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             }
             look_glow = pp_pass ? 1u : 3u;
             look_face = pp_pass ? 3u : 5u;
+            if (pp_pass)                     /* a pass gets an ad before SpeakHer's card; a miss goes straight to the card */
+                pp_ad_begin(now, 0u, 1u);
         } else {
             uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
             if (bar != pp_bar) {
@@ -5719,11 +5738,26 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             if (kind == 1u)
                 pp_ok_t = now;
         }
+    } else if (pp_ph == PP_AD) {
+        pp_ad_el = now - pp_ad_t0;
+        voice_note = -1;
+        if (pp_ad_el >= PP_AD_MS || (pp_ad_el >= 2000u && (new_btn & (1u << B_PLAY)))) {
+            if (pp_ad_next) {
+                pp_ph = PP_END;
+                pp_t0 = now;
+            } else {
+                pp_found_begin(now);
+            }
+        }
     } else if (pp_ph == PP_END) {
         if (new_btn & (1u << B_PLAY)) {
-            if (pp_pass && pp_lvl + 1u < PP_NLVL)
+            uint8_t moved = (uint8_t)(pp_pass && pp_lvl + 1u < PP_NLVL);
+            if (moved)
                 pp_lvl++;
-            pp_found_begin(now);
+            if (moved)                       /* on to the next level: an ad interrupts first */
+                pp_ad_begin(now, 1u, 0u);
+            else
+                pp_found_begin(now);
         }
     }
     pp_lit = (pp_cur >= 0 && look_glow == 1u && (pp_ph == PP_CHECK || pp_ph == PP_PLAY)) ? 1u << (uint32_t)pp_cur : 0u;
@@ -5895,8 +5929,93 @@ static void pp_card(void)                    /* the end of a level: a full-scree
     mtext(160, 168, &FONT_M, b, C_WHITE);
     mctext(208, &FONT_S, pp_pass ? (pp_lvl + 1u < PP_NLVL ? "PLAY: NEXT LEVEL" : "PLAY: ONCE MORE") : "PLAY: RETRY", EO_RGB(185, 176, 255));
 }
+static void mell(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)   /* a filled ellipse */
+{
+    int32_t dy;
+    for (dy = -ry; dy <= ry; dy++) {
+        int32_t y = cy + dy - mv_oy, dx;
+        if (y < 0 || y >= mv_h)
+            continue;
+        dx = (int32_t)fm_sqrtf((float)(rx * rx) * (1.0f - (float)(dy * dy) / (float)(ry * ry)));
+        cv_rect(cx - dx, y, 2 * dx + 1, 1, c);
+    }
+}
+static void pp_ad_text(int32_t y, const felucca_font_t *f, const char *s, uint16_t c, uint16_t sh)   /* centred, with a hard drop shadow */
+{
+    int32_t x = (240 - text_w(f, s)) / 2;
+    mtext(x + 2, y + 2, f, s, sh);
+    mtext(x, y, f, s, c);
+}
+static void pp_ad_draw(void)                 /* a fake ad on Pitch Live: a satire of a loud video thumbnail. A made-up face, mouth wide open, one finger pointing up at the headline; all drawn in code */
+{
+    static const char *const H1[2] = {"5 PIECES", "NOW"}, *const H2[2] = {"OF GEAR", "WITH AI"}, *const BAND[2] = {"THAT CHANGED MY LIFE", "(IT DID NOT NEED IT)"};
+    const uint16_t SKIN = EO_RGB(255, 205, 160), DARK = EO_RGB(25, 10, 15), WHITE = C_WHITE;
+    int32_t k = pp_ad_k & 1u, i;
+    char b[16];
+    uint32_t el = pp_ad_el;
+    for (i = 0; i < 12; i++)                 /* a loud background */
+        mrect(i * 20, 0, 20, 240, (i & 1) ? EO_RGB(255, 214, 10) : EO_RGB(255, 140, 0));
+    mell(150, 262, 96, 48, DARK);            /* shoulders */
+    mell(150, 262, 92, 44, k ? EO_RGB(150, 60, 220) : EO_RGB(30, 110, 230));
+    mell(140, 118, 68, 44, DARK);            /* hair, outlined */
+    mell(140, 118, 64, 40, EO_RGB(70, 40, 20));
+    mell(140, 176, 68, 72, DARK);            /* the face, outlined */
+    mell(76, 176, 12, 17, DARK);
+    mell(204, 176, 12, 17, DARK);
+    mell(76, 176, 9, 14, SKIN);
+    mell(204, 176, 9, 14, SKIN);
+    mell(140, 176, 64, 68, SKIN);
+    mell(140, 124, 64, 24, EO_RGB(70, 40, 20));   /* the hairline */
+    mell(140, 142, 60, 14, SKIN);
+    mell(114, 146, 15, 19, DARK);            /* huge round eyes, looking up at the headline */
+    mell(166, 146, 15, 19, DARK);
+    mell(114, 146, 13, 17, WHITE);
+    mell(166, 146, 13, 17, WHITE);
+    mdisc(114, 140, 6, DARK);
+    mdisc(166, 140, 6, DARK);
+    mrect(96, 118, 36, 8, DARK);             /* eyebrows, as high as they go */
+    mrect(148, 118, 36, 8, DARK);
+    mrect(136, 158, 8, 18, EO_RGB(230, 160, 120));   /* nose */
+    mell(140, 206, 31, 27, DARK);            /* the mouth, wide open */
+    mell(140, 207, 28, 24, EO_RGB(90, 15, 30));
+    mell(140, 222, 18, 9, EO_RGB(235, 80, 100));     /* tongue */
+    mrect(116, 185, 48, 10, WHITE);          /* teeth */
+    mrect(160, 185, 1, 10, DARK);
+    mrect(139, 185, 2, 10, DARK);
+    mrect(119, 185, 1, 10, DARK);
+    mdisc(46, 206, 26, DARK);                /* the hand: a fist, a thumb and one finger straight up */
+    mrect(34, 96, 24, 112, DARK);
+    mdisc(46, 96, 12, DARK);
+    mdisc(46, 206, 23, SKIN);
+    mrect(37, 96, 18, 112, SKIN);
+    mdisc(46, 97, 9, SKIN);
+    mrect(41, 90, 10, 7, EO_RGB(255, 175, 175));     /* the nail */
+    mdisc(70, 200, 10, DARK);
+    mdisc(70, 200, 8, SKIN);
+    mrect(0, 0, 240, 66, DARK);              /* the headline */
+    pp_ad_text(2, &FONT_L, H1[k], EO_RGB(255, 230, 0), EO_RGB(230, 30, 60));
+    pp_ad_text(32, &FONT_L, H2[k], WHITE, EO_RGB(230, 30, 60));
+    mrect(0, 66, 240, 3, EO_RGB(230, 30, 60));
+    mrect(0, 222, 240, 18, EO_RGB(230, 30, 60));
+    mctext(223, &FONT_S, BAND[k], WHITE);
+    mrect(4, 74, 30, 18, DARK);              /* the "ad" tag, and how long until you can skip it */
+    mtext(9, 75, &FONT_S, "AD", WHITE);
+    if (el < 2000u) {
+        b[0] = 'S'; b[1] = 'K'; b[2] = 'I'; b[3] = 'P'; b[4] = ' '; b[5] = 'I'; b[6] = 'N'; b[7] = ' ';
+        b[8] = (char)('1' + (2000u - el) / 1000u); b[9] = 0;
+        mrect(140, 74, 96, 18, DARK);
+        mtext(146, 75, &FONT_S, b, EO_RGB(185, 176, 255));
+    } else {
+        mrect(124, 74, 112, 18, DARK);
+        mtext(130, 75, &FONT_S, "PLAY: SKIP AD", WHITE);
+    }
+}
 static void look_scene(uint32_t now)
 {
+    if (pp_on && pp_ph == PP_AD) {
+        pp_ad_draw();
+        return;
+    }
     if (pp_on && pp_ph == PP_END) {
         pp_card();
         return;
@@ -8686,6 +8805,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_count();
     else if (!strcmp(what, "ppgon"))
         *got = pp_gon;
+    else if (!strcmp(what, "ppad"))          /* 0 no ad, 1 the gear ad, 2 the AI ad */
+        *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */
         *got = (int)pc_nmsg;
     else if (!strcmp(what, "pphint"))        /* of those, the Helper's hints */

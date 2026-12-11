@@ -137,6 +137,17 @@ key 9 down
 wait 2400
 key 9 up
 wait 300
+# a pass gets an ad first (the gear ad), then SpeakHer's card; PLAY does nothing in the first two seconds of an ad
+expect ppphase 4
+expect ppad 1
+shot pp_ad_gear.png
+tap PLAY
+wait 100
+expect ppad 1
+wait 1900
+tap PLAY
+wait 100
+expect ppad 0
 expect ppphase 3
 expect pppass 1
 expect pphint 0
@@ -147,7 +158,12 @@ expect pptop 1
 shot pp_pass.png
 tap PLAY
 wait 100
+# on to level 2: the AI ad interrupts first, and it ends by itself after five seconds
 expect pplvl 1
+expect ppad 2
+shot pp_ad_ai.png
+wait 5100
+expect ppad 0
 expect ppphase 2
 # knob 1 picks any level you have passed, and the next: back to level 1, forward to 2, and no further (3 is locked)
 turn K1 -1
