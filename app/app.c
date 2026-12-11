@@ -5098,6 +5098,15 @@ static uint32_t pp_bar_t;                   /* when the frame saw the bar start 
 static uint32_t pp_hold;                    /* ms the root has been held (builds the groove) */
 static uint32_t pp_ok_t;                    /* when the root was last held: letting go for a moment (pulsing to the beat) is not punished */
 static uint32_t pp_grace_end;               /* until this time the root of the chord before is not punished */
+/* THE CHAT. The score is never shown: the stream reacts instead. Messages come from SpeakHer (who, 0), the Helper (1) and the Drive-by (2 to 4, a different name each level); the last few stay on screen and scroll up. */
+#define PC_N 5
+static const char *pc_txt[PC_N];            /* oldest first */
+static uint8_t pc_who[PC_N], pc_cnt;
+static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
+static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
+static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
+static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
+static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
 static const uint8_t PP_SCN[2] = {1, 2};
@@ -5345,6 +5354,120 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         }
     }
 }
+/* ---- the stream's chat: her lines get bolder level by level (shy at first, at home by the end); the Helper only speaks after a long struggle; the Drive-by wanders in and out. All DRAFT copy, kept in the SpeakHer dialogue sheet. ---- */
+static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me"};
+static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont"};
+static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again"};
+static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher"};
+static const char *const PC_GOOD[4] = {"ok this is actually nice", "wait the bass is good", "ooh", "who is this player"};
+static const char *const PC_MEH[3] = {"hmm", "is it supposed to do that", "i like the drums"};
+static const char *const SH_LIFT[3] = {"wait is that a melody", "ok that fill was cool", "who added that bass??"};
+static const char *const SH_BASS = "oh the bass is you!";
+static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week."};
+static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?"};
+static void pc_clear(void)
+{
+    pc_cnt = 0u;
+    pc_nmsg = 0u;
+    pc_nhint = 0u;
+    pc_bad = 0u;
+    pc_cool = 0u;
+    pc_noted = 0u;
+    pc_gprev = 0u;
+    pc_prev = 50000;
+    pc_exc_t = 0u;
+}
+static void pc_say(uint8_t who, const char *t)
+{
+    uint32_t i;
+    if (pc_cnt == PC_N) {
+        for (i = 1u; i < PC_N; i++) {
+            pc_txt[i - 1u] = pc_txt[i];
+            pc_who[i - 1u] = pc_who[i];
+        }
+        pc_cnt--;
+    }
+    pc_txt[pc_cnt] = t;
+    pc_who[pc_cnt] = who;
+    pc_cnt++;
+    if (pc_nmsg < 255u)
+        pc_nmsg++;
+    if (who == 1u && pc_nhint < 255u)
+        pc_nhint++;
+    ui.redraw = 1;
+}
+static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how far only roughly; the note itself is never named */
+{
+    const char *t = "hold a key down!";
+    if (pp_cur >= 0) {
+        uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u, d = (PP_CH[cix][0] + 12u - pc) % 12u;
+        uint32_t up = d <= 6u, n = up ? d : 12u - d;
+        if (n <= 2u)
+            t = up ? "just a bit higher!" : "just a bit lower!";
+        else if (n <= 4u)
+            t = up ? "up a few steps!" : "down a few steps!";
+        else
+            t = up ? "way higher, go up!" : "way lower, go down!";
+    }
+    pc_say(1u, t);
+}
+static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at most one thing is said by the chat */
+{
+    uint32_t sc;
+    uint8_t db = (uint8_t)(2u + pp_lvl % 3u);
+    if (bar == 0u) {
+        pc_say(0u, SH_LISTEN[pp_lvl]);
+        return;
+    }
+    if (bar < lis) {
+        if (bar == 2u)
+            pc_say(db, DB_IN[pp_lvl]);
+        return;
+    }
+    sc = bar - lis;
+    if (sc == 0u) {
+        pc_prev = pp_score;
+        return;
+    }
+    if (pp_score < pc_prev && pp_score < 45000)      /* falling and low: a struggle */
+        pc_bad++;
+    else if (pp_score >= pc_prev)
+        pc_bad = 0u;
+    pc_prev = pp_score;
+    if (pc_cool)
+        pc_cool--;
+    if (pc_bad >= 3u && !pc_cool) {
+        pc_hint(cix);
+        pc_cool = 4u;
+    } else if (sc == 16u) {
+        pc_say(0u, SH_BRIDGE[pp_lvl]);
+    } else if (sc == 22u) {
+        pc_say(db, DB_OUT[pp_lvl]);
+    } else if (sc % 3u == 1u && pp_score >= 62000) {
+        pc_say(db, PC_GOOD[(sc / 3u + pp_lvl) & 3u]);
+    } else if (sc % 5u == 4u && pp_score >= 40000 && pp_score < 55000) {
+        pc_say(db, PC_MEH[(sc / 5u + pp_lvl) % 3u]);
+    }
+}
+static void pp_counts(uint32_t dt)           /* the viewers follow how you are doing (up and down, a few at a time); the sound check has its three */
+{
+    static const uint16_t BASE[PP_NLVL] = {12, 30, 80, 200, 500, 1200};
+    int32_t tv = 3, d, s;
+    pp_vacc += dt;
+    while (pp_vacc >= 200u) {
+        pp_vacc -= 200u;
+        if (pp_ph >= PP_PLAY) {
+            tv = (int32_t)BASE[pp_lvl] * (50 + pp_score / 1000) / 100;
+            if (tv < 1)
+                tv = 1;
+        }
+        d = tv - (int32_t)pp_view;
+        s = d / 6;
+        if (s == 0)
+            s = d > 0 ? 1 : d < 0 ? -1 : 0;
+        pp_view = (uint32_t)((int32_t)pp_view + s);
+    }
+}
 static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check starts: a count of four, then she plays and you play with her */
 {
     eo_pplvl = pp_lvl;
@@ -5363,6 +5486,9 @@ static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check sta
 static void pp_found_begin(uint32_t now)
 {
     eo_pplvl = pp_lvl;
+    pc_clear();
+    pc_h0 = pp_hearts;
+    pp_hacc = 0u;
     pp_ph = PP_PLAY;
     pp_t0 = now;
     pp_bar = 0xFFu;
@@ -5397,10 +5523,17 @@ static void pp_enter(void)
     pp_last = plat_ms();
     pp_cur = -1;
     pp_score = 50000;
-    if (top)                                 /* no sound check for someone who has been through it */
+    pp_hearts = 0u;
+    pp_view = 3u;
+    pp_vacc = 0u;
+    pc_clear();
+    if (top) {                               /* no sound check for someone who has been through it */
+        pp_view = 12u;
         pp_found_begin(pp_last);
-    else
+    } else {
         pp_check_begin(pp_last, 0u);
+        pc_say(0u, "hey um. just testing some stuff out");
+    }
     ui.redraw = 1;
 }
 static void pp_exit(void)
@@ -5442,6 +5575,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     pp_last = now;
     if (dt > 100u)
         dt = 100u;
+    pp_counts(dt);
     if (new_btn & (1u << B_HOME)) {
         pp_exit();
         sel_enter();
@@ -5478,9 +5612,14 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             look_glow = 0u;
             look_face = 1u;
         }
+        if (!pc_noted && pp_pro_beat >= 4u && pp_pro_step == 0u && pc_nmsg <= 1u) {   /* her notes begin: she asks, once */
+            pc_noted = 1u;
+            pc_say(0u, "if you can hear me, can you play the same note?");
+        }
         if (pp_pro_done) {                   /* her notes are over: were you with her for about half of them? */
             pp_pro_on = 0;
             pp_ok = (uint8_t)(pp_match >= 1300u * PP_SCN[pp_pro_step]);
+            pc_say(0u, !pp_ok ? "hm. one more time?" : pp_pro_step == 0u ? "oh!! hi. you can hear me?" : "ok the sound works. one sec");
             look_glow = pp_ok ? 1u : 2u;
             look_face = pp_ok ? 4u : 0u;
             pp_ph = PP_RES;
@@ -5488,8 +5627,10 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         }
     } else if (pp_ph == PP_RES) {
         if (now - pp_t0 >= 1400u) {
-            if (pp_ok && pp_pro_step == 0u)
+            if (pp_ok && pp_pro_step == 0u) {
                 pp_check_begin(now, 1u);
+                pc_say(0u, "ok now two notes. same?");
+            }
             else if (pp_ok)
                 pp_found_begin(now);
             else
@@ -5528,10 +5669,13 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 target = pp_score >= 78000 ? 3u : pp_score >= 66000 ? 2u : pp_score >= 54000 ? 1u : 0u;
                 if (bar < lis)
                     pp_emb = 0;
-                else if (target > pp_emb)
+                else if (target > pp_emb) {
                     pp_emb++;
-                else if (pp_score < 40000 && pp_emb > 0u)
+                    pc_say(0u, SH_LIFT[pp_emb - 1]);          /* the music grows: she notices, and lights up for a moment */
+                    pc_exc_t = now + 1200u;
+                } else if (pp_score < 40000 && pp_emb > 0u)
                     pp_emb--;
+                pc_bar(bar, lis, cix);
                 (void)sc;
             }
             root = PP_CH[cix][0];
@@ -5545,6 +5689,13 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             }
             if (kind == 1u) {                /* a held root turns, in a few seconds, into a bass groove; letting go for a moment does not undo it, a long gap does */
                 pp_hold += dt;
+                if (bar >= lis) {            /* hearts come in while you hold the root, faster in the later levels */
+                    pp_hacc += dt * (pp_lvl + 1u);
+                    while (pp_hacc >= 800u) {
+                        pp_hacc -= 800u;
+                        pp_hearts++;
+                    }
+                }
             } else if (now - pp_ok_t >= 450u) {
                 pp_hold = pp_hold > 2u * dt ? pp_hold - 2u * dt : 0u;
             }
@@ -5560,7 +5711,10 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
                 look_glow = kind == 1 ? 1u : gr ? 0u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
-                look_face = pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
+                look_face = now < pc_exc_t ? 4u : pp_gon ? 3u : pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
+                if (pp_gon && !pc_gprev && !pc_cool)
+                    pc_say(0u, SH_BASS);       /* the groove has just started: she notices it is you */
+                pc_gprev = (uint8_t)pp_gon;
             }
             if (kind == 1u)
                 pp_ok_t = now;
@@ -5583,61 +5737,36 @@ static uint32_t pp_count(void)               /* 4, 3, 2, 1 on the four beats of 
     b = (plat_ms() - pp_bar_t) / (2u * pp_beat_per);
     return b < 4u ? 4u - b : 1u;
 }
-static void pp_panel(void)                   /* the left panel: level, the score meter with the pass mark, what to do */
+static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[5] = {
+    {"speakher", EO_RGB(249, 57, 177), EO_RGB(251, 136, 212)},
+    {"synth_sage", EO_RGB(61, 220, 107), EO_RGB(150, 235, 175)},
+    {"tone_ninja", EO_RGB(173, 47, 246), EO_RGB(214, 166, 255)},
+    {"oldcable", EO_RGB(255, 190, 60), EO_RGB(255, 222, 150)},
+    {"new2pitch", EO_RGB(122, 108, 255), EO_RGB(185, 176, 255)}};
+static int32_t look_chat_x(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg, int32_t gap, int32_t draw);
+static void pp_panel(void)                   /* the left panel: only the chat. No score, no meter, no instructions: she and the chat say it all */
 {
-    char b[16];
-    int32_t sc = pp_score / 1000, w = pp_score * 90 / 100000;
-    uint16_t bc = pp_score >= PP_PASS ? EO_RGB(61, 220, 107) : EO_RGB(249, 57, 177);
-    b[0] = 'L'; b[1] = 'E'; b[2] = 'V'; b[3] = 'E'; b[4] = 'L'; b[5] = ' '; b[6] = (char)('1' + pp_lvl); b[7] = 0;
-    if (pp_ph >= PP_PLAY) {                  /* the sound check is not a level */
-        static const char *const NM[PP_NLVL] = {"LO-FI", "POP", "FUNK", "OFFBEAT", "ROCK", "DREAMY"};
-        mtext(8, 40, &FONT_M, b, EO_RGB(214, 166, 255));
-        if (pp_ph == PP_PLAY)
-            mtext(8, 62, &FONT_S, NM[pp_lvl], EO_RGB(249, 57, 177));
-    }
-    if (pp_ph <= PP_RES) {                   /* the sound check says nothing about what to do: SpeakHer counts and plays, and the chat is all the words */
-        uint32_t cb = pp_pro_beat < 4u ? pp_pro_beat : 4u;
-        mtext(8, 70, &FONT_S, "speakher", EO_RGB(249, 57, 177));
-        mtext(8, 88, &FONT_S, "just testing", EO_RGB(214, 166, 255));
-        mtext(8, 104, &FONT_S, "some things out", EO_RGB(214, 166, 255));
-        if (pp_ph == PP_CHECK && pp_pro_beat < 4u) {
-            b[0] = (char)('1' + cb); b[1] = 0;
-            mtext(40, 140, &FONT_M, b, C_WHITE);
-        }
+    char b[4];
+    int32_t y = 210, i;
+    uint32_t cd = pp_ph == PP_PLAY ? pp_count() : 0u;
+    if (cd) {                                /* the one thing said in words: join in (it replaces the chat for a bar) */
+        b[0] = (char)('0' + cd); b[1] = 0;
+        mtext(40, 78, &FONT_M, b, C_WHITE);
+        mtext(8, 140, &FONT_S, "JOIN THE", EO_RGB(249, 57, 177));
+        mtext(8, 158, &FONT_S, "STREAM NOW", EO_RGB(249, 57, 177));
         return;
     }
-    if (!(pp_ph == PP_PLAY && pp_listen)) {      /* no score while you are still listening */
-        if (pp_ph == PP_PLAY) {
-            mtext(8, 78, &FONT_S, "SCORE", EO_RGB(185, 176, 255));
-            b[0] = (char)('0' + sc / 100 % 10); b[1] = (char)('0' + sc / 10 % 10); b[2] = (char)('0' + sc % 10); b[3] = 0;
-            mtext(60, 72, &FONT_M, sc >= 100 ? "100" : b + (sc >= 10 ? 1 : 2), C_WHITE);
-        }
-        mrect(7, 104, 92, 18, EO_RGB(125, 82, 200));
-        mrect(8, 105, 90, 16, EO_RGB(24, 13, 35));
-        mrect(8, 105, w, 16, bc);
-        mrect(8 + 90 * PP_PASS / 100000, 101, 2, 24, C_WHITE);       /* the pass mark */
+    if (pp_ph == PP_CHECK && pp_pro_beat < 4u) {          /* the sound check's count of four */
+        b[0] = (char)('1' + (pp_pro_beat < 4u ? pp_pro_beat : 3u)); b[1] = 0;
+        mtext(40, 52, &FONT_M, b, C_WHITE);
     }
-    if (pp_ph == PP_PLAY && !pp_listen && pp_bar != 0xFFu) {   /* how far through the song: a thin line, no numbers */
-        int32_t done = (int32_t)pp_bar - (int32_t)(2u * PP_CYC[pp_lvl]) + 1;
-        mrect(8, 210, 90, 3, EO_RGB(60, 36, 90));
-        mrect(8, 210, done * 90 / (int32_t)PP_BARS, 3, EO_RGB(185, 176, 255));
-    }
-    if (pp_ph == PP_PLAY) {
-        uint32_t cd = pp_count();
-        if (cd) {                            /* until the chat can say it: join in */
-            b[0] = (char)('0' + cd); b[1] = 0;
-            mtext(40, 78, &FONT_M, b, C_WHITE);
-            mtext(8, 140, &FONT_S, "JOIN THE", EO_RGB(249, 57, 177));
-            mtext(8, 158, &FONT_S, "STREAM NOW", EO_RGB(249, 57, 177));
-        } else {
-            mtext(8, 140, &FONT_S, pp_listen ? "LISTEN FIRST" : "FIND THE ROOT", EO_RGB(185, 176, 255));
-            mtext(8, 158, &FONT_S, pp_listen ? "IT WILL REPEAT" : "AND HOLD IT", EO_RGB(185, 176, 255));
-        }
-    } else {
-        mtext(8, 56, &FONT_S, "speakher", EO_RGB(249, 57, 177));          /* the stream says the level is over: a remark, until the chat can */
-        mtext(8, 76, &FONT_S, pp_pass ? "ok that was nice" : "once more?", EO_RGB(214, 166, 255));
-        mtext(8, 140, &FONT_M, pp_pass ? "PASSED" : "AGAIN", pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74));
-        mtext(8, 180, &FONT_S, pp_pass ? "PLAY: NEXT LEVEL" : "PLAY: RETRY", EO_RGB(185, 176, 255));
+    for (i = (int32_t)pc_cnt - 1; i >= 0; i--) {         /* newest at the bottom; older ones scroll up and off */
+        uint32_t w = pc_who[i];
+        int32_t h = look_chat_x(0, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 0);
+        if (y - h < 44)
+            break;
+        y -= h;
+        (void)look_chat_x(y, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 1);
     }
 }
 static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left), drawn at 2x */
@@ -5648,21 +5777,18 @@ static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       
             if (m[r] & (0x40u >> b))
                 mrect(x + 2 * b, y + 2 * r, 2, 2, c);
 }
-static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg)   /* one chat message; -> the y after it */
+static int32_t look_wrap(int32_t x, int32_t y, int32_t wpx, const char *msg, uint16_t col, int32_t draw)   /* wrapped text at spaces; -> the y after the last line (draw 0: only measure) */
 {
     char line[40];
     uint32_t n = 0, i = 0, last = 0;
-    mrect(4, y + 4, 8, 8, sq);
-    mtext(16, y, &FONT_S, who, nc);
-    y += 21;
-    while (msg[i]) {                       /* wrap at 96 pixels, at spaces */
+    while (msg[i]) {
         uint32_t j = i, k;
         n = 0;
         last = 0;
         while (msg[j] && n < 38u) {
             line[n++] = msg[j];
             line[n] = 0;
-            if (text_w(&FONT_S, line) > 96) {
+            if (text_w(&FONT_S, line) > wpx) {
                 n--;
                 break;
             }
@@ -5675,13 +5801,26 @@ static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, c
         line[n] = 0;
         for (k = 0; k < n && line[n - 1 - k] == ' '; k++)
             line[n - 1 - k] = 0;
-        mtext(6, y, &FONT_S, line, EO_RGB(243, 239, 237));
+        if (draw)
+            mtext(x, y, &FONT_S, line, col);
         y += 19;
         i += n;
         while (msg[i] == ' ')
             i++;
     }
-    return y + 13;
+    return y;
+}
+static int32_t look_chat_x(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg, int32_t gap, int32_t draw)   /* one chat message; -> the y after it */
+{
+    if (draw) {
+        mrect(4, y + 4, 8, 8, sq);
+        mtext(16, y, &FONT_S, who, nc);
+    }
+    return look_wrap(6, y + 21, 96, msg, EO_RGB(243, 239, 237), draw) + gap;
+}
+static int32_t look_chat(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg)
+{
+    return look_chat_x(y, who, sq, nc, msg, 13, 1);
 }
 static const uint32_t LOOK_V[5] = {87u, 412u, 999u, 12400u, 99000u}, LOOK_H[5] = {412u, 999u, 9999u, 99000u, 87u};   /* placeholders: the real counts come from the game */
 static void look_num(char *o, uint32_t n)        /* a count that always fits: 87, 999, 9K, 12K, 99K */
@@ -5735,8 +5874,33 @@ static void look_lit(int32_t cx, int32_t cy, int32_t R, int32_t pct, uint16_t g,
         }
     }
 }
+static void pp_card(void)                    /* the end of a level: a full-screen card from SpeakHer. LEVEL UP or TRY AGAIN, what she says, and what the stream gave you */
+{
+    static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
+    char b[12];
+    uint16_t hc = pp_pass ? EO_RGB(61, 220, 107) : EO_RGB(255, 59, 74);
+    uint32_t gain = pp_hearts - pc_h0;
+    mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
+    mrect(0, 0, 240, 40, EO_RGB(30, 15, 44));
+    mrect(0, 38, 240, 2, hc);
+    mctext(7, &FONT_M, pp_pass ? "LEVEL UP" : "TRY AGAIN", hc);
+    mrect(12, 60, 8, 8, EO_RGB(249, 57, 177));
+    mtext(26, 56, &FONT_S, "speakher", EO_RGB(251, 136, 212));
+    (void)look_wrap(12, 84, 216, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], EO_RGB(243, 239, 237), 1);
+    look_icon(40, 172, I_HEART, EO_RGB(255, 90, 160));
+    look_num(b, gain);
+    mtext(60, 168, &FONT_M, b, C_WHITE);
+    look_icon(140, 172, I_VIEW, EO_RGB(233, 220, 247));
+    look_num(b, pp_view);
+    mtext(160, 168, &FONT_M, b, C_WHITE);
+    mctext(208, &FONT_S, pp_pass ? (pp_lvl + 1u < PP_NLVL ? "PLAY: NEXT LEVEL" : "PLAY: ONCE MORE") : "PLAY: RETRY", EO_RGB(185, 176, 255));
+}
 static void look_scene(uint32_t now)
 {
+    if (pp_on && pp_ph == PP_END) {
+        pp_card();
+        return;
+    }
     static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
     char buf[8];
     static const uint16_t FACE_OFF[EO_LOOK_FACE_N] = {EO_LOOK_FACE_OFF0, EO_LOOK_FACE_OFF1, EO_LOOK_FACE_OFF2, EO_LOOK_FACE_OFF3, EO_LOOK_FACE_OFF4, EO_LOOK_FACE_OFF5};
@@ -5794,6 +5958,23 @@ static void look_scene(uint32_t now)
                 mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r, g);
             }
     }
+    {   /* excited: rays round her head; cringe: sweat drops falling beside it. Drawn in code, no art. */
+        int32_t hx = ox + (EO_LOOK_FACE_X + EO_LOOK_FACE_W / 2) * NUM / DEN, hy = oy + (EO_LOOK_FACE_Y + EO_LOOK_FACE_H / 2) * NUM / DEN;
+        int32_t hw = EO_LOOK_FACE_W * NUM / DEN / 2 + 6, hh = EO_LOOK_FACE_H * NUM / DEN / 2 + 6, i;
+        if (look_face == 4u && ((now / 160u) & 1u)) {
+            int32_t sd, k;
+            for (sd = -1; sd <= 1; sd += 2)          /* three short rays out from each side */
+                for (i = 0; i < 3; i++)
+                    for (k = 0; k < 3; k++)
+                        mrect(hx + sd * (hw + 3 + k * 4) - 2, hy - hh / 2 + (i - 1) * 12 + (i - 1) * k * 4 - 2, 4, 4, EO_RGB(255, 210, 63));
+        } else if (look_face == 5u) {
+            for (i = 0; i < 2; i++) {
+                int32_t fy = hy - hh / 2 + (int32_t)((now / 70u + (uint32_t)i * 7u) % 14u) * 2, fx = hx + hw + 2 + i * 9;
+                mdisc(fx, fy + 4, 3, EO_RGB(120, 200, 255));
+                mrect(fx - 1, fy - 3, 2, 4, EO_RGB(120, 200, 255));
+            }
+        }
+    }
     look_pal = EO_LOOK_MUG_PAL;
     spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
     /* the chat: a dark box with its purple edge, and a bar that names her face */
@@ -5811,7 +5992,22 @@ static void look_scene(uint32_t now)
     }
     mrect(4, 214, 98, 22, EO_RGB(125, 82, 200));
     mrect(5, 215, 96, 20, EO_RGB(24, 13, 35));
-    mtext(10, 218, &FONT_S, FACES[look_face % EO_LOOK_FACE_N], EO_RGB(176, 138, 230));
+    if (pp_on) {                             /* the bar under the chat names the level */
+        static const char *const NM[PP_NLVL] = {"LO-FI", "POP", "FUNK", "OFFBEAT", "ROCK", "DREAMY"};
+        char lb[16];
+        uint32_t n = 0, k;
+        if (pp_ph <= PP_RES) {
+            lb[0] = 0;
+            mtext(10, 218, &FONT_S, "SOUND CHECK", EO_RGB(176, 138, 230));
+        } else {
+            lb[n++] = 'L'; lb[n++] = 'V'; lb[n++] = (char)('1' + pp_lvl); lb[n++] = ' ';
+            for (k = 0; NM[pp_lvl][k] && n < 15u; k++)
+                lb[n++] = NM[pp_lvl][k];
+            lb[n] = 0;
+            mtext(10, 218, &FONT_S, lb, EO_RGB(176, 138, 230));
+        }
+    } else
+        mtext(10, 218, &FONT_S, FACES[look_face % EO_LOOK_FACE_N], EO_RGB(176, 138, 230));
     /* the header: P badge, LIVE, viewers on the left, hearts on the right; counts are plain up to 999, then 1K to 99K */
     mrect(0, 0, 240, 38, EO_RGB(30, 15, 44));
     mrect(0, 38, 240, 2, EO_RGB(101, 58, 136));
@@ -5836,9 +6032,9 @@ static void look_scene(uint32_t now)
     mtext(x + 17, 7, &FONT_M, "LIVE", C_WHITE);
     x += 70;
     look_icon(x, 11, I_VIEW, LIL);
-    look_num(buf, LOOK_V[look_cnt % 5u]);
+    look_num(buf, pp_on ? pp_view : LOOK_V[look_cnt % 5u]);
     mtext(x + 18, 7, &FONT_M, buf, C_WHITE);
-    look_num(buf, LOOK_H[look_cnt % 5u]);
+    look_num(buf, pp_on ? pp_hearts : LOOK_H[look_cnt % 5u]);
     x = 236 - text_w(&FONT_M, buf);
     mtext(x, 7, &FONT_M, buf, C_WHITE);
     look_icon(x - 18, 11, I_HEART, EO_RGB(255, 90, 160));
@@ -8490,6 +8686,14 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_count();
     else if (!strcmp(what, "ppgon"))
         *got = pp_gon;
+    else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */
+        *got = (int)pc_nmsg;
+    else if (!strcmp(what, "pphint"))        /* of those, the Helper's hints */
+        *got = (int)pc_nhint;
+    else if (!strcmp(what, "ppview"))
+        *got = (int)pp_view;
+    else if (!strcmp(what, "pphearts"))
+        *got = (int)pp_hearts;
     else if (!strcmp(what, "pptop"))
         *got = (int)PP_TOP;
     else if (!strcmp(what, "ppgroove"))

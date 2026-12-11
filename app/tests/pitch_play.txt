@@ -139,6 +139,9 @@ key 9 up
 wait 300
 expect ppphase 3
 expect pppass 1
+expect pphint 0
+expect pphearts >40
+expect ppview >14
 # passing a level is kept
 expect pptop 1
 shot pp_pass.png

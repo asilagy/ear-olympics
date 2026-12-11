@@ -1,0 +1,59 @@
+# Pitch Please's chat: the score is never shown, the stream reacts. SpeakHer opens the sound check, the Helper only speaks after a long struggle (three falling bars), the viewers follow how you are doing.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+tap PLAY
+wait 100
+# her opening line is up
+expect ppmsg 1
+expect ppview 3
+expect pphearts 0
+shot pp_chat_open.png
+# after the count of four she asks you to play the same note
+wait 2900
+expect ppmsg 2
+shot pp_chat_ask.png
+key 7 down
+wait 500
+shot pp_chat_rays.png
+wait 80
+shot pp_chat_rays2.png
+wait 1620
+key 7 up
+wait 300
+# the sound check's result is a line from her too
+expect ppphase 1
+expect ppmsg 3
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+# level 1: she says her line as the music starts; the chat is cleared for each level
+expect ppmsg 1
+shot pp_chat_listen.png
+# the Drive-by comes in during the listening bars
+wait 6000
+expect ppmsg 2
+wait 3800
+expect ppcount 1
+shot pp_chat_count.png
+# play nothing at all: the score falls bar after bar, and only after three falling bars does the Helper say something (and not before)
+wait 6100
+expect pphint 0
+wait 8000
+expect pphint 1
+shot pp_chat_hint.png
+# the viewers have fallen with the score; no hearts for a player who holds nothing
+expect ppview <8
+expect pphearts 0
