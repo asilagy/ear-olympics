@@ -1,0 +1,63 @@
+# Pitch Please's Helper: lost on a wrong note, he first points the way, and when you are really lost he says exactly how many half steps.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+tap PLAY
+wait 100
+# the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
+expect ppmsg 1
+expect ppview 1
+expect pphearts 0
+expect ppphase 0
+shot pp_chat_open.png
+wait 3700
+expect ppmsg 2
+wait 2700
+expect ppmsg 3
+wait 2700
+expect ppmsg 4
+wait 2500
+expect ppmsg 5
+shot pp_chat_intro.png
+# no count yet: the music has not started
+wait 2000
+expect ppstep 0
+# the count of four, then her first note: one line from her
+wait 3900
+expect ppmsg 6
+shot pp_chat_ask.png
+key 7 down
+wait 500
+wait 80
+wait 1620
+key 7 up
+wait 300
+# the sound check's result is a line from her too
+expect ppphase 1
+expect ppmsg 7
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+# level 1 (C then Dm): listen through, then hold F the whole time (a wrong note over C)
+wait 11000
+key 0 down
+wait 3200
+expect pphint 1
+wait 5200
+expect pphint >1
+shot pp_help_exact.png
+# find the root (C = key 7 over the C bars): he cheers
+key 0 up
+wait 100

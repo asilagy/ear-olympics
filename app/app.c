@@ -5118,6 +5118,10 @@ static uint8_t pc_who[PC_N], pc_cnt;
 static uint8_t pc_nmsg, pc_nhint;           /* messages and Helper hints posted since the chat was cleared (host tests read them) */
 static uint8_t pc_bad, pc_cool, pc_noted, pc_gprev;
 static int32_t pc_prev;                     /* the score at the last bar: is it falling? */
+static uint32_t pc_offt, pc_ont, pc_hint_t;   /* ms in a row off the root, ms in a row on it, and when the Helper last spoke */
+static uint8_t pc_hintn, pc_hbi;            /* hints since you last found the root; which text buffer is next */
+static char pc_hb[PC_N + 1][24];            /* the Helper's exact hints are built here (a message keeps pointing at its text, so each has its own) */
+static uint8_t pc_helped;                   /* a hint is out and you have not found the root since */
 static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
 static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to her one viewer before the sound check (until it ends or PLAY skips it) */
 static uint32_t pp_intro_t;
@@ -5393,6 +5397,11 @@ static void pc_clear(void)
     pc_gprev = 0u;
     pc_prev = 50000;
     pc_exc_t = 0u;
+    pc_offt = 0u;
+    pc_ont = 0u;
+    pc_helped = 0u;
+    pc_hintn = 0u;
+    pc_hint_t = plat_ms() - 5000u;
 }
 static void pc_say(uint8_t who, const char *t)
 {
@@ -5419,7 +5428,23 @@ static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how
     if (pp_cur >= 0) {
         uint32_t pc = (uint32_t)(KEY_NOTE0 + pp_cur) % 12u, d = (PP_CH[cix][0] + 12u - pc) % 12u;
         uint32_t up = d <= 6u, n = up ? d : 12u - d;
-        if (n <= 2u)
+        if (pp_score < 25000 || pc_hintn >= 2u) {            /* really lost: now he says exactly how many half steps */
+            char *o = pc_hb[pc_hbi];
+            uint32_t m = 0;
+            pc_hbi = (uint8_t)((pc_hbi + 1u) % (PC_N + 1u));
+            if (!up) { o[m++] = 'd'; o[m++] = 'o'; o[m++] = 'w'; o[m++] = 'n'; }
+            else { o[m++] = 'u'; o[m++] = 'p'; }
+            o[m++] = ' ';
+            o[m++] = (char)('0' + n);
+            o[m++] = ' ';
+            o[m++] = 'h'; o[m++] = 'a'; o[m++] = 'l'; o[m++] = 'f'; o[m++] = ' ';
+            o[m++] = 's'; o[m++] = 't'; o[m++] = 'e'; o[m++] = 'p';
+            if (n > 1u)
+                o[m++] = 's';
+            o[m++] = '!';
+            o[m] = 0;
+            t = o;
+        } else if (n <= 2u)
             t = up ? "just a bit higher!" : "just a bit lower!";
         else if (n <= 4u)
             t = up ? "up a few steps!" : "down a few steps!";
@@ -5427,6 +5452,29 @@ static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how
             t = up ? "way higher, go up!" : "way lower, go down!";
     }
     pc_say(1u, t);
+    if (pc_hintn < 255u)
+        pc_hintn++;
+    pc_helped = 1u;
+    pc_cool = 2u;
+}
+static void pc_help(uint32_t now, uint32_t cix, uint32_t kind, uint32_t gr, uint32_t dt)   /* the Helper, every frame of the scored part: quick to speak when you are lost, quick to cheer when you find it */
+{
+    if (kind == 1u) {
+        pc_offt = 0u;
+        pc_ont += dt;
+        if (pc_helped && pc_ont >= 600u) {
+            pc_say(1u, "yes! that's it!");
+            pc_helped = 0u;
+            pc_hintn = 0u;
+        }
+    } else if (!gr) {
+        pc_ont = 0u;
+        pc_offt += dt;
+        if (pc_offt >= 1800u && now - pc_hint_t >= 4500u) {     /* under two seconds off the root, and then every four and a half while you are still lost */
+            pc_hint(cix);
+            pc_hint_t = now;
+        }
+    }                                        /* just after a chord change (the grace): neither counted nor reset */
 }
 static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at most one thing is said by the chat */
 {
@@ -5446,17 +5494,11 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: at 
         pc_prev = pp_score;
         return;
     }
-    if (pp_score < pc_prev && pp_score < 45000)      /* falling and low: a struggle */
-        pc_bad++;
-    else if (pp_score >= pc_prev)
-        pc_bad = 0u;
     pc_prev = pp_score;
     if (pc_cool)
         pc_cool--;
-    if (pc_bad >= 3u && !pc_cool) {
-        pc_hint(cix);
-        pc_cool = 4u;
-    } else if (sc == 16u) {
+    (void)cix;
+    if (sc == 16u) {
         pc_say(0u, SH_BRIDGE[pp_lvl]);
     } else if (sc == 22u) {
         pc_say(db, DB_OUT[pp_lvl]);
@@ -5774,6 +5816,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 rate = kind == 1 ? 9 : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
+                pc_help(now, cix, kind, (uint32_t)gr, dt);
                 look_glow = kind == 1 ? 1u : gr ? 0u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
                 look_face = now < pc_exc_t ? 4u : pp_gon ? 3u : pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
                 if (pp_gon && !pc_gprev && !pc_cool)
@@ -6098,9 +6141,9 @@ static void spr_warp_build(uint32_t now, uint32_t mode, int32_t cy)   /* fill th
         }
     } else {                                 /* trembling: each row shivers on its own, faster and wider the worse it goes */
         float tm = (float)(now % 100000u);
-        amp = 1.5f + (float)(30000 - pp_score) / 10000.0f;
-        if (amp > 4.0f)
-            amp = 4.0f;
+        amp = 1.5f + (float)(30000 - pp_score) / 12000.0f;
+        if (amp > 3.0f)
+            amp = 3.0f;
         for (y = 0; y < 240; y++) {
             spr_wsh[y] = (int16_t)(amp * (fm_sinf((float)y * 1.9f + tm * 0.09f) * 0.7f + 0.5f * fm_sinf((float)y * 0.7f - tm * 0.13f)));
             spr_wsc[y] = 256;

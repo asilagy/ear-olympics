@@ -61,12 +61,13 @@ expect ppmsg 2
 wait 3800
 expect ppcount 1
 shot pp_chat_count.png
-# play nothing at all: the score falls bar after bar, and only after three falling bars does the Helper say something (and not before)
-wait 6100
+# play nothing at all: while she is still listening nobody judges; about two seconds into the scored part, off the root, the Helper speaks up, and again every four and a half seconds while you are lost
 expect pphint 0
-wait 8000
+wait 4500
 expect pphint 1
 shot pp_chat_hint.png
+wait 8000
+expect pphint >2
 # the viewers have fallen with the score; no hearts for a player who holds nothing
 expect ppview <8
 expect pphearts 0
