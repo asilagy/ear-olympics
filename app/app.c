@@ -4806,19 +4806,31 @@ static int32_t dog_px(const void *s, int32_t x, int32_t y)
 static uint8_t spr_flip;                 /* paint the sprite mirrored (facing the other way) */
 static int32_t spr_jit;          /* a sprite shiver: how far each row may shake, in tenths of a pixel (0 = none) */
 static float spr_jit_t;
+static int32_t spr_clip_on, spr_clip_x0, spr_clip_y0, spr_clip_x1, spr_clip_y1;   /* a box the sprite painter stays inside (on when spr_clip_on is 1): a head zoomed into a profile picture */
 static void spr_paint2(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t nx, int32_t dx, int32_t ny, int32_t dy2)   /* a sprite at its own width and height scale (squash and stretch) */
 {
     int32_t dh = h * ny / dy2, dy;
     for (dy = 0; dy < dh; dy++) {
         int32_t y = oy + dy - mv_oy, sy = dy * dy2 / ny, x = 0, jx = spr_jit ? (int32_t)((float)spr_jit * (fm_sinf((float)dy * 1.7f + spr_jit_t * 0.11f) + 0.6f * fm_sinf(spr_jit_t * 0.083f)) * 0.1f) : 0;
-        if (y < 0 || y >= mv_h)
+        if (y < 0 || y >= mv_h || (spr_clip_on && (oy + dy < spr_clip_y0 || oy + dy >= spr_clip_y1)))
             continue;
         while (x < w) {
             int32_t c = px(s, spr_flip ? w - 1 - x : x, sy), e = x + 1;
             while (e < w && px(s, spr_flip ? w - 1 - e : e, sy) == c)
                 e++;
-            if (c >= 0)
-                cv_rect(ox + jx + x * nx / dx, y, e * nx / dx - x * nx / dx, 1, (uint16_t)c);
+            if (c >= 0) {
+                int32_t rx = ox + jx + x * nx / dx, rw = e * nx / dx - x * nx / dx;
+                if (spr_clip_on) {
+                    if (rx < spr_clip_x0) {
+                        rw -= spr_clip_x0 - rx;
+                        rx = spr_clip_x0;
+                    }
+                    if (rx + rw > spr_clip_x1)
+                        rw = spr_clip_x1 - rx;
+                }
+                if (rw > 0)
+                    cv_rect(rx, y, rw, 1, (uint16_t)c);
+            }
             x = e;
         }
     }
@@ -6338,31 +6350,67 @@ static void pp_rd(int32_t cx, int32_t cy, int32_t r, uint16_t c)   /* a round di
         mrect(cx - dx, cy + dy, 2 * dx + 1, 1, c);
     }
 }
-static void pp_word(int32_t x0, int32_t ty, uint16_t fg, uint16_t bg)   /* "pitch" drawn from shapes in a heavy, round, lowercase sans (like Twitch's wordmark); ty = top of the tall letters; bg is the flat colour behind it, used to cut the holes */
+static void pp_cham(int32_t x, int32_t y, int32_t w, int32_t h, int32_t k, uint32_t f, uint16_t c)   /* a rectangle with 45-degree corners cut off (f: 1 top left, 2 top right, 4 bottom left, 8 bottom right) */
 {
-    const int32_t S = 12, R = 21, XT = ty + 18, BL = XT + 2 * R, CY = XT + R;
-    int32_t x = x0;
-    pp_rd(x + R, CY, R, fg);                             /* p: a round bowl and a stem that drops below the line */
-    pp_rd(x + R, CY, R - S, bg);
-    mrect(x, XT, S, 2 * R + 16, fg);
-    x += 2 * R + 7;
-    pp_rd(x + S / 2, ty + 7, 7, fg);                     /* i: a round dot over a stem */
-    mrect(x, XT, S, 2 * R, fg);
-    x += S + 13;
-    mrect(x, ty + 8, S, BL - ty - 8, fg);                  /* t: a tall stem, a crossbar and a little foot */
-    mrect(x - 4, XT, S + 14, S - 2, fg);
-    mrect(x + S, BL - S, 5, S, fg);
-    pp_rd(x + S + 5, BL - S / 2, S / 2, fg);
-    x += S + 16;
-    pp_rd(x + R, CY, R, fg);                             /* c: a ring that is open on the right */
-    pp_rd(x + R, CY, R - S, bg);
-    mrect(x + R, CY - 9, R + 2, 18, bg);
-    x += 2 * R + 7;
-    pp_rd(x + R, CY, R, fg);                             /* h: a tall stem and an arch */
-    pp_rd(x + R, CY, R - S, bg);
-    mrect(x + S, CY, 2 * R, R + 1, bg);
-    mrect(x, ty, S, 2 * R + 18, fg);
-    mrect(x + 2 * R - S, CY, S, R, fg);
+    int32_t r;
+    for (r = 0; r < h; r++) {
+        int32_t li = 0, ri = 0;
+        if (r < k) {
+            if (f & 1u)
+                li = k - r;
+            if (f & 2u)
+                ri = k - r;
+        }
+        if (r >= h - k) {
+            if (f & 4u)
+                li = r - (h - k) + 1;
+            if (f & 8u)
+                ri = r - (h - k) + 1;
+        }
+        if (w - li - ri > 0)
+            mrect(x + li, y + r, w - li - ri, 1, c);
+    }
+}
+#define PL_TL 1u
+#define PL_TR 2u
+#define PL_BL 4u
+#define PL_BR 8u
+typedef struct { int8_t l; int8_t x; int8_t y; uint8_t w, h, f; } pp_wop_t;
+static void pp_word(int32_t x0, int32_t bl)   /* "Pitch" in the blocky Twitch style: fat white letters with cut corners on a dark plate that joins them, drawn from rectangles. A capital P, then i, t, c, h (the "tw" of the real word is gone) */
+{
+    static const int16_t LX[5] = {0, 45, 63, 95, 140};
+    static const pp_wop_t OPS[] = {
+        {0, 0, -54, 13, 54, PL_TL}, {0, 13, -54, 24, 13, 0}, {0, 27, -54, 13, 33, PL_TR | PL_BR}, {0, 13, -34, 14, 13, 0},   /* P: the stem, the bowl's top, its right side and its bottom */
+        {1, 0, -54, 13, 13, 0}, {1, 0, -36, 13, 36, 0},                                                                       /* i: a square dot and a stem */
+        {2, 0, -54, 13, 54, PL_TL | PL_BL}, {2, 13, -36, 14, 13, 0}, {2, 13, -13, 14, 13, PL_BR},                             /* t: a tall stem, a crossbar and a foot */
+        {3, 0, -36, 13, 36, PL_TL | PL_BL}, {3, 13, -36, 27, 13, PL_TR}, {3, 13, -13, 27, 13, PL_BR},                          /* c: open on the right */
+        {4, 0, -54, 13, 54, PL_TL}, {4, 13, -36, 23, 13, 0}, {4, 36, -36, 13, 36, PL_TR}};                                    /* h: a tall stem and an arch */
+    const uint16_t PL = EO_RGB(54, 30, 100);
+    const int32_t E = 3, N = (int32_t)(sizeof OPS / sizeof OPS[0]);
+    int32_t i;
+    for (i = 0; i < N; i++) {                          /* the plate: every piece, a little bigger, in dark purple */
+        const pp_wop_t *o = &OPS[i];
+        pp_cham(x0 + LX[o->l] + o->x - E, bl + o->y - E, o->w + 2 * E, o->h + 2 * E, 7 + E, o->f, PL);
+    }
+    mrect(x0 - E, bl - 4, 189 + 2 * E, 14, PL);       /* the plate runs under the whole word, with a ragged edge like the real one */
+    for (i = 0; i < 8; i++)
+        mrect(x0 + 6 + i * 24, bl + 10, 12, 4, PL);
+    for (i = 0; i < N; i++) {                          /* the letters, white */
+        const pp_wop_t *o = &OPS[i];
+        pp_cham(x0 + LX[o->l] + o->x, bl + o->y, o->w, o->h, 7, o->f, C_WHITE);
+    }
+}
+static void pp_bubble(int32_t x, int32_t y)             /* the chat-box mark: a dark frame, white inside, and for its eyes two eighth notes tied by a beam */
+{
+    const uint16_t PL = EO_RGB(54, 30, 100);
+    pp_cham(x, y, 46, 42, 10, PL_TL | PL_BR, PL);
+    mrect(x + 8, y + 42, 10, 8, PL);
+    pp_cham(x + 4, y + 4, 38, 26, 6, PL_BR, C_WHITE);
+    mell(x + 14, y + 25, 4, 3, PL);
+    mell(x + 31, y + 25, 4, 3, PL);
+    mrect(x + 16, y + 9, 2, 16, PL);
+    mrect(x + 33, y + 9, 2, 16, PL);
+    mrect(x + 16, y + 8, 19, 4, PL);
 }
 static void pp_live_pill(int32_t cx, int32_t y)         /* a small red "LIVE" tag, its letters drawn from a 5 by 7 grid */
 {
@@ -6629,15 +6677,16 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
             int32_t hy = 236 - (int32_t)((now / 14u + (uint32_t)i * 61u) % 250u);
             look_icon(14 + i * 48 + (i & 1) * 10, hy, I_HEART, EO_RGB(214, 130, 220));
         }
-        pp_word(20, 32, C_WHITE, EO_RGB(100, 65, 165));
-        pp_live_pill(120, 124);
-        mctext(160, &FONT_S, "the place to be heard. sort of.", EO_RGB(235, 215, 255));
+        pp_word(25, 128);
+        pp_bubble(168, 14);
+        pp_live_pill(120, 148);
+        mctext(172, &FONT_S, "the place to be heard. sort of.", EO_RGB(235, 215, 255));
         if ((now / 500u) & 1u) {
-            mrect(50, 190, 140, 28, EO_RGB(250, 50, 99));
-            mctext(194, &FONT_M, "PLAY: START", C_WHITE);
+            mrect(50, 196, 140, 28, EO_RGB(250, 50, 99));
+            mctext(200, &FONT_M, "PLAY: START", C_WHITE);
         } else {
-            mrect(50, 190, 140, 28, EO_RGB(190, 30, 76));
-            mctext(194, &FONT_M, "PLAY: START", EO_RGB(240, 200, 215));
+            mrect(50, 196, 140, 28, EO_RGB(190, 30, 76));
+            mctext(200, &FONT_M, "PLAY: START", EO_RGB(240, 200, 215));
         }
         return;
     }
@@ -6660,18 +6709,20 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
         mrect(6, y0, 228, 46, i == (int32_t)pp_csel ? EO_RGB(249, 57, 177) : EO_RGB(93, 58, 126));
         mrect(8, y0 + 2, 224, 42, EO_RGB(36, 20, 52));
         mrect(tx, ty, 40, 40, i == 0 ? EO_RGB(97, 39, 151) : i == 1 ? EO_RGB(20, 60, 70) : EO_RGB(120, 60, 20));
-        if (eo_res_ok()) {                   /* the thumbnails are the sprites the game already has, drawn small: no new pictures in flash */
-            if (i == 0) {                    /* SpeakHer: her painted body and idle face at a quarter size */
-                int32_t ox = tx + 7;
+        if (eo_res_ok()) {                   /* the thumbnails are the sprites the game already has, but only the head, zoomed in like a profile picture, and clipped to the square: no new pictures in flash */
+            spr_clip_on = 1;
+            spr_clip_x0 = tx;
+            spr_clip_y0 = ty;
+            spr_clip_x1 = tx + 40;
+            spr_clip_y1 = ty + 40;
+            if (i == 0) {                    /* SpeakHer: her painted speaker box and idle face */
                 look_pal = EO_LOOK_BODY_PAL;
-                spr_paint(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, ty, 1, 4);
-                spr_paint(look_px_face, EO_LOOK_FACE + EO_LOOK_FACE_OFF0, EO_LOOK_FACE_W, EO_LOOK_FACE_H, ox + EO_LOOK_FACE_X / 4, ty + EO_LOOK_FACE_Y / 4, 1, 4);
-            } else {                         /* Van (the alien) and Copycat: their cast sprites, cropped to the square by repainting the card's edges */
-                cast_paint(i == 1 ? 2u : (uint32_t)EO_CAST_CAT, 0u, tx - 7, ty, 5, 9);
-                mrect(6, y0 + 2, 6, 42, EO_RGB(36, 20, 52));
-                mrect(6, y0, 2, 46, EO_RGB(93, 58, 126));
-                mrect(52, y0 + 2, 8, 42, EO_RGB(36, 20, 52));
+                spr_paint(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, tx - 4, ty + 2, 1, 2);
+                spr_paint(look_px_face, EO_LOOK_FACE + EO_LOOK_FACE_OFF0, EO_LOOK_FACE_W, EO_LOOK_FACE_H, tx - 4 + EO_LOOK_FACE_X / 2, ty + 2 + EO_LOOK_FACE_Y / 2, 1, 2);
+            } else {                         /* Van (the alien) and Copycat: their cast sprites */
+                cast_paint(i == 1 ? 2u : (uint32_t)EO_CAST_CAT, 0u, tx - 14, ty + 4, 5, 7);
             }
+            spr_clip_on = 0;
         }
         mtext(60, y0 + 4, &FONT_S, NM[i], C_WHITE);
         mtext(60, y0 + 24, &FONT_S, TT[i], EO_RGB(214, 166, 255));
