@@ -83,3 +83,6 @@ expect ppsnr >4
 peakreset
 wait 8000
 expect peak_db_max -6
+# her lighting has grown with her channel
+expect pplight 3
+shot pp_light7.png

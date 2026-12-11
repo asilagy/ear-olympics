@@ -86,3 +86,6 @@ wait 8000
 expect peak_db_max -6
 expect ppstory 3
 shot pp_story9.png
+# her lighting has grown with her channel
+expect pplight 4
+shot pp_light9.png

@@ -7072,6 +7072,34 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
     else
         mctext(218, &FONT_S, "PLAY: WATCH     K1: BROWSE", EO_RGB(176, 138, 230));
 }
+static uint8_t pp_light_n;                   /* how many lighting zones are on (the tests read it) */
+static void pp_lights(uint32_t now)          /* SpeakHer's lighting, in code: early on only the room; then a key light behind her; then RGB strips on the wall that change with the music; then a rim and a top zone too, all changing. Behind her only: nothing covers her or the chat */
+{
+    static const uint16_t RGB[6] = {EO_RGB(150, 60, 230), EO_RGB(60, 110, 240), EO_RGB(240, 70, 170), EO_RGB(40, 200, 200), EO_RGB(250, 140, 40), EO_RGB(120, 230, 90)};
+    uint32_t lv = pp_lvl, k = (pp_tbar / (lv >= 8u ? 1u : 4u) + lv) % 6u;
+    (void)now;
+    pp_light_n = 0u;
+    if (lv < 2u)
+        return;
+    mrect(146, 52, 56, 64, EO_RGB(118, 58, 170));       /* the key light: a soft brighter patch behind her head */
+    mrect(152, 58, 44, 52, EO_RGB(132, 72, 182));
+    pp_light_n = 1u;
+    if (lv < 4u)
+        return;
+    mrect(108, 40, 5, 144, RGB[k]);                      /* RGB strips at the wall's edges: her personal brand */
+    mrect(235, 40, 5, 144, RGB[(k + 3u) % 6u]);
+    pp_light_n = 2u;
+    if (lv < 6u)
+        return;
+    mrect(108, 180, 132, 4, RGB[(k + 1u) % 6u]);         /* a strip along the table: the rim light */
+    pp_light_n = 3u;
+    if (lv < 8u)
+        return;
+    mrect(108, 40, 132, 4, RGB[(k + 2u) % 6u]);          /* and the top: an unnecessarily elaborate rig */
+    mrect(113, 44, 3, 136, RGB[(k + 4u) % 6u]);
+    mrect(232, 44, 3, 136, RGB[(k + 5u) % 6u]);
+    pp_light_n = 4u;
+}
 static void look_scene(uint32_t now)
 {
     if (pp_on && pp_pre) {
@@ -7101,6 +7129,8 @@ static void look_scene(uint32_t now)
     }
     /* the stage: the room (66 x 108 at 2x), then her, then the mug in front of her pedestal */
     mrect(108, 40, 132, 144, EO_RGB(97, 39, 151));       /* the wall */
+    if (pp_on && pp_ph >= PP_PLAY && pp_ph != PP_AD)
+        pp_lights(now);                                  /* her lighting grows with her channel: nothing, a key light, RGB strips, then a whole rig */
     mrect(108, 184, 132, 16, EO_RGB(134, 57, 146));      /* the table's edge */
     mrect(108, 200, 132, 40, EO_RGB(168, 59, 145));      /* the table top */
     look_pal = EO_LOOK_BODY_PAL;
@@ -9925,6 +9955,8 @@ int app_expect(const char *what, int *got)
         *got = pc_nstory;
     else if (!strcmp(what, "ppvan"))         /* lines Van has said this level */
         *got = pc_nvan;
+    else if (!strcmp(what, "pplight"))       /* lighting zones on her stage */
+        *got = pp_light_n;
     else if (!strcmp(what, "ppprank"))       /* pranks this level */
         *got = pc_npr;
     else if (!strcmp(what, "pptout"))        /* pranksters timed out this level */
