@@ -5180,6 +5180,8 @@ static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10};                
 static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x44, 0x12, 0x88, 0x11, 0x01};   /* the chord stabs */
 static const uint8_t PP_LONG[PP_NLVL] = {3, 0, 0, 0, 3, 4};                       /* 0: a short stab; else it rings for this many eighths */
 /* the bass line per step: 0 none, 1 the root, 2 its octave, 3 the fifth, 4 the third, 5 and 6 the two steps that lead to the next root */
+static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
+static volatile uint32_t pp_pluck_n;         /* the groove's bass notes struck so far (the tests count them) */
 static const uint8_t PP_BASS[PP_NLVL][8] = {{1, 0, 0, 0, 3, 0, 5, 6}, {1, 2, 1, 2, 1, 2, 5, 6}, {1, 0, 2, 1, 0, 3, 5, 6}, {1, 0, 0, 3, 0, 0, 5, 6}, {1, 1, 2, 1, 3, 1, 5, 6}, {1, 0, 0, 0, 0, 0, 5, 6}};
 /* the melody, two bars that alternate: a scale step from the chord's root (1 root, 3 third, 5 fifth, 8 the octave, 2 4 6 7 9 passing), 0 keep the note going, 15 a rest. It always has a chord tone on beat 1 */
 #define R_ 15
@@ -5356,16 +5358,9 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             stab_age = 0u;
         }
         {   /* your held root turning into a bass groove: your note takes this level's bass line, gently (gaps and accents, then jumps) */
-            int32_t off = 0;
-            float gate = 1.0f;
-            if (gg && pp_key_note >= 0) {
-                uint32_t code = PP_BASS[lv][step];
-                gate = 1.0f - ((float)gg / 255.0f) * (code ? 0.0f : 0.45f);
-                if (gg > 128u)
-                    off = code == 2u ? 12 : code == 3u ? 7 : code == 4u ? (int32_t)((PP_CH[pp_ch_now][1] + 12u - r) % 12u) : 0;
-            }
-            pp_off = off;
-            pp_gate = gate;
+            /* the held note itself stays steady and just steps back under the groove (it eases in and out too slowly to be struck on the beat); the groove is played by the level's plucked bass below, on the beat tick like the backing bass */
+            pp_off = 0;
+            pp_gate = gg ? 1.0f - 0.65f * ((float)gg / 255.0f) : 1.0f;
             pp_gon = (uint8_t)(gg > 0u && pp_key_note >= 0);
         }
         {   /* the melody (one voice, up top): beat-1 and beat-3 notes only until the music has its lift, then all of it */
@@ -5416,9 +5411,25 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             case 8: n = 36 + (int32_t)((r + 5u) % 12u); v = 0.5f; break;   /* a passing tone */
             default: break;
             }
-            if (n >= 0) {
+            if (pp_gon && pp_key_note >= 0 && !bm) {   /* your groove: the level's own bass line played on your note, struck on the beat like a bassist locked in with the drums, with a ghost note or two in the gaps */
+                int32_t kn = 36 + (pp_key_note % 12 + 12) % 12, iv = code == 2u ? 12 : code == 3u ? 7 : code == 4u ? (int32_t)((PP_CH[pp_ch_now][1] + 12u - r) % 12u) : 0;
+                if (code >= 1u && code <= 4u) {
+                    n = kn + iv;
+                    v = v * 1.15f > 1.0f ? 1.0f : v * 1.15f;
+                    pp_pluck_n++;
+                } else if (n < 0 && ((PP_GHOST[lv] >> step) & 1u)) {
+                    n = kn;
+                    v = 0.32f;
+                    pp_pluck_n++;
+                }
+                if (n >= 0) {
+                    eo_bass_note = n;
+                    eo_bass_vel = v;
+                    eo_bass_trig++;
+                }
+            } else if (n >= 0) {
                 eo_bass_note = n;
-                eo_bass_vel = v * (1.0f - 0.3f * (float)gg / 255.0f);     /* the more your groove plays, the less the backing bass does (it is never taken away) */
+                eo_bass_vel = v;
                 eo_bass_trig++;
             }
         }
@@ -9567,6 +9578,8 @@ int app_expect(const char *what, int *got)
         pp_ad_el = 0u;
         *got = (int)pp_ad_k;
     }
+    else if (!strcmp(what, "pppluck"))       /* the groove's bass notes struck so far */
+        *got = (int)pp_pluck_n;
     else if (!strcmp(what, "ppmel"))         /* melody notes since the level began */
         *got = (int)pp_mel_n;
     else if (!strcmp(what, "ppvox"))         /* syllables of the ad's voice so far */

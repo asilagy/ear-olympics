@@ -85,6 +85,8 @@ key 9 down
 wait 1000
 expect ppfill 1
 wait 1664
+# the groove is played by the bass, struck on the beat on your note
+expect pppluck >2
 key 9 up
 key 7 down
 wait 2664
