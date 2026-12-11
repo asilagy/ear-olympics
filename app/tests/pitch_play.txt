@@ -209,9 +209,10 @@ wait 33500
 expect ppphase 3
 expect pppass 0
 shot pp_fail.png
-# the room: the bot welcomed everyone, one prankster was warned by the mod and kicked (never the player)
+# the room: the bot welcomed everyone; level 2's one prankster was warned by the mod and timed out (a first offence; never the player)
 expect ppsys >1
-expect ppkick 1
+expect pptout 1
+expect ppkick 0
 # and the chatters talk to each other (short exchanges, a line a bar)
 expect ppconv >3
 # Van drops in a few times a level, never many

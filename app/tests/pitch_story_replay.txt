@@ -5,7 +5,7 @@ tap HOME
 wait 50
 turn PRESET 4
 wait 30
-expect pptopset8 8
+expect pptopset12 12
 tap PLAY
 wait 100
 expect pppre 1
@@ -72,7 +72,7 @@ expect ppphase 1
 wait 1500
 expect ppphase 2
 # level 8 is disco: C then Am, a pumping octave bass; it starts stripped down like all the others
-expect pplvl 7
+expect pplvl 11
 wait 3000
 shot pp_lvl8r_listen.png
 wait 9000
