@@ -9,7 +9,11 @@ wait 30
 shot sel_pitch.png
 tap PLAY
 wait 100
-# the opening (she talks to her one viewer) is skipped with PLAY
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
 tap PLAY
 wait 100
 expect ppon 1
@@ -208,6 +212,11 @@ wait 30
 tap PLAY
 wait 200
 expect ppon 1
+expect pppre 1
+tap PLAY
+wait 100
+tap PLAY
+wait 100
 expect ppphase 0
 expect pplvl 1
 expect pptop 1

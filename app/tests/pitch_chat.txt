@@ -6,6 +6,25 @@ turn PRESET 4
 wait 30
 tap PLAY
 wait 100
+expect pppre 1
+shot pp_splash.png
+tap PLAY
+wait 100
+expect pppre 2
+expect ppcsel 0
+shot pp_creators.png
+# the others are not live: the list stays, with a note
+turn K1 1
+expect ppcsel 1
+tap PLAY
+wait 100
+expect pppre 2
+shot pp_offline.png
+turn K1 -1
+expect ppcsel 0
+tap PLAY
+wait 100
+expect pppre 0
 # the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
 expect ppmsg 1
 expect ppview 1

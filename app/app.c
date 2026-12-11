@@ -5123,6 +5123,8 @@ static uint8_t pc_hintn, pc_hbi;            /* hints since you last found the ro
 static char pc_hb[PC_N + 1][24];            /* the Helper's exact hints are built here (a message keeps pointing at its text, so each has its own) */
 static uint8_t pc_helped;                   /* a hint is out and you have not found the root since */
 static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
+static uint8_t pp_pre, pp_csel;             /* before the opening: 1 the Pitch Live splash, 2 the list of new creators (pp_csel is the one picked), 0 neither */
+static uint32_t pp_nope_t;                  /* when a channel that is offline was picked */
 static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to her one viewer before the sound check (until it ends or PLAY skips it) */
 static uint32_t pp_intro_t;
 static uint8_t pp_ad_k, pp_ad_next;         /* the ad on screen (0 gear, 1 AI) and what follows it (0 the level, 1 the end card) */
@@ -5626,12 +5628,18 @@ static void pp_enter(void)
     pp_vacc = 0u;
     pc_clear();
     pp_view = 1u;                            /* the opening is always played, for now (the saved level is where you go on afterwards): you are her only viewer */
-    pp_intro_begin(pp_last);
+    pp_ph = PP_CHECK;                        /* the splash, then the list of creators, then her opening */
+    pp_pro_on = 0;
+    pp_intro = 0u;
+    pp_pre = 1u;
+    pp_csel = 0u;
+    pp_nope_t = 0u;
     ui.redraw = 1;
 }
 static void pp_exit(void)
 {
     pp_on = 0;
+    pp_pre = 0u;
     eo_ppmode = 0;
     eo_pppad = 0;
     pp_groove = 0u;
@@ -5653,9 +5661,19 @@ static void pp_exit(void)
     look_glow = 0u;
     look_face = 0u;
 }
-static void pp_knob(int32_t e)               /* knob 1: any level you have passed, and the next one; the level starts at once (not in the sound check) */
+static void pp_knob(int32_t e)               /* knob 1: browsing the new creators; later, any level you have passed, and the next one (the level starts at once, not in the sound check) */
 {
-    int32_t top = (int32_t)(PP_TOP > PP_NLVL ? 0u : PP_TOP), mx = top >= (int32_t)PP_NLVL ? (int32_t)PP_NLVL - 1 : top, n = clamp((int32_t)pp_lvl + (e > 0 ? 1 : -1), 0, mx);
+    int32_t top, mx, n;
+    if (pp_pre) {
+        if (pp_pre == 2u) {
+            pp_csel = (uint8_t)clamp((int32_t)pp_csel + (e > 0 ? 1 : -1), 0, 2);
+            ui.redraw = 1;
+        }
+        return;
+    }
+    top = (int32_t)(PP_TOP > PP_NLVL ? 0u : PP_TOP);
+    mx = top >= (int32_t)PP_NLVL ? (int32_t)PP_NLVL - 1 : top;
+    n = clamp((int32_t)pp_lvl + (e > 0 ? 1 : -1), 0, mx);
     if (pp_ph <= PP_RES || n == (int32_t)pp_lvl)
         return;
     pp_lvl = (uint8_t)n;
@@ -5672,6 +5690,23 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     if (new_btn & (1u << B_HOME)) {
         pp_exit();
         sel_enter();
+        return;
+    }
+    if (pp_pre) {                            /* the Pitch Live splash and the list of creators: no music, the keys do nothing */
+        voice_note = -1;
+        pp_cur = -1;
+        pp_lit = 0u;
+        if (new_btn & (1u << B_PLAY)) {
+            if (pp_pre == 1u) {
+                pp_pre = 2u;
+            } else if (pp_csel == 0u) {      /* her channel: the opening begins */
+                pp_pre = 0u;
+                pp_intro_begin(now);
+            } else {
+                pp_nope_t = now;             /* the others are not live right now */
+            }
+        }
+        ui.redraw = 1;
         return;
     }
     if (new_keys) {                          /* the newest key you press is the note you are playing */
@@ -6150,8 +6185,114 @@ static void spr_warp_build(uint32_t now, uint32_t mode, int32_t cy)   /* fill th
         }
     }
 }
+static void pp_logo(int32_t x, int32_t y, int32_t sc)   /* the Pitch logo: a chat bubble with a tail, and a chunky P whose hole is a pink dot, at sc times the header's size */
+{
+    static const uint8_t P6[7] = {0x3E, 0x33, 0x33, 0x3E, 0x30, 0x30, 0x30};
+    const uint16_t PUR = EO_RGB(174, 51, 251);
+    int32_t r, b;
+    mrect(x + 6 * sc, y + 3 * sc, 26 * sc, 1 * sc, PUR);
+    mrect(x + 4 * sc, y + 5 * sc, 30 * sc, 22 * sc, PUR);
+    mrect(x + 5 * sc, y + 4 * sc, 28 * sc, 24 * sc, PUR);
+    mrect(x + 7 * sc, y + 28 * sc, 12 * sc, 2 * sc, PUR);
+    mrect(x + 7 * sc, y + 30 * sc, 7 * sc, 2 * sc, PUR);
+    mrect(x + 7 * sc, y + 32 * sc, 3 * sc, 2 * sc, PUR);
+    for (r = 0; r < 7; r++)
+        for (b = 0; b < 6; b++)
+            if (P6[r] & (0x20u >> b))
+                mrect(x + (8 + 3 * b) * sc, y + (5 + 3 * r) * sc, 3 * sc, 3 * sc, C_WHITE);
+    mrect(x + 14 * sc, y + 8 * sc, 6 * sc, 6 * sc, EO_RGB(250, 50, 99));
+}
+static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Live splash (START), then the list of new creators with SpeakHer among them */
+{
+    static const uint8_t I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08}, I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F};
+    static const char *const NM[3] = {"SpeakHer", "Van", "Copycat"}, *const TT[3] = {"Testing things out...", "Weekend intervals...", "Lo-fi, probably..."};
+    static const uint8_t VW[3] = {0, 127, 84};
+    int32_t i;
+    if (pp_pre == 1u) {
+        for (i = 0; i < 8; i++)              /* a purple glow, darker toward the bottom */
+            mrect(0, i * 30, 240, 30, EO_RGB((uint32_t)(84 - i * 7), (uint32_t)(30 - i * 2), (uint32_t)(130 - i * 9)));
+        for (i = 0; i < 5; i++) {            /* a few hearts float up, like a stream's reactions */
+            int32_t hy = 236 - (int32_t)((now / 14u + (uint32_t)i * 61u) % 250u);
+            look_icon(14 + i * 48 + (i & 1) * 10, hy, I_HEART, EO_RGB(160, 60, 160));
+        }
+        pp_logo(69, 14, 3);
+        pp_ad_text(122, &FONT_L, "Pitch Live", C_WHITE, EO_RGB(125, 82, 200));
+        mctext(160, &FONT_S, "the place to be heard. sort of.", EO_RGB(214, 166, 255));
+        if ((now / 500u) & 1u) {
+            mrect(50, 190, 140, 28, EO_RGB(250, 50, 99));
+            mctext(194, &FONT_M, "PLAY: START", C_WHITE);
+        } else {
+            mrect(50, 190, 140, 28, EO_RGB(190, 30, 76));
+            mctext(194, &FONT_M, "PLAY: START", EO_RGB(240, 200, 215));
+        }
+        return;
+    }
+    mrect(0, 0, 240, 240, EO_RGB(22, 11, 34));
+    mrect(0, 0, 240, 38, EO_RGB(30, 15, 44));
+    mrect(0, 38, 240, 2, EO_RGB(101, 58, 136));
+    pp_logo(0, 0, 1);
+    mtext(42, 10, &FONT_S, "Discover", C_WHITE);
+    mrect(42, 29, text_w(&FONT_S, "Discover"), 2, EO_RGB(250, 50, 99));
+    mtext(104, 10, &FONT_S, "Following", EO_RGB(176, 138, 230));
+    mtext(172, 10, &FONT_S, "Browse", EO_RGB(176, 138, 230));
+    mdisc(228, 19, 9, EO_RGB(125, 82, 200));
+    mdisc(228, 16, 3, EO_RGB(214, 166, 255));
+    mell(228, 25, 5, 3, EO_RGB(214, 166, 255));
+    mtext(8, 46, &FONT_S, "NEW CREATORS", EO_RGB(185, 176, 255));
+    for (i = 0; i < 3; i++) {
+        int32_t y0 = 66 + i * 50, tx = 12, ty = y0 + 3;
+        char b[8];
+        uint32_t v = VW[i], n = 0;
+        mrect(6, y0, 228, 46, i == (int32_t)pp_csel ? EO_RGB(249, 57, 177) : EO_RGB(93, 58, 126));
+        mrect(8, y0 + 2, 224, 42, EO_RGB(36, 20, 52));
+        if (i == 0) {                        /* SpeakHer: the speaker with her grille and two eyes */
+            mrect(tx, ty, 40, 40, EO_RGB(97, 39, 151));
+            mrect(tx + 8, ty + 3, 24, 34, EO_RGB(190, 160, 130));
+            mdisc(tx + 20, ty + 26, 7, EO_RGB(70, 55, 50));
+            mdisc(tx + 14, ty + 14, 4, C_WHITE);
+            mdisc(tx + 26, ty + 14, 4, C_WHITE);
+            mdisc(tx + 14, ty + 14, 2, EO_RGB(25, 10, 15));
+            mdisc(tx + 26, ty + 14, 2, EO_RGB(25, 10, 15));
+        } else if (i == 1) {                 /* Van: a green alien with big black eyes */
+            mrect(tx, ty, 40, 40, EO_RGB(20, 60, 70));
+            mell(tx + 20, ty + 22, 14, 16, EO_RGB(90, 220, 110));
+            mell(tx + 13, ty + 20, 4, 6, EO_RGB(25, 10, 15));
+            mell(tx + 27, ty + 20, 4, 6, EO_RGB(25, 10, 15));
+        } else {                             /* Copycat: an orange cat face */
+            mrect(tx, ty, 40, 40, EO_RGB(120, 60, 20));
+            mrect(tx + 7, ty + 5, 7, 9, EO_RGB(255, 170, 60));
+            mrect(tx + 26, ty + 5, 7, 9, EO_RGB(255, 170, 60));
+            mdisc(tx + 20, ty + 24, 14, EO_RGB(255, 170, 60));
+            mdisc(tx + 14, ty + 21, 2, EO_RGB(25, 10, 15));
+            mdisc(tx + 26, ty + 21, 2, EO_RGB(25, 10, 15));
+            mrect(tx + 18, ty + 26, 4, 3, EO_RGB(255, 120, 140));
+        }
+        mtext(60, y0 + 4, &FONT_S, NM[i], C_WHITE);
+        mtext(60, y0 + 24, &FONT_S, TT[i], EO_RGB(214, 166, 255));
+        look_icon(184, y0 + 8, I_VIEW, EO_RGB(233, 220, 247));
+        {
+            uint32_t d[3], c = 0;
+            do {
+                d[c++] = v % 10u;
+                v /= 10u;
+            } while (v);
+            while (c)
+                b[n++] = (char)('0' + d[--c]);
+            b[n] = 0;
+        }
+        mtext(202, y0 + 4, &FONT_S, b, C_WHITE);
+    }
+    if (pp_nope_t && now - pp_nope_t < 1600u)
+        mctext(218, &FONT_S, "that channel is offline", EO_RGB(255, 120, 130));
+    else
+        mctext(218, &FONT_S, "PLAY: WATCH     K1: BROWSE", EO_RGB(176, 138, 230));
+}
 static void look_scene(uint32_t now)
 {
+    if (pp_on && pp_pre) {
+        pp_pre_draw(now);
+        return;
+    }
     if (pp_on && pp_ph == PP_AD) {
         pp_ad_draw();
         return;
@@ -8948,6 +9089,10 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_count();
     else if (!strcmp(what, "ppgon"))
         *got = pp_gon;
+    else if (!strcmp(what, "pppre"))         /* 1 the splash, 2 the list of creators, 0 neither */
+        *got = (int)pp_pre;
+    else if (!strcmp(what, "ppcsel"))
+        *got = (int)pp_csel;
     else if (!strcmp(what, "ppfx"))          /* her mode-7 effect: 0 none, 1 grooving, 2 trembling */
         *got = (int)pp_fx_mode();
     else if (!strcmp(what, "ppad"))          /* 0 no ad, 1 the gear ad, 2 the AI ad */
