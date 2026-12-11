@@ -4828,9 +4828,22 @@ static void spr_paint(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t 
     spr_paint2(px, s, w, h, ox, oy, num, den, num, den);
 }
 static int32_t spr_rc = 256, spr_rs, spr_rx, spr_ry;     /* a turn: cos and sin times 256, and the centre it turns about (screen pixels) */
+static int16_t spr_wsh[240], spr_wsc[240];               /* a row-by-row warp (mode 7 style): each screen row has its own sideways shift (pixels) and width (256 = normal) */
+static uint8_t spr_warp_on;
+static int32_t spr_rx_of(int32_t x, int32_t y)           /* x measured from the turn's centre with that row's shift and width taken out, so the painter reads the right pixel of the picture */
+{
+    if (spr_warp_on && y >= 0 && y < 240)
+        return (x - spr_rx - spr_wsh[y]) * 256 / spr_wsc[y];
+    return x - spr_rx;
+}
+static void spr_warp_pt(int32_t *x, int32_t y)          /* the same warp for a single point (the lights drawn on her) */
+{
+    if (spr_warp_on && y >= 0 && y < 240)
+        *x = spr_rx + (*x - spr_rx) * spr_wsc[y] / 256 + spr_wsh[y];
+}
 static void spr_paint_rot(spr_px_t px, const void *s, int32_t w, int32_t h, int32_t ox, int32_t oy, int32_t num, int32_t den)   /* a sprite turned about (spr_rx, spr_ry): every painted pixel looks back to the picture */
 {
-    int32_t dw = w * num / den, dh = h * num / den, pad = (dw > dh ? dw : dh) / 5 + 2, y, x;
+    int32_t dw = w * num / den, dh = h * num / den, pad = (dw > dh ? dw : dh) / 5 + 2 + (spr_warp_on ? 12 : 0), y, x;
     for (y = oy - pad; y < oy + dh + pad; y++) {
         int32_t yy = y - mv_oy;
         if (yy < 0 || yy >= mv_h)
@@ -4839,14 +4852,14 @@ static void spr_paint_rot(spr_px_t px, const void *s, int32_t w, int32_t h, int3
         while (x < ox + dw + pad) {
             int32_t c = -1, e;
             for (; x < ox + dw + pad; x++) {          /* the first pixel that is painted */
-                int32_t rx = x - spr_rx, ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
+                int32_t rx = spr_rx_of(x, y), ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
                 if (lx >= 0 && lx < dw && ly >= 0 && ly < dh && (c = px(s, lx * den / num, ly * den / num)) >= 0)
                     break;
             }
             if (c < 0)
                 break;
             for (e = x + 1; e < ox + dw + pad; e++) {   /* how far the same colour goes */
-                int32_t rx = e - spr_rx, ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
+                int32_t rx = spr_rx_of(e, y), ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
                 if (!(lx >= 0 && lx < dw && ly >= 0 && ly < dh) || px(s, lx * den / num, ly * den / num) != c)
                     break;
             }
@@ -5470,7 +5483,8 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
         pp_view = (uint32_t)((int32_t)pp_view + s);
     }
 }
-#define PP_AD_MS 5000u                       /* an ad lasts this long; PLAY skips it after the first two seconds */
+#define PP_AD_CARD_MS 3000u                  /* an ad is two cards: the thumbnail, then a call to action */
+#define PP_AD_MS 6000u                       /* the whole ad; PLAY skips it after the first two seconds */
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
 {
     pp_ph = PP_AD;
@@ -5883,7 +5897,7 @@ static void look_lit(int32_t cx, int32_t cy, int32_t R, int32_t pct, uint16_t g,
         if (yy < 0 || yy >= mv_h)
             continue;
         for (x = cx - R; x <= cx + R; x++) {
-            int32_t rx = x - spr_rx, ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
+            int32_t rx = spr_rx_of(x, y), ry = y - spr_ry, lx = spr_rx + (rx * spr_rc + ry * spr_rs) / 256 - ox, ly = spr_ry + (ry * spr_rc - rx * spr_rs) / 256 - oy;
             int32_t d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy), c, cr, cg, cb, w;
             if (d2 >= R * R || lx < 0 || ly < 0 || lx >= EO_LOOK_BODY_W * num / den || ly >= EO_LOOK_BODY_H * num / den)
                 continue;
@@ -5946,13 +5960,53 @@ static void pp_ad_text(int32_t y, const felucca_font_t *f, const char *s, uint16
     mtext(x + 2, y + 2, f, s, sh);
     mtext(x, y, f, s, c);
 }
+static void pp_ad_tag(uint32_t el)          /* the "ad" tag, and how long until you can skip it */
+{
+    const uint16_t DARK = EO_RGB(25, 10, 15);
+    char b[10];
+    mrect(4, 74, 30, 18, DARK);
+    mtext(9, 75, &FONT_S, "AD", C_WHITE);
+    if (el < 2000u) {
+        b[0] = 'S'; b[1] = 'K'; b[2] = 'I'; b[3] = 'P'; b[4] = ' '; b[5] = 'I'; b[6] = 'N'; b[7] = ' ';
+        b[8] = (char)('1' + (2000u - el) / 1000u); b[9] = 0;
+        mrect(140, 74, 96, 18, DARK);
+        mtext(146, 75, &FONT_S, b, EO_RGB(185, 176, 255));
+    } else {
+        mrect(124, 74, 112, 18, DARK);
+        mtext(130, 75, &FONT_S, "PLAY: SKIP AD", C_WHITE);
+    }
+}
+static void pp_ad_cta(int32_t k)             /* the second card of an ad: a call to action */
+{
+    static const char *const T1[2] = {"6-WEEK", "FINISH"}, *const T2[2] = {"PROGRAM", "THAT SONG"}, *const L1[2] = {"SIGN UP AND ONCE", "THE AI WILL DO IT"}, *const L2[2] = {"AND FOR ALL", "FOR YOU"}, *const L3[2] = {"FINISH THAT SONG", "(WE WROTE 0% OF IT)"}, *const BTN[2] = {"SIGN UP NOW", "TRY IT FREE"}, *const FINE[2] = {"NO REFUNDS. THE SONG WAS FINE.", "TERMS APPLY. SO DO WE."};
+    const uint16_t DARK = EO_RGB(25, 10, 15), RED = EO_RGB(230, 30, 60);
+    int32_t i;
+    for (i = 0; i < 12; i++)
+        mrect(i * 20, 0, 20, 240, (i & 1) ? EO_RGB(40, 24, 120) : EO_RGB(55, 34, 150));
+    mrect(0, 0, 240, 66, DARK);
+    pp_ad_text(2, &FONT_L, T1[k], EO_RGB(255, 230, 0), RED);
+    pp_ad_text(32, &FONT_L, T2[k], C_WHITE, RED);
+    mrect(0, 66, 240, 3, RED);
+    mctext(104, &FONT_M, L1[k], C_WHITE);
+    mctext(130, &FONT_M, L2[k], C_WHITE);
+    mctext(160, &FONT_M, L3[k], EO_RGB(255, 230, 0));
+    mrect(40, 190, 160, 30, DARK);           /* the button */
+    mrect(43, 193, 154, 24, EO_RGB(61, 220, 107));
+    mctext(194, &FONT_M, BTN[k], DARK);
+    mrect(0, 222, 240, 18, RED);
+    mctext(223, &FONT_S, FINE[k], C_WHITE);
+}
 static void pp_ad_draw(void)                 /* a fake ad on Pitch Live: a satire of a loud video thumbnail. A made-up face, mouth wide open, one finger pointing up at the headline; all drawn in code */
 {
     static const char *const H1[2] = {"5 PIECES", "NOW"}, *const H2[2] = {"OF GEAR", "WITH AI"}, *const BAND[2] = {"THAT CHANGED MY LIFE", "(IT DID NOT NEED IT)"};
     const uint16_t SKIN = EO_RGB(255, 205, 160), DARK = EO_RGB(25, 10, 15), WHITE = C_WHITE;
     int32_t k = pp_ad_k & 1u, i;
-    char b[16];
     uint32_t el = pp_ad_el;
+    if (el >= PP_AD_CARD_MS) {                /* the second card */
+        pp_ad_cta(k);
+        pp_ad_tag(el);
+        return;
+    }
     for (i = 0; i < 12; i++)                 /* a loud background */
         mrect(i * 20, 0, 20, 240, (i & 1) ? EO_RGB(255, 214, 10) : EO_RGB(255, 140, 0));
     mell(150, 262, 96, 48, DARK);            /* shoulders */
@@ -5998,16 +6052,41 @@ static void pp_ad_draw(void)                 /* a fake ad on Pitch Live: a satir
     mrect(0, 66, 240, 3, EO_RGB(230, 30, 60));
     mrect(0, 222, 240, 18, EO_RGB(230, 30, 60));
     mctext(223, &FONT_S, BAND[k], WHITE);
-    mrect(4, 74, 30, 18, DARK);              /* the "ad" tag, and how long until you can skip it */
-    mtext(9, 75, &FONT_S, "AD", WHITE);
-    if (el < 2000u) {
-        b[0] = 'S'; b[1] = 'K'; b[2] = 'I'; b[3] = 'P'; b[4] = ' '; b[5] = 'I'; b[6] = 'N'; b[7] = ' ';
-        b[8] = (char)('1' + (2000u - el) / 1000u); b[9] = 0;
-        mrect(140, 74, 96, 18, DARK);
-        mtext(146, 75, &FONT_S, b, EO_RGB(185, 176, 255));
-    } else {
-        mrect(124, 74, 112, 18, DARK);
-        mtext(130, 75, &FONT_S, "PLAY: SKIP AD", WHITE);
+    pp_ad_tag(el);
+}
+static uint32_t pp_fx_mode(void)             /* her body's mode-7 effect: 1 she grooves with the music (you are doing really well), 2 she trembles (really badly), 0 none */
+{
+    if (!pp_on || pp_ph != PP_PLAY || pp_listen)
+        return 0u;
+    return look_face == 3u ? 1u : look_face == 5u ? 2u : 0u;
+}
+static void spr_warp_build(uint32_t now, uint32_t mode, int32_t cy)   /* fill the row tables for this frame */
+{
+    int32_t y;
+    float ph, amp;
+    spr_warp_on = (uint8_t)(mode != 0u);
+    if (!mode)
+        return;
+    if (mode == 1u) {                        /* grooving: she sways on the beat, hips one way and shoulders the other, and breathes in width with it */
+        uint32_t beat = 2u * pp_beat_per, t = (now - pp_bar_t) % beat;
+        ph = 6.2832f * (float)t / (float)beat;
+        amp = 3.0f + (float)(pp_score - 70000) / 10000.0f;
+        if (amp > 6.0f)
+            amp = 6.0f;
+        for (y = 0; y < 240; y++) {
+            float v = (float)(y - cy);
+            spr_wsh[y] = (int16_t)(amp * fm_sinf(ph + v * 0.022f));
+            spr_wsc[y] = (int16_t)(256.0f + 9.0f * fm_sinf(2.0f * ph) + v * 0.07f * fm_sinf(ph));
+        }
+    } else {                                 /* trembling: each row shivers on its own, faster and wider the worse it goes */
+        float tm = (float)(now % 100000u);
+        amp = 1.5f + (float)(30000 - pp_score) / 10000.0f;
+        if (amp > 4.0f)
+            amp = 4.0f;
+        for (y = 0; y < 240; y++) {
+            spr_wsh[y] = (int16_t)(amp * (fm_sinf((float)y * 1.9f + tm * 0.09f) * 0.7f + 0.5f * fm_sinf((float)y * 0.7f - tm * 0.13f)));
+            spr_wsc[y] = 256;
+        }
     }
 }
 static void look_scene(uint32_t now)
@@ -6045,19 +6124,26 @@ static void look_scene(uint32_t now)
     spr_ry = oy + H * 3 / 5;
     spr_rc = look_face == 3u ? 255 : 256;
     spr_rs = look_face == 3u ? 27 : 0;
+    spr_warp_build(now, pp_fx_mode(), spr_ry);   /* mode-7 style: she sways with the beat when you are doing really well, and shivers when really badly */
     spr_paint_rot(look_px_body, EO_LOOK_BODY, EO_LOOK_BODY_W, EO_LOOK_BODY_H, ox, oy, NUM, DEN);
     {   /* the indicator above her eyes and the three display lights, in code (the art has them dark), turned with her */
         int32_t ix = ox + EO_LOOK_IX * NUM / DEN, iy = oy + EO_LOOK_IY * NUM / DEN, ly = oy + EO_LOOK_LY * NUM / DEN, k;
         int32_t lxs[3] = {ox + EO_LOOK_LX0 * NUM / DEN, ox + EO_LOOK_LX1 * NUM / DEN, ox + EO_LOOK_LX2 * NUM / DEN};
         int32_t r = 3 * NUM / DEN + 1, rx = ix - spr_rx, ry = iy - spr_ry;
         int32_t icx = spr_rx + (rx * spr_rc - ry * spr_rs) / 256, icy = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
+        int32_t lcx[3], lcy[3];
+        spr_warp_pt(&icx, icy);
+        for (k = 0; k < 3; k++) {                /* the three display lights, turned and then warped like everything else */
+            rx = lxs[k] - spr_rx;
+            ry = ly - spr_ry;
+            lcx[k] = spr_rx + (rx * spr_rc - ry * spr_rs) / 256;
+            lcy[k] = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
+            spr_warp_pt(&lcx[k], lcy[k]);
+        }
         if (g) {      /* the glow: soft rings round each light, the glow colour mixed into what is under it (casing round the indicator, the dark display round the three) */
             look_lit(icx, icy, 26, 62, g, ox, oy, NUM, DEN);   /* the indicator shines on her (never beyond her edge) */
-            for (k = 0; k < 3; k++) {
-                rx = lxs[k] - spr_rx;
-                ry = ly - spr_ry;
-                look_lit(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, 16, 45, g, ox, oy, NUM, DEN);
-            }
+            for (k = 0; k < 3; k++)
+                look_lit(lcx[k], lcy[k], 16, 45, g, ox, oy, NUM, DEN);
         }
         /* the face goes on after the glow, so the glow never paints over it */
         spr_paint_rot(look_px_face, EO_LOOK_FACE + FACE_OFF[look_face % EO_LOOK_FACE_N], EO_LOOK_FACE_W, EO_LOOK_FACE_H,
@@ -6071,11 +6157,8 @@ static void look_scene(uint32_t now)
         mdisc(icx, icy, r + 2, EO_RGB(22, 11, 34));
         mdisc(icx, icy, r, g ? g : EO_RGB(249, 151, 0));
         if (g)
-            for (k = 0; k < 3; k++) {
-                rx = lxs[k] - spr_rx;
-                ry = ly - spr_ry;
-                mdisc(spr_rx + (rx * spr_rc - ry * spr_rs) / 256, spr_ry + (ry * spr_rc + rx * spr_rs) / 256, r, g);
-            }
+            for (k = 0; k < 3; k++)
+                mdisc(lcx[k], lcy[k], r, g);
     }
     {   /* excited: rays round her head; cringe: sweat drops falling beside it. Drawn in code, no art. */
         int32_t hx = ox + (EO_LOOK_FACE_X + EO_LOOK_FACE_W / 2) * NUM / DEN, hy = oy + (EO_LOOK_FACE_Y + EO_LOOK_FACE_H / 2) * NUM / DEN;
@@ -6094,6 +6177,7 @@ static void look_scene(uint32_t now)
             }
         }
     }
+    spr_warp_on = 0;
     look_pal = EO_LOOK_MUG_PAL;
     spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
     /* the chat: a dark box with its purple edge, and a bar that names her face */
@@ -8805,8 +8889,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_count();
     else if (!strcmp(what, "ppgon"))
         *got = pp_gon;
+    else if (!strcmp(what, "ppfx"))          /* her mode-7 effect: 0 none, 1 grooving, 2 trembling */
+        *got = (int)pp_fx_mode();
     else if (!strcmp(what, "ppad"))          /* 0 no ad, 1 the gear ad, 2 the AI ad */
         *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
+    else if (!strcmp(what, "ppadcard"))      /* which card of the ad: 1 the thumbnail, 2 the call to action */
+        *got = pp_ph == PP_AD ? (pp_ad_el >= PP_AD_CARD_MS ? 2 : 1) : 0;
     else if (!strcmp(what, "ppmsg"))         /* chat messages posted this level */
         *got = (int)pc_nmsg;
     else if (!strcmp(what, "pphint"))        /* of those, the Helper's hints */
