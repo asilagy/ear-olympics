@@ -2,6 +2,7 @@
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
+expect ppadseq0 0
 tap HOME
 wait 50
 turn PRESET 4
@@ -182,3 +183,45 @@ shot pp_adx6_a.png
 wait 3100
 expect ppadcard 2
 shot pp_adx6_b.png
+expect ppadshow7 7
+wait 1600
+shot pp_adx7_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx7_b.png
+expect ppadshow8 8
+wait 1600
+shot pp_adx8_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx8_b.png
+expect ppadshow9 9
+wait 1600
+shot pp_adx9_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx9_b.png
+expect ppadshow10 10
+wait 1600
+shot pp_adx10_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx10_b.png
+expect ppadshow11 11
+wait 1600
+shot pp_adx11_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx11_b.png
+expect ppadshow12 12
+wait 1600
+shot pp_adx12_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx12_b.png
+expect ppadshow13 13
+wait 1600
+shot pp_adx13_a.png
+wait 3100
+expect ppadcard 2
+shot pp_adx13_b.png

@@ -5213,7 +5213,7 @@ static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to he
 static uint32_t pp_intro_t;
 static uint8_t pp_ad_k, pp_ad_next;         /* the ad on screen (0 gear, 1 AI) and what follows it (0 the level, 1 the end card) */
 static uint32_t pp_ad_t0, pp_ad_el;         /* when it began, and how long it has been up */
-static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
+static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
 static const uint8_t PP_SCN[2] = {1, 2};
@@ -5559,8 +5559,15 @@ static uint8_t pc_dn;
 static uint8_t pp_won, pp_wk, pp_wprev;        /* the colour wash over her room: on or off, the colour now, the colour before */
 static uint32_t pp_wt;
 static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc);
+static uint32_t pc_fnext, pc_fn;
+static uint8_t pc_nfree, pc_nlate, pc_necho, pc_nevt;
 static void pc_clear(void)
 {
+    pc_nfree = pc_nlate = pc_necho = 0u;
+    pc_nevt = 0u;
+    pp_vpeak = 0u;
+    pc_fnext = 0u;
+    pc_fn = 0u;
     pc_dn = 0u;
     pp_won = 0u;
     pc_cnt = 0u;
@@ -5732,7 +5739,7 @@ static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking ab
 static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality", "this cafe is lit by streamaura 9000", "ambientx: 16 million colors. one personality", "creatorglow studio kit. tell them speakher sent you", "tonights echo is sponsored by echo"};
 typedef struct { uint8_t w[3]; const char *t[3]; } pc_conv_t;
 static const pc_conv_t *pc_cvp;                /* the exchange being said (a chatter conversation or a story beat) */
-static const pc_conv_t PC_CONV[11] = {
+static const pc_conv_t PC_CONV[14] = {
     {{6, 3, 6}, {"well actually the bass is the root", "in my day we had one note. it was enough", "which note"}},
     {{9, 8, 9}, {"my moth likes this one", "aw whats its name", "gerald. he does the sound"}},
     {{5, 7, 5}, {"ASDFASDF", "LETS GOOO", "that was a word i promise"}},
@@ -5743,7 +5750,25 @@ static const pc_conv_t PC_CONV[11] = {
     {{2, 6, 2}, {"the bass is mid", "mid is a place not a quality", "ok the bass is lit then"}},
     {{9, 15, 9}, {"my moth is named gerald", "solid name. very moth", "he says thanks"}},
     {{6, 15, 6}, {"actually that was a tritone", "cool. is that a snack", "no"}},
-    {{8, 15, 8}, {"player 1 is doing great", "agreed. ten out of ten roots", "thanks van"}}};
+    {{8, 15, 8}, {"player 1 is doing great", "agreed. ten out of ten roots", "thanks van"}},
+    /* arguments, from level 6: two chatters who will never agree (11 to 13) */
+    {{6, 5, 6}, {"the dominant is not a root", "ITS A ROOT IF YOU BELIEVE", "belief is not harmony"}},
+    {{3, 2, 3}, {"this would sound better on a tube preamp", "it is a speaker with a face", "tube preamp. face. speaker"}},
+    {{7, 6, 7}, {"LOUDER", "it is already at the correct loudness", "LOUDER BUT CORRECT"}}};
+#define PC_NCONV 14u
+static const pc_conv_t PC_CB = {{8, 14, 15}, {"moment of silence for the one who got kicked", "he is in the lobby. he is fine", "the lobby has snacks. i checked"}};   /* a callback, once a session, after someone has been kicked */
+/* surprise events, once on levels 2, 5, 8 and 11 (first play only): small things that break the pattern */
+static const pc_conv_t PC_EVT[4] = {
+    {{16, 0, 8}, {"pitch live: you have 3 new notifications", "they are all from pitch live", "mine too"}},
+    {{9, 14, 9}, {"hello. i am also moth_dad. different moth", "there can only be one moth_dad", "we are a moth family now"}},
+    {{8, 0, 8}, {"this stream got me through a hard week", "oh. thank you. that means a lot", "thats all. back to the bass"}},
+    {{0, 15, 0}, {"a cashier recognized my voice today. he said root note", "he was right", "i still paid for the groceries"}}};
+static uint8_t pc_last;                        /* how the last round went (0 none, 1 missed, 2 passed, 3 great), and surprise events said this level */
+static const char *const PC_RETRY[3] = {"second try. we got this", "round two. i have a feeling", "again again again"};
+static const char *const PC_GREAT[3] = {"that last round was CLEAN", "back to back. i will allow it", "chat remembers that last round"};
+static const char *const PC_LATE[4] = {"just got here. whats happening", "is this the pitch thing", "did i miss it", "wait is she live"};
+static uint8_t pc_ses_kick, pc_cb_done;        /* how many have been kicked since the game was switched on, and whether the callback has been said */
+
 static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "so this is a wave. cool. wet", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals"};
 static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "128 bpm. we are at 90. whatever", "faith in a tempo. i have faith in naps", "sponsored by echo. by echo. ok"};
 static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
@@ -5809,7 +5834,10 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
                 pc_nstory++;
         } else if (bar == 2u)
             pc_say(db, DB_IN[lv]);
-        else if (bar == 3u && pp_lvl < PP_TOP)        /* a replay: someone has seen this one before */
+        else if (bar == 3u && (pc_last == 1u || pc_last == 3u)) {   /* the last round shapes what they say: a miss gets a second try, a great one a mention */
+            pc_say(pc_last == 1u ? 8u : 7u, pc_last == 1u ? PC_RETRY[lv % 3u] : PC_GREAT[lv % 3u]);
+            pc_last = 0u;
+        } else if (bar == 3u && pp_lvl < PP_TOP)        /* a replay: someone has seen this one before */
             pc_say(lv & 1u ? 10u : 8u, PC_REPLAY[lv % 3u]);
         else if (bar == 3u && lv >= 1u)
             pc_say((uint8_t)(lv >= 3u ? 8u : 10u), lv >= 3u ? PC_GREET[lv & 3u] : PC_LURK[lv & 1u]);
@@ -5836,6 +5864,8 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         } else {
             pc_kick_line("mod_mallow kicked ", PC_WHO[(pc_alt ? 18u : 11u) + pc_trw].nm);
             pc_kicked++;
+            if (pc_ses_kick < 255u)
+                pc_ses_kick++;
         }
         pc_trl = 0u;
     } else if (lv >= 3u && sc == 7u) {                   /* more sponsor each level: first the one read, then an affiliate link, then a second sponsor */
@@ -5864,6 +5894,17 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_say(7u, PC_WAVE[0]);
         pc_say(8u, PC_WAVE[1]);
         pc_say(9u, PC_WAVE[2]);
+    } else if ((lv == 1u || lv == 4u || lv == 7u || lv == 10u) && sc == 17u && pp_lvl >= PP_TOP) {   /* a surprise: the first time on this level, something small and unexpected */
+        pc_cvp = &PC_EVT[lv / 3u];
+        pc_say(pc_cvp->w[0], pc_cvp->t[0]);
+        pc_cvl = 1u;
+        pc_nevt++;
+    } else if (lv >= 1u && sc == 14u && pc_ses_kick && !pc_cb_done && !pc_kicked) {   /* a callback: someone remembers the one who was kicked, on a later level */
+        pc_cb_done = 1u;
+        pc_cvp = &PC_CB;
+        pc_say(PC_CB.w[0], PC_CB.t[0]);
+        pc_cvl = 1u;
+        pc_ncv++;
     } else if (lv >= 1u && sc == 3u) {                   /* Van drops in: a treat, a few times a level, at set bars that nothing else uses */
         pc_say((uint8_t)PC_VAN, PC_VAN_LV[lv]);
         pc_nvan++;
@@ -5883,7 +5924,7 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_cvl++;
         pc_ncv++;
     } else if (lv >= 1u && (sc % 7u == 1u || (lv >= 4u && sc % 7u == 4u))) {
-        pc_cv = (uint8_t)((sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 11u);
+        pc_cv = (uint8_t)(lv >= 5u && (sc / 7u + lv) % 4u == 0u ? 11u + (sc / 7u + lv / 4u) % 3u : (sc / 7u * 3u + lv * 5u + (lv >= 4u && sc % 7u == 4u)) % 11u);   /* from level 6 now and then it is an argument */
         pc_cvl = 0u;
         pc_cvp = &PC_CONV[pc_cv];
         pc_say(PC_CONV[pc_cv].w[0], PC_CONV[pc_cv].t[0]);
@@ -5898,17 +5939,46 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
             pc_say(db, PC_GOOD[(sc / 3u + lv) & 3u]);
     } else if (sc % 5u == 4u && pp_score >= 40000 && pp_score < 55000) {
         pc_say(h & 1u ? 8u : db, h & 1u ? PC_SUP[h % 5u] : PC_MEH[(sc / 5u + lv) % 3u]);
-    } else if (lv >= 1u && (h % 10u) < 1u + lv) {        /* the room being the room: the busier the level, the more of it */
-        uint32_t k = h % 4u;
-        if (k == 0u)
-            pc_say(5u, PC_SPAM[h % 6u]);
-        else if (k == 1u && lv >= 2u)
-            pc_say(6u, PC_PEDANT[h % 4u]);
-        else if (k == 2u)
-            pc_say(9u, PC_WEIRD[h % 6u]);
-        else
-            pc_say(8u, PC_SUP[h % 5u]);
     }
+}
+static void pc_free(uint32_t now, uint32_t lv, uint32_t bar, uint32_t lis)   /* the room being the room: lines that come on their own clock, not the bar's. Late arrivals, someone repeating someone, spam, the odd weird one; the later the level the sooner the next */
+{
+    uint32_t h, k, gap;
+    if (bar < 2u)
+        return;
+    if (!pc_fnext) {
+        pc_fnext = now + 2600u;
+        return;
+    }
+    if ((int32_t)(now - pc_fnext) < 0)
+        return;
+    h = pc_h(pc_fn++, lv + 31u);
+    gap = 5200u - lv * 260u + h % 4200u;                  /* about every 5 to 9 s at the start, every 2 to 6 s on the busiest level */
+    pc_fnext = now + gap;
+    if (bar < lis)
+        k = h % 3u == 0u ? 4u : 99u;                     /* while she is still listening only the odd late arrival */
+    else
+        k = h % 7u;
+    if (k == 99u)
+        return;
+    pc_nfree++;
+    if (k == 0u)
+        pc_put(5u, PC_SPAM[h % 6u]);
+    else if (k == 1u && lv >= 2u)
+        pc_put(6u, PC_PEDANT[h % 4u]);
+    else if (k == 2u)
+        pc_put(9u, PC_WEIRD[h % 6u]);
+    else if (k == 4u) {
+        pc_put(4u, PC_LATE[h % 4u]);
+        pc_nlate++;
+    } else if (k == 5u && lv >= 2u && pc_cnt && pc_who[pc_cnt - 1u] >= 2u && pc_who[pc_cnt - 1u] <= 13u) {   /* someone repeats what was just said */
+        const char *t = pc_txt[pc_cnt - 1u];
+        pc_put((uint8_t)(pc_who[pc_cnt - 1u] == 8u ? 7u : 8u), t);
+        pc_necho++;
+    } else if (k == 6u && lv >= 3u)
+        pc_put(7u, PC_HYPE[h % 4u]);
+    else
+        pc_put(8u, PC_SUP[h % 5u]);
 }
 static void pp_counts(uint32_t dt)           /* the viewers follow how you are doing (up and down, a few at a time); the sound check has its three */
 {
@@ -5927,6 +5997,8 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
         if (s == 0)
             s = d > 0 ? 1 : d < 0 ? -1 : 0;
         pp_view = (uint32_t)((int32_t)pp_view + s);
+        if (pp_view > pp_vpeak)
+            pp_vpeak = pp_view;
     }
 }
 /* THE OPENING. You are her first and only viewer: she says hello, says what she is doing, and asks you to play along; then the sound check begins (the count of four). DRAFT copy. */
@@ -6001,16 +6073,19 @@ static void pp_ad_hush(void)                 /* the ad is over: the music and th
     for (j = 0; j < CHORD_VOICES; j++)
         eo_chord_note[j] = -1;
 }
+#define PP_ADX_N 12u                           /* the pool's ads (a table row each, further down) */
+#define PP_AD_POOL (2u + PP_ADX_N)
+#define PP_COS(x) fm_sinf((x) + 1.5708f)
 static uint8_t pp_ad_seq, pp_ad_init;         /* the ads come round in turn (all seven before any comes back), starting somewhere different each time the game is switched on */
 static uint32_t pp_ad_pick(void)
 {
     uint32_t k;
     if (!pp_ad_init) {
         pp_ad_init = 1u;
-        pp_ad_seq = (uint8_t)((plat_ms() / 7u) % 7u);   /* where in the round to start: set by when you got there, so not the same two every time */
+        pp_ad_seq = (uint8_t)((plat_ms() / 7u) % PP_AD_POOL);   /* where in the round to start: set by when you got there, so not the same two every time */
     }
     k = pp_ad_seq;
-    pp_ad_seq = (uint8_t)((pp_ad_seq + 3u) % 7u);       /* three along each time: the next ad is never one like the last, and 7 is prime, so all seven come round */
+    pp_ad_seq = (uint8_t)((pp_ad_seq + 3u) % PP_AD_POOL);   /* three along each time: the next ad is never one like the last, and 3 and 14 share no factor, so all fourteen come round */
     return k;
 }
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
@@ -6363,6 +6438,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             pp_chord(9u);
             voice_note = -1;
             pp_pass = (uint8_t)(pp_score >= PP_PASS);
+            pc_last = (uint8_t)(!pp_pass ? 1u : pp_score >= 85000 ? 3u : 2u);
             if (pp_pass && PP_TOP < pp_lvl + 1u) {       /* a level passed is kept, now, in the quiet: a retry never takes it back */
                 PP_TOP = (uint8_t)(pp_lvl + 1u);
                 set_dirty = 1;
@@ -6375,6 +6451,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         } else {
             uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
             pc_flush(now);
+            pc_free(now, pp_lvl, bar, lis);
             if (bar != pp_bar) {
                 uint32_t target;
                 pp_bar = (uint8_t)bar;
@@ -6497,7 +6574,35 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
         mtext(8, 46, &FONT_M, pp_pass ? "LEVEL UP" : "NOT YET", hc);
         mrect(3, 74, 101, 134, EO_RGB(125, 82, 200));
         mrect(4, 75, 99, 132, EO_RGB(36, 20, 52));
-        (void)look_chat_x(80, PC_WHO[0].nm, PC_WHO[0].sq, PC_WHO[0].nc, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], 0, 1);
+        if (!(((plat_ms() - pp_t0) / 4500u) & 1u))
+            (void)look_chat_x(80, PC_WHO[0].nm, PC_WHO[0].sq, PC_WHO[0].nc, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], 0, 1);
+        else {   /* the stream recap, on the card's second page: what the stream was, in numbers (the viewers, the hearts, and what the mod had to do) */
+            uint32_t v[3], k, n;
+            static const char *const LB[3] = {"PEAK VIEWERS", "HEARTS", "MOD ACTIONS"};
+            v[0] = pp_vpeak;
+            v[1] = pp_hearts > pc_h0 ? pp_hearts - pc_h0 : 0u;
+            v[2] = (uint32_t)pc_tout + pc_kicked;
+            mtext(10, 78, &FONT_S, "STREAM RECAP", EO_RGB(176, 138, 230));
+            mrect(8, 95, 91, 1, EO_RGB(125, 82, 200));
+            for (k = 0; k < 3u; k++) {
+                char t[8];
+                uint32_t x = v[k], d[4], c = 0;
+                n = 0;
+                if (x >= 1000u)
+                    x /= 1000u;
+                do {
+                    d[c++] = x % 10u;
+                    x /= 10u;
+                } while (x && c < 4u);
+                while (c)
+                    t[n++] = (char)('0' + d[--c]);
+                if (v[k] >= 1000u)
+                    t[n++] = 'K';
+                t[n] = 0;
+                mtext(10, 99 + (int32_t)k * 37, &FONT_S, LB[k], EO_RGB(214, 166, 255));
+                mtext(10, 114 + (int32_t)k * 37, &FONT_M, t, C_WHITE);
+            }
+        }
         return;
     }
     if (cd) {                                /* the one thing said in words: join in (it replaces the chat for a bar) */
@@ -6912,9 +7017,7 @@ static void pp_live_pill(int32_t cx, int32_t y)         /* a small red "LIVE" ta
 }
 /* ---- the ad pool: five more fake ads from the creator economy. Each is two cards (the hook, then the offer) drawn from this table by a few reusable layouts; a new ad is a new row. ---- */
 typedef struct { uint8_t art; const char *brand, *h1, *h2, *h3, *sub, *b1, *b2, *b3, *b4, *price, *price2, *tag, *foot; } pp_adx_t;
-enum { ART_GEAR, ART_GURU, ART_KNOB, ART_GRID, ART_FUNNEL };
-#define PP_ADX_N 5u
-#define PP_AD_POOL (2u + PP_ADX_N)
+enum { ART_GEAR, ART_GURU, ART_KNOB, ART_GRID, ART_FUNNEL, ART_SEAL, ART_GRAPH, ART_VU, ART_METER, ART_STUDIO, ART_AI, ART_STAMP };
 static const pp_adx_t PP_ADX[PP_ADX_N] = {
     {ART_GEAR, "GEAR TUBE", "DO YOU REALLY", "NEED THIS?", "", "A 38-minute review of a $29 cable.",
      "PROS: premium copper.", "PROS: excellent packaging.", "PROS: comes in black.", "CONS: doesn't come in white.", "9.8 / 10", "", "SUBSCRIBE FOR MORE OBJECTIVE REVIEWS.", "Affiliate links below. Obviously."},
@@ -6925,8 +7028,23 @@ static const pp_adx_t PP_ADX[PP_ADX_N] = {
     {ART_GRID, "PLUG-INFINITY", "YOU HAVE", "1,247 PLUGINS.", "", "Why aren't you making better music?",
      "400 compressors.", "89 vintage EQs.", "12,000 presets.", "One limiter you'll actually use.", "$39.99 / MONTH", "", "YOU NEED MORE PLUGINS.", "CANCEL ANYTIME. YOUR PROJECTS WILL NO LONGER OPEN."},
     {ART_FUNNEL, "GURUCEPTION ACADEMY", "HOW TO SELL A COURSE", "ABOUT SELLING A COURSE", "ABOUT SELLING A MUSIC COURSE.", "",
-     "Module 1: find your niche.", "Module 2: become an authority.", "Module 3: teach others to be authorities.", "Modules 5-17: funnel optimization.", "$1,997", "12 x $199.99. Math is premium.", "STOP MAKING MUSIC. START TEACHING OTHERS TO SELL MUSIC COURSES.", "No musical experience. No teaching experience. No course content."}};
-static const uint16_t PP_ADX_C[5][2] = {{EO_RGB(190, 25, 35), EO_RGB(255, 214, 10)}, {EO_RGB(20, 40, 90), EO_RGB(240, 190, 40)}, {EO_RGB(28, 28, 36), EO_RGB(255, 190, 40)}, {EO_RGB(24, 20, 78), EO_RGB(90, 220, 255)}, {EO_RGB(66, 22, 98), EO_RGB(255, 215, 40)}};
+     "Module 1: find your niche.", "Module 2: become an authority.", "Module 3: teach others to be authorities.", "Modules 5-17: funnel optimization.", "$1,997", "12 x $199.99. Math is premium.", "STOP MAKING MUSIC. START TEACHING OTHERS TO SELL MUSIC COURSES.", "No musical experience. No teaching experience. No course content."},
+    {ART_SEAL, "THEORY (TM)", "UNLOCK", "YOUR EARS.", "", "Professor Chordington, PhD (YouTube)",
+     "Week 1: what is a note?", "Week 2: what is a different note?", "Weeks 3 to 14: premium content.", "Plus 3 months of our note-naming community.", "ONLY $499", "All 12 notes in just 14 weeks.", "YOU'RE NOT UNTALENTED. YOU'RE UNDER-MONETIZED.", "Certificate sold separately."},
+    {ART_GRAPH, "BEDROOM>BILLBOARD", "MAKE $10,000/MONTH", "MAKING BEATS.", "", "Stop making music. Start making content about making music.",
+     "The 7-step thumbnail formula.", "How to look busy in your DAW.", "The secret to getting sponsored.", "300 quotes from dead producers.", "$997 TODAY", "", "YOUR FIRST BEAT IS FREE. YOUR FIRST PAYMENT IS NOT.", "Results not typical. Thumbnails are."},
+    {ART_VU, "ANALOG (TM)", "YOUR DIGITAL MUSIC", "SOUNDS COLD.", "WarmthBox Pro", "",
+     "Vintage dust simulation.", "Authentic electrical instability.", "Randomized capacitor behavior.", "14 flavors of tape hiss.", "$299", "It emulates a machine that was designed to sound worse.", "WARMTH IS A LIFESTYLE.", "Sold separately from the plugin that makes it sound like a plugin."},
+    {ART_METER, "PERFECT PITCH 30", "STOP GUESSING.", "START KNOWING.", "", "",
+     "Identify every note instantly.", "9 proprietary exercises.", "4 proprietary colors.", "1 proprietary frequency.", "$349", "Absolute pitch not included.", "WHY LEARN MUSIC WHEN YOU CAN BUY THE ABILITY?", "Results may vary. Pitch may not."},
+    {ART_STUDIO, "STUDIO LEVEL UP", "YOUR STUDIO IS", "HOLDING YOU BACK.", "", "",
+     "Your monitors are too small.", "Your desk is too low.", "Your acoustic panels are the wrong shade of gray.", "It's time to invest in yourself.", "72 PAYMENTS", "Gear not included.", "MAKE YOUR ROOM LOOK LIKE YOU MAKE MUSIC.", "Financing available. Music not."},
+    {ART_AI, "HUMANLESS MUSIC", "WHY PRACTICE WHEN", "AI CAN PRACTICE", "FOR YOU?", "",
+     "100,000 pre-written prompts.", "The secret genre formula.", "Describing emotions to machines.", "Certificate of artificial skill.", "$599", "", "NO MUSICAL EXPERIENCE REQUIRED. NONE GAINED.", "Certified by the people who certified it."},
+    {ART_STAMP, "A CREATOR", "\"THIS ISN'T", "SPONSORED.\"", "", "",
+     "The interface is sponsored.", "The cables are sponsored.", "The chair is sponsored.", "This sentence is sponsored.", "CODE SPEAKER20", "20% off absolutely anything you don't need.", "THE WATER BOTTLE IS SPONSORED TOO.", "Link in bio. The bio is sponsored."}};
+static const uint16_t PP_ADX_C[7][2] = {{EO_RGB(24, 60, 70), EO_RGB(255, 200, 60)}, {EO_RGB(12, 70, 46), EO_RGB(130, 255, 170)}, {EO_RGB(62, 38, 20), EO_RGB(255, 170, 60)}, {EO_RGB(16, 30, 76), EO_RGB(80, 220, 255)}, {EO_RGB(54, 54, 66), EO_RGB(255, 120, 80)}, {EO_RGB(10, 16, 32), EO_RGB(70, 240, 200)}, {EO_RGB(96, 22, 62), EO_RGB(255, 230, 100)}};
+static const uint16_t PP_ADX_C0[5][2] = {{EO_RGB(190, 25, 35), EO_RGB(255, 214, 10)}, {EO_RGB(20, 40, 90), EO_RGB(240, 190, 40)}, {EO_RGB(28, 28, 36), EO_RGB(255, 190, 40)}, {EO_RGB(24, 20, 78), EO_RGB(90, 220, 255)}, {EO_RGB(66, 22, 98), EO_RGB(255, 215, 40)}};
 static int32_t pp_wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, const char *s, uint16_t c, int32_t lh, int32_t centre)   /* words onto lines of at most w pixels, drawn with the scene's offset; returns the y below the last line */
 {
     char line[80];
@@ -7085,6 +7203,130 @@ static void pp_adx_art(const pp_adx_t *a, uint32_t el, uint16_t bg, uint16_t ac)
             int32_t fw = (int32_t)(el / 20u);
             mrect(8, 202, fw > 220 ? 220 : fw, 10, ac);
         }
+    } else if (a->art == ART_SEAL) {          /* a prestigious seal and twelve little notes */
+        y = pp_adx_fit(22, a->h1, ac, DARK, 1);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        pp_wrap(6, y + 2, 228, &FONT_S, a->sub, C_WHITE, 15, 1);
+        for (i = 0; i < 12; i++)
+            pp_rd(20 + i * 18, 128, 7, (uint32_t)i == (el / 250u) % 12u ? ac : EO_RGB(250, 250, 250));
+        mrect(8, 160, 104, 22, RED);
+        mtext(14, 163, &FONT_S, "MASTERCLASS", C_WHITE);
+        pp_rd(176, 178, 30, ac);
+        pp_rd(176, 178, 25, DARK);
+        pp_rd(176, 178, 22 + (int32_t)pulse, ac);
+        mtext(176 - text_w(&FONT_M, "PhD") / 2, 166, &FONT_M, "PhD", DARK);
+        mrect(116, 200, 120, 18, ac);
+        mtext(176 - text_w(&FONT_S, "(YouTube)") / 2, 202, &FONT_S, "(YouTube)", DARK);
+    } else if (a->art == ART_GRAPH) {         /* a graph that only goes up, and a laptop */
+        y = pp_adx_fit(22, a->h1, ac, DARK, 1);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        pp_wrap(6, y + 2, 228, &FONT_S, a->sub, C_WHITE, 15, 1);
+        mrect(18, 118, 4, 80, C_WHITE);
+        mrect(18, 196, 130, 4, C_WHITE);
+        for (i = 0; i < 6; i++) {
+            int32_t hh = 14 + i * 12, g = (int32_t)(el / 90u) - i * 4;
+            hh = g < 0 ? 0 : g > hh ? hh : g;
+            mrect(28 + i * 20, 196 - hh, 14, hh, ac);
+        }
+        for (i = 0; i < 14; i++)
+            mrect(26 + i * 9, 188 - i * 4, 6, 3, RED);
+        mrect(160, 150, 70, 46, DARK);        /* the laptop */
+        mrect(163, 153, 64, 38, EO_RGB(60, 90, 140));
+        mrect(150, 196, 90, 6, EO_RGB(120, 120, 130));
+        mrect(8, 208, 224, 16, ac);
+        mtext(120 - text_w(&FONT_S, "SUCCESS SYSTEM") / 2, 210, &FONT_S, "SUCCESS SYSTEM", DARK);
+    } else if (a->art == ART_VU) {            /* a hardware panel: one enormous warmth knob, a meter that means nothing, a glowing tube */
+        y = pp_adx_fit(22, a->h1, ac, DARK, 0);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        mrect(8, 82, 224, 100, DARK);
+        mrect(10, 84, 220, 96, EO_RGB(74, 56, 40));
+        pp_rd(64, 134, 34, DARK);
+        pp_rd(64, 134, 29, EO_RGB(190, 150, 100));
+        for (i = 6; i < 28; i += 3)
+            pp_rd(64 + (int32_t)((float)i * fm_sinf(-0.9f + (float)(el % 4000u) / 4000.0f * 1.8f)), 134 - (int32_t)((float)i * PP_COS(-0.9f + (float)(el % 4000u) / 4000.0f * 1.8f)), 3, DARK);
+        mtext(64 - text_w(&FONT_S, "WARMTH") / 2, 168, &FONT_S, "WARMTH", C_WHITE);
+        mrect(112, 92, 112, 52, EO_RGB(240, 230, 190));        /* the meter */
+        for (i = 0; i < 8; i++)
+            mrect(120 + i * 13, 128, 2, 10, DARK);
+        {
+            float an = 0.9f + 0.5f * fm_sinf((float)el * 0.004f);
+            for (i = 4; i < 44; i += 2)
+                pp_rd(168 + (int32_t)((float)i * fm_sinf(an - 1.2f)), 140 - (int32_t)((float)i * PP_COS(an - 1.2f)), 1, RED);
+        }
+        pp_rd(190, 166, 10 + (int32_t)pulse, ac);              /* the tube badge, glowing */
+        mtext(150 - text_w(&FONT_S, "TUBE") / 2, 158, &FONT_S, "TUBE", C_WHITE);
+        pp_adx_fit(190, a->sub, ac, DARK, 1);
+    } else if (a->art == ART_METER) {         /* a scientific dashboard that has decided it is 100 percent */
+        y = pp_adx_fit(22, a->h1, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h2, ac, DARK, 1);
+        for (j = 0; j < 13; j++) {
+            float an = -1.3f + (float)j * 0.2167f;
+            pp_rd(110 + (int32_t)(62.0f * fm_sinf(an)), 168 - (int32_t)(62.0f * PP_COS(an)), 3, j > 9 ? RED : ac);
+        }
+        {
+            float an = -1.0f + (float)(el % 1800u) / 1800.0f * 2.0f;
+            for (i = 6; i < 50; i += 3)
+                pp_rd(110 + (int32_t)((float)i * fm_sinf(an)), 168 - (int32_t)((float)i * PP_COS(an)), 2, C_WHITE);
+        }
+        pp_rd(110, 168, 7, C_WHITE);
+        pp_rd(194, 128, 32 + (int32_t)pulse, ac);               /* the seal, with its ribbon */
+        pp_rd(194, 128, 27, bg);
+        mtext(194 - text_w(&FONT_M, "100%") / 2, 116, &FONT_M, "100%", C_WHITE);
+        mrect(146, 150, 90, 18, ac);
+        mtext(191 - text_w(&FONT_S, "ACCURATE") / 2, 152, &FONT_S, "ACCURATE", DARK);
+        mrect(8, 200, 224, 20, ac);
+        mtext(120 - text_w(&FONT_S, "NO MORE GUESSING") / 2, 203, &FONT_S, "NO MORE GUESSING", DARK);
+    } else if (a->art == ART_STUDIO) {        /* a tiny room with arrows pointing at everything wrong with it, and a financing badge */
+        y = pp_adx_fit(22, a->h1, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h2, ac, DARK, 1);
+        mrect(10, 104, 220, 100, EO_RGB(72, 72, 84));
+        mrect(10, 176, 220, 28, EO_RGB(96, 80, 66));
+        mrect(60, 158, 120, 8, EO_RGB(150, 120, 90));               /* the desk, too low */
+        mrect(70, 166, 6, 24, EO_RGB(150, 120, 90));
+        mrect(164, 166, 6, 24, EO_RGB(150, 120, 90));
+        mrect(40, 124, 16, 30, DARK);                                /* monitors, too small */
+        pp_rd(48, 144, 5, EO_RGB(90, 90, 100));
+        mrect(184, 124, 16, 30, DARK);
+        pp_rd(192, 144, 5, EO_RGB(90, 90, 100));
+        mrect(108, 112, 24, 18, EO_RGB(120, 140, 120));              /* a panel, the wrong shade */
+        mrect(14, 110, 12, 40, EO_RGB(110, 114, 112));
+        for (i = 0; i < 3; i++) {                                    /* arrows */
+            int32_t ax = i == 0 ? 52 : i == 1 ? 120 : 190, ay = i == 1 ? 152 : 112;
+            mrect(ax, ay + (int32_t)pulse * 3, 3, 10, ac);
+            mrect(ax - 3, ay + 10 + (int32_t)pulse * 3, 9, 3, ac);
+        }
+        mrect(46, 184, 148, 28, pulse ? RED : EO_RGB(190, 20, 50));
+        mtext(120 - text_w(&FONT_M, "FINANCING!") / 2, 187, &FONT_M, "FINANCING!", C_WHITE);
+    } else if (a->art == ART_AI) {            /* a sterile panel: a waveform, a progress bar stuck at 99, a certificate */
+        y = pp_adx_fit(22, a->h1, C_WHITE, DARK, 1);
+        y = pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        pp_adx_fit(y, a->h3, ac, DARK, 1);
+        mrect(8, 100, 224, 56, EO_RGB(22, 32, 52));
+        for (i = 0; i < 26; i++) {
+            float w = fm_sinf((float)i * 0.7f + (float)el * 0.006f) * fm_sinf((float)i * 0.23f);
+            int32_t hh = (int32_t)(20.0f * (w < 0.0f ? -w : w)) + 2;
+            mrect(14 + i * 8, 128 - hh, 5, 2 * hh, ac);
+        }
+        mrect(8, 164, 224, 14, DARK);
+        mrect(10, 166, 200, 10, ac);                                  /* 99 percent and staying there */
+        mtext(120 - text_w(&FONT_S, "COMPOSING... 99%") / 2, 180, &FONT_S, "COMPOSING... 99%", C_WHITE);
+        pp_rd(200, 206, 17 + (int32_t)pulse, ac);
+        pp_rd(200, 206, 13, DARK);
+        mtext(200 - text_w(&FONT_S, "OK") / 2, 198, &FONT_S, "OK", ac);
+        mtext(8, 200, &FONT_S, "CERTIFIED", C_WHITE);
+    } else if (a->art == ART_STAMP) {         /* a creator who says this is not sponsored, and the stamps that pile up on everything */
+        static const int8_t SX[6] = {14, 120, 30, 130, 72, 22}, SY[6] = {90, 106, 140, 156, 180, 204};
+        y = pp_adx_fit(22, a->h1, ac, DARK, 1);
+        pp_adx_fit(y, a->h2, C_WHITE, DARK, 1);
+        pp_rd(120, 128, 22, EO_RGB(60, 40, 70));
+        mell(120, 176, 36, 26, EO_RGB(60, 40, 70));
+        mrect(96, 192, 48, 16, EO_RGB(80, 60, 90));
+        for (i = 0; i < 6; i++)
+            if ((uint32_t)i < el / 260u + 1u) {
+                mrect(SX[i] + 0, SY[i] + 0, 104, 18, RED);
+                mrect(SX[i] + 2, SY[i] + 2, 100, 14, bg);
+                mtext(SX[i] + 52 - text_w(&FONT_S, "SPONSORED") / 2, SY[i] + 1, &FONT_S, "SPONSORED", RED);
+            }
     } else {
         pp_wrap(6, 22, 228, &FONT_S, a->h1, C_WHITE, 15, 1);
         pp_wrap(6, 37, 228, &FONT_S, a->h2, ac, 15, 1);
@@ -7139,7 +7381,7 @@ static void pp_adx_offer(const pp_adx_t *a, uint32_t el, uint16_t bg, uint16_t a
 static void pp_adx_draw(uint32_t n, uint32_t el)   /* one of the pool's ads: the hook card, then the offer card */
 {
     const pp_adx_t *a = &PP_ADX[n % PP_ADX_N];
-    uint16_t bg = PP_ADX_C[n % PP_ADX_N][0], ac = PP_ADX_C[n % PP_ADX_N][1];
+    uint16_t bg = n % PP_ADX_N < 5u ? PP_ADX_C0[n % PP_ADX_N][0] : PP_ADX_C[n % PP_ADX_N - 5u][0], ac = n % PP_ADX_N < 5u ? PP_ADX_C0[n % PP_ADX_N][1] : PP_ADX_C[n % PP_ADX_N - 5u][1];
     mrect(0, 0, 240, 240, bg);
     if (el >= PP_AD_CARD_MS)
         pp_adx_offer(a, el, bg, ac);
@@ -10237,11 +10479,11 @@ int app_expect(const char *what, int *got)
     }
     else if (!strncmp(what, "ppadseq", 7)) {   /* "ppadseqN": the next ad is number N (0 and 1 the thumbnails, 2 to 6 the pool); the test names it */
         pp_ad_init = 1u;
-        pp_ad_seq = (uint8_t)(what[7] - '0');
+        pp_ad_seq = (uint8_t)(what[8] ? (what[7] - '0') * 10 + (what[8] - '0') : what[7] - '0');
         *got = (int)pp_ad_seq;
     }
     else if (!strncmp(what, "ppadshow", 8)) {  /* "ppadshowN": swap the ad on screen for number N and start it again (the screenshots of each ad) */
-        pp_ad_k = (uint8_t)(what[8] - '0');
+        pp_ad_k = (uint8_t)(what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0');
         pp_ad_t0 = plat_ms();
         pp_ad_el = 0u;
         *got = (int)pp_ad_k;
@@ -10274,6 +10516,20 @@ int app_expect(const char *what, int *got)
         *got = (int)pc_offn;
     else if (!strcmp(what, "ppadnext"))      /* the test takes the next ad in the round (and so uses it up) */
         *got = (int)pp_ad_pick();
+    else if (!strcmp(what, "ppevt"))         /* surprise events said this level */
+        *got = pc_nevt;
+    else if (!strcmp(what, "pplast"))        /* how the last round went: 0 none, 1 missed, 2 passed, 3 great */
+        *got = pc_last;
+    else if (!strcmp(what, "ppvpeak"))       /* the peak viewers of this stream */
+        *got = (int)pp_vpeak;
+    else if (!strcmp(what, "ppfree"))        /* free chat lines this level */
+        *got = pc_nfree;
+    else if (!strcmp(what, "pplate"))        /* late arrivals */
+        *got = pc_nlate;
+    else if (!strcmp(what, "ppecho"))        /* lines repeated by someone else */
+        *got = pc_necho;
+    else if (!strcmp(what, "ppcb"))          /* the kick callback said (0 or 1) */
+        *got = pc_cb_done;
     else if (!strcmp(what, "ppwash"))        /* the colour wash: 0 off, else 1 plus the colour */
         *got = pp_won ? 1 + (int)pp_wk : 0;
     else if (!strcmp(what, "ppcrick"))       /* cricket chirps in the dark room */

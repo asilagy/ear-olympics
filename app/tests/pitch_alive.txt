@@ -1,0 +1,93 @@
+# The chat is a room, not a metronome: free chat on its own clock, late arrivals, arguments, surprise events, a recap card; what they say follows how the last round went
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+expect pptopset7 7
+tap PLAY
+wait 100
+expect pppre 3
+tap PLAY
+wait 100
+expect pppre 1
+shot pp_splash.png
+tap PLAY
+wait 100
+expect pppre 2
+expect ppcsel 0
+shot pp_creators.png
+# the others are not live: the list stays, with a note
+turn K1 1
+expect ppcsel 1
+tap PLAY
+wait 100
+expect pppre 2
+shot pp_offline.png
+turn K1 -1
+expect ppcsel 0
+tap PLAY
+wait 100
+expect pppre 0
+wait 1400
+# the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
+expect ppmsg 1
+expect ppview 1
+expect pphearts 0
+expect ppphase 0
+shot pp_chat_open.png
+wait 3700
+expect ppmsg 2
+wait 2700
+expect ppmsg 3
+wait 2700
+expect ppmsg 4
+wait 2500
+expect ppmsg 5
+shot pp_chat_intro.png
+# no count yet: the music has not started
+wait 2000
+expect ppstep 0
+# the count of four, then her first note: one line from her
+wait 3900
+expect ppmsg 6
+shot pp_chat_ask.png
+key 7 down
+wait 500
+wait 80
+wait 1620
+key 7 up
+wait 300
+# the sound check's result is a line from her too
+expect ppphase 1
+expect ppmsg 7
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+# level 9 starts stripped down like all the others; it starts stripped down like all the others
+expect pplvl 7
+wait 20000
+expect ppfree >1
+# the surprise event on this level (a thoughtful viewer) comes at the seventeenth scored bar
+wait 40000
+expect ppevt 1
+expect ppfree >6
+expect pplate >0
+shot pp_alive_mid.png
+# the round ends: the card carries the stream recap
+wait 36000
+shot pp_recap_card.png
+wait 4600
+shot pp_recap_page.png
+expect ppvpeak >0
+expect pplast 1
