@@ -5177,7 +5177,7 @@ static void look_enter(void)
 #define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
-static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar;
+static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar, pp_auto;
 static uint32_t pp_match;                 /* ms of the sound check that you were on her note */
 static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
@@ -6355,6 +6355,8 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 break;
             }
     }
+    if (pp_auto && pp_ph == PP_PLAY && pp_tbar >= 2u * PP_CYC[pp_lvl] && pp_tbar < 2u * PP_CYC[pp_lvl] + PP_BARS)
+        pp_cur = (int8_t)(7 + (int32_t)PP_CH[pp_chord_for(pp_lvl, pp_tbar)][0]);   /* a test player that holds every bar's root perfectly (the host renders each level's full arrangement from it) */
     pp_key_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 24 : -1;
     voice_note = pp_cur >= 0 ? pp_key_note + pp_off : -1;   /* every note you play sounds two octaves down: C4 sounds as C2, a bass under the music (the notes under the lowest C of the keyboard sit best), and the keys stay in order all the way up */
     voice_vel = 0.224f * pp_gate;            /* quiet enough to sit inside her music (the groove shapes it, once it is going); 30% under the old 0.32 */
@@ -10569,6 +10571,10 @@ int app_expect(const char *what, int *got)
         *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
     else if (!strcmp(what, "ppbrk"))         /* 1 while the flashing ad-break notice is up */
         *got = pp_ph == PP_AD && plat_ms() - pp_ad_bt < PP_AD_BRK_MS;
+    else if (!strcmp(what, "ppauto")) {      /* 1: a perfect test player holds the root of every scored bar */
+        pp_auto = 1u;
+        *got = 1;
+    }
     else if (!strcmp(what, "ppvv"))          /* your note's loudness, in thousandths (0.224 now: 30% under the old 0.32) */
         *got = (int)(voice_vel * 1000.0f + 0.5f);
     else if (!strcmp(what, "ppadg"))         /* the music's level in percent: 70 during an ad break, 100 otherwise */
