@@ -1,0 +1,46 @@
+# Pitch Please's opening, first person. A dark room waits (crickets outside, your level at the top, PRESS PLAY TO START); the screen comes on and lights the room. PLAY: we lean in to Pitch Live, the mouse clicks START, then moves from the edge to SpeakHer and clicks her. She looks bored until you come in, then perks up; she types (keyboard clicks) and each line pings. Then the count in: 4 3 2 1 GO.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+tap PLAY
+wait 300
+expect pppre 3
+expect ppcur -99
+shot pp_open_dark.png
+wait 2500
+expect pppre 3
+expect ppcrick >3
+shot pp_open_wait.png
+tap PLAY
+wait 800
+expect pppre 1
+shot pp_open_zoom.png
+wait 1400
+expect ppcur >130
+shot pp_open_cursor.png
+wait 1100
+shot pp_open_click.png
+wait 600
+expect pppre 2
+wait 1200
+shot pp_open_list.png
+wait 1000
+expect pppre 0
+expect ppphase 0
+expect ppface 0
+shot pp_open_bored.png
+wait 1500
+expect ppface 4
+wait 600
+expect ppping 1
+expect pptype >2
+shot pp_open_happy.png
+wait 12500
+expect ppping 5
+expect pptype >15
+wait 1400
+shot pp_open_count.png
+wait 2700
+shot pp_open_go.png

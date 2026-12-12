@@ -5204,6 +5204,10 @@ static char pc_hb[PC_N + 1][24];            /* the Helper's exact hints are buil
 static uint8_t pc_helped;                   /* a hint is out and you have not found the root since */
 static uint32_t pc_exc_t;                   /* her excited face lasts until this time (the music has just grown) */
 static uint8_t pp_pre, pp_csel;             /* before the opening: 1 the Pitch Live splash, 2 the list of new creators (pp_csel is the one picked), 0 neither */
+static uint32_t pp_cine_t;                   /* the opening's clock: when the room (pp_pre 1) or the list (pp_pre 2) began */
+static int32_t pp_cur_x = -99, pp_cur_y;     /* the mouse pointer on the monitor (-99: none) */
+static uint8_t pp_cur_dn, pp_ping_n, pp_type_n, pp_cur_auto, pp_crk_n;   /* the button is pressed; the chat pings and keyboard clicks so far (the tests read them) */
+#define PP_ROOM_MS 3800u                     /* the dark room, the screen coming on, and the zoom into it */
 static uint32_t pp_nope_t;                  /* when a channel that is offline was picked */
 static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to her one viewer before the sound check (until it ends or PLAY skips it) */
 static uint32_t pp_intro_t;
@@ -5311,13 +5315,7 @@ static void pp_bed(uint32_t e)               /* one eighth of the sound check's 
         eo_brush_vel = 0.32f;
         eo_brush_trig++;
     }
-    if (BLOOP[e] >= 0) {
-        eo_blub_soft = 1;
-        eo_blub_glide = (e == 7u) ? 0.8f : -0.4f;
-        eo_blub_note = BLOOP[e];
-        eo_blub_trig++;
-        pp_bed_n++;
-    }
+    (void)BLOOP;                             /* (the bloops were Van's chirp voice: it sounded like him talking, so the bed no longer uses it) */
 }
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
@@ -5890,9 +5888,9 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
 }
 /* THE OPENING. You are her first and only viewer: she says hello, says what she is doing, and asks you to play along; then the sound check begins (the count of four). DRAFT copy. */
 #define PP_INTRO_N 5u
-static const uint16_t PP_INTRO_T[PP_INTRO_N] = {0u, 3600u, 6300u, 8900u, 11300u};
-static const char *const PP_INTRO_S[PP_INTRO_N] = {"hey! you're my first viewer. thanks so much for umm... joining?", "just working out a few technical details", "before i officially start my stream.", "just wanted to test a few things.", "just play along with me if you can hear my audio, k?"};
-#define PP_INTRO_MS 14600u
+static const uint16_t PP_INTRO_T[PP_INTRO_N] = {1400u, 5000u, 7700u, 10300u, 12700u};
+static const char *const PP_INTRO_S[PP_INTRO_N] = {"oh! hi! you're my first viewer. like, ever", "i'm not live live yet. just testing my sound", "can you help me check it?", "i'll count to four, then play a note", "you play the same note with me. ok?"};
+#define PP_INTRO_MS 16000u
 #define PP_AD_CARD_MS 4500u                  /* an ad is two cards: the thumbnail, then a call to action */
 #define PP_AD_MS 9000u                       /* the whole ad; PLAY skips it after the first two seconds */
 static volatile uint32_t pp_vox_n, pp_jam_n;   /* the ad's voice syllables and music steps so far (the tests count them) */
@@ -6063,7 +6061,12 @@ static void pp_enter(void)
     pp_ph = PP_CHECK;                        /* the splash, then the list of creators, then her opening */
     pp_pro_on = 0;
     pp_intro = 0u;
-    pp_pre = 1u;
+    pp_pre = 3u;                             /* 3 the dark room (waits for PLAY), then 1 the zoom and the splash, then 2 the list */
+    pp_crk_n = 0u;
+    pp_cine_t = plat_ms();
+    pp_cur_x = -99;
+    pp_cur_dn = 0u;
+    pp_cur_auto = 1u;
     pp_csel = 0u;
     pp_nope_t = 0u;
     ui.redraw = 1;
@@ -6099,6 +6102,8 @@ static void pp_knob(int32_t e)               /* knob 1: browsing the new creator
     if (pp_pre) {
         if (pp_pre == 2u) {
             pp_csel = (uint8_t)clamp((int32_t)pp_csel + (e > 0 ? 1 : -1), 0, 2);
+            pp_cur_auto = 0u;                /* turning the knob takes over from the mouse */
+            pp_cur_x = -99;
             ui.redraw = 1;
         }
         return;
@@ -6128,7 +6133,67 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         voice_note = -1;
         pp_cur = -1;
         pp_lit = 0u;
+        if (pp_pre == 3u) {                  /* the dark room waits: crickets outside, until PLAY */
+            uint32_t p = (now - pp_cine_t) % 1300u;
+            int32_t on = (p < 200u && (p % 50u) < 22u) || (p >= 560u && p < 710u && ((p - 560u) % 50u) < 22u) ? (p < 200u ? 98 : 101) : -1;
+            if (on >= 0 && eo_chord_note[3] < 0) {   /* a chirp: a high note, retriggered in a fast trill (two crickets, one higher) */
+                eo_chord_note[3] = on;
+                eo_mtrig++;
+                pp_crk_n++;
+            } else if (on < 0)
+                eo_chord_note[3] = -1;
+            if (new_btn & (1u << B_PLAY)) {
+                eo_chord_note[3] = -1;
+                pp_pre = 1u;
+                pp_cine_t = now - 2200u;     /* the screen is already on: lean in straight away */
+            }
+            ui.redraw = 1;
+            return;
+        }
+        if (pp_cur_auto) {                   /* the mouse does it by itself: to START, click; then from the edge to SpeakHer, click */
+            uint32_t t = now - pp_cine_t;
+            int32_t x0, y0, x1, y1, t0, t1;
+            float u;
+            if (pp_pre == 1u) {
+                x0 = 236; y0 = 246; x1 = 126; y1 = 212; t0 = 3900; t1 = 5300;
+            } else {
+                x0 = 246; y0 = 150; x1 = 112; y1 = 96; t0 = 200; t1 = 1600;
+            }
+            if ((int32_t)t < t0) {
+                pp_cur_x = -99;
+            } else {
+                u = (int32_t)t >= t1 ? 1.0f : (float)((int32_t)t - t0) / (float)(t1 - t0);
+                u = u * u * (3.0f - 2.0f * u);
+                pp_cur_x = x0 + (int32_t)((float)(x1 - x0) * u);
+                pp_cur_y = y0 + (int32_t)((float)(y1 - y0) * u);
+            }
+            if (pp_pre == 2u && (int32_t)t >= t1)
+                pp_csel = 0u;                /* the pointer is on her channel */
+            if ((int32_t)t >= t1 + 150 && !pp_cur_dn && (int32_t)t < t1 + 400) {
+                pp_cur_dn = 1u;              /* click */
+                eo_brush_vel = 0.55f;
+                eo_brush_trig++;
+            }
+            if ((int32_t)t >= t1 + 400)
+                pp_cur_dn = 0u;
+            if ((int32_t)t >= t1 + 650) {
+                pp_cur_dn = 0u;
+                if (pp_pre == 1u) {
+                    pp_pre = 2u;
+                    pp_cine_t = now;
+                    pp_cur_x = -99;
+                } else {
+                    pp_pre = 0u;
+                    pp_cur_x = -99;
+                    pp_intro_begin(now);
+                    return;
+                }
+            }
+        }
         if (new_btn & (1u << B_PLAY)) {
+            pp_cur_x = -99;
+            pp_cur_dn = 0u;
+            pp_cine_t = now;
             if (pp_pre == 1u) {
                 pp_pre = 2u;
             } else if (pp_csel == 0u) {      /* her channel: the opening begins */
@@ -6160,12 +6225,40 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     voice_vel = 0.32f * pp_gate;             /* quiet enough to sit inside her music (the groove shapes it, once it is going) */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
     if (pp_ph == PP_CHECK && pp_intro) {     /* her opening words, one by one */
+        static uint32_t tnext, poff;
         uint32_t el = now - pp_intro_t;
+        if (el < 40u) {
+            tnext = 0u;
+            poff = 0u;
+        }
+        look_face = el < 900u ? 0u : el < 1300u ? 2u : 4u;   /* bored and passive until she sees you came in; a start; then happy */
+        look_glow = el >= 900u && el < 1300u ? 1u : 0u;
+        if (pp_intro_n < PP_INTRO_N && el + 650u >= PP_INTRO_T[pp_intro_n] && el >= tnext) {   /* she types: soft keyboard clicks before each line */
+            eo_brush_vel = 0.16f + 0.08f * (float)((el / 7u) & 1u);
+            eo_brush_trig++;
+            pp_type_n++;
+            tnext = el + 60u + (el * 13u) % 55u;
+        }
         while (pp_intro_n < PP_INTRO_N && el >= PP_INTRO_T[pp_intro_n]) {
             pc_say(0u, PP_INTRO_S[pp_intro_n]);
             pp_intro_n++;
+            eo_chord_note[3] = 88;           /* and the chat's ping when it posts: two quick high notes */
+            eo_mtrig++;
+            pp_ping_n++;
+            poff = el + 90u;
+        }
+        if (poff && el >= poff) {
+            if (eo_chord_note[3] == 88) {
+                eo_chord_note[3] = 93;
+                eo_mtrig++;
+                poff = el + 240u;
+            } else {
+                eo_chord_note[3] = -1;
+                poff = 0u;
+            }
         }
         if (el >= PP_INTRO_MS || (new_btn & (1u << B_PLAY))) {   /* PLAY skips ahead to the count of four */
+            eo_chord_note[3] = -1;
             pp_intro = 0u;
             pp_check_begin(now, 0u);
         }
@@ -6185,7 +6278,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         if (!pc_noted && pp_pro_beat >= 4u && pp_pro_step == 0u && pp_first) {   /* her notes begin: one line, once */
             pc_noted = 1u;
             pp_first = 0u;
-            pc_say(0u, "ok. here's a note.");
+            pc_say(0u, "go! play my note with me");
         }
         if (pp_pro_done) {                   /* her notes are over: were you with her for about half of them? */
             pp_pro_on = 0;
@@ -6360,10 +6453,6 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
         mtext(8, 158, &FONT_S, "STREAM NOW", EO_RGB(249, 57, 177));
         return;
     }
-    if (pp_ph == PP_CHECK && !pp_intro && pp_pro_beat < 4u) {          /* the sound check's count of four */
-        b[0] = (char)('1' + (pp_pro_beat < 4u ? pp_pro_beat : 3u)); b[1] = 0;
-        mtext(40, 52, &FONT_M, b, C_WHITE);
-    }
     for (i = (int32_t)pc_cnt - 1; i >= 0; i--) {         /* newest at the bottom; older ones scroll up and off */
         uint32_t w = pc_who[i];
         int32_t h = (w == PC_SYS || w == PC_KICKLN) ? pp_sys_x(0, w, pc_txt[i], 0) : look_chat_x(0, PC_WHO[w].nm, PC_WHO[w].sq, PC_WHO[w].nc, pc_txt[i], 6, 0);
@@ -6379,6 +6468,18 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
                 mrect(5, y + 7, 6, 2, C_WHITE);
             }
         }
+    }
+    if (pp_ph == PP_CHECK && !pp_intro && pp_pro_step == 0u && pp_pro_beat < 6u) {   /* the sound check's count in: 4 3 2 1, then GO! on her first note, big, on a plate over the top of the chat */
+        uint16_t cc = pp_pro_beat < 4u ? C_WHITE : EO_RGB(61, 220, 107);
+        if (pp_pro_beat < 4u) {
+            b[0] = (char)('4' - pp_pro_beat); b[1] = 0;
+        } else {
+            b[0] = 'G'; b[1] = 'O'; b[2] = '!'; b[3] = 0;
+        }
+        mrect(4, 46, 98, 52, EO_RGB(36, 20, 52));
+        mrect(4, 46, 98, 2, cc);
+        mrect(4, 96, 98, 2, cc);
+        mtext(53 - text_w(&FONT_L, b) / 2, 50, &FONT_L, b, cc);
     }
 }
 static void look_icon(int32_t x, int32_t y, const uint8_t *m, uint16_t c)       /* 7 x 7, one bit a pixel (bit 6 = left), drawn at 2x */
@@ -6701,6 +6802,8 @@ static void pp_cham(int32_t x, int32_t y, int32_t w, int32_t h, int32_t k, uint3
 #define PL_BL 4u
 #define PL_BR 8u
 typedef struct { int8_t l; int8_t x; int8_t y; uint8_t w, h, f; } pp_wop_t;
+static int32_t pp_wsc = 256;                 /* pp_word's scale in 256ths (the opening zooms in on it) */
+#define PW(v) ((int32_t)(v) * pp_wsc / 256)
 static void pp_word(int32_t x0, int32_t bl)   /* "Pitch" in the blocky Twitch style: fat white letters with cut corners on a dark plate that joins them, drawn from rectangles. A capital P, then i, t, c, h (the "tw" of the real word is gone) */
 {
     static const int16_t LX[5] = {0, 45, 63, 95, 140};
@@ -6711,18 +6814,18 @@ static void pp_word(int32_t x0, int32_t bl)   /* "Pitch" in the blocky Twitch st
         {3, 0, -36, 13, 36, PL_TL | PL_BL}, {3, 13, -36, 27, 13, PL_TR}, {3, 13, -13, 27, 13, PL_BR},                          /* c: open on the right */
         {4, 0, -54, 13, 54, PL_TL}, {4, 13, -36, 23, 13, 0}, {4, 36, -36, 13, 36, PL_TR}};                                    /* h: a tall stem and an arch */
     const uint16_t PL = EO_RGB(54, 30, 100);
-    const int32_t E = 3, N = (int32_t)(sizeof OPS / sizeof OPS[0]);
+    const int32_t E = PW(3), N = (int32_t)(sizeof OPS / sizeof OPS[0]), K = PW(7) < 1 ? 1 : PW(7);
     int32_t i;
     for (i = 0; i < N; i++) {                          /* the plate: every piece, a little bigger, in dark purple */
         const pp_wop_t *o = &OPS[i];
-        pp_cham(x0 + LX[o->l] + o->x - E, bl + o->y - E, o->w + 2 * E, o->h + 2 * E, 7 + E, o->f, PL);
+        pp_cham(x0 + PW(LX[o->l] + o->x) - E, bl + PW(o->y) - E, PW(o->w) + 2 * E, PW(o->h) + 2 * E, K + E, o->f, PL);
     }
-    mrect(x0 - E, bl - 4, 189 + 2 * E, 14, PL);       /* the plate runs under the whole word, with a ragged edge like the real one */
+    mrect(x0 - E, bl - PW(4), PW(189) + 2 * E, PW(14), PL);       /* the plate runs under the whole word, with a ragged edge like the real one */
     for (i = 0; i < 8; i++)
-        mrect(x0 + 6 + i * 24, bl + 10, 12, 4, PL);
+        mrect(x0 + PW(6 + i * 24), bl + PW(10), PW(12), PW(4), PL);
     for (i = 0; i < N; i++) {                          /* the letters, white */
         const pp_wop_t *o = &OPS[i];
-        pp_cham(x0 + LX[o->l] + o->x, bl + o->y, o->w, o->h, 7, o->f, C_WHITE);
+        pp_cham(x0 + PW(LX[o->l] + o->x), bl + PW(o->y), PW(o->w), PW(o->h), K, o->f, C_WHITE);
     }
 }
 static void pp_bubble(int32_t x, int32_t y)             /* the chat-box mark: a dark frame, white inside, and for its eyes two eighth notes tied by a beam */
@@ -6990,7 +7093,102 @@ static void pp_adx_draw(uint32_t n, uint32_t el)   /* one of the pool's ads: the
         pp_adx_art(a, el, bg, ac);
     pp_adx_bar(a, el, a->art == ART_FUNNEL && el < PP_AD_CARD_MS);
 }
-static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Live splash (START), then the list of new creators with SpeakHer among them */
+static void pp_cursor_draw(int32_t x, int32_t y) /* an arrow pointer, black edge, white inside, 11 x 17 */
+{
+    static const char *const A[17] = {"X", "XX", "XOX", "XOOX", "XOOOX", "XOOOOX", "XOOOOOX", "XOOOOOOX", "XOOOOOOOX", "XOOOOOOOOX", "XOOOOOXXXXX", "XOOXOOX", "XOX XOOX", "XX  XOOX", "X    XOOX", "     XOOX", "      XX"};
+    int32_t r, c;
+    for (r = 0; r < 17; r++)
+        for (c = 0; A[r][c]; c++)
+            if (A[r][c] != ' ')
+                mrect(x + c, y + r, 1, 1, A[r][c] == 'X' ? EO_RGB(10, 8, 16) : C_WHITE);
+}
+static void pp_room_draw(uint32_t t)         /* the opening, first person: a dark room, a computer; the screen comes on and lights the room, then we lean in until Pitch Live fills the view */
+{
+    float u = t < 2200u ? 0.0f : t >= PP_ROOM_MS ? 1.0f : (float)(t - 2200u) / (float)(PP_ROOM_MS - 2200u), z, cy;
+    int32_t on = t >= 600u, fl = t >= 600u && t < 690u, i;
+    u = u * u * (3.0f - 2.0f * u);
+    z = 1.0f + 2.0f * u;                     /* the screen is 80 x 80 in the room: 3x fills the display */
+    cy = 120.0f - 20.0f * u;
+#define RX(x) ((int32_t)(120.0f + ((float)(x) - 120.0f) * z))
+#define RY(y) ((int32_t)(120.0f + ((float)(y) - cy) * z))
+#define RR(x, y, w, h, c) mrect(RX(x), RY(y), RX((x) + (w)) - RX(x), RY((y) + (h)) - RY(y), c)
+    mrect(0, 0, 240, 240, EO_RGB(7, 5, 12));
+    if (on) {                                /* the glow of the screen on the wall */
+        RR(40, 20, 160, 150, EO_RGB(16, 10, 26));
+        RR(58, 36, 124, 120, EO_RGB(24, 14, 40));
+    }
+    RR(0, 166, 240, 80, on ? EO_RGB(22, 15, 30) : EO_RGB(12, 9, 16));        /* the desk */
+    RR(0, 166, 240, 2, on ? EO_RGB(70, 46, 104) : EO_RGB(20, 16, 26));       /* its front edge catches the light */
+    if (on)
+        for (i = 0; i < 4; i++)              /* the light spilling onto the desk, wider as it falls */
+            RR(84 - i * 10, 168 + i * 8, 72 + i * 20, 8, EO_RGB(34 - i * 3, 22 - i * 2, 50 - i * 5));
+    RR(112, 146, 16, 14, EO_RGB(26, 24, 34));                                /* the stand */
+    RR(94, 160, 52, 6, EO_RGB(30, 28, 40));
+    RR(74, 54, 92, 92, EO_RGB(28, 26, 38));                                  /* the monitor */
+    RR(78, 192, 84, 16, on ? EO_RGB(40, 32, 56) : EO_RGB(18, 15, 24));      /* the keyboard */
+    if (on)
+        for (i = 0; i < 3; i++)
+            RR(82, 195 + i * 4, 76, 2, EO_RGB(62, 48, 88));
+    RR(182, 190, 14, 22, on ? EO_RGB(44, 36, 60) : EO_RGB(18, 15, 24));     /* the mouse */
+    RR(188, 190, 2, 7, EO_RGB(14, 10, 20));
+    RR(30, 172, 20, 24, on ? EO_RGB(60, 40, 70) : EO_RGB(20, 16, 26));      /* a mug */
+    RR(50, 178, 6, 10, on ? EO_RGB(60, 40, 70) : EO_RGB(20, 16, 26));
+    if (!on) {
+        RR(80, 60, 80, 80, EO_RGB(5, 5, 9));
+        RR(156, 142, 2, 2, EO_RGB(40, 200, 90));                             /* the standby light */
+    } else if (fl) {
+        RR(80, 60, 80, 80, EO_RGB(210, 200, 240));                           /* the screen flicks on */
+    } else {                                 /* the Pitch Live splash, small on the screen, then growing as we lean in */
+        int32_t ox = RX(80), oy = RY(60), sz = RX(160) - RX(80);
+#define SX(v) (ox + (int32_t)(v) * sz / 240)
+#define SY(v) (oy + (int32_t)(v) * sz / 240)
+        mrect(ox, oy, sz, sz, EO_RGB(100, 65, 165));
+        pp_wsc = sz * 256 / 240;
+        pp_word(SX(25), SY(128));
+        pp_wsc = 256;
+        mrect(SX(168), SY(14), sz * 46 / 240, sz * 42 / 240, EO_RGB(54, 30, 100));
+        mrect(SX(172), SY(18), sz * 38 / 240, sz * 26 / 240, C_WHITE);
+        mrect(SX(87), SY(148), sz * 66 / 240, sz * 20 / 240, EO_RGB(235, 4, 4));
+        mrect(SX(40), SY(176), sz * 160 / 240, sz * 4 / 240 + 1, EO_RGB(235, 215, 255));
+        mrect(SX(50), SY(196), sz * 140 / 240, sz * 28 / 240, EO_RGB(250, 50, 99));
+#undef SX
+#undef SY
+    }
+#undef RR
+#undef RX
+#undef RY
+}
+static void pp_pre_draw0(uint32_t now);
+static void pp_pre_draw(uint32_t now)        /* the opening before her channel: the room, the splash, the list; and the mouse pointer on top */
+{
+    if (pp_pre == 3u) {                      /* the waiting room: the screen comes on and stays; your level at the top; PLAY to start */
+        uint32_t lv = PP_TOP >= PP_NLVL ? PP_NLVL : PP_TOP + 1u;
+        char b[24];
+        uint32_t n = 0;
+        const char *p = "LEVEL ";
+        pp_room_draw(now - pp_cine_t < 2200u ? now - pp_cine_t : 2200u);
+        while (*p)
+            b[n++] = *p++;
+        if (lv >= 10u)
+            b[n++] = (char)('0' + lv / 10u);
+        b[n++] = (char)('0' + lv % 10u);
+        p = " OF ";
+        while (*p)
+            b[n++] = *p++;
+        b[n++] = (char)('0' + PP_NLVL / 10u);
+        b[n++] = (char)('0' + PP_NLVL % 10u);
+        b[n] = 0;
+        mctext(12, &FONT_S, b, EO_RGB(150, 130, 190));
+        if (now - pp_cine_t >= 900u && ((now - pp_cine_t) / 600u) & 1u)
+            mctext(214, &FONT_S, "PRESS PLAY TO START", EO_RGB(214, 166, 255));
+    } else if (pp_pre == 1u && now - pp_cine_t < PP_ROOM_MS)
+        pp_room_draw(now - pp_cine_t);
+    else
+        pp_pre_draw0(now);
+    if (pp_cur_x > -99)
+        pp_cursor_draw(pp_cur_x, pp_cur_y);
+}
+static void pp_pre_draw0(uint32_t now)        /* before the opening: the Pitch Live splash (START), then the list of new creators with SpeakHer among them */
 {
     static const uint8_t I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08}, I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F};
     static const char *const NM[3] = {"SpeakHer", "Van", "Copycat"}, *const TT[3] = {"Testing things out...", "Weekend intervals...", "Lo-fi, probably..."};
@@ -7006,7 +7204,10 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
         pp_bubble(168, 14);
         pp_live_pill(120, 148);
         mctext(172, &FONT_S, "the place to be heard. sort of.", EO_RGB(235, 215, 255));
-        if ((now / 500u) & 1u) {
+        if (pp_cur_dn) {                     /* clicked */
+            mrect(50, 196, 140, 28, EO_RGB(150, 20, 60));
+            mctext(201, &FONT_M, "PLAY: START", EO_RGB(240, 200, 215));
+        } else if ((now / 500u) & 1u) {
             mrect(50, 196, 140, 28, EO_RGB(250, 50, 99));
             mctext(200, &FONT_M, "PLAY: START", C_WHITE);
         } else {
@@ -7031,7 +7232,7 @@ static void pp_pre_draw(uint32_t now)        /* before the opening: the Pitch Li
         int32_t y0 = 66 + i * 50, tx = 12, ty = y0 + 3;
         char b[8];
         uint32_t v = VW[i], n = 0;
-        mrect(6, y0, 228, 46, i == (int32_t)pp_csel ? EO_RGB(249, 57, 177) : EO_RGB(93, 58, 126));
+        mrect(6, y0, 228, 46, i == (int32_t)pp_csel ? (pp_cur_dn ? C_WHITE : EO_RGB(249, 57, 177)) : EO_RGB(93, 58, 126));
         mrect(8, y0 + 2, 224, 42, EO_RGB(36, 20, 52));
         mrect(tx, ty, 40, 40, i == 0 ? EO_RGB(97, 39, 151) : i == 1 ? EO_RGB(20, 60, 70) : EO_RGB(120, 60, 20));
         if (eo_res_ok()) {                   /* the thumbnails are the sprites the game already has, but only the head, zoomed in like a profile picture, and clipped to the square: no new pictures in flash */
@@ -9951,6 +10152,16 @@ int app_expect(const char *what, int *got)
         *got = pc_nnudge;
     else if (!strcmp(what, "ppthin"))        /* bars the help ladder has thinned */
         *got = pp_thin_n;
+    else if (!strcmp(what, "ppcrick"))       /* cricket chirps in the dark room */
+        *got = pp_crk_n;
+    else if (!strcmp(what, "ppping"))        /* the chat pings in her opening */
+        *got = pp_ping_n;
+    else if (!strcmp(what, "pptype"))        /* her keyboard clicks in the opening */
+        *got = pp_type_n;
+    else if (!strcmp(what, "ppface"))        /* her face (0 idle, 1 playing, 2 surprised, 3 grooving, 4 excited, 5 cringe) */
+        *got = (int)look_face;
+    else if (!strcmp(what, "ppcur"))         /* the mouse pointer's x (-99: none) */
+        *got = (int)pp_cur_x;
     else if (!strcmp(what, "ppstory"))       /* lines of her story said this level */
         *got = pc_nstory;
     else if (!strcmp(what, "ppvan"))         /* lines Van has said this level */

@@ -16,6 +16,8 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
+tap PLAY
+wait 100
 expect ppon 1
 expect ppphase 0
 expect ppstep 0

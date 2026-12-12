@@ -8,6 +8,9 @@ wait 30
 expect pptopset7 7
 tap PLAY
 wait 100
+expect pppre 3
+tap PLAY
+wait 100
 expect pppre 1
 shot pp_splash.png
 tap PLAY
@@ -27,6 +30,7 @@ expect ppcsel 0
 tap PLAY
 wait 100
 expect pppre 0
+wait 1400
 # the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
 expect ppmsg 1
 expect ppview 1
