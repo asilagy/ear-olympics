@@ -5442,7 +5442,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         {   /* your held root turning into a bass groove: your note takes this level's bass line, gently (gaps and accents, then jumps) */
             /* the held note itself stays steady and just steps back under the groove (it eases in and out too slowly to be struck on the beat); the groove is played by the level's plucked bass below, on the beat tick like the backing bass */
             pp_off = 0;
-            pp_gate = gg ? 1.0f - 0.65f * ((float)gg / 255.0f) : 1.0f;
+            pp_gate = 1.0f;                  /* your note stays one steady level the whole time you hold it: the groove's bass is added on top, never a dip under it (a held note that gets quieter by itself sounds broken) */
             pp_gon = (uint8_t)(gg > 0u && pp_key_note >= 0);
         }
         {   /* the melody (one voice, up top): beat-1 and beat-3 notes only until the music has its lift, then all of it */
@@ -5555,8 +5555,14 @@ static const struct { const char *nm; uint16_t sq, nc; } PC_WHO[21] = {
     {"a_real_human", EO_RGB(90, 200, 200), EO_RGB(150, 225, 225)},     /* 18 to 20: the pranksters back under new names (same colours: you can tell) */
     {"freebird_guy_2", EO_RGB(210, 90, 90), EO_RGB(235, 150, 150)},
     {"second_lol", EO_RGB(150, 200, 90), EO_RGB(190, 225, 150)}};
+static uint8_t pc_dn;
+static uint8_t pp_won, pp_wk, pp_wprev;        /* the colour wash over her room: on or off, the colour now, the colour before */
+static uint32_t pp_wt;
+static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc);
 static void pc_clear(void)
 {
+    pc_dn = 0u;
+    pp_won = 0u;
     pc_cnt = 0u;
     pc_trl = 0u;
     pc_npr = 0u;
@@ -5587,7 +5593,7 @@ static void pc_clear(void)
     pc_hintn = 0u;
     pc_hint_t = plat_ms() - 5000u;
 }
-static void pc_say(uint8_t who, const char *t)
+static void pc_put(uint8_t who, const char *t)
 {
     uint32_t i;
     if (pc_cnt == PC_N) {
@@ -5607,6 +5613,43 @@ static void pc_say(uint8_t who, const char *t)
     if ((who == PC_SYS || who == PC_KICKLN) && pc_nsys < 255u)
         pc_nsys++;
     ui.redraw = 1;
+}
+static const char *pc_dtxt[8];                /* chat that is on its way: each line is typed a moment after the bar starts, never on the beat, like people in a real room */
+static uint8_t pc_dwho[8], pc_dl;
+static uint32_t pc_ddue[8], pc_dlast, pc_dnow, pc_dseed;
+static void pc_say(uint8_t who, const char *t)
+{
+    uint32_t h, due;
+    if (!pc_dl || pc_dn >= 8u) {
+        pc_put(who, t);
+        return;
+    }
+    pc_dseed = pc_dseed * 1664525u + 1013904223u + pc_dnow;
+    h = pc_dseed >> 12;
+    due = pc_dnow + 200u + h % 1900u;                   /* anywhere in the first two seconds of the bar */
+    if (pc_dn && due < pc_ddue[pc_dn - 1u] + 500u)       /* one after another, a person's typing apart */
+        due = pc_ddue[pc_dn - 1u] + 500u + (h >> 8) % 700u;
+    pc_dtxt[pc_dn] = t;
+    pc_dwho[pc_dn] = who;
+    pc_ddue[pc_dn] = due;
+    pc_dn++;
+}
+static uint32_t pc_offmin = 99999u, pc_offmax, pc_offn;   /* how long after the bar started each delayed line came (the tests read these) */
+static void pc_flush(uint32_t now)
+{
+    while (pc_dn && (int32_t)(now - pc_ddue[0]) >= 0) {
+        uint32_t i, off = now - pp_bar_t;
+        if (off < pc_offmin) pc_offmin = off;
+        if (off > pc_offmax) pc_offmax = off;
+        pc_offn++;
+        pc_put(pc_dwho[0], pc_dtxt[0]);
+        for (i = 1u; i < pc_dn; i++) {
+            pc_dtxt[i - 1u] = pc_dtxt[i];
+            pc_dwho[i - 1u] = pc_dwho[i];
+            pc_ddue[i - 1u] = pc_ddue[i];
+        }
+        pc_dn--;
+    }
 }
 static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how far only roughly; the note itself is never named */
 {
@@ -5958,11 +6001,16 @@ static void pp_ad_hush(void)                 /* the ad is over: the music and th
     for (j = 0; j < CHORD_VOICES; j++)
         eo_chord_note[j] = -1;
 }
-static uint8_t pp_ad_seq;                    /* the ads come round in turn: the two thumbnails, then the pool */
+static uint8_t pp_ad_seq, pp_ad_init;         /* the ads come round in turn (all seven before any comes back), starting somewhere different each time the game is switched on */
 static uint32_t pp_ad_pick(void)
 {
-    uint32_t k = pp_ad_seq;
-    pp_ad_seq = (uint8_t)((pp_ad_seq + 1u) % 7u);
+    uint32_t k;
+    if (!pp_ad_init) {
+        pp_ad_init = 1u;
+        pp_ad_seq = (uint8_t)((plat_ms() / 7u) % 7u);   /* where in the round to start: set by when you got there, so not the same two every time */
+    }
+    k = pp_ad_seq;
+    pp_ad_seq = (uint8_t)((pp_ad_seq + 3u) % 7u);       /* three along each time: the next ad is never one like the last, and 7 is prime, so all seven come round */
     return k;
 }
 static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream breaks for an ad: the music stops, the keys do nothing */
@@ -6326,10 +6374,13 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pp_ad_begin(now, pp_ad_pick(), 1u);
         } else {
             uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
+            pc_flush(now);
             if (bar != pp_bar) {
                 uint32_t target;
                 pp_bar = (uint8_t)bar;
                 pp_bar_t = now;
+                pc_dl = bar > 0u;                    /* (her first line, as the music starts, is on the dot: that is her reacting, not the room)  */
+                pc_dnow = now;
                 pp_grace_end = now + PP_GRACE;
                 /* the lift follows how you are doing, one step a bar, and only falls gently when you are far off: it is never taken away at once */
                 target = pp_score >= 78000 ? 3u : pp_score >= 66000 ? 2u : pp_score >= 54000 ? 1u : 0u;
@@ -6342,6 +6393,9 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 } else if (pp_score < 40000 && pp_emb > 0u)
                     pp_emb--;
                 pc_bar(bar, lis, cix);
+                if (bar >= lis)
+                    pp_wash_bar(now, pp_lvl, bar - lis);
+                pc_dl = 0u;
                 (void)sc;
             }
             root = PP_CH[cix][0];
@@ -7301,6 +7355,55 @@ static void pp_lights(uint32_t now)          /* SpeakHer's lighting, in code: ea
     mrect(232, 44, 3, 136, RGB[(k + 5u) % 6u]);
     pp_light_n = 4u;
 }
+static const char *const PP_WASH_LN[6] = {"ok chat. mood lighting. night mode", "sunset mode. very golden. very me", "pink. no notes. ok maybe one", "toxic green. for the aesthetic", "purple hour. deep. like me", "cyan. it is a vibe. it is cyan"};
+static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc)   /* a new bar: the lighting may turn on, or change colour. Like a film that is blue for night, the whole room takes it, her too */
+{
+    if (lv < 4u || sc < 3u || (sc - 3u) % 6u)
+        return;
+    pp_wprev = pp_won ? pp_wk : 0xFFu;
+    pp_wk = (uint8_t)(pp_won ? (pp_wk + 1u + lv % 2u) % 6u : 0u);
+    pp_won = 1u;
+    pp_wt = now;
+    pc_say(0u, PP_WASH_LN[pp_wk]);
+}
+static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the room (the wall, the table, her, the mug) is multiplied by the colour and lifted a little, so a white is the colour and a dark stays dark. The chat is left alone */
+{
+    static const uint8_t WC[6][3] = {{60, 100, 255}, {255, 150, 50}, {255, 70, 180}, {60, 230, 110}, {160, 80, 255}, {50, 220, 230}};
+    uint8_t lr[32], lg[64], lb[32];
+    uint32_t t = now - pp_wt, a, f, i, x, y, tr, tg, tb;
+    if (!pp_won)
+        return;
+    a = t >= 900u ? 256u : t * 256u / 900u;                      /* fading in, and from one colour to the next */
+    f = a;
+    tr = WC[pp_wk][0]; tg = WC[pp_wk][1]; tb = WC[pp_wk][2];
+    if (pp_wprev < 6u) {
+        tr = (WC[pp_wprev][0] * (256u - f) + tr * f) >> 8;
+        tg = (WC[pp_wprev][1] * (256u - f) + tg * f) >> 8;
+        tb = (WC[pp_wprev][2] * (256u - f) + tb * f) >> 8;
+        a = 256u;
+    }
+    a = a * 190u >> 8;                                            /* at most about three quarters */
+    for (i = 0; i < 32u; i++) {
+        lr[i] = (uint8_t)((i * (256u - a) + (i * tr >> 8) * a + (a * tr >> 12)) >> 8);
+        lb[i] = (uint8_t)((i * (256u - a) + (i * tb >> 8) * a + (a * tb >> 12)) >> 8);
+        if (lr[i] > 31u) lr[i] = 31u;
+        if (lb[i] > 31u) lb[i] = 31u;
+    }
+    for (i = 0; i < 64u; i++) {
+        lg[i] = (uint8_t)((i * (256u - a) + (i * tg >> 8) * a + (a * tg >> 11)) >> 8);
+        if (lg[i] > 63u) lg[i] = 63u;
+    }
+    for (y = 0; y < cv_h; y++) {                                  /* the screen is drawn in bands: only the rows of this band that are on the stage (y 40 and down) */
+        uint16_t *px;
+        if ((int32_t)y + mv_oy < 40)
+            continue;
+        px = &cv_px[y * cv_w + 108u];
+        for (x = 0; x < 132u; x++) {
+            uint16_t v = swap16(px[x]);
+            px[x] = swap16((uint16_t)((lr[v >> 11] << 11) | (lg[(v >> 5) & 63u] << 5) | lb[v & 31u]));
+        }
+    }
+}
 static void look_scene(uint32_t now)
 {
     if (pp_on && pp_pre) {
@@ -7395,6 +7498,8 @@ static void look_scene(uint32_t now)
     spr_warp_on = 0;
     look_pal = EO_LOOK_MUG_PAL;
     spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
+    if (pp_on && pp_ph == PP_PLAY)
+        pp_wash_draw(now);                   /* the room takes the colour: everything on the stage, her too */
     /* the chat: a dark box with its purple edge, and a bar that names her face */
     mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
     mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
@@ -10123,6 +10228,7 @@ int app_expect(const char *what, int *got)
         *got = (int)PP_TOP;
     }
     else if (!strncmp(what, "ppadseq", 7)) {   /* "ppadseqN": the next ad is number N (0 and 1 the thumbnails, 2 to 6 the pool); the test names it */
+        pp_ad_init = 1u;
         pp_ad_seq = (uint8_t)(what[7] - '0');
         *got = (int)pp_ad_seq;
     }
@@ -10152,6 +10258,16 @@ int app_expect(const char *what, int *got)
         *got = pc_nnudge;
     else if (!strcmp(what, "ppthin"))        /* bars the help ladder has thinned */
         *got = pp_thin_n;
+    else if (!strcmp(what, "ppoffmin"))      /* the soonest a delayed chat line came after its bar began (ms) */
+        *got = (int)pc_offmin;
+    else if (!strcmp(what, "ppoffmax"))      /* the latest (ms) */
+        *got = (int)pc_offmax;
+    else if (!strcmp(what, "ppoffn"))        /* how many delayed lines came */
+        *got = (int)pc_offn;
+    else if (!strcmp(what, "ppadnext"))      /* the test takes the next ad in the round (and so uses it up) */
+        *got = (int)pp_ad_pick();
+    else if (!strcmp(what, "ppwash"))        /* the colour wash: 0 off, else 1 plus the colour */
+        *got = pp_won ? 1 + (int)pp_wk : 0;
     else if (!strcmp(what, "ppcrick"))       /* cricket chirps in the dark room */
         *got = pp_crk_n;
     else if (!strcmp(what, "ppping"))        /* the chat pings in her opening */

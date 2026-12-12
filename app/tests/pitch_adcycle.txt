@@ -1,0 +1,11 @@
+# The ads come round in turn: all seven before any comes back, never the same two every time you start.
+wait 600
+expect ppadseq0 0
+expect ppadnext 0
+expect ppadnext 3
+expect ppadnext 6
+expect ppadnext 2
+expect ppadnext 5
+expect ppadnext 1
+expect ppadnext 4
+expect ppadnext 0

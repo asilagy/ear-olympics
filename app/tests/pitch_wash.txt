@@ -1,0 +1,237 @@
+# The colour wash over her room (level 9): the whole stage takes the colour, her too; she comments when it turns on
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+expect pptopset8 8
+tap PLAY
+wait 100
+expect pppre 3
+tap PLAY
+wait 100
+expect pppre 1
+shot pp_splash.png
+tap PLAY
+wait 100
+expect pppre 2
+expect ppcsel 0
+shot pp_creators.png
+# the others are not live: the list stays, with a note
+turn K1 1
+expect ppcsel 1
+tap PLAY
+wait 100
+expect pppre 2
+shot pp_offline.png
+turn K1 -1
+expect ppcsel 0
+tap PLAY
+wait 100
+expect pppre 0
+wait 1400
+# the opening: you are her first and only viewer; she says hello, what she is doing, and asks you to play along, then the sound check starts
+expect ppmsg 1
+expect ppview 1
+expect pphearts 0
+expect ppphase 0
+shot pp_chat_open.png
+wait 3700
+expect ppmsg 2
+wait 2700
+expect ppmsg 3
+wait 2700
+expect ppmsg 4
+wait 2500
+expect ppmsg 5
+shot pp_chat_intro.png
+# no count yet: the music has not started
+wait 2000
+expect ppstep 0
+# the count of four, then her first note: one line from her
+wait 3900
+expect ppmsg 6
+shot pp_chat_ask.png
+key 7 down
+wait 500
+wait 80
+wait 1620
+key 7 up
+wait 300
+# the sound check's result is a line from her too
+expect ppphase 1
+expect ppmsg 7
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppphase 2
+# level 9 starts stripped down like all the others; it starts stripped down like all the others
+expect pplvl 8
+expect ppwash 0
+wait 9000
+shot pp_wash_before.png
+wait 400
+shot pp_wash_000.png
+wait 400
+shot pp_wash_001.png
+wait 400
+shot pp_wash_002.png
+wait 400
+shot pp_wash_003.png
+wait 400
+shot pp_wash_004.png
+wait 400
+shot pp_wash_005.png
+wait 400
+shot pp_wash_006.png
+wait 400
+shot pp_wash_007.png
+wait 400
+shot pp_wash_008.png
+wait 400
+shot pp_wash_009.png
+wait 400
+shot pp_wash_010.png
+wait 400
+shot pp_wash_011.png
+wait 400
+shot pp_wash_012.png
+wait 400
+shot pp_wash_013.png
+wait 400
+shot pp_wash_014.png
+wait 400
+shot pp_wash_015.png
+wait 400
+shot pp_wash_016.png
+wait 400
+shot pp_wash_017.png
+wait 400
+shot pp_wash_018.png
+wait 400
+shot pp_wash_019.png
+wait 400
+shot pp_wash_020.png
+wait 400
+shot pp_wash_021.png
+wait 400
+shot pp_wash_022.png
+wait 400
+shot pp_wash_023.png
+wait 400
+shot pp_wash_024.png
+wait 400
+shot pp_wash_025.png
+wait 400
+shot pp_wash_026.png
+wait 400
+shot pp_wash_027.png
+wait 400
+shot pp_wash_028.png
+wait 400
+shot pp_wash_029.png
+wait 400
+shot pp_wash_030.png
+wait 400
+shot pp_wash_031.png
+wait 400
+shot pp_wash_032.png
+wait 400
+shot pp_wash_033.png
+wait 400
+shot pp_wash_034.png
+wait 400
+shot pp_wash_035.png
+wait 400
+shot pp_wash_036.png
+wait 400
+shot pp_wash_037.png
+wait 400
+shot pp_wash_038.png
+wait 400
+shot pp_wash_039.png
+wait 400
+shot pp_wash_040.png
+wait 400
+shot pp_wash_041.png
+wait 400
+shot pp_wash_042.png
+wait 400
+shot pp_wash_043.png
+wait 400
+shot pp_wash_044.png
+wait 400
+shot pp_wash_045.png
+wait 400
+shot pp_wash_046.png
+wait 400
+shot pp_wash_047.png
+wait 400
+shot pp_wash_048.png
+wait 400
+shot pp_wash_049.png
+wait 400
+shot pp_wash_050.png
+wait 400
+shot pp_wash_051.png
+wait 400
+shot pp_wash_052.png
+wait 400
+shot pp_wash_053.png
+wait 400
+shot pp_wash_054.png
+wait 400
+shot pp_wash_055.png
+wait 400
+shot pp_wash_056.png
+wait 400
+shot pp_wash_057.png
+wait 400
+shot pp_wash_058.png
+wait 400
+shot pp_wash_059.png
+wait 400
+shot pp_wash_060.png
+wait 400
+shot pp_wash_061.png
+wait 400
+shot pp_wash_062.png
+wait 400
+shot pp_wash_063.png
+wait 400
+shot pp_wash_064.png
+wait 400
+shot pp_wash_065.png
+wait 400
+shot pp_wash_066.png
+wait 400
+shot pp_wash_067.png
+wait 400
+shot pp_wash_068.png
+wait 400
+shot pp_wash_069.png
+wait 400
+shot pp_wash_070.png
+wait 400
+shot pp_wash_071.png
+wait 400
+shot pp_wash_072.png
+wait 400
+shot pp_wash_073.png
+wait 400
+shot pp_wash_074.png
+expect ppwash >0
+# the chat is not on the beat: every line came some time after its bar began, and they are spread over the bar
+expect ppoffn >3
+expect ppoffmin >199
+expect ppoffmax >900
+expect ppoffmax <5000

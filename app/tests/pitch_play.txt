@@ -2,6 +2,7 @@
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
+expect ppadseq0 0
 tap HOME
 wait 50
 turn PRESET 4
@@ -177,6 +178,7 @@ expect ppview >14
 # passing a level is kept
 expect pptop 1
 shot pp_pass.png
+expect ppadseq1 1
 tap PLAY
 wait 100
 # on to level 2: the AI ad interrupts first, and it ends by itself after five seconds
