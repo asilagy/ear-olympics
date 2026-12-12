@@ -12,10 +12,12 @@ shot pp_open_dark.png
 wait 2500
 expect pppre 3
 expect ppcrick >3
+expect ppwsh 0
 shot pp_open_wait.png
 tap PLAY
 wait 800
 expect pppre 1
+expect ppwsh 1
 shot pp_open_zoom.png
 wait 1250
 shot pp_open_enter.png

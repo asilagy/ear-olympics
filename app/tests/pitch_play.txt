@@ -32,7 +32,7 @@ wait 400
 # the right key lights up, and only while it is right
 expect pplit 128
 # your note is 30% quieter than it was (0.32 became 0.224)
-expect ppvv 224
+expect ppvv 180
 wait 2000
 key 7 up
 wait 300

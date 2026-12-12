@@ -183,6 +183,7 @@ static volatile uint32_t eo_knock_trig;   /* a knock at the door's midrange laye
 static volatile uint8_t eo_jam_fx;       /* in the jam: your notes glide (portamento) and echo, and his go through a longer reverb */
 static volatile uint32_t eo_brush_trig;   /* the jam's brush: one soft hiss of noise, counted up */
 static volatile float eo_brush_vel = 1.0f;
+static volatile uint32_t eo_wsh_trig;     /* the opening's whoosh as the camera leans into the screen */
 static volatile uint32_t eo_clock_trig;   /* the wall clock: one dry tick, counted up (odd and even ones are a little different: tick, tock) */
 static volatile uint32_t eo_snare_trig;   /* Pitch Please: a snare (a noise burst over a short tone), counted up */
 static volatile float eo_snare_vel;
@@ -628,8 +629,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         vk = target > voice_level ? 0.0011f : 0.0004f;
     if (eo_jam_fx && vc == V_MEOW)       /* Meow in the jam: a gentle ADSR, a soft attack (about 35 ms) and a longer release (about 90 ms), so there are no clicks */
         vk = target > voice_level ? 0.0007f : 0.00025f;
-    if (eo_ppmode && vc == V_WARM)       /* Pitch Please, your part: it eases in (about 30 ms) and out (about 80 ms): no bite, but quick enough to pulse a rhythm */
-        vk = target > voice_level ? 0.0008f : 0.00028f;
+    if (eo_ppmode && vc == V_WARM)       /* Pitch Please, your part: it eases in (about 10 ms since 0.55.206: it felt late) and out (about 80 ms): no bite, but quick enough to pulse a rhythm */
+        vk = target > voice_level ? 0.0025f : 0.00028f;
     if (vc == V_GONG)                    /* the gong: a soft strike (~7 ms) and a long release, ringing on */
         vk = target > voice_level ? 0.003f : 0.00006f;
     if (vc == V_BELL && !eo_soft_env)    /* the bell: a quick strike (~5 ms) and a softer release (~25 ms), so it never clicks */
@@ -675,6 +676,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float lf_ph[6], lf_lev[6], lf_a = 1.0f, lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_scd = 1.0f, lf_kn, lf_hp;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
     static uint8_t lf_was;
+    static uint32_t wsh_seen, wsh_s = 0xBEEF123u;
+    static float wsh_age = 9.0f, wsh_lo, wsh_bd;     /* the whoosh: white noise through a resonant filter that sweeps up */
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
     static uint32_t snr_seen, snr_s = 0x1234567u;
@@ -806,6 +809,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         brs_seen = eo_brush_trig;
         brs_age = 0.0f;
         brs_v = eo_brush_vel;
+    }
+    if (wsh_seen != eo_wsh_trig) {
+        wsh_seen = eo_wsh_trig;
+        wsh_age = 0.0f;
+        wsh_lo = wsh_bd = 0.0f;
     }
     if (clk_seen != eo_clock_trig) {
         clk_seen = eo_clock_trig;
@@ -1298,6 +1306,19 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         snr_ph -= 1.0f;
                     bl += (((snr_lp - snr_lp2) * 1.3f + (nz3 - snr_lp) * (pg->lofi ? 0.12f : 0.5f)) * en + fm_sinf(6.2831853f * snr_ph) * eb * 0.9f) * BLUB_GAIN * 1.3f * snr_v * (pg->lofi ? 0.68f : 1.0f) * (snr_age < (pg->lofi ? 0.008f : 0.002f) ? snr_age * (pg->lofi ? 125.0f : 500.0f) : 1.0f);   /* (Level 1's snare: duller and dustier, a softer crack) */
                     snr_age += 1.0f / 44100.0f;
+                }
+                if (wsh_age < 1.7f) {            /* the opening's whoosh as we lean into the screen: white noise through a resonant band filter that sweeps from 250 Hz up to about 3 kHz over 1.7 s, swelling and fading (a soft rush, not a hiss) */
+                    float u = wsh_age * (1.0f / 1.7f), fc = 250.0f + 2750.0f * u * u, f = 6.2831853f * fc / 44100.0f, nzw, hi, env;
+                    wsh_s ^= wsh_s << 13;
+                    wsh_s ^= wsh_s >> 17;
+                    wsh_s ^= wsh_s << 5;
+                    nzw = (float)(int32_t)(wsh_s >> 8) / 8388608.0f - 1.0f;
+                    wsh_lo += f * wsh_bd;
+                    hi = nzw - wsh_lo - 0.25f * wsh_bd;     /* (a damping of 0.25: a peak you can hear moving) */
+                    wsh_bd += f * hi;
+                    env = u < 0.7f ? (u / 0.7f) * (u / 0.7f) : (1.0f - u) * (1.0f / 0.3f);
+                    bl += wsh_bd * env * BLUB_GAIN * 1.8f;
+                    wsh_age += 1.0f / 44100.0f;
                 }
                 if (clk_age < 0.06f) {           /* the wall clock's tick: a hair of high-passed noise for the click, and a short woody tone on top (a little higher on the tick than on the tock), all between 800 Hz and 5 kHz, where a small speaker can play */
                     float u = clk_age * (1.0f / 0.06f), e = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz, hp;
@@ -5619,8 +5640,12 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             if (lv == 0u)
                 pp_lofi_ext(emb, bm);
         }
-        if (lv == 0u && pp_tbar >= 2u * PP_CYC[0] + 8u)
-            pp_lofi_pad(step);
+        if (lv == 0u && pp_tbar >= 2u * PP_CYC[0] + 8u) {   /* (the pad goes too when you are struggling: the help ladder thinning a bar, or the arrangement fallen back to the bare vamp) */
+            if (emb >= 1u && !pp_thin_on)
+                pp_lofi_pad(step);
+            else if (step == 0u)
+                eo_padnote[0] = eo_padnote[1] = eo_padnote[2] = -1;
+        }
         {   /* your held root turning into a bass groove: your note takes this level's bass line, gently (gaps and accents, then jumps) */
             /* the held note itself stays steady and just steps back under the groove (it eases in and out too slowly to be struck on the beat); the groove is played by the level's plucked bass below, on the beat tick like the backing bass */
             pp_off = 0;
@@ -6537,7 +6562,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         pp_cur = (int8_t)(7 + (int32_t)PP_CH[pp_chord_for(pp_lvl, pp_tbar)][0]);   /* a test player that holds every bar's root perfectly (the host renders each level's full arrangement from it) */
     pp_key_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 24 : -1;
     voice_note = pp_cur >= 0 ? pp_key_note + pp_off : -1;   /* every note you play sounds two octaves down: C4 sounds as C2, a bass under the music (the notes under the lowest C of the keyboard sit best), and the keys stay in order all the way up */
-    voice_vel = 0.224f * pp_gate;            /* quiet enough to sit inside her music (the groove shapes it, once it is going); 30% under the old 0.32 */
+    voice_vel = 0.18f * pp_gate;             /* quiet enough to sit inside her music (the groove shapes it, once it is going); 44% under the old 0.32 (0.224 before 0.55.206) */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
     if (pp_ph == PP_CHECK && pp_intro) {     /* her opening words, one by one */
         static uint32_t tnext, poff;
@@ -7601,10 +7626,17 @@ static void pp_cursor_draw(int32_t x, int32_t y) /* an arrow pointer, black edge
             if (A[r][c] != ' ')
                 mrect(x + c * 2, y + r * 2, 2, 2, A[r][c] == 'X' ? EO_RGB(10, 8, 16) : C_WHITE);
 }
+static uint8_t pp_wsh_armed = 1u;
 static void pp_room_draw(uint32_t t)         /* the opening, first person: a dark room, a computer; the screen comes on and lights the room, then we lean in until Pitch Live fills the view */
 {
     float u = t < 2200u ? 0.0f : t >= PP_ROOM_MS ? 1.0f : (float)(t - 2200u) / (float)(PP_ROOM_MS - 2200u), z, cy;
     int32_t on = t >= 600u, fl = t >= 600u && t < 690u, i;
+    if (t < 2200u) {
+        pp_wsh_armed = 1u;
+    } else if (t > 2200u && pp_wsh_armed) {   /* the camera starts to lean in (while she waits for PLAY the time is held at 2200): a whoosh, once */
+        pp_wsh_armed = 0u;
+        eo_wsh_trig++;
+    }
     u = u * u * (3.0f - 2.0f * u);
     z = 1.0f + 2.0f * u;                     /* the screen is 80 x 80 in the room: 3x fills the display */
     cy = 120.0f - 20.0f * u;
@@ -10757,6 +10789,8 @@ int app_expect(const char *what, int *got)
         pp_legacy = 1u;
         *got = 1;
     }
+    else if (!strcmp(what, "ppwsh"))         /* how many times the opening whoosh has played */
+        *got = (int)eo_wsh_trig;
     else if (!strcmp(what, "ppper"))         /* an eighth in ms (375 on Level 1) */
         *got = (int)pp_beat_per;
     else if (!strcmp(what, "pplag"))         /* the last kick's lateness on Level 1, in ms */
