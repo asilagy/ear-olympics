@@ -7355,20 +7355,20 @@ static void pp_lights(uint32_t now)          /* SpeakHer's lighting, in code: ea
     mrect(232, 44, 3, 136, RGB[(k + 5u) % 6u]);
     pp_light_n = 4u;
 }
-static const char *const PP_WASH_LN[6] = {"ok chat. mood lighting. night mode", "sunset mode. very golden. very me", "pink. no notes. ok maybe one", "toxic green. for the aesthetic", "purple hour. deep. like me", "cyan. it is a vibe. it is cyan"};
+static const char *const PP_WASH_LN[6] = {"ok chat. mood lighting. night mode", "sunset mode. very golden. very me", "pink. no notes. ok maybe one", "teal. calming. i am calm", "purple hour. deep. like me", "cyan. it is a vibe. it is cyan"};
 static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc)   /* a new bar: the lighting may turn on, or change colour. Like a film that is blue for night, the whole room takes it, her too */
 {
     if (lv < 4u || sc < 3u || (sc - 3u) % 6u)
         return;
     pp_wprev = pp_won ? pp_wk : 0xFFu;
-    pp_wk = (uint8_t)(pp_won ? (pp_wk + 1u + lv % 2u) % 6u : 0u);
+    pp_wk = (uint8_t)(pp_won ? (pp_wk + 1u) % 6u : lv % 6u);   /* each level starts on its own colour, then goes round: over the levels all six are seen */
     pp_won = 1u;
     pp_wt = now;
     pc_say(0u, PP_WASH_LN[pp_wk]);
 }
 static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the room (the wall, the table, her, the mug) is multiplied by the colour and lifted a little, so a white is the colour and a dark stays dark. The chat is left alone */
 {
-    static const uint8_t WC[6][3] = {{60, 100, 255}, {255, 150, 50}, {255, 70, 180}, {60, 230, 110}, {160, 80, 255}, {50, 220, 230}};
+    static const uint8_t WC[6][3] = {{60, 100, 255}, {255, 150, 125}, {230, 70, 200}, {40, 190, 215}, {150, 80, 255}, {60, 170, 230}};   /* each keeps some blue, so the purple room underneath stays purple-ish, never brown */
     uint8_t lr[32], lg[64], lb[32];
     uint32_t t = now - pp_wt, a, f, i, x, y, tr, tg, tb;
     if (!pp_won)
@@ -7381,6 +7381,14 @@ static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the roo
         tg = (WC[pp_wprev][1] * (256u - f) + tg * f) >> 8;
         tb = (WC[pp_wprev][2] * (256u - f) + tb * f) >> 8;
         a = 256u;
+    }
+    {   /* every colour is dimmed to the night blue's brightness: a bright tint (amber, teal) would flatten the room, a dark one is a mood */
+        uint32_t yl = (77u * tr + 150u * tg + 29u * tb) >> 8;
+        if (yl > 130u) {
+            tr = tr * 130u / yl;
+            tg = tg * 130u / yl;
+            tb = tb * 130u / yl;
+        }
     }
     a = a * 190u >> 8;                                            /* at most about three quarters */
     for (i = 0; i < 32u; i++) {
