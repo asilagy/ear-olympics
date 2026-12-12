@@ -1107,6 +1107,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     trm = lf_trm;
                     for (k = 0; k < 6u; k++) {
                         float tg = (k < 3u ? ctgt[k] > 0.01f : xinc[k - 3u] > 0.0f) ? 1.0f : 0.0f, inc = k < 3u ? cinc[k] : xinc[k - 3u], ph;
+                        if (tg == 0.0f && lf_lev[k] <= 0.0002f) {   /* a silent voice costs nothing */
+                            lf_lev[k] = 0.0f;
+                            continue;
+                        }
                         lf_lev[k] += (tg - lf_lev[k]) * (tg > lf_lev[k] ? 0.01f : 0.0004f);
                         if (inc > 0.0f)
                             lf_ph[k] += inc * bend * wob * (1.0f + (float)(k & 1u) * 0.0008f);
@@ -1125,6 +1129,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     sa = 0.24f * (1.0f + 0.5f * pp_stenv);
                     for (k = 0; k < 3u; k++) {
                         float tg = pinc[k] > 0.0f ? 1.0f : 0.0f;
+                        if (tg == 0.0f && lf_plev[k] <= 0.0002f) {
+                            lf_plev[k] = 0.0f;
+                            continue;
+                        }
                         lf_plev[k] += (tg - lf_plev[k]) * (tg > lf_plev[k] ? 0.00006f : 0.0001f);
                         if (pinc[k] > 0.0f)
                             lf_pinc[k] += (lf_pinc[k] > 0.0f ? (pinc[k] - lf_pinc[k]) * 0.0004f : pinc[k]);
@@ -5247,17 +5255,29 @@ static int32_t look_px4(const void *s, int32_t x, int32_t y, int32_t w, int32_t 
     uint32_t i = (uint32_t)y * (uint32_t)w + (uint32_t)x, b = ((const uint8_t *)s)[i >> 1], v = (i & 1u) ? b & 15u : b >> 4;
     return (clear0 && !v) ? -1 : (int32_t)look_pal[v];
 }
+static const void *lr_s;
+static const uint8_t *lr_p;
+static int32_t lr_y = -1, lr_at;
 static int32_t look_rle(const void *s, int32_t x, int32_t y)    /* a run-length picture (see tools/look/gen_look.py): u16 w, u16 h, a u16 offset per row, then runs of (colour << 4 | length - 1); colour 0 is clear */
 {
     const uint8_t *b = (const uint8_t *)s, *p;
     int32_t w = b[0] | b[1] << 8, h = b[2] | b[3] << 8, at = 0, v;
     if (x < 0 || y < 0 || x >= w || y >= h)
         return -1;
-    p = b + 4 + 2 * h + (b[4 + 2 * y] | b[5 + 2 * y] << 8);
+    if (s == lr_s && y == lr_y && x >= lr_at) {      /* the same row as the last look, further along: carry on from where that stopped (a turned sprite asks for neighbouring pixels, so almost every look is this) */
+        p = lr_p;
+        at = lr_at;
+    } else {
+        p = b + 4 + 2 * h + (b[4 + 2 * y] | b[5 + 2 * y] << 8);
+        lr_s = s;
+        lr_y = y;
+    }
     for (;;) {
         int32_t n = (*p & 15) + 1;
         if (x < at + n) {
             v = *p >> 4;
+            lr_p = p;
+            lr_at = at;
             return v ? (int32_t)look_pal[v] : -1;
         }
         at += n;
