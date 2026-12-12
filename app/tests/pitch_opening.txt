@@ -17,7 +17,9 @@ tap PLAY
 wait 800
 expect pppre 1
 shot pp_open_zoom.png
-wait 1400
+wait 1250
+shot pp_open_enter.png
+wait 150
 expect ppcur >130
 shot pp_open_cursor.png
 wait 1100

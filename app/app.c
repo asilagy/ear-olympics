@@ -6278,7 +6278,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             int32_t x0, y0, x1, y1, t0, t1;
             float u;
             if (pp_pre == 1u) {
-                x0 = 236; y0 = 246; x1 = 126; y1 = 212; t0 = 3900; t1 = 5300;
+                x0 = 236; y0 = -34; x1 = 126; y1 = 212; t0 = 3900; t1 = 5300;   /* from off the top right */
             } else {
                 x0 = 246; y0 = 150; x1 = 112; y1 = 96; t0 = 200; t1 = 1600;
             }
