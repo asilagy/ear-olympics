@@ -1,5 +1,7 @@
 # Pitch Please's chat: the score is never shown, the stream reacts. SpeakHer opens the sound check, the Helper only speaks after a long struggle (three falling bars), the viewers follow how you are doing.
 wait 600
+# Level 1 keeps the old 90 bpm grid here; the new lo-fi tempo is tested in pitch_lofi
+expect pplegacy 1
 tap HOME
 wait 50
 turn PRESET 4
