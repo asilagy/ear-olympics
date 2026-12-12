@@ -7389,14 +7389,14 @@ static void pp_adx_draw(uint32_t n, uint32_t el)   /* one of the pool's ads: the
         pp_adx_art(a, el, bg, ac);
     pp_adx_bar(a, el, a->art == ART_FUNNEL && el < PP_AD_CARD_MS);
 }
-static void pp_cursor_draw(int32_t x, int32_t y) /* an arrow pointer, black edge, white inside, 11 x 17 */
+static void pp_cursor_draw(int32_t x, int32_t y) /* an arrow pointer, black edge, white inside, 11 x 17 drawn at 2x (22 x 34) so it reads on the small screen */
 {
     static const char *const A[17] = {"X", "XX", "XOX", "XOOX", "XOOOX", "XOOOOX", "XOOOOOX", "XOOOOOOX", "XOOOOOOOX", "XOOOOOOOOX", "XOOOOOXXXXX", "XOOXOOX", "XOX XOOX", "XX  XOOX", "X    XOOX", "     XOOX", "      XX"};
     int32_t r, c;
     for (r = 0; r < 17; r++)
         for (c = 0; A[r][c]; c++)
             if (A[r][c] != ' ')
-                mrect(x + c, y + r, 1, 1, A[r][c] == 'X' ? EO_RGB(10, 8, 16) : C_WHITE);
+                mrect(x + c * 2, y + r * 2, 2, 2, A[r][c] == 'X' ? EO_RGB(10, 8, 16) : C_WHITE);
 }
 static void pp_room_draw(uint32_t t)         /* the opening, first person: a dark room, a computer; the screen comes on and lights the room, then we lean in until Pitch Live fills the view */
 {
