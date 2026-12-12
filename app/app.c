@@ -104,7 +104,7 @@ static volatile uint32_t eo_mtrig;           /* Pitch Please: counts the melody'
 typedef struct { uint8_t st_wt, mel_wt, st_drv, mel_drv, steel; float st_lp, st_g, st_snd, mel_lp, mel_g, mel_dec, mel_snd, mel_dly, b_len, b_k0, b_ks, b_saw, b_sq, b_mg, b_sin, b_drv, brs_len, brs_g, lofi; } pp_gen_t;
 static const pp_gen_t PPG[13] = {
     /* 0 lo-fi: an electric piano (triangle) and a soft plucked top, a round sine-heavy bass */
-    {2, 2, 0, 0, 0, 0.10f, 0.60f, 0.25f, 0.12f, 0.26f, 0.99985f, 0.33f, 0.0f, 0.35f, 0.10f, 0.25f, 0.5f, 0.0f, 0.9f, 0.8f, 0.0f, 0.16f, 0.8f, 1},
+    {2, 2, 0, 0, 0, 0.10f, 0.60f, 0.25f, 0.15f, 0.40f, 0.99985f, 0.33f, 0.0f, 0.35f, 0.10f, 0.25f, 0.5f, 0.0f, 0.9f, 0.8f, 0.0f, 0.16f, 0.8f, 1},
     /* 1 pop: a bright saw stab, a saw synth lead that sustains, a plucky saw bass */
     {0, 0, 0, 0, 0, 0.22f, 0.50f, 0.25f, 0.14f, 0.22f, 1.0f, 0.33f, 0.0f, 0.22f, 0.45f, 2.0f, 1.0f, 0.0f, 0.9f, 0.5f, 0.0f, 0.16f, 1.0f, 0},
     /* 2 funk: a short square clav, a square pluck on top, a snappy square-ish bass, a tight hat */
