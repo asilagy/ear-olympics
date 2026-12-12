@@ -153,6 +153,14 @@ wait 300
 # a pass gets an ad first (the gear ad), then SpeakHer's card; PLAY does nothing in the first two seconds of an ad
 expect ppphase 4
 expect ppad 1
+# the flashing notice comes first: PITCH LIVE / UNSKIPPABLE AD BREAK / WE NEED REVENUE
+expect ppbrk 1
+shot pp_adbreak_a.png
+wait 250
+shot pp_adbreak_b.png
+wait 1400
+expect ppbrk 0
+expect ppad 1
 expect ppadshow2 2
 wait 1600
 shot pp_adx2_a.png

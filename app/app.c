@@ -173,6 +173,7 @@ static volatile int32_t eo_pad_n[3] = {-1, -1, -1};   /* the select's pad: a maj
 static volatile float eo_pad_vol;
 static uint8_t eo_sel_in;               /* in the select: its bass pattern has started this visit */
 static volatile float eo_bass_vel = 1.0f;
+static volatile float eo_ad_gain = 1.0f;     /* the music of an ad break is a little under the game's (0.7), everything else 1 */
 #define BASS_GAIN 0.28f
 #define PAD_GAIN 0.045f
 #define GONG_GAIN 0.20f
@@ -1728,7 +1729,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
             }
         }
-        s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now * (eo_ppmode ? 1.5f : 1.0f);   /* Pitch Please's music peaked near -19 dBFS in the simulator (the other games peak near -3): +3.5 dB, still far from clipping */
+        s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now * (eo_ppmode ? 1.5f * eo_ad_gain : 1.0f);   /* Pitch Please's music peaked near -19 dBFS in the simulator (the other games peak near -3): +3.5 dB, still far from clipping */
         s = eo_underwater(s);
         lr[2 * i] = (int32_t)s;
         lr[2 * i + 1] = (int32_t)s;
@@ -5212,7 +5213,10 @@ static uint32_t pp_nope_t;                  /* when a channel that is offline wa
 static uint8_t pp_intro, pp_intro_n, pp_first;   /* the opening: she talks to her one viewer before the sound check (until it ends or PLAY skips it) */
 static uint32_t pp_intro_t;
 static uint8_t pp_ad_k, pp_ad_next;         /* the ad on screen (0 gear, 1 AI) and what follows it (0 the level, 1 the end card) */
-static uint32_t pp_ad_t0, pp_ad_el;         /* when it began, and how long it has been up */
+static uint32_t pp_ad_t0, pp_ad_el, pp_ad_bt, pp_ad_pt;
+static int32_t pp_lt_x[4], pp_lt_y[4], pp_lt_r;   /* her indicator and the three display lights, as last drawn */
+static uint16_t pp_lt_g;
+static uint8_t pp_ad_pf;                     /* 1 while the Premium card is up, after the ad */         /* when it began, and how long it has been up */
 static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
 /* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
@@ -6007,6 +6011,8 @@ static const uint16_t PP_INTRO_T[PP_INTRO_N] = {1400u, 5000u, 7700u, 10300u, 127
 static const char *const PP_INTRO_S[PP_INTRO_N] = {"oh! hi! you're my first viewer. like, ever", "i'm not live live yet. just testing my sound", "can you help me check it?", "i'll count to four, then play a note", "you play the same note with me. ok?"};
 #define PP_INTRO_MS 16000u
 #define PP_AD_CARD_MS 4500u                  /* an ad is two cards: the thumbnail, then a call to action */
+#define PP_AD_BRK_MS 1500u                   /* before every ad, the platform's flashing notice */
+#define PP_AD_PREM_MS 2800u                  /* the Premium card after it */
 #define PP_AD_MS 9000u                       /* the whole ad; PLAY skips it after the first two seconds */
 static volatile uint32_t pp_vox_n, pp_jam_n;   /* the ad's voice syllables and music steps so far (the tests count them) */
 static void pp_ad_snd(uint32_t el, uint32_t k)   /* an ad's sound: a loud, pushy jingle and a hype patter in Van's voice that goes up at the end of every phrase, like a grifter asking you to believe it */
@@ -6070,6 +6076,7 @@ static void pp_ad_snd(uint32_t el, uint32_t k)   /* an ad's sound: a loud, pushy
 static void pp_ad_hush(void)                 /* the ad is over: the music and the voice stop */
 {
     uint32_t j;
+    eo_ad_gain = 1.0f;
     for (j = 0; j < CHORD_VOICES; j++)
         eo_chord_note[j] = -1;
 }
@@ -6094,6 +6101,9 @@ static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream
     pp_ad_k = (uint8_t)k;
     pp_ad_next = (uint8_t)next;
     pp_ad_t0 = now;
+    pp_ad_bt = now;
+    pp_ad_pf = 0u;
+    eo_ad_gain = 0.7f;
     pp_ad_el = 0u;
     pp_beat_on = 0;
     pp_lit = 0u;
@@ -6156,6 +6166,7 @@ static void pp_found_begin(uint32_t now)
     pp_gon = 0u;
     pp_off = 0;
     pp_gate = 1.0f;
+    eo_ad_gain = 1.0f;
     pp_grace_end = 0u;
     pp_ok_t = 0u;
     pp_pro_on = 0;
@@ -6204,6 +6215,7 @@ static void pp_exit(void)
     pp_gon = 0u;
     pp_off = 0;
     pp_gate = 1.0f;
+    eo_ad_gain = 1.0f;
     pp_key_note = -1;
     pp_lit = 0u;
     pp_beat_on = 0;
@@ -6345,7 +6357,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     }
     pp_key_note = pp_cur >= 0 ? KEY_NOTE0 + pp_cur - 24 : -1;
     voice_note = pp_cur >= 0 ? pp_key_note + pp_off : -1;   /* every note you play sounds two octaves down: C4 sounds as C2, a bass under the music (the notes under the lowest C of the keyboard sit best), and the keys stay in order all the way up */
-    voice_vel = 0.32f * pp_gate;             /* quiet enough to sit inside her music (the groove shapes it, once it is going) */
+    voice_vel = 0.224f * pp_gate;            /* quiet enough to sit inside her music (the groove shapes it, once it is going); 30% under the old 0.32 */
     voice_fx = V_WARM;                       /* a warm sustained tone: your part is always the pad under her music, a different sound from hers */
     if (pp_ph == PP_CHECK && pp_intro) {     /* her opening words, one by one */
         static uint32_t tnext, poff;
@@ -6518,16 +6530,27 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pp_ok_t = now;
         }
     } else if (pp_ph == PP_AD) {
-        pp_ad_el = now - pp_ad_t0;
         voice_note = -1;
-        pp_ad_snd(pp_ad_el, pp_ad_k);
-        if (pp_ad_el >= PP_AD_MS || (pp_ad_el >= 2000u && (new_btn & (1u << B_PLAY)))) {
-            pp_ad_hush();
-            if (pp_ad_next) {
-                pp_ph = PP_END;
-                pp_t0 = now;
-            } else {
-                pp_found_begin(now);
+        if (pp_ad_pf) {                      /* the Premium card: not skippable either */
+            if (now - pp_ad_pt >= PP_AD_PREM_MS) {
+                pp_ad_pf = 0u;
+                if (pp_ad_next) {
+                    pp_ph = PP_END;
+                    pp_t0 = now;
+                } else {
+                    pp_found_begin(now);
+                }
+            }
+        } else {
+            if (now - pp_ad_bt < PP_AD_BRK_MS)
+                pp_ad_t0 = now;              /* the notice is up: the ad itself has not started */
+            pp_ad_el = now - pp_ad_t0;
+            if (now - pp_ad_bt >= PP_AD_BRK_MS)
+                pp_ad_snd(pp_ad_el, pp_ad_k);
+            if (now - pp_ad_bt >= PP_AD_BRK_MS && (pp_ad_el >= PP_AD_MS || (pp_ad_el >= 2000u && (new_btn & (1u << B_PLAY))))) {
+                pp_ad_hush();
+                pp_ad_pf = 1u;
+                pp_ad_pt = now;
             }
         }
     } else if (pp_ph == PP_END) {
@@ -7654,6 +7677,63 @@ static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the roo
         }
     }
 }
+static void pp_wash_lights(void)             /* her feedback lights come first: the room's colour never touches them. After the wash, each light gets a halo of its own colour (strongest in the middle, fading out) and is painted again on top, so green, yellow and red read the same under every colour */
+{
+    int32_t k, n = pp_lt_g ? 4 : 1, y, x;
+    for (k = 0; k < n; k++) {
+        int32_t R = k ? 15 : 19, pct = k ? 70 : 80, gr = (pp_lt_g >> 11) << 3, gg = ((pp_lt_g >> 5) & 63) << 2, gb = (pp_lt_g & 31) << 3;
+        if (!pp_lt_g)
+            continue;
+        for (y = pp_lt_y[k] - R; y <= pp_lt_y[k] + R; y++) {
+            int32_t yy = y - mv_oy;
+            if (yy < 0 || yy >= (int32_t)cv_h || y < 40)
+                continue;
+            for (x = pp_lt_x[k] - R; x <= pp_lt_x[k] + R; x++) {
+                int32_t d2 = (x - pp_lt_x[k]) * (x - pp_lt_x[k]) + (y - pp_lt_y[k]) * (y - pp_lt_y[k]), w, cr, cg, cb;
+                uint16_t v, *px;
+                if (d2 >= R * R || x < 108 || x >= 240)
+                    continue;
+                w = pct * (R * R - d2) / (R * R);
+                w = w * w / pct;
+                px = &cv_px[(uint32_t)yy * cv_w + (uint32_t)x];
+                v = swap16(*px);
+                cr = ((v >> 11) << 3), cg = (((v >> 5) & 63) << 2), cb = ((v & 31) << 3);
+                cr = (cr * (100 - w) + gr * w) / 100;
+                cg = (cg * (100 - w) + gg * w) / 100;
+                cb = (cb * (100 - w) + gb * w) / 100;
+                *px = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
+            }
+        }
+    }
+    mdisc(pp_lt_x[0], pp_lt_y[0], pp_lt_r + 2, EO_RGB(22, 11, 34));
+    mdisc(pp_lt_x[0], pp_lt_y[0], pp_lt_r, pp_lt_g ? pp_lt_g : EO_RGB(249, 151, 0));
+    if (pp_lt_g)
+        for (k = 1; k < 4; k++)
+            mdisc(pp_lt_x[k], pp_lt_y[k], pp_lt_r, pp_lt_g);
+}
+static void pp_ad_brk_draw(uint32_t el)      /* the notice before an ad: the Pitch Live logo from the start screen, on a purple that flashes */
+{
+    uint32_t on = (el / 250u) & 1u;
+    mrect(0, 0, 240, 240, on ? EO_RGB(100, 65, 165) : EO_RGB(62, 36, 112));
+    mrect(0, 0, 240, 6, EO_RGB(250, 50, 99));
+    mrect(0, 234, 240, 6, EO_RGB(250, 50, 99));
+    pp_word(25, 98);
+    pp_bubble(168, 14);
+    pp_live_pill(120, 116);
+    mctext(140, &FONT_M, "UNSKIPPABLE", on ? C_WHITE : EO_RGB(255, 210, 63));
+    mctext(164, &FONT_M, "AD BREAK", on ? C_WHITE : EO_RGB(255, 210, 63));
+    mctext(204, &FONT_M, "WE NEED REVENUE", EO_RGB(255, 210, 63));
+}
+static void pp_ad_prem_draw(void)            /* after the ad: the same logo, selling the way out */
+{
+    mrect(0, 0, 240, 240, EO_RGB(100, 65, 165));
+    pp_word(25, 98);
+    pp_bubble(168, 14);
+    pp_live_pill(120, 116);
+    mctext(140, &FONT_M, "SUBSCRIBE TO", EO_RGB(255, 210, 63));
+    mctext(164, &FONT_M, "PITCH LIVE PREMIUM", EO_RGB(255, 210, 63));
+    mctext(204, &FONT_S, "FOR A UTOPIAN AD-FREE EXPERIENCE", EO_RGB(235, 215, 255));
+}
 static void look_scene(uint32_t now)
 {
     if (pp_on && pp_pre) {
@@ -7661,7 +7741,12 @@ static void look_scene(uint32_t now)
         return;
     }
     if (pp_on && pp_ph == PP_AD) {
-        pp_ad_draw();
+        if (pp_ad_pf)
+            pp_ad_prem_draw();
+        else if (now - pp_ad_bt < PP_AD_BRK_MS)
+            pp_ad_brk_draw(now - pp_ad_bt);
+        else
+            pp_ad_draw();
         return;
     }
     static const uint8_t I_VIEW[7] = {0x1C, 0x3E, 0x3E, 0x1C, 0x00, 0x3E, 0x7F}, I_HEART[7] = {0x36, 0x7F, 0x7F, 0x7F, 0x3E, 0x1C, 0x08};
@@ -7727,6 +7812,14 @@ static void look_scene(uint32_t now)
         if (g)
             for (k = 0; k < 3; k++)
                 mdisc(lcx[k], lcy[k], r, g);
+        pp_lt_x[0] = icx;                        /* where the lights are, for the wash to put them back on top */
+        pp_lt_y[0] = icy;
+        for (k = 0; k < 3; k++) {
+            pp_lt_x[k + 1] = lcx[k];
+            pp_lt_y[k + 1] = lcy[k];
+        }
+        pp_lt_r = r;
+        pp_lt_g = g;
     }
     {   /* excited: rays round her head; cringe: sweat drops falling beside it. Drawn in code, no art. */
         int32_t hx = ox + (EO_LOOK_FACE_X + EO_LOOK_FACE_W / 2) * NUM / DEN, hy = oy + (EO_LOOK_FACE_Y + EO_LOOK_FACE_H / 2) * NUM / DEN;
@@ -7748,8 +7841,11 @@ static void look_scene(uint32_t now)
     spr_warp_on = 0;
     look_pal = EO_LOOK_MUG_PAL;
     spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
-    if (pp_on && pp_ph == PP_PLAY)
+    if (pp_on && pp_ph == PP_PLAY) {
         pp_wash_draw(now);                   /* the room takes the colour: everything on the stage, her too */
+        if (pp_won)
+            pp_wash_lights();                /* except her lights: they stay their own colour */
+    }
     /* the chat: a dark box with its purple edge, and a bar that names her face */
     mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
     mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
@@ -10471,6 +10567,14 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_fx_mode();
     else if (!strcmp(what, "ppad"))          /* 0 no ad, 1 the gear ad, 2 the AI ad */
         *got = pp_ph == PP_AD ? 1 + (int)pp_ad_k : 0;
+    else if (!strcmp(what, "ppbrk"))         /* 1 while the flashing ad-break notice is up */
+        *got = pp_ph == PP_AD && plat_ms() - pp_ad_bt < PP_AD_BRK_MS;
+    else if (!strcmp(what, "ppvv"))          /* your note's loudness, in thousandths (0.224 now: 30% under the old 0.32) */
+        *got = (int)(voice_vel * 1000.0f + 0.5f);
+    else if (!strcmp(what, "ppadg"))         /* the music's level in percent: 70 during an ad break, 100 otherwise */
+        *got = (int)(eo_ad_gain * 100.0f + 0.5f);
+    else if (!strcmp(what, "ppprem"))        /* 1 while the Premium card is up */
+        *got = pp_ph == PP_AD && pp_ad_pf;
     else if (!strcmp(what, "ppadcard"))      /* which card of the ad: 1 the thumbnail, 2 the call to action */
         *got = pp_ph == PP_AD ? (pp_ad_el >= PP_AD_CARD_MS ? 2 : 1) : 0;
     else if (!strncmp(what, "pptopset", 8)) {  /* "pptopsetN": the levels passed so far are N (a test starts on a later level without playing the earlier ones) */

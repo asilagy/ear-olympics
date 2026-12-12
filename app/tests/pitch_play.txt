@@ -29,6 +29,8 @@ key 7 down
 wait 400
 # the right key lights up, and only while it is right
 expect pplit 128
+# your note is 30% quieter than it was (0.32 became 0.224)
+expect ppvv 224
 wait 2000
 key 7 up
 wait 300
@@ -157,6 +159,12 @@ wait 300
 # a pass gets an ad first (the gear ad), then SpeakHer's card; PLAY does nothing in the first two seconds of an ad
 expect ppphase 4
 expect ppad 1
+# the flashing notice first (the logo, UNSKIPPABLE AD BREAK, WE NEED REVENUE), then the ad itself
+expect ppbrk 1
+expect ppadg 70
+shot pp_ad_break.png
+wait 1550
+expect ppbrk 0
 shot pp_ad_gear.png
 tap PLAY
 wait 100
@@ -169,7 +177,16 @@ expect ppadcard 2
 shot pp_ad_cta_gear.png
 tap PLAY
 wait 100
+# after the ad, the Premium card (not skippable)
+expect ppprem 1
+shot pp_ad_premium.png
+tap PLAY
+wait 100
+expect ppprem 1
+wait 2800
+expect ppprem 0
 expect ppad 0
+expect ppadg 100
 expect ppphase 3
 expect pppass 1
 expect pphint 0
@@ -184,6 +201,7 @@ wait 100
 # on to level 2: the AI ad interrupts first, and it ends by itself after five seconds
 expect pplvl 1
 expect ppad 2
+wait 1550
 shot pp_ad_ai.png
 expect ppadcard 1
 # an ad is two cards: the thumbnail for four and a half seconds, then a call to action; it ends by itself after nine
@@ -191,6 +209,8 @@ wait 4600
 expect ppadcard 2
 shot pp_ad_cta.png
 wait 4500
+expect ppprem 1
+wait 2800
 expect ppad 0
 expect ppphase 2
 # knob 1 picks any level you have passed, and the next: back to level 1, forward to 2, and no further (3 is locked)
