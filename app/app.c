@@ -676,6 +676,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
     static float lf_ph[6], lf_lev[6], lf_a = 1.0f, lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_scd = 1.0f, lf_kn, lf_hp;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
     static uint8_t lf_was;
+    static uint32_t lf_cc;
+    static float lf_wob = 1.0f, lf_wp = 1.0f, lf_trm = 1.0f;
     static uint32_t wsh_seen, wsh_s = 0xBEEF123u;
     static float wsh_age = 9.0f, wsh_lo, wsh_bd;     /* the whoosh: white noise through a resonant filter that sweeps up */
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
@@ -1076,7 +1078,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
                 sa = pg->st_lp * (1.0f + 1.6f * pp_stenv);
                 if (pg->lofi) {                      /* Level 1: a Rhodes-style electric piano (two-operator tines with a bell on the front, a soft 10 ms attack, a long natural decay, a slow tremolo and a little wow and flutter), and a pad high above */
-                    float wob, trm, wp, sm = 0.0f, pd = 0.0f, bell = pp_stenv * pp_stenv, idx = 0.14f + 0.50f * pp_stenv;
+                    float wob, trm, wp, sm = 0.0f, pd = 0.0f, idx = (0.14f + 0.50f * pp_stenv) * 0.15915f;
                     uint32_t k;
                     uint8_t on2 = ctgt[0] > 0.01f;
                     if (on2 && !lf_was) {
@@ -1095,9 +1097,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         lf_w2 -= 1.0f;
                     if (lf_w3 >= 1.0f)
                         lf_w3 -= 1.0f;
-                    wob = 1.0f + 0.0011f * fm_sinf(6.2831853f * lf_w1) + 0.0006f * fm_sinf(6.2831853f * lf_w2);
-                    wp = 1.0f + 0.0030f * fm_sinf(6.2831853f * lf_w1) + 0.0016f * fm_sinf(6.2831853f * lf_w2);
-                    trm = 1.0f + 0.10f * fm_sinf(6.2831853f * lf_w3);
+                    if ((lf_cc++ & 31u) == 0u) {         /* the slow wobbles are worked out once every 32 samples: nobody can hear the difference, and the chip has less to do */
+                        lf_wob = 1.0f + 0.0011f * eo_lookup(eo_wt_sn, lf_w1) + 0.0006f * eo_lookup(eo_wt_sn, lf_w2);
+                        lf_wp = 1.0f + 0.0030f * eo_lookup(eo_wt_sn, lf_w1) + 0.0016f * eo_lookup(eo_wt_sn, lf_w2);
+                        lf_trm = 1.0f + 0.10f * eo_lookup(eo_wt_sn, lf_w3);
+                    }
+                    wob = lf_wob;
+                    wp = lf_wp;
+                    trm = lf_trm;
                     for (k = 0; k < 6u; k++) {
                         float tg = (k < 3u ? ctgt[k] > 0.01f : xinc[k - 3u] > 0.0f) ? 1.0f : 0.0f, inc = k < 3u ? cinc[k] : xinc[k - 3u], ph;
                         lf_lev[k] += (tg - lf_lev[k]) * (tg > lf_lev[k] ? 0.01f : 0.0004f);
@@ -1105,11 +1112,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             lf_ph[k] += inc * bend * wob * (1.0f + (float)(k & 1u) * 0.0008f);
                         if (lf_ph[k] >= 1.0f)
                             lf_ph[k] -= 1.0f;
-                        ph = 6.2831853f * lf_ph[k];
-                        if (lf_lev[k] > 0.0002f)
-                            sm += (fm_sinf(ph + idx * fm_sinf(ph)) + 0.0f * bell * fm_sinf(4.0f * ph) + 0.10f * fm_sinf(2.0f * ph)) * lf_lev[k] * (k < 3u ? 1.0f : 0.65f);
+                        ph = lf_ph[k];
+                        if (lf_lev[k] > 0.0002f) {       /* a tine: a sine bent by a sine of its own pitch (two table lookups; the bend dies away with the note) */
+                            float q = ph + 4.0f + idx * eo_lookup(eo_wt_sn, ph);
+                            q -= (float)(int32_t)q;
+                            sm += eo_lookup(eo_wt_sn, q) * lf_lev[k] * (k < 3u ? 1.0f : 0.65f);
+                        }
                     }
-                    tb = sm * lf_a * lf_d * trm * 0.26f;
+                    tb = sm * lf_a * lf_d * trm * 0.28f;
                     lf_hp += 0.0285f * (tb - lf_hp);   /* a low shelf: about 8 dB off below 200 Hz, so the bass and your note own the bottom */
                     tb -= 0.6f * lf_hp;
                     sa = 0.24f * (1.0f + 0.5f * pp_stenv);
@@ -1122,7 +1132,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         if (lf_pph[k] >= 1.0f)
                             lf_pph[k] -= 1.0f;
                         if (lf_plev[k] > 0.0002f)
-                            pd += (fm_sinf(6.2831853f * lf_pph[k]) + 0.25f * fm_sinf(12.5663706f * lf_pph[k])) * lf_plev[k];
+                            pd += eo_lookup(eo_wt_pad, lf_pph[k]) * 0.85f * lf_plev[k];
                     }
                     lf_plp += 0.35f * (pd * 0.011f - lf_plp);
                 } else {
@@ -5276,6 +5286,8 @@ static void look_enter(void)
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
 static uint8_t pp_ph, pp_lvl, pp_ok, pp_pass, pp_bar, pp_auto;
+static uint8_t pp_perf;                      /* 1: the speed readout is on (REC toggles it inside Pitch Please): what the chip is doing, to find what makes it feel slow */
+static uint32_t pp_perf_dt16, pp_perf_dus, pp_perf_dmax;   /* the gap between frames (in 1/16 ms), the time a redraw takes (us), and its worst in the last 2 s */
 static uint32_t pp_match;                 /* ms of the sound check that you were on her note */
 static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
@@ -6462,6 +6474,9 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     if (dt > 100u)
         dt = 100u;
     pp_counts(dt);
+    if (new_btn & (1u << B_REC))
+        pp_perf ^= 1u;
+    pp_perf_dt16 = (pp_perf_dt16 * 7u + dt * 16u) / 8u;
     if (new_btn & (1u << B_HOME)) {
         pp_exit();
         sel_enter();
@@ -7946,6 +7961,41 @@ static void pp_ad_prem_draw(void)            /* after the ad: the same logo, sel
     mctext(164, &FONT_M, "PITCH LIVE PREMIUM", EO_RGB(255, 210, 63));
     mctext(204, &FONT_S, "FOR A UTOPIAN AD-FREE EXPERIENCE", EO_RGB(235, 215, 255));
 }
+static uint32_t pp_perf_t2;
+static void pp_perf_num(char *o, uint32_t v)   /* a number as text, up to 5 digits */
+{
+    uint32_t d = v >= 10000u ? 5u : v >= 1000u ? 4u : v >= 100u ? 3u : v >= 10u ? 2u : 1u, i;
+    for (i = d; i > 0u; i--) {
+        o[i - 1u] = (char)('0' + v % 10u);
+        v /= 10u;
+    }
+    o[d] = 0;
+}
+static void look_scene(uint32_t now);
+static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC turned it on) three numbers: the audio's load in percent of its budget and its glitches since boot, the time between frames, and the time a redraw takes (average and worst) */
+{
+    look_scene(now);
+    if (pp_on && pp_perf) {
+        char a[8], b[8], c[8], d[8], e[8];
+        pp_perf_num(a, plat_cpu_pct());
+        pp_perf_num(b, plat_xruns());
+        pp_perf_num(c, pp_perf_dt16 / 16u);
+        pp_perf_num(d, pp_perf_dus / 1000u);
+        pp_perf_num(e, pp_perf_dmax / 1000u);
+        mrect(0, 0, 240, 22, C_BLACK);
+        mtext(2, 2, &FONT_S, "AUDIO", C_WHITE);
+        mtext(44, 2, &FONT_S, a, C_WHITE);
+        mtext(66, 2, &FONT_S, "% X", C_WHITE);
+        mtext(86, 2, &FONT_S, b, C_WHITE);
+        mtext(112, 2, &FONT_S, "FRAME", C_WHITE);
+        mtext(154, 2, &FONT_S, c, C_WHITE);
+        mtext(176, 2, &FONT_S, "MS", C_WHITE);
+        mtext(2, 12, &FONT_S, "DRAW", C_WHITE);
+        mtext(36, 12, &FONT_S, d, C_WHITE);
+        mtext(60, 12, &FONT_S, "MS  WORST", C_WHITE);
+        mtext(130, 12, &FONT_S, e, C_WHITE);
+    }
+}
 static void look_scene(uint32_t now)
 {
     if (pp_on && pp_pre) {
@@ -9256,7 +9306,7 @@ static void draw(void)
         return;
     }
     if (ui.state == ST_LOOK) {
-        mv_bands(look_scene, now);
+        mv_bands(look_scene_perf, now);
         return;
     }
     if (ui.state == ST_SELECT) {
@@ -9709,8 +9759,14 @@ void app_frame(void)
         }
     }
     if (ui.redraw) {
+        uint32_t t0 = plat_ticks24(), us;
         ui.redraw = 0;
         draw();
+        us = (plat_ticks24() - t0) / PLAT_TICKS_PER_US;
+        pp_perf_dus = (pp_perf_dus * 7u + us) / 8u;
+        if (us > pp_perf_dmax || now / 2000u != pp_perf_t2)
+            pp_perf_dmax = us;
+        pp_perf_t2 = now / 2000u;
     } else if (ui.redraw_cat) {
         ui.redraw_cat = 0;
         draw_cat_only(now);
@@ -10789,6 +10845,8 @@ int app_expect(const char *what, int *got)
         pp_legacy = 1u;
         *got = 1;
     }
+    else if (!strcmp(what, "ppperf"))        /* 1 while the speed readout is on (REC) */
+        *got = pp_perf;
     else if (!strcmp(what, "ppwsh"))         /* how many times the opening whoosh has played */
         *got = (int)eo_wsh_trig;
     else if (!strcmp(what, "ppper"))         /* an eighth in ms (375 on Level 1) */

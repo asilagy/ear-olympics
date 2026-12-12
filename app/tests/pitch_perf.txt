@@ -1,0 +1,23 @@
+# the speed readout (REC inside Pitch Please): audio load, glitches, time between frames, and how long a redraw takes. A tool for finding what makes the game feel slow on the FM-1.
+# Pitch Please's opening, first person. A dark room waits (crickets outside, your level at the top, PRESS PLAY TO START); the screen comes on and lights the room. PLAY: we lean in to Pitch Live, the mouse clicks START, then moves from the edge to SpeakHer and clicks her. She looks bored until you come in, then perks up; she types (keyboard clicks) and each line pings. Then the count in: 4 3 2 1 GO.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+tap PLAY
+wait 300
+expect pppre 3
+expect ppcur -99
+shot pp_open_dark.png
+wait 2500
+tap PLAY
+wait 800
+expect ppperf 0
+tap REC
+wait 200
+expect ppperf 1
+shot pp_perf_on.png
+tap REC
+wait 200
+expect ppperf 0
