@@ -54,150 +54,154 @@ expect pplvl 0
 wait 1500
 # bar 1 (listening)
 expect ppper 375
+expect ppmel 0
 expect ppxn 0
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 2 (listening)
 expect ppxn 0
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 3 (listening)
 expect ppxn 0
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 4 (listening)
 expect ppxn 0
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 5 (scored bar 1)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 6 (scored bar 2)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 7 (scored bar 3)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 8 (scored bar 4)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 9 (scored bar 5)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 10 (scored bar 6)
 expect pppadn 0
 expect ppxn >0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 11 (scored bar 7)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 12 (scored bar 8)
 expect pppadn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 13 (scored bar 9)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 14 (scored bar 10)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 15 (scored bar 11)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 16 (scored bar 12)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 17 (scored bar 13)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 18 (scored bar 14)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 19 (scored bar 15)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 20 (scored bar 16)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 21 (scored bar 17)
 expect pppadn 3
 expect ppxn 0
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 22 (scored bar 18)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 23 (scored bar 19)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 24 (scored bar 20)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 25 (scored bar 21)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 26 (scored bar 22)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 27 (scored bar 23)
 expect pppadn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 3000
 # bar 28 (scored bar 24)
 expect pppadn 3
 expect ppxn 3
-expect pplag >5
-expect pplag <11
+expect pplag >3
+expect pplag <8
 wait 1400
+# the Satie-like tune is sparse: about two notes a bar over the whole level
+expect ppmel >40
+expect ppmel <60
 expect ppphase 2

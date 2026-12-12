@@ -673,7 +673,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
     static uint8_t sg_long;
     static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
-    static float lf_ph[6], lf_lev[6], lf_a = 1.0f, lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_scd = 1.0f;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
+    static float lf_ph[6], lf_lev[6], lf_a = 1.0f, lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_scd = 1.0f, lf_kn, lf_hp;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
     static uint8_t lf_was;
     static uint32_t step_seen, knock_seen, knock_s = 22222u;
     static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
@@ -1068,7 +1068,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
                 sa = pg->st_lp * (1.0f + 1.6f * pp_stenv);
                 if (pg->lofi) {                      /* Level 1: a Rhodes-style electric piano (two-operator tines with a bell on the front, a soft 10 ms attack, a long natural decay, a slow tremolo and a little wow and flutter), and a pad high above */
-                    float wob, trm, wp, sm = 0.0f, pd = 0.0f, bell = pp_stenv * pp_stenv, idx = 0.35f + 1.3f * pp_stenv;
+                    float wob, trm, wp, sm = 0.0f, pd = 0.0f, bell = pp_stenv * pp_stenv, idx = 0.14f + 0.50f * pp_stenv;
                     uint32_t k;
                     uint8_t on2 = ctgt[0] > 0.01f;
                     if (on2 && !lf_was) {
@@ -1077,7 +1077,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                     lf_was = on2;
                     lf_a += (1.0f - lf_a) * 0.0025f;
-                    lf_d *= 0.999975f;
+                    lf_d *= 0.999988f;
                     lf_w1 += 0.31f / 44100.0f;
                     lf_w2 += 5.1f / 44100.0f;
                     lf_w3 += 4.6f / 44100.0f;
@@ -1092,17 +1092,19 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     trm = 1.0f + 0.10f * fm_sinf(6.2831853f * lf_w3);
                     for (k = 0; k < 6u; k++) {
                         float tg = (k < 3u ? ctgt[k] > 0.01f : xinc[k - 3u] > 0.0f) ? 1.0f : 0.0f, inc = k < 3u ? cinc[k] : xinc[k - 3u], ph;
-                        lf_lev[k] += (tg - lf_lev[k]) * (tg > lf_lev[k] ? 0.01f : 0.0008f);
+                        lf_lev[k] += (tg - lf_lev[k]) * (tg > lf_lev[k] ? 0.01f : 0.0004f);
                         if (inc > 0.0f)
                             lf_ph[k] += inc * bend * wob * (1.0f + (float)(k & 1u) * 0.0008f);
                         if (lf_ph[k] >= 1.0f)
                             lf_ph[k] -= 1.0f;
                         ph = 6.2831853f * lf_ph[k];
                         if (lf_lev[k] > 0.0002f)
-                            sm += (fm_sinf(ph + idx * fm_sinf(ph)) + 0.10f * bell * fm_sinf(4.0f * ph)) * lf_lev[k] * (k < 3u ? 1.0f : 0.65f);
+                            sm += (fm_sinf(ph + idx * fm_sinf(ph)) + 0.0f * bell * fm_sinf(4.0f * ph) + 0.10f * fm_sinf(2.0f * ph)) * lf_lev[k] * (k < 3u ? 1.0f : 0.65f);
                     }
-                    tb = sm * lf_a * lf_d * trm * 0.30f;
-                    sa = 0.30f * (1.0f + 0.5f * pp_stenv);
+                    tb = sm * lf_a * lf_d * trm * 0.26f;
+                    lf_hp += 0.0285f * (tb - lf_hp);   /* a low shelf: about 8 dB off below 200 Hz, so the bass and your note own the bottom */
+                    tb -= 0.6f * lf_hp;
+                    sa = 0.24f * (1.0f + 0.5f * pp_stenv);
                     for (k = 0; k < 3u; k++) {
                         float tg = pinc[k] > 0.0f ? 1.0f : 0.0f;
                         lf_plev[k] += (tg - lf_plev[k]) * (tg > lf_plev[k] ? 0.00006f : 0.0001f);
@@ -1114,7 +1116,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         if (lf_plev[k] > 0.0002f)
                             pd += (fm_sinf(6.2831853f * lf_pph[k]) + 0.25f * fm_sinf(12.5663706f * lf_pph[k])) * lf_plev[k];
                     }
-                    lf_plp += 0.35f * (pd * 0.03f - lf_plp);
+                    lf_plp += 0.35f * (pd * 0.011f - lf_plp);
                 } else {
                     lf_plp = 0.0f;
                     lf_scd = 1.0f;
@@ -1249,9 +1251,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                     blub_age += 1.0f / 44100.0f;
                 }
-                if (step_age < (pg->lofi ? 0.11f : 0.16f)) {          /* a footstep's midrange layer: a dull thump, like the low one an octave and more up (a kick falling from 170 to 85 Hz), with its 2nd and 3rd harmonics, no noise and nothing bright */
-                    float u = step_age * (pg->lofi ? 1.0f / 0.11f : 1.0f / 0.16f), e = (1.0f - u) * (1.0f - u);
-                    step_ph += pg->lofi ? (128.0f - 62.0f * (u > 0.35f ? 1.0f : u * 2.857f)) / 44100.0f : (170.0f - 85.0f * (u > 0.5f ? 1.0f : u * 2.0f)) / 44100.0f;   /* (Level 1's kick: rounder, shorter, 128 down to 66 Hz) */
+                if (step_age < (pg->lofi ? 0.09f : 0.16f)) {          /* a footstep's midrange layer: a dull thump, like the low one an octave and more up (a kick falling from 170 to 85 Hz), with its 2nd and 3rd harmonics, no noise and nothing bright */
+                    float u = step_age * (pg->lofi ? 1.0f / 0.09f : 1.0f / 0.16f), e = (1.0f - u) * (1.0f - u);
+                    step_ph += pg->lofi ? (108.0f - 50.0f * (u > 0.3f ? 1.0f : u * 3.333f)) / 44100.0f : (170.0f - 85.0f * (u > 0.5f ? 1.0f : u * 2.0f)) / 44100.0f;   /* (Level 1's kick: a pillow in the drum, 108 down to 58 Hz) */
                     if (step_ph >= 1.0f)
                         step_ph -= 1.0f;
                     {
@@ -1263,6 +1265,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             kck_lp += 0.5f * ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp);
                             kb = pg->lofi ? pp_clip(kb * 1.3f, 0.7f) * 0.85f + (step_age < 0.002f ? ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp) * 0.10f : 0.0f) : pp_clip(kb * 1.6f, 1.2f) * 0.8f + (step_age < 0.003f ? ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp) * 0.55f * (1.0f - step_age * 333.0f) : 0.0f);
                         }
+                        if (pg->lofi) {          /* Level 1's kick: dampened and thuddy, a short round sine with almost no overtone, a soft start, a quick death (no ring), and a dull puff of low noise for the body a small speaker can hear */
+                            float th = (1.0f - u) * (1.0f - u) * (1.0f - u), nk = (float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f;
+                            lf_kn += 0.10f * (nk - lf_kn);
+                            kb = (fm_sinf(6.2831853f * step_ph) + 0.22f * fm_sinf(12.5663706f * step_ph)) * th * (step_age < 0.004f ? step_age * 250.0f : 1.0f) * 0.9f + (step_age < 0.03f ? lf_kn * 2.2f * (1.0f - step_age * 33.3f) * (step_age < 0.002f ? step_age * 500.0f : 1.0f) : 0.0f);
+                        }
                         bl += kb * BLUB_GAIN * 1.1f;
                     }
                     step_age += 1.0f / 44100.0f;
@@ -1273,9 +1280,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     brs_s ^= brs_s >> 17;
                     brs_s ^= brs_s << 5;
                     nz2 = (float)(int32_t)(brs_s >> 8) / 8388608.0f - 1.0f;
-                    brs_lp += (pg->lofi ? 0.26f : 0.55f) * (nz2 - brs_lp);
-                    brs_lp2 += (pg->lofi ? 0.07f : 0.12f) * (brs_lp - brs_lp2);
-                    bl += (brs_lp - brs_lp2) * e * (brs_age < (pg->lofi ? 0.007f : 0.004f) ? brs_age * (pg->lofi ? 143.0f : 250.0f) : 1.0f) * BLUB_GAIN * 1.6f * brs_v * pg->brs_g * (pg->lofi ? 0.8f : 1.0f);   /* (Level 1's hat: darker and dustier, a softer start) */
+                    brs_lp += (pg->lofi ? 0.20f : 0.55f) * (nz2 - brs_lp);
+                    brs_lp2 += (pg->lofi ? 0.06f : 0.12f) * (brs_lp - brs_lp2);
+                    bl += (brs_lp - brs_lp2) * e * (brs_age < (pg->lofi ? 0.010f : 0.004f) ? brs_age * (pg->lofi ? 100.0f : 250.0f) : 1.0f) * BLUB_GAIN * 1.6f * brs_v * pg->brs_g * (pg->lofi ? 0.62f : 1.0f);   /* (Level 1's hat: darker and dustier, a softer start) */
                     brs_age += 1.0f / 44100.0f;
                 }
                 if (eo_ppmode && snr_age < 0.14f) {  /* Pitch Please's snare: a noise burst (mid band with some air on top) over a short tone that falls from 200 to 160 Hz, so the backbeat has a body and not only a hiss */
@@ -1284,12 +1291,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     snr_s ^= snr_s >> 17;
                     snr_s ^= snr_s << 5;
                     nz3 = (float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f;
-                    snr_lp += (pg->lofi ? 0.22f : 0.35f) * (nz3 - snr_lp);
-                    snr_lp2 += (pg->lofi ? 0.045f : 0.07f) * (snr_lp - snr_lp2);
+                    snr_lp += (pg->lofi ? 0.18f : 0.35f) * (nz3 - snr_lp);
+                    snr_lp2 += (pg->lofi ? 0.04f : 0.07f) * (snr_lp - snr_lp2);
                     snr_ph += (200.0f - 40.0f * (u > 0.25f ? 1.0f : u * 4.0f)) / 44100.0f;
                     if (snr_ph >= 1.0f)
                         snr_ph -= 1.0f;
-                    bl += (((snr_lp - snr_lp2) * 1.3f + (nz3 - snr_lp) * (pg->lofi ? 0.12f : 0.5f)) * en + fm_sinf(6.2831853f * snr_ph) * eb * 0.9f) * BLUB_GAIN * 1.3f * snr_v * (pg->lofi ? 0.85f : 1.0f) * (snr_age < (pg->lofi ? 0.006f : 0.002f) ? snr_age * (pg->lofi ? 166.0f : 500.0f) : 1.0f);   /* (Level 1's snare: duller and dustier, a softer crack) */
+                    bl += (((snr_lp - snr_lp2) * 1.3f + (nz3 - snr_lp) * (pg->lofi ? 0.12f : 0.5f)) * en + fm_sinf(6.2831853f * snr_ph) * eb * 0.9f) * BLUB_GAIN * 1.3f * snr_v * (pg->lofi ? 0.68f : 1.0f) * (snr_age < (pg->lofi ? 0.008f : 0.002f) ? snr_age * (pg->lofi ? 125.0f : 500.0f) : 1.0f);   /* (Level 1's snare: duller and dustier, a softer crack) */
                     snr_age += 1.0f / 44100.0f;
                 }
                 if (clk_age < 0.06f) {           /* the wall clock's tick: a hair of high-passed noise for the click, and a short woody tone on top (a little higher on the tick than on the tock), all between 800 Hz and 5 kHz, where a small speaker can play */
@@ -5326,7 +5333,7 @@ static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60, 35, 70, 8
 static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA, 0x00, 0xAA, 0x44, 0x00};     /* the loud brush (a backbeat) */
 static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 35, 25, 25, 30, 25, 15};                 /* the quiet brush, in hundredths */
 static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x44, 0x12, 0x88, 0x11, 0x01, 0xFF, 0xAA, 0x4A, 0xAA, 0x01, 0x44};   /* the chord stabs */
-static const uint8_t PP_LONG[PP_NLVL] = {3, 0, 0, 0, 3, 4, 0, 0, 0, 0, 7, 0};                       /* 0: a short stab; else it rings for this many eighths */
+static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 4, 0, 0, 0, 0, 7, 0};                       /* 0: a short stab; else it rings for this many eighths */
 /* the bass line per step: 0 none, 1 the root, 2 its octave, 3 the fifth, 4 the third, 5 and 6 the two steps that lead to the next root */
 static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
 static volatile uint32_t pp_pluck_n;         /* the groove's bass notes struck so far (the tests count them) */
@@ -5395,7 +5402,7 @@ static void pp_bed(uint32_t e)               /* one eighth of the sound check's 
 static uint8_t pp_legacy;                  /* test only: 1 puts Level 1 back on the old 90 bpm grid with no swing, so the older scripts' bar timings still hold */
 static uint8_t pp_lag_k, pp_lag_s, pp_lag_h, pp_lag_last;
 static float pp_lag_sv, pp_lag_hv;
-#define PP_SWING 50u                         /* the odd eighths of Level 1 come this many ms late (the bar still lands on the grid) */
+#define PP_SWING 22u                         /* the odd eighths of Level 1 come this many ms late (the bar still lands on the grid) */
 static uint32_t pp_hash(uint32_t x)          /* a fixed scramble of a step number: the same looseness every time, so the test can count on it */
 {
     x *= 2654435761u;
@@ -5442,10 +5449,16 @@ static void pp_lofi_pad(uint32_t step)       /* the floating pad that arrives wi
         eo_padnote[2] = 72 + (int32_t)PP_SCALE[ix];
     }
 }
+/* Level 1's tune, in the spirit of Satie's Gymnopedies: slow, spare, a little wistful, over the C and Dm bars. Four phrases of two bars (C bar, Dm bar), one every four bars. Numbers are scale steps up from the chord's root, 0 lets the last note ring. A few notes leave the chord for a moment (the 6th over C, the 6th over Dm) and come back. */
+static const uint8_t PP_LMEL[4][2][8] = {
+    {{5, 0, 0, 0, 3, 0, 0, 0}, {3, 0, 0, 0, 2, 0, 1, 0}},
+    {{5, 0, 0, 0, 7, 0, 0, 0}, {5, 0, 0, 0, 4, 0, 3, 0}},
+    {{3, 0, 0, 0, 5, 0, 6, 0}, {7, 0, 0, 0, 5, 0, 0, 0}},
+    {{6, 0, 0, 0, 5, 0, 0, 0}, {3, 0, 0, 0, 2, 0, 0, 0}}};
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
     static uint32_t seen, acc, step;
-    uint32_t fire = 0, j, r, nr;
+    uint32_t fire = 0, j, r, nr, pn;
     if (pp_pro_on) {                         /* the sound check: quarter notes; four of count-in (brush clicks), then a bar a note, she plays on chord voices */
         static uint32_t pacc, pseen, ph;
         uint32_t b, half = 0u;
@@ -5509,6 +5522,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         seen = pp_beat_sig;
         return;
     }
+    pn = (pp_lvl == 0u && !pp_legacy) ? ((step & 1u) ? pp_beat_per - PP_SWING : pp_beat_per + PP_SWING) : pp_beat_per;   /* this eighth's length (Level 1 swings a little: the bar is as long as ever) */
     if (seen != pp_beat_sig) {
         seen = pp_beat_sig;
         acc = 0u;
@@ -5516,7 +5530,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         fire = 1u;
         pp_tbar = 0u;
         pp_tick_bar();
-    } else if (++acc >= (pp_lvl == 0u && !pp_legacy ? ((step & 1u) ? pp_beat_per - PP_SWING : pp_beat_per + PP_SWING) : pp_beat_per)) {   /* (Level 1 swings: after an even eighth the next one is late, after an odd one it is early, so the bar is as long as ever) */
+    } else if (++acc >= pn) {
         acc = 0u;
         step = (step + 1u) & 7u;
         fire = 1u;
@@ -5528,7 +5542,16 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 pp_thin_n++;
             pp_thin_req = 0u;
         }
-    } else if (acc == pp_beat_per / 2u && pp_fill && (step == 6u || step == 7u) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat */
+    } else if (acc == pn / 2u && pp_fill && (step == 6u || step == 7u) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat (Level 1: exactly halfway through this eighth, and as late as its other drums) */
+        if (pp_lvl == 0u) {
+            pp_lag_hv = (step == 6u ? 0.6f : 0.85f) * 0.9f;
+            pp_lag_h = 8u;
+            if (step == 7u) {
+                pp_lag_last = 5u;
+                pp_lag_k = 5u;
+            }
+            return;
+        }
         eo_brush_vel = step == 6u ? 0.7f : 1.0f;
         eo_brush_trig++;
         if (step == 7u)
@@ -5559,7 +5582,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         hj = pp_hash(pp_tbar * 8u + step);
         if (((km >> step) & 1u) || (!bm && emb >= 1u && step == 6u)) {
             if (lv == 0u) {
-                pp_lag_last = (uint8_t)(6u + hj % 5u);
+                pp_lag_last = (uint8_t)(4u + hj % 4u);
                 pp_lag_k = pp_lag_last;
             } else {
                 eo_step_trig++;
@@ -5567,8 +5590,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         }
         if (((bm ? PP_SNR[lv] & 0x10u : PP_SNR[lv]) >> step) & 1u) {
             if (lv == 0u) {
-                pp_lag_sv = (float)PP_SNV[lv] * 0.01f * (0.9f + 0.04f * (float)((hj >> 5) % 5u));
-                pp_lag_s = (uint8_t)(18u + (hj >> 3) % 9u);
+                pp_lag_sv = (float)PP_SNV[lv] * 0.01f * (0.94f + 0.02f * (float)((hj >> 5) % 4u));
+                pp_lag_s = (uint8_t)(12u + (hj >> 3) % 6u);
             } else {
                 eo_snare_vel = (float)PP_SNV[lv] * 0.01f;
                 eo_snare_trig++;
@@ -5580,8 +5603,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         if (pp_fill && step == 7u)
             eo_brush_vel = 0.85f;
         if (lv == 0u) {
-            pp_lag_hv = eo_brush_vel * (0.82f + 0.03f * (float)((hj >> 9) % 7u));
-            pp_lag_h = (uint8_t)(9u + (hj >> 7) % 9u);
+            pp_lag_hv = eo_brush_vel * (0.88f + 0.02f * (float)((hj >> 9) % 5u));
+            pp_lag_h = (uint8_t)(6u + (hj >> 7) % 6u);
         } else {
             eo_brush_trig++;
         }
@@ -5605,7 +5628,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_gon = (uint8_t)(gg > 0u && pp_key_note >= 0);
         }
         {   /* the melody (one voice, up top): beat-1 and beat-3 notes only until the music has its lift, then all of it */
-            uint32_t d = PP_MEL[lv][pp_tbar & 1u][step], si = pp_sidx(r), nsi = pp_sidx(nr);
+            uint32_t d = lv == 0u ? PP_LMEL[(pp_tbar >> 2) & 3u][pp_tbar & 1u][step] : PP_MEL[lv][pp_tbar & 1u][step], si = pp_sidx(r), nsi = pp_sidx(nr);
             int32_t note = -2;               /* -2 leave it, -1 rest */
             if (pp_sec == 2u) {              /* the bridge: one long note a bar, gliding: third, fifth, the octave, fifth */
                 static const uint8_t BT[4] = {3, 5, 8, 5};
@@ -5620,9 +5643,9 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                     note = -1;
                 else if (d)
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + d - 1u];
-                if (emb >= 2u && pp_phr == 3u && step >= 3u)         /* a lift: a run up the scale at the end of a phrase */
+                if (emb >= 2u && pp_phr == 3u && step >= 3u && lv != 0u)         /* a lift: a run up the scale at the end of a phrase */
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + step - 3u];
-                if (emb >= 1u && pp_ch_next != pp_ch_now && pp_ch_next < 5u && step == 7u)   /* one step above the next root: the line leads there without playing it */
+                if (emb >= 1u && lv != 0u && pp_ch_next != pp_ch_now && pp_ch_next < 5u && step == 7u)   /* one step above the next root: the line leads there without playing it */
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[nsi + 1u];
             }
             if (note != -2)
