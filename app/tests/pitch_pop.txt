@@ -1,0 +1,172 @@
+# stab counts: 2 a bar (beats 2 and 4); +1 on the last beat of each four-bar phrase from the first scored bar; the build bar has 4 (2, then 5 6 7); from the repeat beat 1 as well; the bridge has 1 a bar
+# Level 2 (pop) rework: a two-bar build into the repeat (bar 9 of 24), a stab pair at the end of each phrase, a new bass and tune variation from scored bar 13, and the hook. A perfect player (ppauto); a probe 1.4 s into each bar.
+# Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
+# Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset1 1
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then C, then a tone up, D (key 9)
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 700
+# (the level starts about now)
+expect pplvl 1
+expect ppauto 1
+wait 1300
+# bar 1
+expect ppbuild 0
+expect ppstab 1
+wait 2664
+# bar 2
+expect ppbuild 0
+expect ppstab 3
+wait 2664
+# bar 3
+expect ppbuild 0
+expect ppstab 5
+wait 2664
+# bar 4
+expect ppbuild 0
+expect ppstab 7
+wait 2664
+# bar 5
+expect ppbuild 0
+expect ppstab 9
+wait 2664
+# bar 6
+expect ppbuild 0
+expect ppstab 11
+wait 2664
+# bar 7
+expect ppbuild 0
+expect ppstab 13
+wait 2664
+# bar 8
+expect ppbuild 0
+expect ppstab 15
+wait 2664
+# bar 9
+expect ppbuild 0
+expect ppstab 18
+wait 2664
+# bar 10
+expect ppbuild 0
+expect ppstab 20
+wait 2664
+# bar 11
+expect ppbuild 1
+expect ppstab 22
+wait 2664
+# bar 12
+expect ppbuild 2
+expect ppstab 24
+wait 2664
+# bar 13
+expect ppbuild 0
+expect ppstab 29
+wait 2664
+# bar 14
+expect ppbuild 0
+expect ppstab 32
+wait 2664
+# bar 15
+expect ppbuild 0
+expect ppstab 35
+wait 2664
+# bar 16
+expect ppbuild 0
+expect ppstab 38
+wait 2664
+# bar 17
+expect ppbuild 0
+expect ppstab 42
+wait 2664
+# bar 18
+expect ppbuild 0
+expect ppstab 45
+wait 2664
+# bar 19
+expect ppbuild 0
+expect ppstab 48
+wait 2664
+# bar 20
+expect ppbuild 0
+expect ppstab 51
+wait 2664
+# bar 21
+expect ppbuild 0
+expect ppstab 54
+wait 2664
+# bar 22
+expect ppbuild 0
+expect ppstab 55
+wait 2664
+# bar 23
+expect ppbuild 0
+expect ppstab 56
+wait 2664
+# bar 24
+expect ppbuild 0
+expect ppstab 57
+wait 2664
+# bar 25
+expect ppbuild 0
+expect ppstab 59
+wait 2664
+# bar 26
+expect ppbuild 0
+expect ppstab 62
+wait 2664
+# bar 27
+expect ppbuild 0
+expect ppstab 65
+wait 2664
+# bar 28
+expect ppbuild 0
+expect ppstab 68
+wait 1250
+expect ppmel >80
+expect ppmel <110
+# the lead glides into select notes (the 6th of the call, the leap up, the way home): 24 over the level
+expect ppglide 24
+expect ppphase 2
+

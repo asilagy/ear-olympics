@@ -1029,7 +1029,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (eo_clev[3] < 0.0005f || cinc[3] <= 0.0f)
                         pp_glide = cinc[3] > 0.0f ? cinc[3] : pp_glide;
                     else
-                        pp_glide += (cinc[3] - pp_glide) * (eo_ppglide ? 0.00006f : 1.0f);
+                        pp_glide += (cinc[3] - pp_glide) * (eo_ppglide == 2u ? 0.00022f : eo_ppglide ? 0.00006f : 1.0f);   /* 2: a quick slide into the note (about 0.1 s), 1: the bridge's slow one (about 0.4 s) */
                     eo_cph[j] += pp_glide * bend;
                 } else {
                     eo_cph[j] += cinc[j] * bend;
@@ -1879,6 +1879,7 @@ static volatile uint32_t pp_pro_sig, pp_pro_beat;
 static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
 static void pp_beat_tick(void);                      /* below, with the chord tables */
 static volatile uint8_t pp_ch_now, pp_ch_next;
+static volatile uint8_t pp_build;            /* Level 2: 1 the first bar of the build into the repeat, 2 the second (it escalates), 0 otherwise */
 static volatile uint8_t pp_sec, pp_emb, pp_final, pp_held, pp_phr, pp_tbar, pp_fill;   /* pp_tbar: the bar the beat is in: the beat counts the bars, so the chord and the downbeat can never disagree */   /* section 0 A, 1 A', 2 B, 3 A''; how much is added on top; the last bar; the root is being held */       /* the chord of this bar and the next (0xFF = none): the riff plays the one and leads to the other */
 
 void app_tick(void)
@@ -5431,8 +5432,10 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
     pp_final = 0u;
     eo_ppglide = (uint8_t)(pp_sec == 2u);
     /* a sixteenth-note drum fill ramps into the downbeat at the end of a section (bars 8, 16, 20) and out of the round (bar 24: the stream cuts to the card), and at bars 4 and 12 once the lift is on: here and there, not every change */
+    pp_build = (uint8_t)(pp_lvl == 1u && b >= lis ? (sc == 6u ? 1u : sc == 7u ? 2u : 0u) : 0u);
     pp_fill = (uint8_t)(b >= lis && (sc == 7u || sc == 15u || sc == 19u || sc == 23u || (pp_emb >= 2u && (sc == 3u || sc == 11u))));
 }
+static volatile uint32_t pp_stab_n;          /* the chord stabs struck so far (the tests count them) */
 static volatile uint32_t pp_mel_n;           /* the melody notes played since this level began (the tests count them) */
 static volatile uint32_t pp_bed_n;           /* how many notes the sound check's bed has played (the tests count them) */
 static void pp_bed(uint32_t e)               /* one eighth of the sound check's bed (0..7 in a bar) */
@@ -5508,6 +5511,13 @@ static const uint8_t PP_LMEL[4][2][8] = {
     {{5, 0, 0, 0, 7, 0, 0, 0}, {5, 0, 0, 0, 4, 0, 3, 0}},
     {{3, 0, 0, 0, 5, 0, 6, 0}, {7, 0, 0, 0, 5, 0, 0, 0}},
     {{6, 0, 0, 0, 5, 0, 0, 0}, {3, 0, 0, 0, 2, 0, 0, 0}}};
+/* Level 2's tune: a four-bar hook over C F C F, a call and then an answer that comes home (the same hook every phrase, so it sticks), and a variation for the second half of the repeat. Scale steps from the chord's root; 0 rings on. */
+static const uint8_t PP_PMEL[2][4][8] = {
+    {{5, 0, 0, 6, 5, 0, 3, 0}, {3, 0, 5, 0, 3, 0, 0, 0}, {5, 0, 0, 6, 5, 0, 8, 0}, {6, 0, 5, 0, 3, 0, 1, 0}},
+    {{8, 0, 0, 6, 5, 0, 6, 8}, {5, 0, 6, 0, 8, 0, 0, 0}, {8, 0, 0, 6, 5, 0, 3, 5}, {6, 0, 5, 3, 5, 0, 1, 0}}};
+static const uint8_t PP_PGL[4] = {0x08, 0x04, 0x40, 0x44};   /* Level 2's tune slides into a few chosen notes (steps of each hook bar): the 6th in the call, the leap up to the C, the way home */
+static volatile uint32_t pp_glide_n;         /* the melody notes that slid into place so far (the tests count them) */
+static const uint8_t PP_BASSB[8] = {1, 2, 0, 1, 2, 3, 5, 6};   /* Level 2's bass for the second half of the song: a syncopated root and octave, then the fifth, in place of the steady root-octave pumping */
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
     static uint32_t seen, acc, step;
@@ -5595,7 +5605,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 pp_thin_n++;
             pp_thin_req = 0u;
         }
-    } else if (acc == pn / 2u && pp_fill && (step == 6u || step == 7u) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat (Level 1: exactly halfway through this eighth, and as late as its other drums) */
+    } else if (acc == pn / 2u && pp_fill && (step == 6u || step == 7u || (pp_build == 2u && (step == 4u || step == 5u))) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat (Level 1: exactly halfway through this eighth, and as late as its other drums) */
         if (pp_lvl == 0u) {
             pp_lag_hv = (step == 6u ? 0.6f : 0.85f) * 0.9f;
             pp_lag_h = 8u;
@@ -5605,7 +5615,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             }
             return;
         }
-        eo_brush_vel = step == 6u ? 0.7f : 1.0f;
+        eo_brush_vel = step == 7u ? 1.0f : step == 6u ? 0.7f : step == 5u ? 0.5f : 0.4f;   /* (Level 2's build starts its sixteenths a half bar sooner, quiet, and climbs) */
         eo_brush_trig++;
         if (step == 7u)
             eo_step_trig++;
@@ -5624,6 +5634,14 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             km &= 0x11u;
             sm &= ~sm + 1u;
             bv *= 0.6f;
+        }
+        if (lv == 1u && !bm && pp_tbar >= 2u * PP_CYC[1]) {   /* Level 2's stabs: beats 2 and 4, then from the repeat beat 1 as well (it opens up); a quick pair on the last beat of every four-bar phrase; and in the build's last bar they speed up into the downbeat */
+            if (pp_tbar >= 2u * PP_CYC[1] + 8u)
+                sm |= 0x01u;
+            if (pp_build == 2u)
+                sm = 0xE4u;
+            else if (pp_phr == 3u)
+                sm |= 0x80u;
         }
         if (step == 0u && pp_phr == 0u && pp_tbar == 0u)
             stab_age = 99u;
@@ -5650,7 +5668,29 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 eo_snare_trig++;
             }
         }
+        if (lv == 1u && !bm) {               /* Level 2's build into the repeat: the snare ghosts in and climbs, the hat gets louder, and the repeat lands with a big hit */
+            if (pp_build == 1u && (step == 3u || step == 7u)) {
+                eo_snare_vel = step == 3u ? 0.3f : 0.45f;
+                eo_snare_trig++;
+            }
+            if (pp_build == 2u && (step == 3u || step == 4u || step == 5u || step == 7u)) {
+                eo_snare_vel = step == 3u ? 0.4f : step == 4u ? 0.45f : step == 5u ? 0.55f : 0.9f;
+                eo_snare_trig++;
+            }
+            if (step == 0u && pp_tbar == 2u * PP_CYC[1] + 8u) {   /* the arrival */
+                eo_snare_vel = 0.9f;
+                eo_snare_trig++;
+            }
+        }
         eo_brush_vel = ((PP_ACC[lv] >> step) & 1u) ? (bm ? 0.55f : 0.9f) : (held ? bv + 0.15f : bv);
+        if (lv == 1u && !bm) {
+            if (pp_build)
+                eo_brush_vel += 0.12f * (float)pp_build + (pp_build == 2u && step >= 4u ? 0.06f * (float)(step - 3u) : 0.0f);
+            else if (pp_tbar >= 2u * PP_CYC[1] + 8u)
+                eo_brush_vel += 0.08f;
+            if (step == 0u && pp_tbar == 2u * PP_CYC[1] + 8u)
+                eo_brush_vel = 1.0f;
+        }
         if (pp_fill && step == 6u)
             eo_brush_vel = 0.55f;
         if (pp_fill && step == 7u)
@@ -5669,6 +5709,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             for (j = 0; j < 3u; j++)
                 eo_chord_note[j] = PP_OCT + (int32_t)PP_CH[pp_ch_now][j];
             stab_age = 0u;
+            pp_stab_n++;
             if (lv == 0u)
                 pp_lofi_ext(emb, bm);
         }
@@ -5685,7 +5726,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_gon = (uint8_t)(gg > 0u && pp_key_note >= 0);
         }
         {   /* the melody (one voice, up top): beat-1 and beat-3 notes only until the music has its lift, then all of it */
-            uint32_t d = lv == 0u ? PP_LMEL[(pp_tbar >> 2) & 3u][pp_tbar & 1u][step] : PP_MEL[lv][pp_tbar & 1u][step], si = pp_sidx(r), nsi = pp_sidx(nr);
+            uint32_t d = lv == 0u ? PP_LMEL[(pp_tbar >> 2) & 3u][pp_tbar & 1u][step] : lv == 1u ? PP_PMEL[(pp_tbar >= 2u * PP_CYC[1] + 12u && pp_tbar < 2u * PP_CYC[1] + 16u) ? 1u : 0u][pp_tbar & 3u][step] : PP_MEL[lv][pp_tbar & 1u][step], si = pp_sidx(r), nsi = pp_sidx(nr);
             int32_t note = -2;               /* -2 leave it, -1 rest */
             if (pp_sec == 2u) {              /* the bridge: one long note a bar, gliding: third, fifth, the octave, fifth */
                 static const uint8_t BT[4] = {3, 5, 8, 5};
@@ -5700,13 +5741,19 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                     note = -1;
                 else if (d)
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + d - 1u];
-                if (emb >= 2u && pp_phr == 3u && step >= 3u && lv != 0u)         /* a lift: a run up the scale at the end of a phrase */
+                if (emb >= 2u && pp_phr == 3u && step >= 3u && lv != 0u && (lv != 1u || pp_build == 2u))         /* a lift: a run up the scale at the end of a phrase */
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + step - 3u];
                 if (emb >= 1u && lv != 0u && pp_ch_next != pp_ch_now && pp_ch_next < 5u && step == 7u)   /* one step above the next root: the line leads there without playing it */
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[nsi + 1u];
             }
             if (note != -2)
                 {
+                    if (lv == 1u && pp_sec != 2u && note >= 0) {   /* Level 2: select notes glide in from the one before (the pitch slides, the note is still struck) */
+                        uint8_t gl = (uint8_t)(!pp_thin_on && emb >= 1u && ((PP_PGL[pp_tbar & 3u] >> step) & 1u));
+                        eo_ppglide = gl ? 2u : 0u;
+                        if (gl)
+                            pp_glide_n++;
+                    }
                     eo_chord_note[3] = note;
                     if (note >= 0) {
                         eo_mtrig++;
@@ -5717,7 +5764,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         {   /* the bass line of the level: the music points where it goes */
             int32_t n = -1;
             float v = 0.8f;
-            uint32_t code = PP_BASS[lv][step];
+            uint32_t code = (lv == 1u && pp_tbar >= 2u * PP_CYC[1] + 12u && pp_sec != 2u) ? PP_BASSB[step] : PP_BASS[lv][step];
             if (bm && !((0xD1u >> step) & 1u))
                 code = 0u;
             if (code == 0u && emb >= 3u && !bm && step == 3u)
@@ -10867,6 +10914,12 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "ppperf"))        /* 1 while the speed readout is on (REC) */
         *got = pp_perf;
+    else if (!strcmp(what, "ppglide"))       /* the melody notes that slid into place so far */
+        *got = (int)pp_glide_n;
+    else if (!strcmp(what, "ppbuild"))       /* Level 2: 0, or 1 and 2 in the two bars of the build into the repeat */
+        *got = pp_build;
+    else if (!strcmp(what, "ppstab"))        /* the chord stabs struck so far */
+        *got = (int)pp_stab_n;
     else if (!strcmp(what, "ppwsh"))         /* how many times the opening whoosh has played */
         *got = (int)eo_wsh_trig;
     else if (!strcmp(what, "ppper"))         /* an eighth in ms (375 on Level 1) */
