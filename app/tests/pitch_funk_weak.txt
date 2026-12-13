@@ -1,0 +1,133 @@
+# Level 3 (funk) with a player who plays nothing in the level: it stays the bare groove, bass and drums, with no clav, no brass and no pad (a player who is not doing well gets the simple version)
+# Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
+# Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset2 2
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then C, then a tone up, D (key 9)
+wait 2800
+key 7 down
+wait 2664
+key 7 up
+key 9 down
+wait 2400
+key 9 up
+wait 300
+expect ppphase 1
+wait 700
+# (the level starts about now)
+expect pplvl 2
+expect pplvl 2
+wait 1500
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
+expect ppemb 0
+expect ppfkcl 0
+expect ppfkbr 0
+expect ppfkpd 0
+wait 3000
