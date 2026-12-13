@@ -1,4 +1,4 @@
-# Level 3 (funk), P-Funk rework: the squelchy slide-y bass from bar one, the clav and the brass joining as the arrangement lifts, ensemble hits, a pad in the later bars and the bridge. A perfect player (ppauto); a probe 1.3 s into each bar; counts are exact (they come from the music's tables).
+# Level 3 (funk), P-Funk groove rework (100 bpm, sixteenth-note drums, a repeating anticipating bass riff, clav chops in the bass's gaps, brass stabs and ensemble hits, a pad in the later bars and the bridge). A perfect player (ppauto); a probe 1.3 s into each bar; counts are exact (they come from the music's tables).
 # stab counts: 2 a bar (beats 2 and 4); +1 on the last beat of each four-bar phrase from the first scored bar; the build bar has 4 (2, then 5 6 7); from the repeat beat 1 as well; the bridge has 1 a bar
 # Level 2 (pop) rework: a two-bar build into the repeat (bar 9 of 24), a stab pair at the end of each phrase, a new bass and tune variation from scored bar 13, and the hook. A perfect player (ppauto); a probe 1.4 s into each bar.
 # Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
@@ -41,7 +41,7 @@ expect ppphase 0
 # step 2: the count, then C, then a tone up, D (key 9)
 wait 2800
 key 7 down
-wait 2664
+wait 2400
 key 7 up
 key 9 down
 wait 2400
@@ -54,86 +54,86 @@ expect pplvl 2
 expect ppauto 1
 wait 1300
 # bar 1
-expect ppfkbs 4
+expect ppfkbs 3
 expect ppfksl 1
 expect ppfkcl 0
 expect ppfkbr 0
 expect ppfkhit 0
 expect ppfkpd 0
 expect ppglide 0
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
 # bar 6
-expect ppfkbs 45
+expect ppfkbs 40
 expect ppfksl 11
-expect ppfkcl 1
+expect ppfkcl 2
 expect ppfkbr 0
 expect ppfkhit 0
 expect ppfkpd 0
 expect ppglide 0
-wait 2664
-wait 2664
-wait 2664
+wait 2400
+wait 2400
+wait 2400
 # bar 9
-expect ppfkbs 68
+expect ppfkbs 60
 expect ppfksl 17
 expect ppfkcl 16
 expect ppfkbr 4
 expect ppfkhit 3
 expect ppfkpd 1
 expect ppglide 4
-wait 2664
+wait 2400
 # bar 10
-expect ppfkbs 76
+expect ppfkbs 67
 expect ppfksl 19
-expect ppfkcl 19
+expect ppfkcl 21
 expect ppfkbr 5
 expect ppfkhit 3
 expect ppfkpd 2
 expect ppglide 4
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
 # bar 16
-expect ppfkbs 127
+expect ppfkbs 108
 expect ppfksl 31
-expect ppfkcl 49
+expect ppfkcl 52
 expect ppfkbr 20
 expect ppfkhit 8
 expect ppfkpd 8
 expect ppglide 13
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
 # bar 22
-expect ppfkbs 167
-expect ppfksl 42
-expect ppfkcl 71
+expect ppfkbs 144
+expect ppfksl 44
+expect ppfkcl 75
 expect ppfkbr 33
 expect ppfkhit 14
 expect ppfkpd 14
 expect ppglide 21
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
-wait 2664
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
+wait 2400
 # bar 28
-expect ppfkbs 207
-expect ppfksl 55
-expect ppfkcl 89
+expect ppfkbs 176
+expect ppfksl 57
+expect ppfkcl 94
 expect ppfkbr 42
 expect ppfkhit 16
 expect ppfkpd 20
 expect ppglide 27
-wait 2664
+wait 2400

@@ -1,4 +1,4 @@
-# Level 3 (funk) with a player who plays nothing in the level: it stays the bare groove, bass and drums, with no clav, no brass and no pad (a player who is not doing well gets the simple version)
+# Level 3 (funk) rework check: the first bars (bass and drums only, 100 bpm) get no clav, no brass and no pad at all, the pad and the sweep stay off for a player who plays nothing, ever
 # Pitch Please gameplay prototype (slot 5 on the game select: turn PRESET to it, PLAY). It opens with a sound check: she counts four, plays C and you play it with her; then C and a tone up, D.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
