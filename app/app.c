@@ -661,8 +661,14 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         last_inc = inc;
     float gain = (float)master_q12 / 4096.0f * 8300000.0f;   /* MASTER, read once a block */
     float f1 = 0.0f, f2 = 0.0f, mamp = 1.0f, inc_m = inc;
-    const pp_gen_t *pg = &PPG[eo_ppmode && eo_pplvl < 12u ? eo_pplvl : 12u];   /* Pitch Please: this level's instruments (or the usual ones) */
-    const uint8_t fk = (uint8_t)(eo_ppmode && eo_pplvl == 2u);   /* Level 3 (funk) */
+    const uint8_t ad = (uint8_t)(eo_ppmode && eo_ad_gain < 0.99f);   /* an ad break: its jingle plays on the lead, but plain: not the level's glides, scoops, echo or reverb */
+    pp_gen_t pgl = PPG[eo_ppmode && eo_pplvl < 12u ? eo_pplvl : 12u];   /* Pitch Please: this level's instruments (or the usual ones) */
+    if (ad) {
+        pgl.mel_dly = 0.0f;
+        pgl.mel_snd *= 0.25f;
+    }
+    const pp_gen_t *pg = &pgl;
+    const uint8_t fk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 2u);   /* Level 3 (funk) */
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
     static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
@@ -738,9 +744,9 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         bass_seen = eo_bass_trig;
         bass_age = 0.0f;
         bass_tinc = eo_note_inc(eo_bass_note);
-        if (!(eo_ppmode && eo_pplvl == 2u && eo_bass_slide))   /* (a funk bass note can slide in from the one before) */
+        if (!(fk && eo_bass_slide))   /* (a funk bass note can slide in from the one before) */
             bass_inc = bass_tinc;
-        bass_len = eo_ppmode && eo_pplvl == 2u && eo_bass_len > 0.0f ? eo_bass_len : pg->b_len;
+        bass_len = fk && eo_bass_len > 0.0f ? eo_bass_len : pg->b_len;
         fk_benv = 1.0f;
         bass_v = eo_bass_vel;
     }
@@ -748,7 +754,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         brs_seen = eo_brush_trig;
         brs_age = 0.0f;
         brs_v = eo_brush_vel;
-        brs_len = eo_ppmode && eo_pplvl == 2u && eo_brush_open ? 0.24f : pg->brs_len;
+        brs_len = fk && eo_brush_open ? 0.24f : pg->brs_len;
     }
     if (snr_seen != eo_snare_trig) {
         snr_seen = eo_snare_trig;
@@ -6757,6 +6763,7 @@ static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream
     pp_ad_pf = 0u;
     eo_ad_gain = 0.7f;
     pp_ad_el = 0u;
+    eo_ppglide = 0;                      /* (the ad's jingle starts plain: no slide left over from the level's lead) */
     pp_beat_on = 0;
     pp_lit = 0u;
     pp_chord(9u);
@@ -11298,6 +11305,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_fk_pd_n;
     else if (!strcmp(what, "ppsplit"))       /* audio blocks whose band was handed to the second core (0 on one core) */
         *got = (int)(rn_split > 1000000u ? 1000000u : rn_split);
+    else if (!strcmp(what, "ppglidemode"))   /* the lead's glide setting now (0 plain; 2 and 3 slide and scoop) */
+        *got = (int)eo_ppglide;
     else if (!strcmp(what, "ppglide"))       /* the melody notes that slid into place so far */
         *got = (int)pp_glide_n;
     else if (!strcmp(what, "ppbuild"))       /* Level 2: 0, or 1 and 2 in the two bars of the build into the repeat */
