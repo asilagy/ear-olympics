@@ -617,6 +617,7 @@ static volatile uint8_t eo_pop_oct;          /* Level 2: 1 while the lead double
 static volatile uint32_t eo_rg_sk_trig, eo_rg_og_trig;   /* Level 4 (reggae): the guitar skank and the organ bubble, each struck by a count; their chords and how hard */
 static volatile int32_t eo_rg_sk[3] = {-1, -1, -1}, eo_rg_og[3] = {-1, -1, -1};
 static volatile float eo_rg_sk_vel, eo_rg_og_vel;
+static volatile uint8_t eo_ppchk;            /* 1 during the sound check: its own plain sound (a soft organ pad on the chords), whatever level you are on */
 static volatile uint32_t eo_rk_gt_trig, eo_rk_tap_trig, eo_rk_cr_trig;   /* Level 5 (rock): a guitar pluck (its notes, palm-muted or open, how hard), a tapped run (its chord, its speed), a crash */
 static volatile int32_t eo_rk_gt[3] = {-1, -1, -1}, eo_rk_tap[3];
 static volatile uint8_t eo_rk_mute;
@@ -759,6 +760,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t pop = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 1u);   /* Level 2 (pop): the piano, the strings, the chorused lead */
     const uint8_t fk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 2u);   /* Level 3 (funk) */
     const uint8_t rg = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 3u);   /* Level 4 (reggae) */
+    const uint8_t chk = (uint8_t)(eo_ppmode && eo_ppchk && eo_pplvl == 12u);   /* the sound check's organ pad */
     const uint8_t rk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 4u);   /* Level 5 (rock) */
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
     static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
@@ -799,6 +801,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static float sk_age = 9.0f, sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_age = 9.0f, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
     static uint32_t hn_seen;
     static uint32_t so_seen, sy_seen;
+    static int32_t ck_n[3] = {-1, -1, -1};
+    static float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
     static float sy_inc, sy_age = 9.0f, sy_m, sy_sl, sy_lp;   /* the synth riff */
     static uint8_t so_on, so_fl;
     static float rk_pre, so_tinc, so_inc, so_lev, so_ph, so_ph2, so_ph3, so_vph, so_pick, so_age, so_c1, so_c2;   /* the amp's input filter; the solo guitar */
@@ -1302,7 +1306,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                             pp_c2[j] += cinc[j] * bend * 1.0045f;
                             if (pp_c2[j] >= 1.0f)
                                 pp_c2[j] -= 1.0f;
-                            if (!pg->lofi && !fk && !pop)
+                            if (!pg->lofi && !fk && !pop && !chk)
                             tb += (eo_lookup(pp_wtsel(pg->st_wt), eo_cph[j]) + 0.6f * eo_lookup(pp_wtsel(pg->st_wt), pp_c2[j])) * 0.8f * eo_clev[j];
                         }
                     } else {
@@ -1587,6 +1591,34 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                         }
                         fkm = 0.62f * fkm + 0.38f * y;
                     }
+                }
+                if (chk) {                           /* the sound check: a soft organ pad that simply holds the notes she plays (a sine, its octave and twelfth, a slow wobble) */
+                    uint32_t k;
+                    float x = 0.0f;
+                    ck_rot += 5.5f / 44100.0f;
+                    if (ck_rot >= 1.0f)
+                        ck_rot -= 1.0f;
+                    for (k = 0; k < 3u; k++) {
+                        int32_t nt = eo_chord_note[k];
+                        if (nt >= 0 && nt != ck_n[k]) {
+                            ck_n[k] = nt;
+                            ck_inc[k] = eo_note_inc(nt);
+                        }
+                        ck_lev[k] += ((nt >= 0 ? 1.0f : 0.0f) - ck_lev[k]) * (nt >= 0 ? 0.0015f : 0.0005f);
+                        if (ck_lev[k] > 0.0005f) {
+                            float p = ck_ph[k] + ck_inc[k] * bend, q2, q3;
+                            p -= (float)(int32_t)p;
+                            ck_ph[k] = p;
+                            q2 = p * 2.0f;
+                            q2 -= (float)(int32_t)q2;
+                            q3 = p * 3.0f;
+                            q3 -= (float)(int32_t)q3;
+                            x += (eo_lookup(eo_wt_sn, p) + 0.45f * eo_lookup(eo_wt_sn, q2) + 0.2f * eo_lookup(eo_wt_sn, q3)) * ck_lev[k];
+                        } else if (nt < 0) {
+                            ck_n[k] = -1;
+                        }
+                    }
+                    fkm += x * (1.0f + 0.08f * fm_sinf(6.2831853f * ck_rot)) * 0.06f;
                 }
                 if (rk) {                            /* rock: the rhythm guitar (three plucked strings), the tapping, the crash, all through a guitar cabinet */
                     uint32_t k;
@@ -7748,6 +7780,7 @@ static void pp_ad_snd(uint32_t el, uint32_t k)   /* an ad's sound: a loud, pushy
         int32_t root = bar ? 5 : 0, third = bar ? 9 : 4, fifth = bar ? 12 : 7;
         lstep = st;
         eo_pplvl = 1u;                       /* the pop level's bright saws */
+        eo_ppchk = 0u;
         if (!(s16 & 1u)) {
             eo_step_trig++;
             for (j = 0; j < 3u; j++)
@@ -7832,7 +7865,8 @@ static void pp_ad_begin(uint32_t now, uint32_t k, uint32_t next)   /* the stream
 static void pp_check_begin(uint32_t now, uint32_t step);
 static void pp_intro_begin(uint32_t now)     /* the opening: the chat, her words, no music yet */
 {
-    eo_pplvl = pp_lvl;
+    eo_pplvl = 12u;                      /* (the sound check has its own plain instruments, not the level's) */
+    eo_ppchk = 1u;
     pp_ph = PP_CHECK;
     pp_t0 = now;
     pp_match = 0u;
@@ -7849,7 +7883,8 @@ static void pp_intro_begin(uint32_t now)     /* the opening: the chat, her words
 }
 static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check starts: a count of four, then she plays and you play with her */
 {
-    eo_pplvl = pp_lvl;
+    eo_pplvl = 12u;
+    eo_ppchk = 1u;
     pp_ph = PP_CHECK;
     pp_t0 = now;
     pp_match = 0u;
@@ -7866,6 +7901,7 @@ static void pp_found_begin(uint32_t now)
 {
     pp_mel_n = 0u;
     eo_pplvl = pp_lvl;
+    eo_ppchk = 0u;
     pc_clear();
     pc_h0 = pp_hearts;
     pp_hacc = 0u;
@@ -12526,6 +12562,8 @@ int app_expect(const char *what, int *got)
         *got = pp_sec;
     else if (!strcmp(what, "ppbar"))
         *got = pp_bar;
+    else if (!strcmp(what, "ppchkpad"))      /* 1 while the sound check plays its own organ pad (not the level's instruments) */
+        *got = (int)eo_ppchk;
     else if (!strcmp(what, "pphome"))        /* how many of her "home" lines (after the chord step) have posted */
         *got = (int)pp_home_n;
     else if (!strcmp(what, "ppchk3"))        /* the sound check's third chord voice now (-1 none; step 2 puts the G of the C chord there) */

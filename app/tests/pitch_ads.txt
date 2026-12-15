@@ -46,6 +46,8 @@ key 7 down
 wait 2664
 # her chord: C E G (the G of it, G3 = 55)
 expect ppchk3 55
+# the sound check has its own plain organ pad, whatever level you are on
+expect ppchkpad 1
 wait 2400
 key 7 up
 wait 300
@@ -55,6 +57,8 @@ wait 8200
 expect pphome 4
 wait 1500
 expect ppphase 2
+# the level has its own instruments again
+expect ppchkpad 0
 shot pp_nothing.png
 # the first two go-rounds of the chords are for listening: no score
 expect ppscore 50
