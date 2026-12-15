@@ -54,119 +54,122 @@ expect ppauto 1
 wait 1300
 # bar 1
 expect ppbuild 0
-expect ppstab 1
+expect ppstab 2
 wait 2664
 # bar 2
 expect ppbuild 0
-expect ppstab 3
+expect ppstab 6
 wait 2664
 # bar 3
 expect ppbuild 0
-expect ppstab 5
+expect ppstab 10
 wait 2664
 # bar 4
 expect ppbuild 0
-expect ppstab 7
+expect ppstab 14
 wait 2664
 # bar 5
 expect ppbuild 0
-expect ppstab 9
+expect ppstab 18
 wait 2664
 # bar 6
 expect ppbuild 0
-expect ppstab 11
+expect ppstab 24
 wait 2664
 # bar 7
 expect ppbuild 0
-expect ppstab 13
+expect ppstab 32
 wait 2664
 # bar 8
 expect ppbuild 0
-expect ppstab 15
+expect ppstab 40
 wait 2664
 # bar 9
 expect ppbuild 0
-expect ppstab 18
+expect ppstab 48
 wait 2664
 # bar 10
 expect ppbuild 0
-expect ppstab 20
+expect ppstab 56
 wait 2664
 # bar 11
 expect ppbuild 1
-expect ppstab 22
+expect ppstab 64
 wait 2664
 # bar 12
 expect ppbuild 2
-expect ppstab 24
+expect ppstab 69
 wait 2664
 # bar 13
 expect ppbuild 0
-expect ppstab 29
+expect ppstab 76
 wait 2664
 # bar 14
 expect ppbuild 0
-expect ppstab 32
+expect ppstab 84
 wait 2664
 # bar 15
 expect ppbuild 0
-expect ppstab 35
+expect ppstab 92
 wait 2664
 # bar 16
 expect ppbuild 0
-expect ppstab 38
+expect ppstab 100
 wait 2664
 # bar 17
 expect ppbuild 0
-expect ppstab 42
+expect ppstab 108
 wait 2664
 # bar 18
 expect ppbuild 0
-expect ppstab 45
+expect ppstab 116
 wait 2664
 # bar 19
 expect ppbuild 0
-expect ppstab 48
+expect ppstab 124
 wait 2664
 # bar 20
 expect ppbuild 0
-expect ppstab 51
+expect ppstab 132
 wait 2664
 # bar 21
 expect ppbuild 0
-expect ppstab 54
+expect ppstab 137
 wait 2664
 # bar 22
 expect ppbuild 0
-expect ppstab 55
+expect ppstab 138
 wait 2664
 # bar 23
 expect ppbuild 0
-expect ppstab 56
+expect ppstab 139
 wait 2664
 # bar 24
 expect ppbuild 0
-expect ppstab 57
+expect ppstab 140
 wait 2664
 # bar 25
 expect ppbuild 0
-expect ppstab 59
+expect ppstab 144
 wait 2664
 # bar 26
 expect ppbuild 0
-expect ppstab 62
+expect ppstab 152
 wait 2664
 # bar 27
 expect ppbuild 0
-expect ppstab 65
+expect ppstab 160
 wait 2664
 # bar 28
 expect ppbuild 0
-expect ppstab 68
+expect ppstab 168
 wait 1250
 expect ppmel >80
 expect ppmel <110
 # the lead glides into select notes (the 6th of the call, the leap up, the way home): 24 over the level
 expect ppglide 24
 expect ppphase 2
-
+# 0.55.214: the ABBA-style Level 2: a piano in eighths, strings, an octave-doubled lead, harp glissandos into the big downbeats, the "take a chance" pulse, and G as the last bar of each section
+expect ppharp 3
+expect pppopstr >10
+expect ppchant >20
