@@ -42,16 +42,16 @@ shot pp_check_ok.png
 wait 1500
 expect ppstep 1
 expect ppphase 0
-# step 2: the count, then C, then a tone up, D (key 9)
+# step 2: the count, then her C major chord for two bars; play C on it
 wait 2800
 key 7 down
 wait 2664
-key 7 up
-key 9 down
 wait 2400
-key 9 up
+key 7 up
 wait 300
 expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
 wait 1500
 expect ppphase 2
 shot pp_nothing.png
@@ -280,12 +280,11 @@ expect ppstep 1
 wait 2800
 key 7 down
 wait 2664
-key 7 up
-key 9 down
 wait 2400
-key 9 up
+key 7 up
 wait 300
 expect ppphase 1
+wait 8200
 wait 1500
 expect ppphase 2
 expect pplvl 1

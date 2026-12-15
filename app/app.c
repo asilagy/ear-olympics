@@ -6375,8 +6375,8 @@ static int32_t pp_lt_x[4], pp_lt_y[4], pp_lt_r;   /* her indicator and the three
 static uint16_t pp_lt_g;
 static uint8_t pp_ad_pf;                     /* 1 while the Premium card is up, after the ad */         /* when it began, and how long it has been up */
 static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
-/* the sound check: step 1 she plays C for a bar and you play it with her; step 2 she plays C, then a tone up, D. Four beats of count-in first. */
-static const int8_t PP_SC[2][2] = {{0, -1}, {0, 2}};
+/* the sound check: step 1 she plays a test tone, C, for a bar, and you match it; step 2 she plays a C major chord for two bars and you play the same C on it (the root: home). Four beats of count-in first. */
+static const int8_t PP_SC[2][2] = {{0, -1}, {0, 0}};
 static const uint8_t PP_SCN[2] = {1, 2};
 static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}};   /* C, Am, F, G, Dm (pitch classes) */
 #define PP_NLVL 12u
@@ -6847,7 +6847,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             return;
         }
         b = pp_pro_beat;
-        if (b >= 4u && b < 4u + 4u * PP_SCN[pp_pro_step])   /* the bed: a bouncy, wobbly little bass line, ticks on the off-beats and a bubbly bloop now and then, all on the root and the fifth so it never fights her note */
+        if (pp_pro_step != 0u && b >= 4u && b < 4u + 4u * PP_SCN[pp_pro_step])   /* (the test tone is alone: no bed) the bed: a bouncy, wobbly little bass line, ticks on the off-beats and a bubbly bloop now and then, all on the root and the fifth so it never fights her note */
             pp_bed((b - 4u) % 4u * 2u + half);
         if (half)
             return;
@@ -6858,8 +6858,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             if ((b - 4u) % 4u == 0u) {       /* a bar starts: her note, kick */
                 int32_t d = PP_SC[pp_pro_step][(b - 4u) / 4u];
                 pp_pro_deg = d;
-                for (j = 0; j < CHORD_VOICES; j++)
-                    eo_chord_note[j] = j == 0u ? PP_OCT + d : j == 1u ? PP_OCT + 12 + d : -1;
+                for (j = 0; j < CHORD_VOICES; j++)   /* step 1: the test tone (the note and its octave); step 2: the major chord on it */
+                    eo_chord_note[j] = pp_pro_step == 0u ? (j == 0u ? PP_OCT + d : j == 1u ? PP_OCT + 12 + d : -1) : (j < 3u ? PP_OCT + d + (int32_t)PP_CH[0][j] : -1);
                 eo_step_trig++;
                 eo_brush_vel = 0.9f;
             } else {
@@ -7334,6 +7334,7 @@ static void pc_put(uint8_t who, const char *t)
 }
 static const char *pc_dtxt[8];                /* chat that is on its way: each line is typed a moment after the bar starts, never on the beat, like people in a real room */
 static uint8_t pc_dwho[8], pc_dl;
+static uint32_t pc_dq[8];                    /* the start of the bar each delayed line belongs to (a line can spill a little into the next bar) */
 static uint32_t pc_ddue[8], pc_dlast, pc_dnow, pc_dseed;
 static void pc_say(uint8_t who, const char *t)
 {
@@ -7350,13 +7351,14 @@ static void pc_say(uint8_t who, const char *t)
     pc_dtxt[pc_dn] = t;
     pc_dwho[pc_dn] = who;
     pc_ddue[pc_dn] = due;
+    pc_dq[pc_dn] = pc_dnow;
     pc_dn++;
 }
 static uint32_t pc_offmin = 99999u, pc_offmax, pc_offn;   /* how long after the bar started each delayed line came (the tests read these) */
 static void pc_flush(uint32_t now)
 {
     while (pc_dn && (int32_t)(now - pc_ddue[0]) >= 0) {
-        uint32_t i, off = now - pp_bar_t;
+        uint32_t i, off = now - pc_dq[0];   /* (measured from its own bar, not the one it lands in) */
         if (off < pc_offmin) pc_offmin = off;
         if (off > pc_offmax) pc_offmax = off;
         pc_offn++;
@@ -7365,6 +7367,7 @@ static void pc_flush(uint32_t now)
             pc_dtxt[i - 1u] = pc_dtxt[i];
             pc_dwho[i - 1u] = pc_dwho[i];
             pc_ddue[i - 1u] = pc_ddue[i];
+            pc_dq[i - 1u] = pc_dq[i];
         }
         pc_dn--;
     }
@@ -7717,6 +7720,12 @@ static void pp_counts(uint32_t dt)           /* the viewers follow how you are d
 static const uint16_t PP_INTRO_T[PP_INTRO_N] = {1400u, 5000u, 7700u, 10300u, 12700u};
 static const char *const PP_INTRO_S[PP_INTRO_N] = {"oh! hi! you're my first viewer. like, ever", "i'm not live live yet. just testing my sound", "can you help me check it?", "i'll count to four, then play a note", "you play the same note with me. ok?"};
 #define PP_INTRO_MS 16000u
+/* after the chord step: why the root matters, and why that is her whole plan. DRAFT copy. */
+#define PP_HOME_N 4u
+static const uint16_t PP_HOME_T[PP_HOME_N] = {0u, 2400u, 4800u, 7200u};
+static const char *const PP_HOME_S[PP_HOME_N] = {"hear that? the chord sits right on your note", "that's the root. it sounds like home", "if chat feels like home, people stay", "and if they stay... my channel grows!"};
+#define PP_HOME_MS 9600u
+static uint8_t pp_home_n;
 #define PP_AD_CARD_MS 4500u                  /* an ad is two cards: the thumbnail, then a call to action */
 #define PP_AD_BRK_MS 1500u                   /* before every ad, the platform's flashing notice */
 #define PP_AD_PREM_MS 2800u                  /* the Premium card after it */
@@ -8131,20 +8140,26 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
         if (pp_pro_done) {                   /* her notes are over: were you with her for about half of them? */
             pp_pro_on = 0;
             pp_ok = (uint8_t)(pp_match >= 1300u * PP_SCN[pp_pro_step]);
-            pc_say(0u, !pp_ok ? "hm. one more time?" : pp_pro_step == 0u ? "oh! it works! you can hear me!" : "ok the sound works. one sec");
+            pc_say(0u, !pp_ok ? "hm. one more time?" : pp_pro_step == 0u ? "oh! it works! you can hear me!" : PP_HOME_S[0]);
+            pp_home_n = 1u;
             look_glow = pp_ok ? 1u : 2u;
             look_face = pp_ok ? 4u : 0u;
             pp_ph = PP_RES;
             pp_t0 = now;
         }
     } else if (pp_ph == PP_RES) {
-        if (now - pp_t0 >= 1400u) {
+        if (pp_ok && pp_pro_step == 1u) {    /* she explains home: the root under the chord, and chat as a home people stay in (PLAY skips her) */
+            while (pp_home_n < PP_HOME_N && now - pp_t0 >= PP_HOME_T[pp_home_n]) {
+                pc_say(0u, PP_HOME_S[pp_home_n]);
+                pp_home_n++;
+            }
+            if (now - pp_t0 >= PP_HOME_MS || (new_btn & (1u << B_PLAY)))
+                pp_found_begin(now);
+        } else if (now - pp_t0 >= 1400u) {
             if (pp_ok && pp_pro_step == 0u) {
                 pp_check_begin(now, 1u);
-                pc_say(0u, "ok now two notes. same?");
+                pc_say(0u, "same note again. now i'll put a chord on it");
             }
-            else if (pp_ok)
-                pp_found_begin(now);
             else
                 pp_check_begin(now, pp_pro_step);
         }
@@ -12511,6 +12526,10 @@ int app_expect(const char *what, int *got)
         *got = pp_sec;
     else if (!strcmp(what, "ppbar"))
         *got = pp_bar;
+    else if (!strcmp(what, "pphome"))        /* how many of her "home" lines (after the chord step) have posted */
+        *got = (int)pp_home_n;
+    else if (!strcmp(what, "ppchk3"))        /* the sound check's third chord voice now (-1 none; step 2 puts the G of the C chord there) */
+        *got = (int)eo_chord_note[2];
     else if (!strcmp(what, "ppstep"))        /* the sound check's step (0, 1) */
         *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))

@@ -61,8 +61,8 @@ shot pp_chat_rays2.png
 wait 1620
 key 7 up
 wait 300
-# the bed under the check: a hopping bass and bloops
-expect ppbed >2
+# step 1 is a test tone alone: no bed under it yet
+expect ppbed 0
 # the sound check's result is a line from her too
 expect ppphase 1
 expect ppmsg 7
@@ -71,12 +71,14 @@ expect ppstep 1
 wait 2800
 key 7 down
 wait 2664
-key 7 up
-key 9 down
 wait 2400
-key 9 up
+key 7 up
 wait 300
 expect ppphase 1
+# the bed under the chord step: a hopping bass
+expect ppbed >2
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
 wait 1500
 expect ppphase 2
 # level 1: she says her line as the music starts; the chat is cleared for each level

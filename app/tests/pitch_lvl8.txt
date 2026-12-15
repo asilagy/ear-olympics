@@ -67,12 +67,12 @@ expect ppstep 1
 wait 2800
 key 7 down
 wait 2664
-key 7 up
-key 9 down
 wait 2400
-key 9 up
+key 7 up
 wait 300
 expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
 wait 1500
 expect ppphase 2
 # level 8 is disco: C then Am, a pumping octave bass; it starts stripped down like all the others
