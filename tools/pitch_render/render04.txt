@@ -54,111 +54,111 @@ wait 1300
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 3080
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
