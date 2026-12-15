@@ -78,18 +78,18 @@ wait 2400
 wait 2400
 wait 2400
 # bar 9
-expect ppfkbs 60
-expect ppfksl 17
-expect ppfkcl 16
+expect ppfkbs 58
+expect ppfksl 16
+expect ppfkcl 14
 expect ppfkbr 4
 expect ppfkhit 3
 expect ppfkpd 1
 expect ppglide 4
 wait 2400
 # bar 10
-expect ppfkbs 67
-expect ppfksl 19
-expect ppfkcl 21
+expect ppfkbs 65
+expect ppfksl 18
+expect ppfkcl 18
 expect ppfkbr 5
 expect ppfkhit 3
 expect ppfkpd 2
@@ -101,12 +101,12 @@ wait 2400
 wait 2400
 wait 2400
 # bar 16
-expect ppfkbs 108
-expect ppfksl 31
-expect ppfkcl 52
+expect ppfkbs 104
+expect ppfksl 28
+expect ppfkcl 45
 expect ppfkbr 20
 expect ppfkhit 8
-expect ppfkpd 8
+expect ppfkpd 4
 expect ppglide 13
 wait 2400
 wait 2400
@@ -115,12 +115,12 @@ wait 2400
 wait 2400
 wait 2400
 # bar 22
-expect ppfkbs 144
-expect ppfksl 44
-expect ppfkcl 75
-expect ppfkbr 33
+expect ppfkbs 140
+expect ppfksl 40
+expect ppfkcl 66
+expect ppfkbr 34
 expect ppfkhit 14
-expect ppfkpd 14
+expect ppfkpd 8
 expect ppglide 21
 wait 2400
 wait 2400
@@ -129,12 +129,15 @@ wait 2400
 wait 2400
 wait 2400
 # bar 28
-expect ppfkbs 176
-expect ppfksl 57
-expect ppfkcl 94
-expect ppfkbr 42
+expect ppfkbs 172
+expect ppfksl 52
+expect ppfkcl 83
+expect ppfkbr 44
 expect ppfkhit 16
-expect ppfkpd 20
+expect ppfkpd 12
 expect ppglide 27
 wait 2400
 expect ppsplit >1000
+# 0.55.215: the Worrell lines, and the extras (claps, the vocoder chant, the dive-bombs)
+expect ppmg >0
+expect ppfkex >20
