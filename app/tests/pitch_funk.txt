@@ -137,3 +137,4 @@ expect ppfkhit 16
 expect ppfkpd 20
 expect ppglide 27
 wait 2400
+expect ppsplit >1000

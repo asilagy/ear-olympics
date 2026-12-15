@@ -7,6 +7,10 @@ ble = false                    # an arcade: no radio
 usb_audio_out = false          # nothing to play through it
 words = "words.tsv"
 
+cpu2 = true                    # the second core renders Pitch Please's chords, tune, bass and drums (app_render: part 2)
+cpu2_fallback = true           # if it ever fails, carry on with one core instead of restarting
+cpu2_stack = 6144              # bytes for its jobs (the band render): check plat_cpu2_stack() on the FM-1
+
 backup = true                  # backup and restore of the saved settings over USB; the resource region's write is the restore's transfer (needs these)
 gen = ["gen_res.py {gen}"]     # packs app/res/eo_*.h into {gen}/eo_res.bin and eo_res_map.h before the build
 resources = "{gen}/eo_res.bin" # the read-only art and sound live in the resource region (app.h APP_RES_BASE), not in the app image
