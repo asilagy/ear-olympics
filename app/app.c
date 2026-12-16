@@ -295,6 +295,9 @@ static inline float eo_lookup(const float *t, float phase)     /* a table, inter
 
 static volatile float eo_keymul = 1.0f;     /* Pitch Please's key change: every band note is raised by this (1 in C; 2^(2/12) a whole step up). Your own note is not */
 static volatile int32_t pp_keysemi;          /* the same, in half steps (the scoring and the Helper add it to the chord's root) */
+static volatile int32_t pp_basekey;          /* the surprise key: the half steps every song of this level is moved by (0 in C) */
+static uint8_t pp_keymode;                   /* knob 3: 0 off (C), 1 a surprise key (G, F, D, Bb), 2 very hard (any key from F# down to Ab); it takes effect at the next song */
+static volatile float eo_ppbvol = 1.0f;      /* knob 2: your bass's volume (0.3 to 2.5; 1 as it was) */
 static inline float eo_note_inc0(int32_t note)   /* a note's phase step per frame, as played (your note) */
 {
     return 440.0f * fm_exp2f((float)(note - 69) / 12.0f) / 44100.0f;
@@ -2295,7 +2298,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                                 ks_lev[k] = 0.0f;
                                 continue;
                             }
-                            f = 440.0f * fm_powf(2.0f, ((float)eo_rk_gt[k] - 69.0f) / 12.0f);
+                            f = 440.0f * fm_powf(2.0f, ((float)eo_rk_gt[k] - 69.0f) / 12.0f) * eo_keymul;   /* (in the song's key) */
                             ks_fr[k] = 44100.0f / f - 0.5f;
                             ks_len[k] = (uint32_t)ks_fr[k];
                             if (ks_len[k] >= KS_N - 2u)
@@ -2633,7 +2636,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 } else {
                     lf_scd = 1.0f;
                 }
-                float vo = v * voice_level * lf_scd, rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float vo = v * voice_level * lf_scd * (eo_ppmode ? eo_ppbvol : 1.0f), rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; (part & 1u) && j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -3599,6 +3602,9 @@ static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
 static void pp_exit(void);
 static void pp_knob(int32_t e);
+static const char *const PP_LVNAME[12] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "STORM", "DISCO", "BOSSA", "HOUSE", "GOSPEL", "DUB"};   /* each level's name (the bar under the chat, the waiting room) */
+static void pp_knob_bass(int32_t e);
+static void pp_knob_key(int32_t e);
 static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
 static void van_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void van_key_up(uint32_t rel);
@@ -5378,6 +5384,10 @@ static void input(void)
                 int32_t e = plat_enc((int)k);
                 if (e && k == EN_K1)
                     pp_knob(e);
+                else if (e && k == EN_K2)
+                    pp_knob_bass(e);
+                else if (e && k == EN_K3)
+                    pp_knob_key(e);
             }
             pp_frame(plat_ms(), new_keys, keys, new_btn);
             ui.keys = keys;
@@ -6977,7 +6987,7 @@ static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2},
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
 static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
-static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}};
+static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {2, 2, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}};
 static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2};   /* bars in one go round of the chords */
 static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 333u, 333u, 333u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
 
@@ -7962,11 +7972,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         else if (lv == 8u)
             pp_bossa_pos(step * 2u);
         if (step == 0u) {                    /* the key: Level 8 lifts a whole step for its last verse (out of the breakdown); everything else stays in C */
-            int32_t ks = (lv == 7u && pp_tbar >= 2u * PP_CYC[7] + 20u && pp_tbar < 2u * PP_CYC[7] + PP_NB) ? 2 : 0;
+            int32_t ks = pp_basekey + ((lv == 7u && pp_tbar >= 2u * PP_CYC[7] + 20u && pp_tbar < 2u * PP_CYC[7] + PP_NB) ? 2 : 0);
             if (ks != pp_keysemi) {
                 pp_keysemi = ks;
                 eo_keymul = ks ? fm_exp2f((float)ks / 12.0f) : 1.0f;
-                if (ks)
+                if (ks != pp_basekey)
                     pp_key_n++;
             }
         }
@@ -8463,6 +8473,13 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         pc_trl = 0u;
     } else if (lv >= 3u && sc == 7u) {                   /* more sponsor each level: first the one read, then an affiliate link, then a second sponsor */
         pc_say(0u, PC_AFF[lv]);
+    } else if ((lv == 2u || lv == 4u || lv == 7u) && sc == 2u && eo_ppbvol <= 1.05f) {   /* busy songs: she points at the bass knob (DRAFT copy) */
+        pc_say(0u, "cant hear your bass? knob 2 turns you up");
+    } else if (lv >= 8u && sc == 12u && pp_keymode == 0u) {   /* later: the surprise key (DRAFT copy) */
+        pc_say(0u, "want a challenge? knob 3. every song in a surprise key");
+    } else if (lv == 7u && (sc == 18u || sc == 19u || sc == 20u)) {   /* Level 8: she gets you ready for the key change, then calls it (DRAFT copy) */
+        static const char *const KC[3] = {"ok chat. after this the whole song goes UP", "a whole step. new home. listen for it", "new key! find home again"};
+        pc_say(0u, KC[sc - 18u]);
     } else if (lv >= 4u && sc == 18u) {
         pc_say(0u, PC_AFF2[lv]);
     } else if (lv >= 1u && sc == 5u) {                   /* the sponsor read: she is a creator now */
@@ -8746,6 +8763,18 @@ static void pp_check_begin(uint32_t now, uint32_t step)   /* the sound check sta
 }
 static void pp_found_begin(uint32_t now)
 {
+    {                                        /* the surprise key for this song (knob 3), never the same as the last one */
+        static const int8_t K1[4] = {2, -2, 5, -5}, K2[9] = {2, -2, 5, -5, 3, -3, 4, -4, 6};   /* D, Bb, F, G; very hard adds Eb, A, E, Ab, F# */
+        static uint32_t ks_s = 0x2BEEFu;
+        int32_t nk = 0, tries = 0;
+        if (pp_keymode) {
+            do {
+                ks_s = ks_s * 1664525u + 1013904223u + now;
+                nk = pp_keymode == 1u ? K1[(ks_s >> 16) % 4u] : K2[(ks_s >> 16) % 9u];
+            } while (nk == pp_basekey && ++tries < 8);
+        }
+        pp_basekey = nk;
+    }
     pp_mel_n = 0u;
     eo_pplvl = pp_lvl;
     eo_ppchk = 0u;
@@ -8836,6 +8865,12 @@ static void pp_exit(void)
 static void pp_knob(int32_t e)               /* knob 1: browsing the new creators; later, any level you have passed, and the next one (the level starts at once, not in the sound check) */
 {
     int32_t top, mx, n;
+    if (pp_pre == 3u) {                      /* the waiting room (the computer, before you lean in): pick any level you have passed, or the next one */
+        int32_t tp = (int32_t)(PP_TOP > PP_NLVL ? 0u : PP_TOP), m2 = tp >= (int32_t)PP_NLVL ? (int32_t)PP_NLVL - 1 : tp;
+        pp_lvl = (uint8_t)clamp((int32_t)pp_lvl + (e > 0 ? 1 : -1), 0, m2);
+        ui.redraw = 1;
+        return;
+    }
     if (pp_pre) {
         if (pp_pre == 2u) {
             pp_csel = (uint8_t)clamp((int32_t)pp_csel + (e > 0 ? 1 : -1), 0, 2);
@@ -8853,6 +8888,41 @@ static void pp_knob(int32_t e)               /* knob 1: browsing the new creator
     pp_lvl = (uint8_t)n;
     pp_cur = -1;
     pp_found_begin(plat_ms());
+}
+static void pp_knob_bass(int32_t e)          /* knob 2: your bass, louder or softer (the chat bot says where it is) */
+{
+    static char t[24];
+    float v = eo_ppbvol + (e > 0 ? 0.1f : -0.1f);
+    int32_t n;
+    v = v < 0.3f ? 0.3f : v > 2.5f ? 2.5f : v;
+    eo_ppbvol = v;
+    n = (int32_t)(v * 10.0f + 0.5f);
+    {
+        const char *a = "your bass: ";
+        uint32_t i = 0, j = 0;
+        while (a[j])
+            t[i++] = a[j++];
+        if (n >= 10)
+            t[i++] = (char)('0' + n / 10);
+        t[i++] = (char)('0' + n % 10);
+        t[i++] = '/';
+        t[i++] = '1';
+        t[i++] = '0';
+        t[i] = 0;
+    }
+    if (pp_ph >= PP_CHECK)
+        pc_say((uint8_t)PC_SYS, t);
+}
+static void pp_knob_key(int32_t e)           /* knob 3: the surprise key, off, on, very hard (from the next song) */
+{
+    static const char *const T[3] = {"surprise key: off. every song in C", "surprise key: on. next song, a new key", "surprise key: VERY HARD. any key at all"};
+    int32_t m = (int32_t)pp_keymode + (e > 0 ? 1 : -1);
+    m = m < 0 ? 0 : m > 2 ? 2 : m;
+    if (m == (int32_t)pp_keymode)
+        return;
+    pp_keymode = (uint8_t)m;
+    if (pp_ph >= PP_CHECK)
+        pc_say((uint8_t)PC_SYS, T[m]);
 }
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn)
 {
@@ -10102,8 +10172,8 @@ static void pp_room_draw(uint32_t t)         /* the opening, first person: a dar
 static void pp_pre_draw0(uint32_t now);
 static void pp_pre_draw(uint32_t now)        /* the opening before her channel: the room, the splash, the list; and the mouse pointer on top */
 {
-    if (pp_pre == 3u) {                      /* the waiting room: the screen comes on and stays; your level at the top; PLAY to start */
-        uint32_t lv = PP_TOP >= PP_NLVL ? PP_NLVL : PP_TOP + 1u;
+    if (pp_pre == 3u) {                      /* the waiting room: the screen comes on and stays; the level you will play at the top (knob 1 picks it); PLAY to start */
+        uint32_t lv = (uint32_t)pp_lvl + 1u;
         char b[24];
         uint32_t n = 0;
         const char *p = "LEVEL ";
@@ -10120,6 +10190,9 @@ static void pp_pre_draw(uint32_t now)        /* the opening before her channel: 
         b[n++] = (char)('0' + PP_NLVL % 10u);
         b[n] = 0;
         mctext(12, &FONT_S, b, EO_RGB(150, 130, 190));
+        mctext(30, &FONT_S, PP_LVNAME[pp_lvl < 12u ? pp_lvl : 11u], EO_RGB(214, 166, 255));
+        if (PP_TOP > 0u)
+            mctext(196, &FONT_S, "KNOB 1: PICK A LEVEL", EO_RGB(150, 130, 190));
         if (now - pp_cine_t >= 900u && ((now - pp_cine_t) / 600u) & 1u)
             mctext(214, &FONT_S, "PRESS PLAY TO START", EO_RGB(214, 166, 255));
     } else if (pp_pre == 1u && now - pp_cine_t < PP_ROOM_MS)
@@ -10519,7 +10592,7 @@ static void look_scene(uint32_t now)
     mrect(4, 214, 98, 22, EO_RGB(125, 82, 200));
     mrect(5, 215, 96, 20, EO_RGB(24, 13, 35));
     if (pp_on) {                             /* the bar under the chat names the level */
-        static const char *const NM[PP_NLVL] = {"LO-FI", "POP", "FUNK", "OFFBEAT", "ROCK", "DREAMY", "SURF", "DISCO", "BOSSA", "HOUSE", "GOSPEL", "DUB"};
+        const char *const *NM = PP_LVNAME;
         char lb[16];
         uint32_t n = 0, k;
         if (pp_ph <= PP_RES) {
@@ -13292,6 +13365,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_bn_rim_n;
     else if (!strcmp(what, "ppbnrich"))      /* Level 9: rich (extended) voicings struck so far */
         *got = (int)pp_bn_rich_n;
+    else if (!strcmp(what, "ppbasekey"))     /* the surprise key now, in half steps from C (0: off) */
+        *got = (int)pp_basekey;
+    else if (!strcmp(what, "ppkeymode"))     /* knob 3: 0 off, 1 surprise, 2 very hard */
+        *got = (int)pp_keymode;
+    else if (!strcmp(what, "ppbvol"))        /* knob 2: your bass volume, in tenths */
+        *got = (int)(eo_ppbvol * 10.0f + 0.5f);
     else if (!strcmp(what, "ppkey"))         /* the band's key now, in half steps above C */
         *got = (int)pp_keysemi;
     else if (!strcmp(what, "ppkeyn"))        /* key changes so far */
