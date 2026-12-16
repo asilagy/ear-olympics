@@ -30,10 +30,10 @@ Mostly. (Play long enough and you may hear something drift.)
 | **Chord Dogtor** | Name the chord, from major and minor up to suspended | **Dr. Diggie**, a dog in a white coat | "Hello, I'm Dr. Diggie, your Chord Dogtor." The calm professional who feels every sad chord and runs on coffee. Speaks in silent-film title cards. |
 | **Name That Interval** | Which note is higher, then which interval | **Van** (Ivan Terval), an alien surveyor | "Sup duude, the name's Ivan Terval, but my bro-bros call me Van." About 90% couch, 10% training. |
 | **Simoné Says** | Remember a growing sequence of notes | **Simoné**, a goldfish clairvoyant | A serene mystic with a three-second memory. She rhymes, calls you darling, and speaks of herself in the third person. Simoné forgot the rest. |
+| **Pitch Please** (in development) | Hold the root under her band, song after song. 16 levels | **SpeakHer**, a drive-through speaker who livestreams | "hey! you're my first viewer. thanks so much for umm... joining?" Shy, hopeful, a little glitchy, and her chat is a lot. |
 
-Eight more are on the way: a raccoon in a trench coat who questions everything, a hedgehog inspector, a crab with a
-metal detector, a bear who apologizes to the tuna, a yodeling goat, a snail in a racing helmet, birds on a wire and a
-drive-through speaker who just wants you to stay. A few of them already suspect each other.
+Seven more are on the way: a raccoon in a trench coat who questions everything, a hedgehog inspector, a crab with a
+metal detector, a bear who apologizes to the tuna, a yodeling goat, a snail in a racing helmet and birds on a wire. A few of them already suspect each other.
 
 ## The games
 
@@ -69,6 +69,35 @@ Each note has a word that flashes as it sounds (DRIP, WATER, SPLASH, SPLISH) and
 bubbles that pop while you think. You are racing her forgetting. Her game keeps getting more of her: she rhymes, she
 forgets mid-sentence, and she knows, a little, that she lives in a box.
 
+### Pitch Please: a drive-through speaker starts a livestream
+
+You find SpeakHer's channel on Pitch Live, and you are her first viewer. She plays a sound check, teaches you that the
+root is the note that feels like home, then starts her stream. Each level is a song by her band, and your job is to hold
+each chord's root underneath it. Play it well and the band grows around you, her chat fills up and her channel grows.
+Sixteen songs so far, each in its own style with its own instruments, and each with one new thing to hear:
+
+| | Song | What's new |
+|---|---|---|
+| 1 | Lo-fi | two chords, home is C |
+| 2 | Pop | four chords and a cadence |
+| 3 | Funk | the groove and its gaps; a new chord in the bridge |
+| 4 | Reggae | the root under offbeat chords |
+| 5 | Rock | a loud band and quick changes |
+| 6 | Dreamy | slow changes with little rhythm to lean on |
+| 7 | Moody Jazz | home moves away from C |
+| 8 | Disco | the whole song steps up a key |
+| 9 | Bossa | a jazzy progression, and a bridge that changes |
+| 10 | Baroque | eight chords, a new root every bar |
+| 11 | Waltz | three beats to a bar, and a tempo that breathes |
+| 12 | Gospel | the first borrowed chord |
+| 13 | Vivace | a chain of falling roots |
+| 14 | Prelude | the lowest note isn't always the root |
+| 15 | Music Box | home is minor |
+| 16 | Synthwave | a jump to a far-away key and back |
+
+Knob 2 sets how loud your bass is, knob 3 puts every song in a surprise key (or a very hard one), and on the computer
+before you lean in, knob 1 picks any song you have passed. Ad breaks for products that do not exist come free.
+
 ## Playing it
 
 - **PRESETS** pick the game, **PLAY** starts it, **HOME** goes back. **KNOB 1** sets the level, **KNOB 2** the sound
@@ -89,7 +118,8 @@ forgets mid-sentence, and she knows, a little, that she lives in a box.
 |---|---|
 | Skeleton | Builds, installs, runs in the simulator and on the FM-1 (done) |
 | Three games (this) | Copycat, Chord Dogtor and Name That Interval, each with levels and a cast member who has opinions |
-| Shared engine | A common microgame interface, then the other nine characters (Pitch Please next) |
+| Pitch Please | SpeakHer's livestream: 16 songs built, more planned (in development, on the select screen) |
+| Shared engine | A common microgame interface, then the other characters |
 | Arcade mode | Shuffled microgames, per-skill levels, lives, scoring, stages, boss rounds |
 | Polish | Themes, sound effects, high scores, Daily Challenge codes, accessibility, release |
 
