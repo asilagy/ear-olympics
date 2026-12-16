@@ -719,6 +719,656 @@ static float eo_rv2[3][RV_N] PLAT_POOL, eo_rv2_lp[3];   /* the band's own reverb
 static uint32_t eo_rv2_i[3];
 static uint32_t rn_n, rn_q12, rn_split;   /* (rn_split counts the blocks whose band went to the second core: the host tests read it) */
 static void rend_job(uint32_t arg);
+static float rg_rs, rg_ds, rg_thr, rg_rim, md_lp, rm_ph2;    /* reggae: the reverb and echo sends (a sample late), the throw's level, the cross-stick's last sample, the melodica's breath */   /* (file scope: the reggae voices' own function reads and sets them) */
+static void __attribute__((noinline)) pp_voice_reggae(float *o_fkm, float pp_lp_b, float bend)   /* one sample of Level 4's own voices (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f;
+    static uint32_t sk_seen, og_seen;
+    static float sk_age = 9.0f, sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_age = 9.0f, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
+    static uint32_t hn_seen;
+    static float hn_lev, hn_br, hn_p1[3], hn_p2[3], hn_l1, hn_l2;   /* reggae's horns */
+    static uint32_t td_w, sp_seen, sp_i, sp_api[3];
+    static uint8_t td_ok, td_ph;
+    static float td_acc, td_lp, td_hp, td_out, td_wob, td_dv, td_gate, sp_gate, sp_lp, sp_out;
+      uint32_t k;
+      float o = 0.0f, ds = 0.0f, rs = 0.0f;
+      if (sk_seen != eo_rg_sk_trig) {
+          sk_seen = eo_rg_sk_trig;
+          sk_age = 0.0f;
+          sk_vel = eo_rg_sk_vel;
+          for (k = 0; k < 3u; k++)
+              sk_inc[k] = eo_rg_sk[k] >= 0 ? eo_note_inc(eo_rg_sk[k]) : 0.0f;
+      }
+      if (sk_age < 0.075f) {
+          float u = 1.0f - sk_age * (1.0f / 0.075f), x = 0.0f, hp;
+          for (k = 0; k < 3u; k++) {
+              sk_ph[k] += sk_inc[k] * (k == 1u ? 1.003f : 1.0f);
+              sk_ph[k] -= (float)(int32_t)sk_ph[k];
+              x += eo_lookup(eo_wt_saw, sk_ph[k]);
+          }
+          sk_hl += 0.22f * (x - sk_hl);            /* (the low end taken off: a thin, chopped guitar) */
+          hp = x - sk_hl;
+          sk_lp += 0.55f * (hp - sk_lp);
+          o = sk_lp * (sk_age < 0.0015f ? sk_age * 666.0f : 1.0f) * u * u * sk_vel * 0.15f;
+          fkm += o;
+          ds += o;
+          rs += o * 0.5f;
+          sk_age += 1.0f / 44100.0f;
+      }
+      if (og_seen != eo_rg_og_trig) {
+          og_seen = eo_rg_og_trig;
+          og_age = 0.0f;
+          og_vel = eo_rg_og_vel;
+          og_pc = 1.0f;
+          for (k = 0; k < 3u; k++)
+              og_inc[k] = eo_rg_og[k] >= 0 ? eo_note_inc(eo_rg_og[k]) : 0.0f;
+      }
+      og_rot += 6.4f / 44100.0f;
+      if (og_rot >= 1.0f)
+          og_rot -= 1.0f;
+      if (og_age < 0.16f) {
+          float env = (og_age < 0.003f ? og_age * 333.0f : 1.0f) * (og_age > 0.10f ? 1.0f - (og_age - 0.10f) * (1.0f / 0.06f) : 1.0f), x = 0.0f, rot = fm_sinf(6.2831853f * og_rot);
+          og_pc *= 0.9993f;
+          for (k = 0; k < 3u; k++) {
+              float p, q2, q3, q4;
+              if (og_inc[k] <= 0.0f)
+                  continue;
+              p = og_ph[k] + og_inc[k] * (1.0f + 0.0018f * rot);
+              p -= (float)(int32_t)p;
+              og_ph[k] = p;
+              q2 = p * 2.0f;
+              q2 -= (float)(int32_t)q2;
+              q3 = p * 3.0f;
+              q3 -= (float)(int32_t)q3;
+              q4 = p * 4.0f;
+              q4 -= (float)(int32_t)q4;
+              x += eo_lookup(eo_wt_sn, p) + 0.8f * eo_lookup(eo_wt_sn, q2) + (0.45f + 0.6f * og_pc) * eo_lookup(eo_wt_sn, q3) + 0.3f * eo_lookup(eo_wt_sn, q4);
+          }
+          fkm += x * env * (1.0f + 0.14f * rot) * og_vel * 0.045f;
+          og_age += 1.0f / 44100.0f;
+      }
+      {                                /* the bridge's tape echo: a dotted eighth that feeds back on itself, each repeat darker, the tape wowing; and a spring reverb splashed on random hits */
+          float in, fb;
+          static const uint8_t APL[3] = {67u, 101u, 127u};
+          if (!td_ok) {
+              uint32_t q;
+              for (q = 0; q < TD_N; q++)
+                  eo_td_buf[q] = 0;
+              for (q = 0; q < SP_N; q++)
+                  eo_sp_buf[q] = 0.0f;
+              for (q = 0; q < 3u * 128u; q++)
+                  eo_sp_ap[q / 128u][q % 128u] = 0.0f;
+              td_ok = 1;
+          }
+          td_dv += ((float)eo_rg_dub - td_dv) * (eo_rg_dub ? 0.0005f : 0.00003f);
+          td_gate += ((eo_rg_dub ? 1.0f : 0.0f) - td_gate) * 0.002f;
+          in = (ds + rg_rim * 1.4f + pp_lp_b * 0.35f) * td_gate;
+          td_acc += in;
+          if (++td_ph >= 2u) {
+              float rp, fr, y, v2;
+              uint32_t i0, i1, d = eo_rg_td_len < TD_N - 64u ? eo_rg_td_len : TD_N - 64u;
+              td_ph = 0;
+              td_wob += 0.55f / 22050.0f;
+              if (td_wob >= 1.0f)
+                  td_wob -= 1.0f;
+              rp = (float)td_w + (float)TD_N - (float)d - 14.0f * (1.0f + fm_sinf(6.2831853f * td_wob));
+              i0 = (uint32_t)rp;
+              fr = rp - (float)i0;
+              i0 %= TD_N;
+              i1 = i0 + 1u >= TD_N ? 0u : i0 + 1u;
+              y = ((float)eo_td_buf[i0] + ((float)eo_td_buf[i1] - (float)eo_td_buf[i0]) * fr) * (1.0f / 8192.0f);
+              td_lp += 0.30f * (y - td_lp);            /* each pass darker, */
+              td_hp += 0.02f * (td_lp - td_hp);        /* and thinner at the bottom */
+              td_out = td_lp - td_hp;
+              fb = 0.30f + 0.55f * td_dv;              /* (the bridge: about 0.85, a long dub tail; it lets go slowly after) */
+              v2 = td_acc * 0.5f + td_out * fb;
+              v2 = v2 > 1.8f ? 1.8f : v2 < -1.8f ? -1.8f : v2;   /* (a tape's soft ceiling: it can never run away) */
+              eo_td_buf[td_w] = (int16_t)(v2 * 8192.0f);
+              td_acc = 0.0f;
+              if (++td_w >= TD_N)
+                  td_w = 0;
+          }
+          fkm += td_out * 1.2f;
+          if (sp_seen != eo_rg_spr_trig) {
+              sp_seen = eo_rg_spr_trig;
+              sp_gate = 1.0f;
+          }
+          sp_gate *= 0.99985f;
+          {                            /* the spring: dispersing all-passes (the chirp), then a tank that rings and drips */
+              float x = (ds + rg_rim * 1.5f) * (sp_gate > 0.05f ? sp_gate : 0.0f) + sp_lp * 0.78f;
+              uint32_t q;
+              for (q = 0; q < 3u; q++) {
+                  float z = eo_sp_ap[q][sp_api[q]], o = z - 0.62f * x;
+                  eo_sp_ap[q][sp_api[q]] = x + 0.62f * o;
+                  if (++sp_api[q] >= APL[q])
+                      sp_api[q] = 0;
+                  x = o;
+              }
+              sp_out = eo_sp_buf[sp_i];
+              eo_sp_buf[sp_i] = x > 2.0f ? 2.0f : x < -2.0f ? -2.0f : x;
+              if (++sp_i >= SP_N - 150u + (uint32_t)(60.0f * td_wob))
+                  sp_i = 0;
+              sp_lp += 0.4f * (sp_out - sp_lp);
+              fkm += (sp_out - 0.5f * sp_lp) * 2.2f;
+          }
+      }
+      {                                /* the horns: three parts in harmony, each two slightly apart saws, a bright blat at the front of each note that mellows */
+          float tg = (eo_rg_horn && eo_rg_hn[0] >= 0) ? 1.0f : 0.0f;
+          hn_lev += (tg - hn_lev) * (tg > hn_lev ? 0.004f : 0.0012f);
+          if (hn_seen != eo_mtrig) {
+              hn_seen = eo_mtrig;
+              hn_br = 1.0f;
+          }
+          hn_br *= 0.9998f;
+          if (hn_lev > 0.0005f) {
+              float xh = 0.0f, a;
+              uint32_t k;
+              static const float HG[3] = {1.0f, 0.75f, 0.85f};
+              for (k = 0; k < 3u; k++) {
+                  float inc;
+                  if (eo_rg_hn[k] < 0)
+                      continue;
+                  inc = eo_note_inc(eo_rg_hn[k]);
+                  hn_p1[k] += inc;
+                  hn_p2[k] += inc * 1.005f;
+                  hn_p1[k] -= (float)(int32_t)hn_p1[k];
+                  hn_p2[k] -= (float)(int32_t)hn_p2[k];
+                  xh += (eo_lookup(eo_wt_saw, hn_p1[k]) + eo_lookup(eo_wt_saw, hn_p2[k])) * HG[k];
+              }
+              a = 0.10f + 0.30f * hn_br;
+              hn_l1 += a * (xh - hn_l1);
+              hn_l2 += a * (hn_l1 - hn_l2);
+              fkm += hn_l2 * hn_lev * 0.05f;
+              rs += hn_l2 * hn_lev * 0.02f;
+              ds += hn_l2 * hn_lev * 0.03f;
+          }
+      }
+      rg_thr += ((float)eo_rg_throw - rg_thr) * (eo_rg_throw ? 0.002f : 0.00004f);   /* a throw opens fast and lets go slowly: the repeats ring on */
+      rg_ds = (ds + rg_rim) * (0.15f + 1.4f * rg_thr);
+      rg_rs = rs + rg_rim * (0.4f + 1.2f * rg_thr);
+    *o_fkm += fkm;
+    (void)bend;
+}
+static void __attribute__((noinline)) pp_voice_bossa(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of bossa's own voices (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
+    static uint32_t bg_seen, bf_seen, br_seen, bh_seen, bn_s = 0xB055Au, bg_rr;
+    static float bg_ph[8], bg_inc[8], bg_e[8], bg_lp, bf_ph, bf_inc, bf_tinc, bf_lev, bf_vib, bf_nl, bf_nb, bf_age, br_age = 9.0f, br_ph, br_ph2, bh_age = 9.0f, bh_v, bh_l, bh_l2;   /* bossa: the guitar, the flute, the rim, the shaker */
+    static uint8_t bf_on;
+    static float cm_inc, cm_tinc, cm_lev, cm_p1, cm_p2, cm_l1, cm_l2, cm_vib;   /* bossa: the counter-melody */
+    static float bf_br, bg_dk[8] = {0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f}, bg_fc[8], bg_vl[8];   /* bossa guitar: each pluck's decay, filter and its state */
+    static uint32_t bk_w[8], bk_len[8];
+    static float bk_fr[8], bk_prev[8], bk_lp[8], bk_on[8];   /* bossa: the nylon strings (plucked-string models) */
+    {
+      uint32_t k;
+      float gx = 0.0f;
+      if (bg_seen != eo_bn_gt_trig) {      /* a pluck of the chord (the fingers), a hair apart from the bottom up, like a thumb and three fingers */
+          bg_seen = eo_bn_gt_trig;
+          for (k = 0; k < 4u; k++) {
+              uint32_t v;
+              if (eo_bn_gt[k] < 0)
+                  continue;
+              v = bg_rr++ & 7u;
+              bg_inc[v] = eo_note_inc(eo_bn_gt[k]);
+              bg_ph[v] = -0.35f * (float)k;    /* (a negative phase holds the note back a little: a roll of a few ms) */
+              bg_e[v] = eo_bn_gt_v;
+              bg_dk[v] = 0.999925f - 0.00009f * eo_bn_gt_mute;   /* (half way between always half-muted and the full palm: open rings about a third of a second, muted about a sixth) */
+              bg_fc[v] = 0.425f - 0.20f * eo_bn_gt_mute;          /* (open: a little brighter; muted: a little dark) */
+          }
+      }
+      for (k = 0; k < 8u; k++) {               /* the plucks: palm-muted, pizzicato: a soft tone that is gone in about a tenth of a second */
+          float p, q2;
+          if (bg_e[k] < 0.002f)
+              continue;
+          bg_ph[k] += bg_inc[k];
+          if (bg_ph[k] < 0.0f)
+              continue;
+          p = bg_ph[k] - (float)(int32_t)bg_ph[k];
+          bg_ph[k] = p;
+          q2 = p * 2.0f;
+          q2 -= (float)(int32_t)q2;
+          bg_vl[k] += bg_fc[k] * ((eo_lookup(eo_wt_tri, p) + 0.3f * bg_e[k] * eo_lookup(eo_wt_sn, q2)) * bg_e[k] - bg_vl[k]);   /* (each pluck through its own filter: how much the palm mutes it) */
+          gx += bg_vl[k];
+          bg_e[k] *= bg_dk[k];
+      }
+      (void)bk_w;
+      (void)bk_len;
+      (void)bk_fr;
+      (void)bk_prev;
+      (void)bk_lp;
+      (void)bk_on;
+      bg_lp += 0.6f * (gx - bg_lp);
+      fkm += bg_lp * 0.09f;
+      rg_rs += bg_lp * 0.02f;
+      if (bf_seen != eo_bn_fl_trig) {      /* the flute: legato, a little scoop into each note */
+          bf_seen = eo_bn_fl_trig;
+          if (eo_bn_fl >= 0) {
+              bf_tinc = eo_note_inc(eo_bn_fl);
+              if (!bf_on || bf_inc <= 0.0f)
+                  bf_inc = bf_tinc;
+              bf_on = 1;
+              bf_age = 0.0f;
+              bf_br = 1.0f;
+          } else {
+              bf_on = 0;
+          }
+      }
+      bf_lev += ((bf_on ? 1.0f : 0.0f) - bf_lev) * (bf_on ? 0.004f : 0.002f);
+      if (bf_lev > 0.0005f) {
+          float nzf, x, vb;
+          bf_inc += (bf_tinc - bf_inc) * 0.003f;
+          bf_vib += 5.0f / 44100.0f;
+          if (bf_vib >= 1.0f)
+              bf_vib -= 1.0f;
+          vb = 1.0f + (bf_age > 0.25f ? 0.004f : 0.0f) * fm_sinf(6.2831853f * bf_vib);
+          bf_ph += bf_inc * vb;
+          bf_ph -= (float)(int32_t)bf_ph;
+          bn_s ^= bn_s << 13;
+          bn_s ^= bn_s >> 17;
+          bn_s ^= bn_s << 5;
+          nzf = (float)(int32_t)(bn_s >> 8) / 8388608.0f - 1.0f;
+          bf_nl += 0.3f * (nzf - bf_nl);
+          bf_nb += 0.05f * (bf_nl - bf_nb);
+          x = eo_lookup(eo_wt_sn, bf_ph) + 0.08f * eo_lookup(eo_wt_tri, bf_ph) + (bf_nl - bf_nb) * (0.04f + 0.6f * bf_br);   /* (a breath: a puff at the start of each note that dies away fast, then only a trace) */
+          bf_br *= 0.9992f;
+          fkm += x * bf_lev * 0.055f;
+          rg_rs += x * bf_lev * 0.03f;
+          bf_age += 1.0f / 44100.0f;
+      }
+      {                                /* the counter-melody: a soft bowed line (two saws a hair apart, dark, a slow swell and a gentle vibrato), long notes under the flute */
+          float tg = eo_bn_cm >= 0 ? 1.0f : 0.0f;
+          if (eo_bn_cm >= 0) {
+              cm_tinc = eo_note_inc(eo_bn_cm);
+              if (cm_inc <= 0.0f || cm_lev < 0.01f)
+                  cm_inc = cm_tinc;
+          }
+          cm_lev += (tg - cm_lev) * (tg > cm_lev ? 0.00012f : 0.0003f);
+          if (cm_lev > 0.0005f) {
+              float x, vb;
+              cm_inc += (cm_tinc - cm_inc) * 0.0008f;   /* (it slides gently from note to note) */
+              cm_vib += 4.8f / 44100.0f;
+              if (cm_vib >= 1.0f)
+                  cm_vib -= 1.0f;
+              vb = 1.0f + 0.003f * fm_sinf(6.2831853f * cm_vib);
+              cm_p1 += cm_inc * vb;
+              cm_p2 += cm_inc * vb * 1.004f;
+              cm_p1 -= (float)(int32_t)cm_p1;
+              cm_p2 -= (float)(int32_t)cm_p2;
+              x = eo_lookup(eo_wt_saw, cm_p1) + eo_lookup(eo_wt_saw, cm_p2);
+              cm_l1 += 0.10f * (x - cm_l1);
+              cm_l2 += 0.10f * (cm_l1 - cm_l2);
+              fkm += cm_l2 * cm_lev * 0.045f;
+              rg_rs += cm_l2 * cm_lev * 0.03f;
+          }
+      }
+      if (br_seen != eo_bn_rim_trig) {
+          br_seen = eo_bn_rim_trig;
+          br_age = 0.0f;
+      }
+      if (br_age < 0.05f) {           /* the rim: the clave's woody click */
+          float e = 1.0f - br_age * 20.0f;
+          br_ph += 1750.0f / 44100.0f;
+          br_ph2 += 560.0f / 44100.0f;
+          br_ph -= (float)(int32_t)br_ph;
+          br_ph2 -= (float)(int32_t)br_ph2;
+          fkm += (fm_sinf(6.2831853f * br_ph) * e * e * e * 0.6f + fm_sinf(6.2831853f * br_ph2) * e * e * 0.5f) * 0.36f;
+          br_age += 1.0f / 44100.0f;
+      }
+      if (bh_seen != eo_bn_sh_trig) {
+          bh_seen = eo_bn_sh_trig;
+          bh_age = 0.0f;
+          bh_v = eo_bn_sh_v;
+      }
+      if (bh_age < 0.06f) {           /* the shaker: a soft swish of high noise that rises and falls */
+          float e = bh_age < 0.015f ? bh_age * 66.0f : 1.0f - (bh_age - 0.015f) * 22.2f, nzs;
+          bn_s ^= bn_s << 13;
+          bn_s ^= bn_s >> 17;
+          bn_s ^= bn_s << 5;
+          nzs = (float)(int32_t)(bn_s >> 8) / 8388608.0f - 1.0f;
+          bh_l += 0.55f * (nzs - bh_l);
+          bh_l2 += 0.25f * (bh_l - bh_l2);
+          fkm += (bh_l - bh_l2) * e * bh_v * 0.13f;
+          bh_age += 1.0f / 44100.0f;
+      }
+    }
+    *o_fkm += fkm;
+    *o_rs += rg_rs;
+    *o_ds += rg_ds;
+    (void)rg_ds;
+}
+
+static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of disco's own voices (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
+    static float ds_ao;
+    static uint32_t db_seen, da_seen, dh_seen, dc_seen, ds_s = 0xD15C0u;
+    static float db_ph, db_ph2, db_inc, db_age = 9.0f, db_acc, db_l, db_b, da_ph, da_ph2, da_inc, da_age = 9.0f, da_l, da_b, dh_age = 9.0f, dh_len, dh_v, dh_hp, dh_hp2, dc_age = 9.0f, dc_lp, dc_lp2, dp_ph3[3][2], dp_v, dp_l, dp_l2, ds_sw;   /* disco: the bass, the arpeggio, the hats, the clap, the strings */
+    {
+      uint32_t k;
+      ds_sw += (eo_ds_sweep - ds_sw) * 0.0002f;
+      if (db_seen != eo_ds_bs_trig) {
+          db_seen = eo_ds_bs_trig;
+          db_inc = eo_note_inc(eo_ds_bs_n);
+          db_age = 0.0f;
+          db_acc = eo_ds_bs_acc;
+      }
+      if (db_age < 0.11f) {           /* the bass: a saw and a square an octave under, through a resonant filter that snaps shut on every note (short, gated, bubbling) */
+          float env = (db_age < 0.002f ? db_age * 500.0f : 1.0f) * (db_age > 0.08f ? (0.11f - db_age) * 33.0f : 1.0f), fc, x, h;
+          db_ph += db_inc;
+          db_ph2 += db_inc * 0.5f;
+          db_ph -= (float)(int32_t)db_ph;
+          db_ph2 -= (float)(int32_t)db_ph2;
+          x = eo_lookup(eo_wt_saw, db_ph) + 0.6f * eo_lookup(eo_wt_sq, db_ph2);
+          fc = (180.0f + (900.0f + 1400.0f * ds_sw) * db_acc * (1.0f - db_age * 9.0f > 0.0f ? 1.0f - db_age * 9.0f : 0.0f)) * 1.4247e-4f;
+          h = x - db_l - 0.35f * db_b;
+          db_b += fc * h;
+          db_l += fc * db_b;
+          fkm += db_l * env * 0.065f;
+          db_age += 1.0f / 44100.0f;
+      }
+      if (da_seen != eo_ds_ar_trig) {
+          da_seen = eo_ds_ar_trig;
+          da_inc = eo_note_inc(eo_ds_ar_n);
+          da_age = 0.0f;
+      }
+      if (da_age < 0.10f) {           /* the arpeggio: two saws a hair apart, a short pluck; its filter opens as the song goes (and sweeps up through the breakdown); into the echo */
+          float env = (da_age < 0.002f ? da_age * 500.0f : 1.0f) * (1.0f - da_age * 10.0f), fc, x, h;
+          da_ph += da_inc;
+          da_ph2 += da_inc * 1.006f;
+          da_ph -= (float)(int32_t)da_ph;
+          da_ph2 -= (float)(int32_t)da_ph2;
+          x = eo_lookup(eo_wt_saw, da_ph) + eo_lookup(eo_wt_saw, da_ph2);
+          fc = (400.0f + 3600.0f * ds_sw * ds_sw) * 1.4247e-4f;
+          h = x - da_l - 0.30f * da_b;
+          da_b += fc * h;
+          da_l += fc * da_b;
+          ds_ao = da_l * env;
+          da_age += 1.0f / 44100.0f;
+      } else {
+          ds_ao = 0.0f;
+      }
+      fkm += ds_ao * 0.040f;           /* (the fast arpeggio stays dry: the phaser is on the slower lead) */
+      rg_ds += ds_ao * 0.05f;
+      if (dh_seen != eo_ds_hh_trig) {
+          dh_seen = eo_ds_hh_trig;
+          dh_age = 0.0f;
+          dh_len = eo_ds_hh_open ? 0.20f : 0.035f;
+          dh_v = eo_ds_hh_v;
+      }
+      if (dh_age < dh_len) {          /* the hats: bright noise, the lows cut; closed a tick, open a hiss */
+          float e = 1.0f - dh_age / dh_len, nzh, o;
+          ds_s ^= ds_s << 13;
+          ds_s ^= ds_s >> 17;
+          ds_s ^= ds_s << 5;
+          nzh = (float)(int32_t)(ds_s >> 8) / 8388608.0f - 1.0f;
+          dh_hp += 0.6f * (nzh - dh_hp);
+          o = nzh - dh_hp;
+          dh_hp2 += 0.8f * (o - dh_hp2);
+          fkm += dh_hp2 * e * e * dh_v * 0.30f;
+          dh_age += 1.0f / 44100.0f;
+      }
+      if (dc_seen != eo_ds_cp_trig) {
+          dc_seen = eo_ds_cp_trig;
+          dc_age = 0.0f;
+      }
+      if (dc_age < 0.17f) {           /* the clap, on 2 and 4 */
+          float en = pp_clap_env(dc_age) + 0.6f * pp_clap_env(dc_age - 0.012f), nzc;
+          ds_s ^= ds_s << 13;
+          ds_s ^= ds_s >> 17;
+          ds_s ^= ds_s << 5;
+          nzc = (float)(int32_t)(ds_s >> 8) / 8388608.0f - 1.0f;
+          dc_lp += 0.30f * (nzc - dc_lp);
+          dc_lp2 += 0.09f * (dc_lp - dc_lp2);
+          fkm += (dc_lp - dc_lp2) * en * 0.30f;
+          rg_rs += (dc_lp - dc_lp2) * en * 0.06f;
+          dc_age += 1.0f / 44100.0f;
+      }
+      dp_v += (eo_ds_pd_vol - dp_v) * 0.00006f;   /* the string machine: detuned saws, dark, swelling in */
+      if (dp_v > 0.0005f) {
+          float x = 0.0f;
+          for (k = 0; k < 3u; k++) {
+              float inc;
+              if (eo_ds_pd[k] < 0)
+                  continue;
+              inc = eo_note_inc(eo_ds_pd[k]);
+              dp_ph3[k][0] += inc;
+              dp_ph3[k][1] += inc * 1.007f;
+              dp_ph3[k][0] -= (float)(int32_t)dp_ph3[k][0];
+              dp_ph3[k][1] -= (float)(int32_t)dp_ph3[k][1];
+              x += eo_lookup(eo_wt_saw, dp_ph3[k][0]) + eo_lookup(eo_wt_saw, dp_ph3[k][1]);
+          }
+          dp_l += 0.15f * (x - dp_l);
+          dp_l2 += 0.15f * (dp_l - dp_l2);
+          fkm += dp_l2 * dp_v * 0.014f;
+          rg_rs += dp_l2 * dp_v * 0.01f;
+      }
+    }
+    *o_fkm += fkm;
+    *o_rs += rg_rs;
+    *o_ds += rg_ds;
+    (void)rg_ds;
+}
+
+static void __attribute__((noinline)) pp_voice_storm(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of storm's own voices (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
+    static uint32_t ri_seen, sw_seen;
+    static float sw_age = 99.0f, sw_len = 1.0f, sw_l1, sw_l2;   /* the brush swell */
+    static float ri_age = 9.0f, ri_v, ri_p[6], ri_hp, ri_hp2, ri_tr;   /* the ride cymbal */
+    static uint32_t rh_seen, rso_seen, th_seen, rh_rr, rh_gate[9], st_s = 0x5704Bu;
+    static float rh_pc[9], rh_pm[9], rh_inc[9], rh_env[9], rh_idx[9], rh_rel[9], rh_trem, st_rain, st_rl1, st_rl2, th_age = 99.0f, th_v, th_l1, th_l2, th_cr, dp_age = 9.0f, st_dph, dp_f;   /* storm: the Rhodes' six voices, the rain, the thunder, the drips */
+    {
+      uint32_t k;
+      float x = 0.0f, tr;
+      if (rh_seen != eo_st_rh_trig) {      /* a chord: up to four notes into the next free voices (voice 8 is the solo's own) */
+          rh_seen = eo_st_rh_trig;
+          for (k = 0; k < 4u; k++) {
+              uint32_t v;
+              if (eo_st_rh[k] < 0)
+                  continue;
+              v = rh_rr++ % 8u;
+              rh_inc[v] = eo_note_inc(eo_st_rh[k]);
+              rh_env[v] = eo_st_rh_v;
+              rh_idx[v] = 1.0f;
+              rh_gate[v] = eo_st_rh_len;
+              rh_rel[v] = 1.0f;
+          }
+      }
+      if (rso_seen != eo_st_so_trig) {     /* the solo: one voice, legato, let go on a rest */
+          rso_seen = eo_st_so_trig;
+          if (eo_st_so >= 0) {
+              rh_inc[8] = eo_note_inc(eo_st_so);
+              rh_env[8] = 0.9f;
+              rh_idx[8] = 0.8f;
+              rh_gate[8] = 0xFFFFFFu;
+              rh_rel[8] = 1.0f;
+          } else {
+              rh_gate[8] = 0;
+          }
+      }
+      rh_trem += 4.2f / 44100.0f;
+      if (rh_trem >= 1.0f)
+          rh_trem -= 1.0f;
+      tr = 0.72f + 0.28f * fm_sinf(6.2831853f * rh_trem);
+      for (k = 0; k < 9u; k++) {
+          float m, c;
+          if (rh_env[k] * rh_rel[k] < 0.0005f)
+              continue;
+          rh_pm[k] += rh_inc[k];
+          rh_pm[k] -= (float)(int32_t)rh_pm[k];
+          m = eo_lookup(eo_wt_sn, rh_pm[k]);
+          rh_pc[k] += rh_inc[k] * (1.0f + rh_idx[k] * 0.55f * m * 0.01f);
+          rh_pc[k] += 0.0f;
+          rh_pc[k] -= (float)(int32_t)rh_pc[k];
+          c = rh_pc[k] + (0.25f + 0.9f * rh_idx[k]) * 0.16f * m;
+          c -= (float)(int32_t)c;
+          if (c < 0.0f)
+              c += 1.0f;
+          x += eo_lookup(eo_wt_sn, c) * rh_env[k] * rh_rel[k];
+          rh_idx[k] *= 0.99975f;
+          rh_env[k] *= 0.99998f;
+          if (rh_gate[k])
+              rh_gate[k]--;
+          else
+              rh_rel[k] *= 0.9993f;
+      }
+      fkm += x * tr * 0.10f;
+      rg_rs += x * tr * 0.035f;
+      if (ri_seen != eo_st_ride_trig) {    /* the ride: six square waves at clashing pitches (a metal plate), high-passed, a ping on the front and a long shimmer */
+          ri_seen = eo_st_ride_trig;
+          ri_age = 0.0f;
+          ri_tr = 1.0f;
+          ri_v = eo_st_ride_v;
+      }
+      if (ri_age < 1.1f) {             /* the ride: sizzle, bright noise with the lows cut, a long wash */
+          float e = 1.0f - ri_age * (1.0f / 1.1f), nz9, sz, bel;
+          st_s ^= st_s << 13;
+          st_s ^= st_s >> 17;
+          st_s ^= st_s << 5;
+          nz9 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+          ri_hp += 0.55f * (nz9 - ri_hp);
+          sz = nz9 - ri_hp;                /* (only the top: about 6 kHz and up) */
+          ri_tr *= 0.9995f;                 /* a low-pass that starts open and closes (a bright stick hit, then a darker wash) */
+          ri_hp2 += (0.12f + 0.80f * ri_tr) * (sz - ri_hp2);
+          ri_p[0] += 2950.0f / 44100.0f;
+          ri_p[1] += 3180.0f / 44100.0f;
+          ri_p[0] -= (float)(int32_t)ri_p[0];
+          ri_p[1] -= (float)(int32_t)ri_p[1];
+          bel = (fm_sinf(6.2831853f * ri_p[0]) + 0.6f * fm_sinf(6.2831853f * ri_p[1])) * (ri_age < 0.25f ? (1.0f - ri_age * 4.0f) : 0.0f);
+          fkm += ri_hp2 * e * (0.6f + 0.4f * e) * ri_v * (ri_age < 0.002f ? ri_age * 500.0f : 1.0f) * 0.11f;   /* (pure sizzle, "tsssss": no bell, no ping) */
+          (void)bel;
+          rg_rs += ri_hp2 * e * e * ri_v * 0.006f;
+          ri_age += 1.0f / 44100.0f;
+      }
+      if (sw_seen != eo_st_sw_trig) {
+          sw_seen = eo_st_sw_trig;
+          sw_age = 0.0f;
+          sw_len = (float)eo_st_sw_len / 44100.0f;
+      }
+      if (sw_age < sw_len + 0.04f) {   /* the swell: soft noise that grows (and brightens a little) to the downbeat, then lets go */
+          float t = sw_age / sw_len, e = t < 1.0f ? t * t : 1.0f - (sw_age - sw_len) * 25.0f, nzs;
+          st_s ^= st_s << 13;
+          st_s ^= st_s >> 17;
+          st_s ^= st_s << 5;
+          nzs = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+          sw_l1 += (0.12f + 0.15f * (t < 1.0f ? t : 1.0f)) * (nzs - sw_l1);
+          sw_l2 += 0.04f * (sw_l1 - sw_l2);
+          fkm += (sw_l1 - sw_l2) * e * 0.035f;
+          sw_age += 1.0f / 44100.0f;
+      }
+      st_rain += ((float)eo_st_rain * 0.5f - st_rain) * 0.00005f;   /* the rain: a soft hiss of filtered noise, and now and then a drip */
+      if (st_rain > 0.002f) {
+          float nz7;
+          st_s ^= st_s << 13;
+          st_s ^= st_s >> 17;
+          st_s ^= st_s << 5;
+          nz7 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+          st_rl1 += 0.30f * (nz7 - st_rl1);
+          st_rl2 += 0.03f * (st_rl1 - st_rl2);
+          fkm += (st_rl1 - st_rl2) * st_rain * 0.020f;
+          if (dp_age > 0.03f && (st_s & 4095u) == 9u) {
+              dp_age = 0.0f;
+              dp_f = 1800.0f + (float)((st_s >> 12) & 2047u);
+          }
+      }
+      if (dp_age < 0.03f) {
+          float e = 1.0f - dp_age * 33.0f;
+          st_dph += dp_f * (1.0f - dp_age * 8.0f) / 44100.0f;
+          st_dph -= (float)(int32_t)st_dph;
+          fkm += fm_sinf(6.2831853f * st_dph) * e * e * st_rain * 0.03f;
+          dp_age += 1.0f / 44100.0f;
+      }
+      if (th_seen != eo_st_th_trig) {      /* thunder: a crack, then a long low rumble that rolls away over three seconds */
+          th_seen = eo_st_th_trig;
+          th_age = 0.0f;
+          th_v = eo_st_th_v;
+      }
+      if (th_age < 3.5f) {
+          float nz8, e = th_age < 0.12f ? th_age * 8.3f : 1.0f - (th_age - 0.12f) * 0.296f, rl;
+          st_s ^= st_s << 13;
+          st_s ^= st_s >> 17;
+          st_s ^= st_s << 5;
+          nz8 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+          th_l1 += 0.012f * (nz8 - th_l1);
+          th_l2 += 0.012f * (th_l1 - th_l2);
+          th_cr += 0.2f * (nz8 - th_cr);
+          rl = 0.6f + 0.4f * fm_sinf(6.2831853f * th_age * 1.7f);   /* (it rolls) */
+          fkm += (th_l2 * 9.0f * e * e * rl + (th_age < 0.3f ? th_cr * (1.0f - th_age * 3.3f) * 0.6f : 0.0f)) * th_v * 0.10f;
+          th_age += 1.0f / 44100.0f;
+      }
+    }
+    *o_fkm += fkm;
+    *o_rs += rg_rs;
+    *o_ds += rg_ds;
+    (void)rg_ds;
+}
+static void __attribute__((noinline)) pp_voice_solina(float *o_fkm, float bend)   /* one sample of Level 6's bridge Solina (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f;
+      static float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
+      uint32_t k, m;
+      so_v += (eo_dr_sol_vol - so_v) * 0.00004f;
+      if (so_v > 0.0005f) {
+          float x = 0.0f, l0, l1;
+          so_lfo[0] += 0.63f / 44100.0f;
+          so_lfo[1] += 5.7f / 44100.0f;
+          if (so_lfo[0] >= 1.0f)
+              so_lfo[0] -= 1.0f;
+          if (so_lfo[1] >= 1.0f)
+              so_lfo[1] -= 1.0f;
+          for (k = 0; k < 3u; k++) {
+              float inc;
+              if (eo_dr_sol[k] < 0)
+                  continue;
+              inc = eo_note_inc(eo_dr_sol[k]) * bend;
+              for (m = 0; m < 3u; m++) {
+                  l0 = fm_sinf(6.2831853f * (so_lfo[0] + 0.33f * (float)m));
+                  l1 = fm_sinf(6.2831853f * (so_lfo[1] + 0.33f * (float)m));
+                  so_p[k][m] += inc * (1.0f + 0.0035f * l0 + 0.0012f * l1);
+                  so_p[k][m] -= (float)(int32_t)so_p[k][m];
+                  x += eo_lookup(eo_wt_saw, so_p[k][m]);
+              }
+          }
+          so_l1 += 0.22f * (x - so_l1);
+          so_l2 += 0.22f * (so_l1 - so_l2);
+          so_hp += 0.03f * (so_l2 - so_hp);
+          fkm += (so_l2 - so_hp) * so_v * 0.011f;
+      }
+    *o_fkm += fkm;
+}
+static void __attribute__((noinline)) pp_voice_check(float *o_fkm, float bend)   /* one sample of the sound check's organ pad (its own function: the render had grown too long for the FM-1's compiler) */
+{
+    float fkm = 0.0f;
+    static int32_t ck_n[3] = {-1, -1, -1};
+    static float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
+      uint32_t k;
+      float x = 0.0f;
+      ck_rot += 5.5f / 44100.0f;
+      if (ck_rot >= 1.0f)
+          ck_rot -= 1.0f;
+      for (k = 0; k < 3u; k++) {
+          int32_t nt = eo_chord_note[k];
+          if (nt >= 0 && nt != ck_n[k]) {
+              ck_n[k] = nt;
+              ck_inc[k] = eo_note_inc(nt);
+          }
+          ck_lev[k] += ((nt >= 0 ? 1.0f : 0.0f) - ck_lev[k]) * (nt >= 0 ? 0.0015f : 0.0005f);
+          if (ck_lev[k] > 0.0005f) {
+              float p = ck_ph[k] + ck_inc[k] * bend, q2, q3;
+              p -= (float)(int32_t)p;
+              ck_ph[k] = p;
+              q2 = p * 2.0f;
+              q2 -= (float)(int32_t)q2;
+              q3 = p * 3.0f;
+              q3 -= (float)(int32_t)q3;
+              x += (eo_lookup(eo_wt_sn, p) + 0.45f * eo_lookup(eo_wt_sn, q2) + 0.2f * eo_lookup(eo_wt_sn, q3)) * ck_lev[k];
+          } else if (nt < 0) {
+              ck_n[k] = -1;
+          }
+      }
+      fkm += x * (1.0f + 0.08f * fm_sinf(6.2831853f * ck_rot)) * 0.06f;
+    *o_fkm += fkm;
+}
 static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t part)
 {
     static int32_t last_note = -1;       /* the melody voice's note at the last block: a new one restarts its envelopes */
@@ -824,39 +1474,16 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static float mg_age = 9.0f, mg_len, mg_inc, mg_tinc, mg_ph, mg_ph2, mg_ph3, mg_vph, mg_l, mg_b;   /* Level 3's sustained synth line */
     static uint32_t mg_seen;
     static uint32_t vc_seen, cp_seen, dv_seen;
-    static uint32_t sk_seen, og_seen, md_s = 0x51ED27u;
-    static float sk_age = 9.0f, sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_age = 9.0f, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
-    static uint32_t hn_seen;
+    static uint32_t md_s = 0x51ED27u;
     static uint32_t so_seen, sy_seen;
-    static uint32_t ri_seen, sw_seen;
-    static float ds_phl, ds_phx[6], ds_phy[6], ds_phfb, ds_ao;
-    static uint32_t bg_seen, bf_seen, br_seen, bh_seen, bn_s = 0xB055Au, bg_rr;
-    static float bg_ph[8], bg_inc[8], bg_e[8], bg_lp, bf_ph, bf_inc, bf_tinc, bf_lev, bf_vib, bf_nl, bf_nb, bf_age, br_age = 9.0f, br_ph, br_ph2, bh_age = 9.0f, bh_v, bh_l, bh_l2;   /* bossa: the guitar, the flute, the rim, the shaker */
-    static uint8_t bf_on;
-    static float cm_inc, cm_tinc, cm_lev, cm_p1, cm_p2, cm_l1, cm_l2, cm_vib;   /* bossa: the counter-melody */
-    static float bf_br, bg_dk[8] = {0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f}, bg_fc[8], bg_vl[8];   /* bossa guitar: each pluck's decay, filter and its state */
-    static uint32_t bk_w[8], bk_len[8];
-    static float bk_fr[8], bk_prev[8], bk_lp[8], bk_on[8];   /* bossa: the nylon strings (plucked-string models) */
+    static float ds_phl, ds_phx[6], ds_phy[6], ds_phfb;
    /* disco: the lead's phaser */
-    static uint32_t db_seen, da_seen, dh_seen, dc_seen, ds_s = 0xD15C0u;
-    static float db_ph, db_ph2, db_inc, db_age = 9.0f, db_acc, db_l, db_b, da_ph, da_ph2, da_inc, da_age = 9.0f, da_l, da_b, dh_age = 9.0f, dh_len, dh_v, dh_hp, dh_hp2, dc_age = 9.0f, dc_lp, dc_lp2, dp_ph3[3][2], dp_v, dp_l, dp_l2, ds_sw;   /* disco: the bass, the arpeggio, the hats, the clap, the strings */
-    static float sw_age = 99.0f, sw_len = 1.0f, sw_l1, sw_l2;   /* the brush swell */
-    static float ri_age = 9.0f, ri_v, ri_p[6], ri_hp, ri_hp2, ri_tr;   /* the ride cymbal */
-    static uint32_t rh_seen, rso_seen, th_seen, rh_rr, rh_gate[9], st_s = 0x5704Bu;
-    static float rh_pc[9], rh_pm[9], rh_inc[9], rh_env[9], rh_idx[9], rh_rel[9], rh_trem, st_rain, st_rl1, st_rl2, th_age = 99.0f, th_v, th_l1, th_l2, th_cr, dp_age = 9.0f, st_dph, dp_f;   /* storm: the Rhodes' six voices, the rain, the thunder, the drips */
-    static int32_t ck_n[3] = {-1, -1, -1};
-    static float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
     static float sy_inc, sy_age = 9.0f, sy_m, sy_sl, sy_lp;   /* the synth riff */
     static uint8_t so_on, so_fl;
     static float rk_pre, so_tinc, so_inc, so_lev, so_ph, so_ph2, so_ph3, so_vph, so_pick, so_age, so_c1, so_c2;   /* the amp's input filter; the solo guitar */
     static uint32_t ks_seen, ks_i[3], ks_len[3], tp_seen, tp_k = 12u, tp_cnt, cr_seen2, rk_s = 0xC0FFEEu;
     static float ks_fr[3], ks_prev[3], ks_damp = 0.999f, ks_mlp, ks_lev[3], rk_cab1, rk_cab2, rk_hp, rk_pres, tp_inc, tp_ph, tp_ph2, tp_env, cr_age2 = 9.0f, cr_hp, cr_v;   /* rock: the strings, the cabinet, the tapping, the crash */
-    static float hn_lev, hn_br, hn_p1[3], hn_p2[3], hn_l1, hn_l2;   /* reggae's horns */
-    static uint32_t td_w, sp_seen, sp_i, sp_api[3];
-    static uint8_t td_ok, td_ph;
-    static float td_acc, td_lp, td_hp, td_out, td_wob, td_dv, td_gate, sp_gate, sp_lp, sp_out;
     static float dr_brs_out;                 /* the backbeat swish, a sample late (dreamy sends it to the reverb) */
-    static float rg_rs, rg_ds, rg_thr, rg_rim, md_lp, rm_ph2;    /* reggae: the reverb and echo sends (a sample late), the throw's level, the cross-stick's last sample, the melodica's breath */
     static float vc_age = 9.0f, vc_ph, vc_inc, vc_l1, vc_b1, vc_l2, vc_b2, vc_f1 = 0.05f, vc_f2 = 0.12f;   /* the vocoder chant */
     static float cp_age = 9.0f, cp_vel, cp_lp, cp_lp2;                                                 /* the handclap */
     static float dv_age = 9.0f, dv_ph, oo_l1, oo_b1, oo_l2, oo_b2, fk_phl, fk_phx[4], fk_phy[4];        /* the dive-bomb, the pad's choir, the phaser */
@@ -1653,34 +2280,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                         fkm = 0.62f * fkm + 0.38f * y;
                     }
                 }
-                if (chk) {                           /* the sound check: a soft organ pad that simply holds the notes she plays (a sine, its octave and twelfth, a slow wobble) */
-                    uint32_t k;
-                    float x = 0.0f;
-                    ck_rot += 5.5f / 44100.0f;
-                    if (ck_rot >= 1.0f)
-                        ck_rot -= 1.0f;
-                    for (k = 0; k < 3u; k++) {
-                        int32_t nt = eo_chord_note[k];
-                        if (nt >= 0 && nt != ck_n[k]) {
-                            ck_n[k] = nt;
-                            ck_inc[k] = eo_note_inc(nt);
-                        }
-                        ck_lev[k] += ((nt >= 0 ? 1.0f : 0.0f) - ck_lev[k]) * (nt >= 0 ? 0.0015f : 0.0005f);
-                        if (ck_lev[k] > 0.0005f) {
-                            float p = ck_ph[k] + ck_inc[k] * bend, q2, q3;
-                            p -= (float)(int32_t)p;
-                            ck_ph[k] = p;
-                            q2 = p * 2.0f;
-                            q2 -= (float)(int32_t)q2;
-                            q3 = p * 3.0f;
-                            q3 -= (float)(int32_t)q3;
-                            x += (eo_lookup(eo_wt_sn, p) + 0.45f * eo_lookup(eo_wt_sn, q2) + 0.2f * eo_lookup(eo_wt_sn, q3)) * ck_lev[k];
-                        } else if (nt < 0) {
-                            ck_n[k] = -1;
-                        }
-                    }
-                    fkm += x * (1.0f + 0.08f * fm_sinf(6.2831853f * ck_rot)) * 0.06f;
-                }
+                if (chk)                             /* the sound check's organ pad */
+                    pp_voice_check(&fkm, bend);
                 if (rk) {                            /* rock: the rhythm guitar (three plucked strings), the tapping, the crash, all through a guitar cabinet */
                     uint32_t k;
                     float gs = 0.0f, g;
@@ -1854,163 +2455,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                         cr_age2 += 1.0f / 44100.0f;
                     }
                 }
-                if (rg) {                            /* reggae: the skank (a choppy bright guitar chord, struck twice), the organ bubble (drawbars and a rotary wobble) */
-                    uint32_t k;
-                    float o = 0.0f, ds = 0.0f, rs = 0.0f;
-                    if (sk_seen != eo_rg_sk_trig) {
-                        sk_seen = eo_rg_sk_trig;
-                        sk_age = 0.0f;
-                        sk_vel = eo_rg_sk_vel;
-                        for (k = 0; k < 3u; k++)
-                            sk_inc[k] = eo_rg_sk[k] >= 0 ? eo_note_inc(eo_rg_sk[k]) : 0.0f;
-                    }
-                    if (sk_age < 0.075f) {
-                        float u = 1.0f - sk_age * (1.0f / 0.075f), x = 0.0f, hp;
-                        for (k = 0; k < 3u; k++) {
-                            sk_ph[k] += sk_inc[k] * (k == 1u ? 1.003f : 1.0f);
-                            sk_ph[k] -= (float)(int32_t)sk_ph[k];
-                            x += eo_lookup(eo_wt_saw, sk_ph[k]);
-                        }
-                        sk_hl += 0.22f * (x - sk_hl);            /* (the low end taken off: a thin, chopped guitar) */
-                        hp = x - sk_hl;
-                        sk_lp += 0.55f * (hp - sk_lp);
-                        o = sk_lp * (sk_age < 0.0015f ? sk_age * 666.0f : 1.0f) * u * u * sk_vel * 0.15f;
-                        fkm += o;
-                        ds += o;
-                        rs += o * 0.5f;
-                        sk_age += 1.0f / 44100.0f;
-                    }
-                    if (og_seen != eo_rg_og_trig) {
-                        og_seen = eo_rg_og_trig;
-                        og_age = 0.0f;
-                        og_vel = eo_rg_og_vel;
-                        og_pc = 1.0f;
-                        for (k = 0; k < 3u; k++)
-                            og_inc[k] = eo_rg_og[k] >= 0 ? eo_note_inc(eo_rg_og[k]) : 0.0f;
-                    }
-                    og_rot += 6.4f / 44100.0f;
-                    if (og_rot >= 1.0f)
-                        og_rot -= 1.0f;
-                    if (og_age < 0.16f) {
-                        float env = (og_age < 0.003f ? og_age * 333.0f : 1.0f) * (og_age > 0.10f ? 1.0f - (og_age - 0.10f) * (1.0f / 0.06f) : 1.0f), x = 0.0f, rot = fm_sinf(6.2831853f * og_rot);
-                        og_pc *= 0.9993f;
-                        for (k = 0; k < 3u; k++) {
-                            float p, q2, q3, q4;
-                            if (og_inc[k] <= 0.0f)
-                                continue;
-                            p = og_ph[k] + og_inc[k] * (1.0f + 0.0018f * rot);
-                            p -= (float)(int32_t)p;
-                            og_ph[k] = p;
-                            q2 = p * 2.0f;
-                            q2 -= (float)(int32_t)q2;
-                            q3 = p * 3.0f;
-                            q3 -= (float)(int32_t)q3;
-                            q4 = p * 4.0f;
-                            q4 -= (float)(int32_t)q4;
-                            x += eo_lookup(eo_wt_sn, p) + 0.8f * eo_lookup(eo_wt_sn, q2) + (0.45f + 0.6f * og_pc) * eo_lookup(eo_wt_sn, q3) + 0.3f * eo_lookup(eo_wt_sn, q4);
-                        }
-                        fkm += x * env * (1.0f + 0.14f * rot) * og_vel * 0.045f;
-                        og_age += 1.0f / 44100.0f;
-                    }
-                    {                                /* the bridge's tape echo: a dotted eighth that feeds back on itself, each repeat darker, the tape wowing; and a spring reverb splashed on random hits */
-                        float in, fb;
-                        static const uint8_t APL[3] = {67u, 101u, 127u};
-                        if (!td_ok) {
-                            uint32_t q;
-                            for (q = 0; q < TD_N; q++)
-                                eo_td_buf[q] = 0;
-                            for (q = 0; q < SP_N; q++)
-                                eo_sp_buf[q] = 0.0f;
-                            for (q = 0; q < 3u * 128u; q++)
-                                eo_sp_ap[q / 128u][q % 128u] = 0.0f;
-                            td_ok = 1;
-                        }
-                        td_dv += ((float)eo_rg_dub - td_dv) * (eo_rg_dub ? 0.0005f : 0.00003f);
-                        td_gate += ((eo_rg_dub ? 1.0f : 0.0f) - td_gate) * 0.002f;
-                        in = (ds + rg_rim * 1.4f + pp_lp_b * 0.35f) * td_gate;
-                        td_acc += in;
-                        if (++td_ph >= 2u) {
-                            float rp, fr, y, v2;
-                            uint32_t i0, i1, d = eo_rg_td_len < TD_N - 64u ? eo_rg_td_len : TD_N - 64u;
-                            td_ph = 0;
-                            td_wob += 0.55f / 22050.0f;
-                            if (td_wob >= 1.0f)
-                                td_wob -= 1.0f;
-                            rp = (float)td_w + (float)TD_N - (float)d - 14.0f * (1.0f + fm_sinf(6.2831853f * td_wob));
-                            i0 = (uint32_t)rp;
-                            fr = rp - (float)i0;
-                            i0 %= TD_N;
-                            i1 = i0 + 1u >= TD_N ? 0u : i0 + 1u;
-                            y = ((float)eo_td_buf[i0] + ((float)eo_td_buf[i1] - (float)eo_td_buf[i0]) * fr) * (1.0f / 8192.0f);
-                            td_lp += 0.30f * (y - td_lp);            /* each pass darker, */
-                            td_hp += 0.02f * (td_lp - td_hp);        /* and thinner at the bottom */
-                            td_out = td_lp - td_hp;
-                            fb = 0.30f + 0.55f * td_dv;              /* (the bridge: about 0.85, a long dub tail; it lets go slowly after) */
-                            v2 = td_acc * 0.5f + td_out * fb;
-                            v2 = v2 > 1.8f ? 1.8f : v2 < -1.8f ? -1.8f : v2;   /* (a tape's soft ceiling: it can never run away) */
-                            eo_td_buf[td_w] = (int16_t)(v2 * 8192.0f);
-                            td_acc = 0.0f;
-                            if (++td_w >= TD_N)
-                                td_w = 0;
-                        }
-                        fkm += td_out * 1.2f;
-                        if (sp_seen != eo_rg_spr_trig) {
-                            sp_seen = eo_rg_spr_trig;
-                            sp_gate = 1.0f;
-                        }
-                        sp_gate *= 0.99985f;
-                        {                            /* the spring: dispersing all-passes (the chirp), then a tank that rings and drips */
-                            float x = (ds + rg_rim * 1.5f) * (sp_gate > 0.05f ? sp_gate : 0.0f) + sp_lp * 0.78f;
-                            uint32_t q;
-                            for (q = 0; q < 3u; q++) {
-                                float z = eo_sp_ap[q][sp_api[q]], o = z - 0.62f * x;
-                                eo_sp_ap[q][sp_api[q]] = x + 0.62f * o;
-                                if (++sp_api[q] >= APL[q])
-                                    sp_api[q] = 0;
-                                x = o;
-                            }
-                            sp_out = eo_sp_buf[sp_i];
-                            eo_sp_buf[sp_i] = x > 2.0f ? 2.0f : x < -2.0f ? -2.0f : x;
-                            if (++sp_i >= SP_N - 150u + (uint32_t)(60.0f * td_wob))
-                                sp_i = 0;
-                            sp_lp += 0.4f * (sp_out - sp_lp);
-                            fkm += (sp_out - 0.5f * sp_lp) * 2.2f;
-                        }
-                    }
-                    {                                /* the horns: three parts in harmony, each two slightly apart saws, a bright blat at the front of each note that mellows */
-                        float tg = (eo_rg_horn && eo_rg_hn[0] >= 0) ? 1.0f : 0.0f;
-                        hn_lev += (tg - hn_lev) * (tg > hn_lev ? 0.004f : 0.0012f);
-                        if (hn_seen != eo_mtrig) {
-                            hn_seen = eo_mtrig;
-                            hn_br = 1.0f;
-                        }
-                        hn_br *= 0.9998f;
-                        if (hn_lev > 0.0005f) {
-                            float xh = 0.0f, a;
-                            uint32_t k;
-                            static const float HG[3] = {1.0f, 0.75f, 0.85f};
-                            for (k = 0; k < 3u; k++) {
-                                float inc;
-                                if (eo_rg_hn[k] < 0)
-                                    continue;
-                                inc = eo_note_inc(eo_rg_hn[k]);
-                                hn_p1[k] += inc;
-                                hn_p2[k] += inc * 1.005f;
-                                hn_p1[k] -= (float)(int32_t)hn_p1[k];
-                                hn_p2[k] -= (float)(int32_t)hn_p2[k];
-                                xh += (eo_lookup(eo_wt_saw, hn_p1[k]) + eo_lookup(eo_wt_saw, hn_p2[k])) * HG[k];
-                            }
-                            a = 0.10f + 0.30f * hn_br;
-                            hn_l1 += a * (xh - hn_l1);
-                            hn_l2 += a * (hn_l1 - hn_l2);
-                            fkm += hn_l2 * hn_lev * 0.05f;
-                            rs += hn_l2 * hn_lev * 0.02f;
-                            ds += hn_l2 * hn_lev * 0.03f;
-                        }
-                    }
-                    rg_thr += ((float)eo_rg_throw - rg_thr) * (eo_rg_throw ? 0.002f : 0.00004f);   /* a throw opens fast and lets go slowly: the repeats ring on */
-                    rg_ds = (ds + rg_rim) * (0.15f + 1.4f * rg_thr);
-                    rg_rs = rs + rg_rim * (0.4f + 1.2f * rg_thr);
+                if (rg) {                            /* reggae: its own voices (the skank, the organ, the horns, the tape echo, the spring) */
+                    pp_voice_reggae(&fkm, pp_lp_b, bend);
                 } else {
                     rg_ds = rg_rs = rg_thr = 0.0f;
                 }
@@ -2020,409 +2466,14 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     dr_sl += 0.25f * (dr_brs_out * 1.75f - dr_sl);   /* (halfway between the bright first try and the darker second) */
                     rg_rs += dr_sl;
                 }
-                if (bn) {                            /* bossa: a nylon guitar (soft plucks that ring), a flute (a sine with breath and a growing vibrato), the clave on a rim, a shaker */
-                    uint32_t k;
-                    float gx = 0.0f;
-                    if (bg_seen != eo_bn_gt_trig) {      /* a pluck of the chord (the fingers), a hair apart from the bottom up, like a thumb and three fingers */
-                        bg_seen = eo_bn_gt_trig;
-                        for (k = 0; k < 4u; k++) {
-                            uint32_t v;
-                            if (eo_bn_gt[k] < 0)
-                                continue;
-                            v = bg_rr++ & 7u;
-                            bg_inc[v] = eo_note_inc(eo_bn_gt[k]);
-                            bg_ph[v] = -0.35f * (float)k;    /* (a negative phase holds the note back a little: a roll of a few ms) */
-                            bg_e[v] = eo_bn_gt_v;
-                            bg_dk[v] = 0.999925f - 0.00009f * eo_bn_gt_mute;   /* (half way between always half-muted and the full palm: open rings about a third of a second, muted about a sixth) */
-                            bg_fc[v] = 0.425f - 0.20f * eo_bn_gt_mute;          /* (open: a little brighter; muted: a little dark) */
-                        }
-                    }
-                    for (k = 0; k < 8u; k++) {               /* the plucks: palm-muted, pizzicato: a soft tone that is gone in about a tenth of a second */
-                        float p, q2;
-                        if (bg_e[k] < 0.002f)
-                            continue;
-                        bg_ph[k] += bg_inc[k];
-                        if (bg_ph[k] < 0.0f)
-                            continue;
-                        p = bg_ph[k] - (float)(int32_t)bg_ph[k];
-                        bg_ph[k] = p;
-                        q2 = p * 2.0f;
-                        q2 -= (float)(int32_t)q2;
-                        bg_vl[k] += bg_fc[k] * ((eo_lookup(eo_wt_tri, p) + 0.3f * bg_e[k] * eo_lookup(eo_wt_sn, q2)) * bg_e[k] - bg_vl[k]);   /* (each pluck through its own filter: how much the palm mutes it) */
-                        gx += bg_vl[k];
-                        bg_e[k] *= bg_dk[k];
-                    }
-                    (void)bk_w;
-                    (void)bk_len;
-                    (void)bk_fr;
-                    (void)bk_prev;
-                    (void)bk_lp;
-                    (void)bk_on;
-                    bg_lp += 0.6f * (gx - bg_lp);
-                    fkm += bg_lp * 0.09f;
-                    rg_rs += bg_lp * 0.02f;
-                    if (bf_seen != eo_bn_fl_trig) {      /* the flute: legato, a little scoop into each note */
-                        bf_seen = eo_bn_fl_trig;
-                        if (eo_bn_fl >= 0) {
-                            bf_tinc = eo_note_inc(eo_bn_fl);
-                            if (!bf_on || bf_inc <= 0.0f)
-                                bf_inc = bf_tinc;
-                            bf_on = 1;
-                            bf_age = 0.0f;
-                            bf_br = 1.0f;
-                        } else {
-                            bf_on = 0;
-                        }
-                    }
-                    bf_lev += ((bf_on ? 1.0f : 0.0f) - bf_lev) * (bf_on ? 0.004f : 0.002f);
-                    if (bf_lev > 0.0005f) {
-                        float nzf, x, vb;
-                        bf_inc += (bf_tinc - bf_inc) * 0.003f;
-                        bf_vib += 5.0f / 44100.0f;
-                        if (bf_vib >= 1.0f)
-                            bf_vib -= 1.0f;
-                        vb = 1.0f + (bf_age > 0.25f ? 0.004f : 0.0f) * fm_sinf(6.2831853f * bf_vib);
-                        bf_ph += bf_inc * vb;
-                        bf_ph -= (float)(int32_t)bf_ph;
-                        bn_s ^= bn_s << 13;
-                        bn_s ^= bn_s >> 17;
-                        bn_s ^= bn_s << 5;
-                        nzf = (float)(int32_t)(bn_s >> 8) / 8388608.0f - 1.0f;
-                        bf_nl += 0.3f * (nzf - bf_nl);
-                        bf_nb += 0.05f * (bf_nl - bf_nb);
-                        x = eo_lookup(eo_wt_sn, bf_ph) + 0.08f * eo_lookup(eo_wt_tri, bf_ph) + (bf_nl - bf_nb) * (0.04f + 0.6f * bf_br);   /* (a breath: a puff at the start of each note that dies away fast, then only a trace) */
-                        bf_br *= 0.9992f;
-                        fkm += x * bf_lev * 0.055f;
-                        rg_rs += x * bf_lev * 0.03f;
-                        bf_age += 1.0f / 44100.0f;
-                    }
-                    {                                /* the counter-melody: a soft bowed line (two saws a hair apart, dark, a slow swell and a gentle vibrato), long notes under the flute */
-                        float tg = eo_bn_cm >= 0 ? 1.0f : 0.0f;
-                        if (eo_bn_cm >= 0) {
-                            cm_tinc = eo_note_inc(eo_bn_cm);
-                            if (cm_inc <= 0.0f || cm_lev < 0.01f)
-                                cm_inc = cm_tinc;
-                        }
-                        cm_lev += (tg - cm_lev) * (tg > cm_lev ? 0.00012f : 0.0003f);
-                        if (cm_lev > 0.0005f) {
-                            float x, vb;
-                            cm_inc += (cm_tinc - cm_inc) * 0.0008f;   /* (it slides gently from note to note) */
-                            cm_vib += 4.8f / 44100.0f;
-                            if (cm_vib >= 1.0f)
-                                cm_vib -= 1.0f;
-                            vb = 1.0f + 0.003f * fm_sinf(6.2831853f * cm_vib);
-                            cm_p1 += cm_inc * vb;
-                            cm_p2 += cm_inc * vb * 1.004f;
-                            cm_p1 -= (float)(int32_t)cm_p1;
-                            cm_p2 -= (float)(int32_t)cm_p2;
-                            x = eo_lookup(eo_wt_saw, cm_p1) + eo_lookup(eo_wt_saw, cm_p2);
-                            cm_l1 += 0.10f * (x - cm_l1);
-                            cm_l2 += 0.10f * (cm_l1 - cm_l2);
-                            fkm += cm_l2 * cm_lev * 0.045f;
-                            rg_rs += cm_l2 * cm_lev * 0.03f;
-                        }
-                    }
-                    if (br_seen != eo_bn_rim_trig) {
-                        br_seen = eo_bn_rim_trig;
-                        br_age = 0.0f;
-                    }
-                    if (br_age < 0.05f) {           /* the rim: the clave's woody click */
-                        float e = 1.0f - br_age * 20.0f;
-                        br_ph += 1750.0f / 44100.0f;
-                        br_ph2 += 560.0f / 44100.0f;
-                        br_ph -= (float)(int32_t)br_ph;
-                        br_ph2 -= (float)(int32_t)br_ph2;
-                        fkm += (fm_sinf(6.2831853f * br_ph) * e * e * e * 0.6f + fm_sinf(6.2831853f * br_ph2) * e * e * 0.5f) * 0.36f;
-                        br_age += 1.0f / 44100.0f;
-                    }
-                    if (bh_seen != eo_bn_sh_trig) {
-                        bh_seen = eo_bn_sh_trig;
-                        bh_age = 0.0f;
-                        bh_v = eo_bn_sh_v;
-                    }
-                    if (bh_age < 0.06f) {           /* the shaker: a soft swish of high noise that rises and falls */
-                        float e = bh_age < 0.015f ? bh_age * 66.0f : 1.0f - (bh_age - 0.015f) * 22.2f, nzs;
-                        bn_s ^= bn_s << 13;
-                        bn_s ^= bn_s >> 17;
-                        bn_s ^= bn_s << 5;
-                        nzs = (float)(int32_t)(bn_s >> 8) / 8388608.0f - 1.0f;
-                        bh_l += 0.55f * (nzs - bh_l);
-                        bh_l2 += 0.25f * (bh_l - bh_l2);
-                        fkm += (bh_l - bh_l2) * e * bh_v * 0.13f;
-                        bh_age += 1.0f / 44100.0f;
-                    }
-                }
-                if (ds) {                            /* disco: Moroder's machine: a sixteenth-note synth bass, an arpeggio, hats, a clap, a string machine */
-                    uint32_t k;
-                    ds_sw += (eo_ds_sweep - ds_sw) * 0.0002f;
-                    if (db_seen != eo_ds_bs_trig) {
-                        db_seen = eo_ds_bs_trig;
-                        db_inc = eo_note_inc(eo_ds_bs_n);
-                        db_age = 0.0f;
-                        db_acc = eo_ds_bs_acc;
-                    }
-                    if (db_age < 0.11f) {           /* the bass: a saw and a square an octave under, through a resonant filter that snaps shut on every note (short, gated, bubbling) */
-                        float env = (db_age < 0.002f ? db_age * 500.0f : 1.0f) * (db_age > 0.08f ? (0.11f - db_age) * 33.0f : 1.0f), fc, x, h;
-                        db_ph += db_inc;
-                        db_ph2 += db_inc * 0.5f;
-                        db_ph -= (float)(int32_t)db_ph;
-                        db_ph2 -= (float)(int32_t)db_ph2;
-                        x = eo_lookup(eo_wt_saw, db_ph) + 0.6f * eo_lookup(eo_wt_sq, db_ph2);
-                        fc = (180.0f + (900.0f + 1400.0f * ds_sw) * db_acc * (1.0f - db_age * 9.0f > 0.0f ? 1.0f - db_age * 9.0f : 0.0f)) * 1.4247e-4f;
-                        h = x - db_l - 0.35f * db_b;
-                        db_b += fc * h;
-                        db_l += fc * db_b;
-                        fkm += db_l * env * 0.065f;
-                        db_age += 1.0f / 44100.0f;
-                    }
-                    if (da_seen != eo_ds_ar_trig) {
-                        da_seen = eo_ds_ar_trig;
-                        da_inc = eo_note_inc(eo_ds_ar_n);
-                        da_age = 0.0f;
-                    }
-                    if (da_age < 0.10f) {           /* the arpeggio: two saws a hair apart, a short pluck; its filter opens as the song goes (and sweeps up through the breakdown); into the echo */
-                        float env = (da_age < 0.002f ? da_age * 500.0f : 1.0f) * (1.0f - da_age * 10.0f), fc, x, h;
-                        da_ph += da_inc;
-                        da_ph2 += da_inc * 1.006f;
-                        da_ph -= (float)(int32_t)da_ph;
-                        da_ph2 -= (float)(int32_t)da_ph2;
-                        x = eo_lookup(eo_wt_saw, da_ph) + eo_lookup(eo_wt_saw, da_ph2);
-                        fc = (400.0f + 3600.0f * ds_sw * ds_sw) * 1.4247e-4f;
-                        h = x - da_l - 0.30f * da_b;
-                        da_b += fc * h;
-                        da_l += fc * da_b;
-                        ds_ao = da_l * env;
-                        da_age += 1.0f / 44100.0f;
-                    } else {
-                        ds_ao = 0.0f;
-                    }
-                    fkm += ds_ao * 0.040f;           /* (the fast arpeggio stays dry: the phaser is on the slower lead) */
-                    rg_ds += ds_ao * 0.05f;
-                    if (dh_seen != eo_ds_hh_trig) {
-                        dh_seen = eo_ds_hh_trig;
-                        dh_age = 0.0f;
-                        dh_len = eo_ds_hh_open ? 0.20f : 0.035f;
-                        dh_v = eo_ds_hh_v;
-                    }
-                    if (dh_age < dh_len) {          /* the hats: bright noise, the lows cut; closed a tick, open a hiss */
-                        float e = 1.0f - dh_age / dh_len, nzh, o;
-                        ds_s ^= ds_s << 13;
-                        ds_s ^= ds_s >> 17;
-                        ds_s ^= ds_s << 5;
-                        nzh = (float)(int32_t)(ds_s >> 8) / 8388608.0f - 1.0f;
-                        dh_hp += 0.6f * (nzh - dh_hp);
-                        o = nzh - dh_hp;
-                        dh_hp2 += 0.8f * (o - dh_hp2);
-                        fkm += dh_hp2 * e * e * dh_v * 0.30f;
-                        dh_age += 1.0f / 44100.0f;
-                    }
-                    if (dc_seen != eo_ds_cp_trig) {
-                        dc_seen = eo_ds_cp_trig;
-                        dc_age = 0.0f;
-                    }
-                    if (dc_age < 0.17f) {           /* the clap, on 2 and 4 */
-                        float en = pp_clap_env(dc_age) + 0.6f * pp_clap_env(dc_age - 0.012f), nzc;
-                        ds_s ^= ds_s << 13;
-                        ds_s ^= ds_s >> 17;
-                        ds_s ^= ds_s << 5;
-                        nzc = (float)(int32_t)(ds_s >> 8) / 8388608.0f - 1.0f;
-                        dc_lp += 0.30f * (nzc - dc_lp);
-                        dc_lp2 += 0.09f * (dc_lp - dc_lp2);
-                        fkm += (dc_lp - dc_lp2) * en * 0.30f;
-                        rg_rs += (dc_lp - dc_lp2) * en * 0.06f;
-                        dc_age += 1.0f / 44100.0f;
-                    }
-                    dp_v += (eo_ds_pd_vol - dp_v) * 0.00006f;   /* the string machine: detuned saws, dark, swelling in */
-                    if (dp_v > 0.0005f) {
-                        float x = 0.0f;
-                        for (k = 0; k < 3u; k++) {
-                            float inc;
-                            if (eo_ds_pd[k] < 0)
-                                continue;
-                            inc = eo_note_inc(eo_ds_pd[k]);
-                            dp_ph3[k][0] += inc;
-                            dp_ph3[k][1] += inc * 1.007f;
-                            dp_ph3[k][0] -= (float)(int32_t)dp_ph3[k][0];
-                            dp_ph3[k][1] -= (float)(int32_t)dp_ph3[k][1];
-                            x += eo_lookup(eo_wt_saw, dp_ph3[k][0]) + eo_lookup(eo_wt_saw, dp_ph3[k][1]);
-                        }
-                        dp_l += 0.15f * (x - dp_l);
-                        dp_l2 += 0.15f * (dp_l - dp_l2);
-                        fkm += dp_l2 * dp_v * 0.014f;
-                        rg_rs += dp_l2 * dp_v * 0.01f;
-                    }
-                }
-                if (st) {                            /* storm: a Rhodes (two-operator tines, a bell on the front, a long decay, a slow tremolo), rain, and thunder */
-                    uint32_t k;
-                    float x = 0.0f, tr;
-                    if (rh_seen != eo_st_rh_trig) {      /* a chord: up to four notes into the next free voices (voice 8 is the solo's own) */
-                        rh_seen = eo_st_rh_trig;
-                        for (k = 0; k < 4u; k++) {
-                            uint32_t v;
-                            if (eo_st_rh[k] < 0)
-                                continue;
-                            v = rh_rr++ % 8u;
-                            rh_inc[v] = eo_note_inc(eo_st_rh[k]);
-                            rh_env[v] = eo_st_rh_v;
-                            rh_idx[v] = 1.0f;
-                            rh_gate[v] = eo_st_rh_len;
-                            rh_rel[v] = 1.0f;
-                        }
-                    }
-                    if (rso_seen != eo_st_so_trig) {     /* the solo: one voice, legato, let go on a rest */
-                        rso_seen = eo_st_so_trig;
-                        if (eo_st_so >= 0) {
-                            rh_inc[8] = eo_note_inc(eo_st_so);
-                            rh_env[8] = 0.9f;
-                            rh_idx[8] = 0.8f;
-                            rh_gate[8] = 0xFFFFFFu;
-                            rh_rel[8] = 1.0f;
-                        } else {
-                            rh_gate[8] = 0;
-                        }
-                    }
-                    rh_trem += 4.2f / 44100.0f;
-                    if (rh_trem >= 1.0f)
-                        rh_trem -= 1.0f;
-                    tr = 0.72f + 0.28f * fm_sinf(6.2831853f * rh_trem);
-                    for (k = 0; k < 9u; k++) {
-                        float m, c;
-                        if (rh_env[k] * rh_rel[k] < 0.0005f)
-                            continue;
-                        rh_pm[k] += rh_inc[k];
-                        rh_pm[k] -= (float)(int32_t)rh_pm[k];
-                        m = eo_lookup(eo_wt_sn, rh_pm[k]);
-                        rh_pc[k] += rh_inc[k] * (1.0f + rh_idx[k] * 0.55f * m * 0.01f);
-                        rh_pc[k] += 0.0f;
-                        rh_pc[k] -= (float)(int32_t)rh_pc[k];
-                        c = rh_pc[k] + (0.25f + 0.9f * rh_idx[k]) * 0.16f * m;
-                        c -= (float)(int32_t)c;
-                        if (c < 0.0f)
-                            c += 1.0f;
-                        x += eo_lookup(eo_wt_sn, c) * rh_env[k] * rh_rel[k];
-                        rh_idx[k] *= 0.99975f;
-                        rh_env[k] *= 0.99998f;
-                        if (rh_gate[k])
-                            rh_gate[k]--;
-                        else
-                            rh_rel[k] *= 0.9993f;
-                    }
-                    fkm += x * tr * 0.10f;
-                    rg_rs += x * tr * 0.035f;
-                    if (ri_seen != eo_st_ride_trig) {    /* the ride: six square waves at clashing pitches (a metal plate), high-passed, a ping on the front and a long shimmer */
-                        ri_seen = eo_st_ride_trig;
-                        ri_age = 0.0f;
-                        ri_tr = 1.0f;
-                        ri_v = eo_st_ride_v;
-                    }
-                    if (ri_age < 1.1f) {             /* the ride: sizzle, bright noise with the lows cut, a long wash */
-                        float e = 1.0f - ri_age * (1.0f / 1.1f), nz9, sz, bel;
-                        st_s ^= st_s << 13;
-                        st_s ^= st_s >> 17;
-                        st_s ^= st_s << 5;
-                        nz9 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
-                        ri_hp += 0.55f * (nz9 - ri_hp);
-                        sz = nz9 - ri_hp;                /* (only the top: about 6 kHz and up) */
-                        ri_tr *= 0.9995f;                 /* a low-pass that starts open and closes (a bright stick hit, then a darker wash) */
-                        ri_hp2 += (0.12f + 0.80f * ri_tr) * (sz - ri_hp2);
-                        ri_p[0] += 2950.0f / 44100.0f;
-                        ri_p[1] += 3180.0f / 44100.0f;
-                        ri_p[0] -= (float)(int32_t)ri_p[0];
-                        ri_p[1] -= (float)(int32_t)ri_p[1];
-                        bel = (fm_sinf(6.2831853f * ri_p[0]) + 0.6f * fm_sinf(6.2831853f * ri_p[1])) * (ri_age < 0.25f ? (1.0f - ri_age * 4.0f) : 0.0f);
-                        fkm += ri_hp2 * e * (0.6f + 0.4f * e) * ri_v * (ri_age < 0.002f ? ri_age * 500.0f : 1.0f) * 0.11f;   /* (pure sizzle, "tsssss": no bell, no ping) */
-                        (void)bel;
-                        rg_rs += ri_hp2 * e * e * ri_v * 0.006f;
-                        ri_age += 1.0f / 44100.0f;
-                    }
-                    if (sw_seen != eo_st_sw_trig) {
-                        sw_seen = eo_st_sw_trig;
-                        sw_age = 0.0f;
-                        sw_len = (float)eo_st_sw_len / 44100.0f;
-                    }
-                    if (sw_age < sw_len + 0.04f) {   /* the swell: soft noise that grows (and brightens a little) to the downbeat, then lets go */
-                        float t = sw_age / sw_len, e = t < 1.0f ? t * t : 1.0f - (sw_age - sw_len) * 25.0f, nzs;
-                        st_s ^= st_s << 13;
-                        st_s ^= st_s >> 17;
-                        st_s ^= st_s << 5;
-                        nzs = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
-                        sw_l1 += (0.12f + 0.15f * (t < 1.0f ? t : 1.0f)) * (nzs - sw_l1);
-                        sw_l2 += 0.04f * (sw_l1 - sw_l2);
-                        fkm += (sw_l1 - sw_l2) * e * 0.035f;
-                        sw_age += 1.0f / 44100.0f;
-                    }
-                    st_rain += ((float)eo_st_rain * 0.5f - st_rain) * 0.00005f;   /* the rain: a soft hiss of filtered noise, and now and then a drip */
-                    if (st_rain > 0.002f) {
-                        float nz7;
-                        st_s ^= st_s << 13;
-                        st_s ^= st_s >> 17;
-                        st_s ^= st_s << 5;
-                        nz7 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
-                        st_rl1 += 0.30f * (nz7 - st_rl1);
-                        st_rl2 += 0.03f * (st_rl1 - st_rl2);
-                        fkm += (st_rl1 - st_rl2) * st_rain * 0.020f;
-                        if (dp_age > 0.03f && (st_s & 4095u) == 9u) {
-                            dp_age = 0.0f;
-                            dp_f = 1800.0f + (float)((st_s >> 12) & 2047u);
-                        }
-                    }
-                    if (dp_age < 0.03f) {
-                        float e = 1.0f - dp_age * 33.0f;
-                        st_dph += dp_f * (1.0f - dp_age * 8.0f) / 44100.0f;
-                        st_dph -= (float)(int32_t)st_dph;
-                        fkm += fm_sinf(6.2831853f * st_dph) * e * e * st_rain * 0.03f;
-                        dp_age += 1.0f / 44100.0f;
-                    }
-                    if (th_seen != eo_st_th_trig) {      /* thunder: a crack, then a long low rumble that rolls away over three seconds */
-                        th_seen = eo_st_th_trig;
-                        th_age = 0.0f;
-                        th_v = eo_st_th_v;
-                    }
-                    if (th_age < 3.5f) {
-                        float nz8, e = th_age < 0.12f ? th_age * 8.3f : 1.0f - (th_age - 0.12f) * 0.296f, rl;
-                        st_s ^= st_s << 13;
-                        st_s ^= st_s >> 17;
-                        st_s ^= st_s << 5;
-                        nz8 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
-                        th_l1 += 0.012f * (nz8 - th_l1);
-                        th_l2 += 0.012f * (th_l1 - th_l2);
-                        th_cr += 0.2f * (nz8 - th_cr);
-                        rl = 0.6f + 0.4f * fm_sinf(6.2831853f * th_age * 1.7f);   /* (it rolls) */
-                        fkm += (th_l2 * 9.0f * e * e * rl + (th_age < 0.3f ? th_cr * (1.0f - th_age * 3.3f) * 0.6f : 0.0f)) * th_v * 0.10f;
-                        th_age += 1.0f / 44100.0f;
-                    }
-                }
-                if (eo_pplvl == 5u && !ad) {         /* dreamy's bridge: a Solina (string machine): three saws a note, each wavering at its own slow and fast rate (the ensemble), soft and dark, swelling in */
-                    static float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
-                    uint32_t k, m;
-                    so_v += (eo_dr_sol_vol - so_v) * 0.00004f;
-                    if (so_v > 0.0005f) {
-                        float x = 0.0f, l0, l1;
-                        so_lfo[0] += 0.63f / 44100.0f;
-                        so_lfo[1] += 5.7f / 44100.0f;
-                        if (so_lfo[0] >= 1.0f)
-                            so_lfo[0] -= 1.0f;
-                        if (so_lfo[1] >= 1.0f)
-                            so_lfo[1] -= 1.0f;
-                        for (k = 0; k < 3u; k++) {
-                            float inc;
-                            if (eo_dr_sol[k] < 0)
-                                continue;
-                            inc = eo_note_inc(eo_dr_sol[k]) * bend;
-                            for (m = 0; m < 3u; m++) {
-                                l0 = fm_sinf(6.2831853f * (so_lfo[0] + 0.33f * (float)m));
-                                l1 = fm_sinf(6.2831853f * (so_lfo[1] + 0.33f * (float)m));
-                                so_p[k][m] += inc * (1.0f + 0.0035f * l0 + 0.0012f * l1);
-                                so_p[k][m] -= (float)(int32_t)so_p[k][m];
-                                x += eo_lookup(eo_wt_saw, so_p[k][m]);
-                            }
-                        }
-                        so_l1 += 0.22f * (x - so_l1);
-                        so_l2 += 0.22f * (so_l1 - so_l2);
-                        so_hp += 0.03f * (so_l2 - so_hp);
-                        fkm += (so_l2 - so_hp) * so_v * 0.011f;
-                    }
-                }
+                if (bn)
+                    pp_voice_bossa(&fkm, &rg_rs, &rg_ds);
+                if (ds)
+                    pp_voice_disco(&fkm, &rg_rs, &rg_ds);
+                if (st)
+                    pp_voice_storm(&fkm, &rg_rs, &rg_ds);
+                if (eo_pplvl == 5u && !ad)         /* dreamy's bridge: the Solina */
+                    pp_voice_solina(&fkm, bend);
                 if (pop) {                           /* the piano: the chord struck on each eighth (a hammer, a bright start that mellows as it rings), three notes of sines and their octave and twelfth */
                     uint8_t on = ctgt[0] > 0.01f;
                     uint32_t k;
