@@ -84,7 +84,7 @@ expect ppmel 0
 shot pp_lvl10_scored.png
 expect ppmsg >2
 # the first time on this level: its story beat
-expect ppsnr >4
+expect ppbqhp >20
 peakreset
 wait 8000
 expect peak_db_max -6
