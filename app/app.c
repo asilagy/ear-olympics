@@ -8276,16 +8276,26 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         return;
     }
     pn = (pp_lvl == 0u && !pp_legacy) ? ((step & 1u) ? pp_beat_per - PP_SWING : pp_beat_per + PP_SWING) : pp_beat_per;
-    if (pp_lvl == 10u && !pp_legacy) {        /* Level 11 (the waltz): rubato. The tempo breathes: each four-bar phrase starts unhurried, presses on in the middle and relaxes at its end; the bridge breathes more; the ends of the sections and of the song slow right down. So the chord changes cannot be counted, only heard. And the Viennese lilt: the second beat comes a little early, the third waits for it */
-        uint32_t lis = 2u * PP_CYC[10], sc = pp_tbar >= lis ? pp_tbar - lis : 0u;
-        float x = ((float)(pp_tbar & 3u) * 12.0f + (float)step) / 48.0f, a = pp_tbar < lis ? 0.05f : pp_sec == 2u ? 0.22f : 0.15f, f;   /* (draft 3: more over the top) */
-        f = 1.0f + a * fm_cosf(6.2831853f * x);
-        if (pp_tbar >= lis && (pp_tbar & 3u) == 3u && step >= 6u && (sc == 7u || sc == 15u || sc == 19u || sc == 27u))   /* (a ritardando into the next section) */
-            f += 0.6f * (float)(step - 5u) / 6.0f;
-        if (pp_tbar >= lis && sc == PP_NB - 1u)   /* (the last bar: it slows to a stop) */
-            f += 0.9f * (float)step / 11.0f;
-        if (pp_tbar >= lis && (pp_tbar & 3u) == 0u && step < 2u)   /* (each phrase leans on its first downbeat: a little hold before it moves off) */
-            f += 0.12f;
+    if (pp_lvl == 10u && !pp_legacy) {        /* Level 11 (the waltz): rubato as a conductor would shape it (draft 5). The introduction starts broad and settles into tempo (the Viennese way). In a verse the music presses forward toward its high point, lingers a moment on the peak note, presses on through the F and the G7, and comes home in tempo; a short breath (a Luftpause) before each new section. The bridge (the trio) is steadier and a touch broader. The coda presses on into the last chord, which is held. So the chord changes cannot be counted, only heard. And the lilt: beat two early, beat three waits for it */
+        uint32_t lis = 2u * PP_CYC[10], sc = pp_tbar >= lis ? pp_tbar - lis : 0u, m = (sc >= 20u ? sc - 20u : sc) & 7u;
+        float f = 1.0f, y = (float)step / 12.0f;
+        if (pp_tbar < lis) {
+            float u = ((float)pp_tbar + y) / 4.0f;
+            f = u < 1.0f ? 1.3f - 0.3f * u : 1.0f;   /* (the introduction: broad, then into tempo) */
+        } else if (sc == PP_NB - 1u) {
+            f = 1.35f;                       /* (the held last chord) */
+        } else if (pp_sec == 2u) {
+            f = 1.05f - 0.04f * fm_sinf(3.14159f * ((float)(sc - 16u) + y) / 4.0f);   /* (the trio: steady, a little broad, a gentle push in its middle) */
+        } else {
+            static const float T0[8] = {1.0f, 0.96f, 0.93f, 0.97f, 0.94f, 0.92f, 0.91f, 0.97f}, T1[8] = {0.96f, 0.93f, 0.95f, 0.99f, 0.92f, 0.92f, 0.93f, 1.0f};
+            f = T0[m] + (T1[m] - T0[m]) * y;     /* (the phrase's shape: pressing toward the middle, home in tempo) */
+            if (m == 4u && step >= 6u && step < 9u)
+                f += 0.16f;                      /* (the peak note, the high C: held a moment, like a singer would) */
+            if (pp_sec == 3u && m >= 6u)
+                f -= 0.06f * ((float)(m - 6u) + y);   /* (the coda presses on) */
+            if (step == 11u && m == 7u && (sc == 7u || sc == 15u))
+                f += 0.35f;                      /* (a breath before the next section) */
+        }
         pn = (uint32_t)((float)pp_beat_per * f);
         pn = step % 6u < 2u ? pn - 42u : step % 6u >= 4u ? pn + 42u : pn;   /* (draft 3: a broader lilt, beat two about 85 ms early) */
     }   /* this eighth's length (Level 1 swings a little: the bar is as long as ever) */
