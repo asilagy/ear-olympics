@@ -199,6 +199,6 @@ expect ppscore >-1
 wait 300
 expect ppphase 2
 expect ppswbs >300
-expect ppswld >40
+expect ppswld >80
 expect ppswdr >100
 

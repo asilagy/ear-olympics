@@ -657,6 +657,9 @@ static volatile int32_t eo_mb_bx = -1, eo_mb_th = -1, eo_mb_st[3] = {-1, -1, -1}
 static volatile uint32_t eo_mb_bx_trig, eo_mb_th_trig, eo_mb_st_trig, eo_mb_bs_trig, eo_mb_kk_trig, eo_mb_sn_trig, eo_mb_hh_trig;   /* a tine, a theremin note, a string chord, a bass pluck, a kick, a snare, a hat */
 static volatile int32_t eo_sw_pad[3] = {-1, -1, -1}, eo_sw_ld = -1, eo_sw_bs = -1, eo_sw_ar = -1, eo_sw_tm = -1;   /* Level 16 (synthwave): the pad's chord, the lead's note, a bass sixteenth, an arpeggio note, a tom (-1: silent) */
 static volatile uint32_t eo_sw_pad_trig, eo_sw_ld_trig, eo_sw_bs_trig, eo_sw_ar_trig, eo_sw_kk_trig, eo_sw_sn_trig, eo_sw_hh_trig, eo_sw_tm_trig, eo_sw_rs_trig;   /* a chord, a lead note, a bass note, an arpeggio note, a kick, a snare, a hat, a tom, a riser (its sweep starts) */
+static const int8_t *volatile eo_sw_fig;     /* Level 16: this bar's figure for the lead: {start, length, note} in 48ths of the bar, ending with -1 (none: the lead rests) */
+static volatile uint32_t eo_sw_fig_trig;
+static volatile float eo_sw_bar_smp = 100000.0f;   /* a bar, in samples */
 static volatile float eo_sw_dyn = 0.5f, eo_sw_ar_v = 1.0f, eo_sw_hh_v = 0.5f, eo_sw_sn_v = 1.0f, eo_sw_br = 0.3f, eo_sw_rs_len = 2.0f;   /* the dynamics; an arpeggio note's strength; a hat's; a snare's; the brightness (dark in minor, the sun up in major); how long a riser sweeps */
 static volatile float eo_mb_flt = 0.3f, eo_mb_chop = 1.0f;   /* Level 15, after DJ Shadow: the DJ filter on the "sampled" loop (0 muffled, 1 open), and the chop gate (0 cuts the sample off) */
 static volatile float eo_mb_dyn = 0.4f, eo_mb_bx_v = 1.0f, eo_mb_hh_v, eo_mb_sn_v, eo_mb_wind = 1.0f, eo_mb_crk = 0.3f;   /* the dynamics; a tine's strength; a hat's, a snare's; the music box's speed (it winds down in the bridge); the vinyl crackle's level */
@@ -2083,17 +2086,31 @@ static void __attribute__((noinline)) pp_voice_wave(float *o_fkm, float *o_rs)  
     }
     {   /* the lead: two saws a little apart, gliding, a vibrato that blooms on held notes, opening up with the sunrise */
         float tg;
-        if (ld_seen != eo_sw_ld_trig) {
-            ld_seen = eo_sw_ld_trig;
-            if (eo_sw_ld >= 0) {
-                ld_tinc = eo_note_inc(eo_sw_ld);
-                if (ld_lev < 0.05f)
-                    ld_inc = ld_tinc;
-                ld_age = 0.0f;
-            }
+        static const int8_t *fg;
+        static uint32_t fg_seen, fg_i;
+        static float fg_t, fg_off = -1.0f;
+        (void)ld_seen;
+        if (fg_seen != eo_sw_fig_trig) {     /* a new bar: its figure (the hook in rhythmic figures: triplet stabs, quick runs, held notes) */
+            fg_seen = eo_sw_fig_trig;
+            fg = eo_sw_fig;
+            fg_i = 0;
+            fg_t = 0.0f;
+            if (!fg)
+                fg_off = 0.0f;
         }
-        tg = eo_sw_ld >= 0 ? 1.0f : 0.0f;
-        ld_lev += (tg - ld_lev) * (tg > ld_lev ? 0.003f : 0.0004f);
+        if (fg && fg[fg_i * 3u] >= 0 && fg_t >= (float)fg[fg_i * 3u] * eo_sw_bar_smp / 48.0f) {
+            ld_tinc = eo_note_inc(fg[fg_i * 3u + 2u]);
+            if (ld_lev < 0.05f)
+                ld_inc = ld_tinc;
+            else
+                ld_inc += (ld_tinc - ld_inc) * 0.6f;   /* (a quick slide, not a long glide: the figures must speak) */
+            ld_age = 0.0f;
+            fg_off = (float)(fg[fg_i * 3u] + fg[fg_i * 3u + 1u]) * eo_sw_bar_smp / 48.0f;
+            fg_i++;
+        }
+        tg = (fg_off >= 0.0f && fg_t < fg_off) ? 1.0f : 0.0f;
+        fg_t += 1.0f;
+        ld_lev += (tg - ld_lev) * (tg > ld_lev ? 0.006f : 0.004f);   /* (each note detached: a quick start and a quick stop) */
         if (ld_lev > 0.0005f) {
             float dv = ld_age < 0.3f ? 0.0f : ld_age > 0.9f ? 1.0f : (ld_age - 0.3f) / 0.6f, vb, x, a;
             ld_inc += (ld_tinc - ld_inc) * 0.0015f;
@@ -9619,9 +9636,24 @@ static const int8_t PP_SWJ[8][8] = {
     {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 74, 0}};   /* (draft 3: the chorus in E minor, Em C D Em Em C D G) */
 static const int8_t PP_SWM[4][8] = {
     {79, 0, 0, 75, 0, 0, 72, 0}, {74, 0, 0, 79, 0, 0, 83, 0}, {84, 0, 0, 0, 81, 0, 76, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (the last verse's way in: Cm G Am B) */
+/* Level 16's hook as rhythmic figures (DRAFT), on a straight grid: {start, length, note} in 48ths of a bar (a beat is 12, a sixteenth 3), -1 ends. "Ba-ba-ba" (three quick repeated sixteenths), a held note, then "ba na-na-na-na" (a pickup into a sixteenth run). The chorus (Em C D Em Em C D G) */
+static const int8_t SWF0[] = {0, 2, 79, 3, 2, 79, 6, 4, 79, 12, 11, 76, 24, 2, 71, 27, 2, 74, 30, 2, 76, 33, 2, 78, 36, 10, 79, -1};   /* Em */
+static const int8_t SWF1[] = {0, 2, 76, 3, 2, 76, 6, 4, 76, 12, 11, 79, 24, 2, 79, 27, 2, 81, 30, 2, 83, 33, 13, 84, -1};              /* C: the same shape, up */
+static const int8_t SWF2[] = {0, 5, 86, 6, 5, 84, 12, 5, 81, 18, 5, 78, 24, 20, 81, -1};                                                  /* D: eighths falling into a long A */
+static const int8_t SWF3[] = {0, 22, 79, 39, 2, 76, 42, 2, 78, 45, 2, 79, -1};                                                              /* Em: a long G, a pickup */
+static const int8_t SWF6[] = {0, 2, 86, 3, 2, 86, 6, 4, 86, 12, 11, 81, 24, 2, 78, 27, 2, 81, 30, 2, 86, 33, 13, 83, -1};              /* D: ba-ba-ba up top */
+static const int8_t SWF7[] = {0, 20, 79, 24, 2, 74, 27, 2, 76, 30, 2, 78, 33, 12, 79, -1};                                                 /* G: a long G, a run back up to it */
+static const int8_t *const SWFJ[8] = {SWF0, SWF1, SWF2, SWF3, SWF0, SWF1, SWF6, SWF7};
+/* the last verse's way in (Cm G Am B) */
+static const int8_t SWV0[] = {0, 2, 79, 3, 2, 79, 6, 4, 79, 12, 11, 75, 24, 2, 72, 27, 2, 75, 30, 2, 79, 33, 13, 84, -1};
+static const int8_t SWV1[] = {0, 5, 83, 6, 5, 79, 12, 11, 74, 24, 2, 79, 27, 2, 83, 30, 2, 86, 33, 13, 83, -1};
+static const int8_t SWV2[] = {0, 2, 84, 3, 2, 84, 6, 4, 84, 12, 11, 81, 24, 2, 76, 27, 2, 79, 30, 2, 81, 33, 13, 84, -1};
+static const int8_t SWV3[] = {0, 20, 78, 24, 2, 75, 27, 2, 78, 30, 2, 81, 33, 13, 83, -1};
+static const int8_t *const SWFV[4] = {SWV0, SWV1, SWV2, SWV3};
+static const int8_t SWFE[] = {0, 40, 83, -1};   /* the end: one long B, ringing over the E minor */
 static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synthwave) */
 {
-    uint32_t lis = 2u * PP_CYC[15], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, sec = pp_sec, k, major, phr;
+    uint32_t lis = 2u * PP_CYC[15], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, ev = (pos & 1u) == 0u, last, sec = pp_sec, k, major, phr;
     int32_t r, lo;
     if (ch >= PP_NCH || pp_tbar >= lis + PP_NB) {
         eo_sw_pad[0] = eo_sw_pad[1] = eo_sw_pad[2] = eo_sw_ld = -1;
@@ -9659,14 +9691,11 @@ static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synth
             eo_sw_kk_trig++;
             eo_sw_sn_v = 1.0f;
             eo_sw_sn_trig++;
-            eo_sw_ld = 83;
-            eo_sw_ld_trig++;
+            eo_sw_bar_smp = 16.0f * (float)pp_beat_per * 0.5f * 44.1f;
+            eo_sw_fig = SWFE;
+            eo_sw_fig_trig++;
             eo_sw_bs = 40;
             eo_sw_bs_trig++;
-        }
-        if (pos == 8u) {
-            eo_sw_ld = -1;
-            eo_sw_ld_trig++;
         }
         return;
     }
@@ -9718,20 +9747,18 @@ static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synth
             pp_sw_dr_n++;
         }
     }
-    if (ev) {                                /* the lead: the hook in the chorus (major) and in the last verse (minor, then major) */
-        int8_t n = 0;
+    if (pos == 0u) {                         /* the lead: the hook in rhythmic figures, in the chorus and the last verse; a figure a bar (the voice plays it on its own clock, so triplets fit) */
+        const int8_t *f = 0;
         if (sec == 1u)
-            n = PP_SWJ[sc - 8u][e8];
+            f = SWFJ[sc - 8u];
         else if (sec == 3u)
-            n = sc < 24u ? PP_SWM[sc - 20u][e8] : PP_SWJ[sc - 24u][e8];
-        else if (e8 == 0u && eo_sw_ld >= 0)
-            n = -1;
-        if (n != 0) {
-            eo_sw_ld = n < 0 ? -1 : n;
-            eo_sw_ld_trig++;
-            if (n > 0)
+            f = sc < 24u ? SWFV[sc - 20u] : SWFJ[sc - 24u];
+        eo_sw_bar_smp = 8.0f * (float)pp_beat_per * 44.1f;
+        eo_sw_fig = f;
+        eo_sw_fig_trig++;
+        if (f)
+            for (k = 0; f[k * 3u] >= 0; k++)
                 pp_sw_ld_n++;
-        }
     }
 }
 static volatile uint32_t pp_key_n;            /* key changes so far (the tests count them) */
