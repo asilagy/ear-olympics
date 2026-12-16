@@ -9636,21 +9636,19 @@ static const int8_t PP_SWJ[8][8] = {
     {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 74, 0}};   /* (draft 3: the chorus in E minor, Em C D Em Em C D G) */
 static const int8_t PP_SWM[4][8] = {
     {79, 0, 0, 75, 0, 0, 72, 0}, {74, 0, 0, 79, 0, 0, 83, 0}, {84, 0, 0, 0, 81, 0, 76, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (the last verse's way in: Cm G Am B) */
-/* Level 16's hook (DRAFT): the plain melody, with one small figure on the first long note of each bar: the note as a sixteenth, a sixteenth a whole step below, then the note held; {start, length, note} in 48ths of a bar, -1 ends. The chorus (Em C D Em Em C D G) */
-static const int8_t SWF0[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 76, 36, 11, 71, -1};
-static const int8_t SWF1[] = {0, 2, 76, 3, 2, 74, 6, 11, 76, 18, 17, 79, 36, 11, 84, -1};
-static const int8_t SWF2[] = {0, 2, 86, 3, 2, 84, 6, 17, 86, 24, 11, 81, 36, 11, 78, -1};
-static const int8_t SWF3[] = {0, 2, 79, 3, 2, 77, 6, 41, 79, -1};
-static const int8_t SWF4[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 76, 36, 11, 71, -1};
-static const int8_t SWF5[] = {0, 2, 76, 3, 2, 74, 6, 11, 76, 18, 17, 79, 36, 11, 84, -1};
-static const int8_t SWF6[] = {0, 2, 86, 3, 2, 84, 6, 17, 86, 24, 11, 81, 36, 11, 78, -1};
-static const int8_t SWF7[] = {0, 2, 79, 3, 2, 77, 6, 29, 79, 36, 11, 74, -1};
-static const int8_t *const SWFJ[8] = {SWF0, SWF1, SWF2, SWF3, SWF4, SWF5, SWF6, SWF7};
+/* Level 16's hook (DRAFT): draft 3's melody, with a small figure (the note, the scale step below it, the note held) placed by hand: on the notes that start the sequence and its echo, never where the sequence lands or resolves (those are plain held notes). The step below follows the key: in E minor G dips to F sharp (a half step) and E to D; in the C minor way in, G dips to F and D to C. {start, length, note} in 48ths of a bar, -1 ends. The chorus (Em C D Em Em C D G) */
+static const int8_t SWF0[] = {0, 2, 79, 3, 2, 78, 6, 11, 79, 18, 17, 76, 36, 11, 71, -1};   /* Em: G F# G, E, B */
+static const int8_t SWF1[] = {0, 2, 76, 3, 2, 74, 6, 11, 76, 18, 17, 79, 36, 11, 84, -1};   /* C: E D E, G, C (the sequence, a step up) */
+static const int8_t SWF2[] = {0, 23, 86, 24, 11, 81, 36, 11, 78, -1};                         /* D: the sequence lands: plain */
+static const int8_t SWF3[] = {0, 47, 79, -1};                                                  /* Em: it resolves: one held G */
+static const int8_t SWF6[] = {0, 23, 86, 24, 2, 81, 27, 2, 79, 30, 5, 81, 36, 11, 78, -1};   /* D: the echo, the figure moved to the A (A G A) */
+static const int8_t SWF7[] = {0, 35, 79, 36, 11, 74, -1};                                      /* G: the phrase ends: plain */
+static const int8_t *const SWFJ[8] = {SWF0, SWF1, SWF2, SWF3, SWF0, SWF1, SWF6, SWF7};
 /* the last verse's way in (Cm G Am B) */
-static const int8_t SWV0[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 75, 36, 11, 72, -1};
-static const int8_t SWV1[] = {0, 2, 74, 3, 2, 72, 6, 11, 74, 18, 17, 79, 36, 11, 83, -1};
-static const int8_t SWV2[] = {0, 2, 84, 3, 2, 82, 6, 17, 84, 24, 11, 81, 36, 11, 76, -1};
-static const int8_t SWV3[] = {0, 2, 78, 3, 2, 76, 6, 29, 78, 36, 11, 75, -1};
+static const int8_t SWV0[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 75, 36, 11, 72, -1};   /* Cm: G F G */
+static const int8_t SWV1[] = {0, 2, 74, 3, 2, 72, 6, 11, 74, 18, 17, 79, 36, 11, 83, -1};   /* G: D C D */
+static const int8_t SWV2[] = {0, 23, 84, 24, 11, 81, 36, 11, 76, -1};                         /* Am: lands: plain */
+static const int8_t SWV3[] = {0, 35, 78, 36, 11, 75, -1};                                      /* B: the door: plain */
 static const int8_t *const SWFV[4] = {SWV0, SWV1, SWV2, SWV3};
 static const int8_t SWFE[] = {0, 40, 83, -1};   /* the end: one long B, ringing over the E minor */
 static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synthwave) */
