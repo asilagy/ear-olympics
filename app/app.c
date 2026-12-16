@@ -9636,19 +9636,21 @@ static const int8_t PP_SWJ[8][8] = {
     {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 74, 0}};   /* (draft 3: the chorus in E minor, Em C D Em Em C D G) */
 static const int8_t PP_SWM[4][8] = {
     {79, 0, 0, 75, 0, 0, 72, 0}, {74, 0, 0, 79, 0, 0, 83, 0}, {84, 0, 0, 0, 81, 0, 76, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (the last verse's way in: Cm G Am B) */
-/* Level 16's hook as rhythmic figures (DRAFT), on a straight grid: {start, length, note} in 48ths of a bar (a beat is 12, a sixteenth 3), -1 ends. "Ba-ba-ba" (three quick repeated sixteenths), a held note, then "ba na-na-na-na" (a pickup into a sixteenth run). The chorus (Em C D Em Em C D G) */
-static const int8_t SWF0[] = {0, 2, 79, 3, 2, 79, 6, 4, 79, 12, 11, 76, 24, 2, 71, 27, 2, 74, 30, 2, 76, 33, 2, 78, 36, 10, 79, -1};   /* Em */
-static const int8_t SWF1[] = {0, 2, 76, 3, 2, 76, 6, 4, 76, 12, 11, 79, 24, 2, 79, 27, 2, 81, 30, 2, 83, 33, 13, 84, -1};              /* C: the same shape, up */
-static const int8_t SWF2[] = {0, 5, 86, 6, 5, 84, 12, 5, 81, 18, 5, 78, 24, 20, 81, -1};                                                  /* D: eighths falling into a long A */
-static const int8_t SWF3[] = {0, 22, 79, 39, 2, 76, 42, 2, 78, 45, 2, 79, -1};                                                              /* Em: a long G, a pickup */
-static const int8_t SWF6[] = {0, 2, 86, 3, 2, 86, 6, 4, 86, 12, 11, 81, 24, 2, 78, 27, 2, 81, 30, 2, 86, 33, 13, 83, -1};              /* D: ba-ba-ba up top */
-static const int8_t SWF7[] = {0, 20, 79, 24, 2, 74, 27, 2, 76, 30, 2, 78, 33, 12, 79, -1};                                                 /* G: a long G, a run back up to it */
-static const int8_t *const SWFJ[8] = {SWF0, SWF1, SWF2, SWF3, SWF0, SWF1, SWF6, SWF7};
+/* Level 16's hook (DRAFT): the plain melody, with one small figure on the first long note of each bar: the note as a sixteenth, a sixteenth a whole step below, then the note held; {start, length, note} in 48ths of a bar, -1 ends. The chorus (Em C D Em Em C D G) */
+static const int8_t SWF0[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 76, 36, 11, 71, -1};
+static const int8_t SWF1[] = {0, 2, 76, 3, 2, 74, 6, 11, 76, 18, 17, 79, 36, 11, 84, -1};
+static const int8_t SWF2[] = {0, 2, 86, 3, 2, 84, 6, 17, 86, 24, 11, 81, 36, 11, 78, -1};
+static const int8_t SWF3[] = {0, 2, 79, 3, 2, 77, 6, 41, 79, -1};
+static const int8_t SWF4[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 76, 36, 11, 71, -1};
+static const int8_t SWF5[] = {0, 2, 76, 3, 2, 74, 6, 11, 76, 18, 17, 79, 36, 11, 84, -1};
+static const int8_t SWF6[] = {0, 2, 86, 3, 2, 84, 6, 17, 86, 24, 11, 81, 36, 11, 78, -1};
+static const int8_t SWF7[] = {0, 2, 79, 3, 2, 77, 6, 29, 79, 36, 11, 74, -1};
+static const int8_t *const SWFJ[8] = {SWF0, SWF1, SWF2, SWF3, SWF4, SWF5, SWF6, SWF7};
 /* the last verse's way in (Cm G Am B) */
-static const int8_t SWV0[] = {0, 2, 79, 3, 2, 79, 6, 4, 79, 12, 11, 75, 24, 2, 72, 27, 2, 75, 30, 2, 79, 33, 13, 84, -1};
-static const int8_t SWV1[] = {0, 5, 83, 6, 5, 79, 12, 11, 74, 24, 2, 79, 27, 2, 83, 30, 2, 86, 33, 13, 83, -1};
-static const int8_t SWV2[] = {0, 2, 84, 3, 2, 84, 6, 4, 84, 12, 11, 81, 24, 2, 76, 27, 2, 79, 30, 2, 81, 33, 13, 84, -1};
-static const int8_t SWV3[] = {0, 20, 78, 24, 2, 75, 27, 2, 78, 30, 2, 81, 33, 13, 83, -1};
+static const int8_t SWV0[] = {0, 2, 79, 3, 2, 77, 6, 11, 79, 18, 17, 75, 36, 11, 72, -1};
+static const int8_t SWV1[] = {0, 2, 74, 3, 2, 72, 6, 11, 74, 18, 17, 79, 36, 11, 83, -1};
+static const int8_t SWV2[] = {0, 2, 84, 3, 2, 82, 6, 17, 84, 24, 11, 81, 36, 11, 76, -1};
+static const int8_t SWV3[] = {0, 2, 78, 3, 2, 76, 6, 29, 78, 36, 11, 75, -1};
 static const int8_t *const SWFV[4] = {SWV0, SWV1, SWV2, SWV3};
 static const int8_t SWFE[] = {0, 40, 83, -1};   /* the end: one long B, ringing over the E minor */
 static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synthwave) */
