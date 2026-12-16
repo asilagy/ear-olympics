@@ -653,6 +653,7 @@ static volatile int32_t eo_vg_pad[4] = {-1, -1, -1, -1}, eo_vg_ld = -1, eo_vg_bs
 static volatile uint32_t eo_vg_pad_trig, eo_vg_ld_trig, eo_vg_bs_trig, eo_vg_pl_trig, eo_vg_ar_trig, eo_vg_bl_trig, eo_vg_tm_trig, eo_vg_gg_trig;   /* a new chord, a sung note, a bass note, a pulse, an arpeggio note, a bell, a timpani stroke, a gong (its swell starts) */
 static volatile int32_t eo_mb_bx = -1, eo_mb_th = -1, eo_mb_st[3] = {-1, -1, -1}, eo_mb_bs = -1;   /* Level 15 (music box): a tine of the music box, the theremin's note, the strings' chord, a bass note (-1: silent) */
 static volatile uint32_t eo_mb_bx_trig, eo_mb_th_trig, eo_mb_st_trig, eo_mb_bs_trig, eo_mb_kk_trig, eo_mb_sn_trig, eo_mb_hh_trig;   /* a tine, a theremin note, a string chord, a bass pluck, a kick, a snare, a hat */
+static volatile float eo_mb_flt = 0.3f, eo_mb_chop = 1.0f;   /* Level 15, after DJ Shadow: the DJ filter on the "sampled" loop (0 muffled, 1 open), and the chop gate (0 cuts the sample off) */
 static volatile float eo_mb_dyn = 0.4f, eo_mb_bx_v = 1.0f, eo_mb_hh_v, eo_mb_sn_v, eo_mb_wind = 1.0f, eo_mb_crk = 0.3f;   /* the dynamics; a tine's strength; a hat's, a snare's; the music box's speed (it winds down in the bridge); the vinyl crackle's level */
 static volatile float eo_vg_dyn = 0.5f, eo_vg_tm_v = 1.0f, eo_vg_gg_len = 2.0f, eo_vg_ar_v = 1.0f, eo_vg_ar_dk = 0.99985f;   /* (and an arpeggio note's strength and how long it rings: the low note of each figure rings longest) */   /* the dynamics; the timpani stroke's strength; how long the gong swells before it strikes (s) */
 static volatile float eo_bq_br_g = 1.0f, eo_bq_br_att = 0.0005f, eo_bq_br_rel = 0.00025f, eo_bq_br_brt = 0.0f, eo_bq_dyn_k = 0.00006f;   /* the brass section's loudness, how fast it starts and stops (Level 13 plays it as strings, short and bright), the dynamics' speed (Level 13's are terraced: they change at once) */
@@ -1734,17 +1735,19 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
 }
 static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   /* one sample of Level 15's own voices: a music box, a theremin, dark strings, dusty trip-hop drums, vinyl crackle, a plucky bass. The player's notes (F3 to E4) stay clear: the bass under them, the rest above */
 {
-    float fkm = 0.0f, rs = 0.0f, dy;
+    float fkm = 0.0f, rs = 0.0f, dy, sm = 0.0f;   /* (sm: everything that is "sampled" off a record goes through the lo-fi bus) */
     static uint32_t bx_seen, th_seen, st_seen, bs_seen, kk_seen, sn_seen, hh_seen, nz = 0x7C3A1u, bx_rr;
     static float dyn = 0.4f, bx_ph[6], bx_p2[6], bx_inc[6], bx_e[6], wind = 1.0f, wow;
     static float th_ph, th_inc, th_tinc, th_lev, th_age, th_vib;
     static float st_p1[3], st_p2[3], st_inc[3], st_tinc[3], st_lev[3], st_l1, st_l2, st_vib;
     static float bs_ph, bs_inc, bs_e, bs_l;
     static float kk_age = 9.0f, kk_ph, sn_age = 9.0f, sn_b, sn_l, sn_ph, hh_age = 9.0f, hh_h, crk_h, crk_l;
+    static float bus_sh, bus_l1, bus_l2, flt = 0.3f, chop = 1.0f, smp;
+    static uint32_t bus_n;
     uint32_t k;
     dyn += (eo_mb_dyn - dyn) * 0.00005f;
     dy = dyn;
-    wind += (eo_mb_wind - wind) * 0.00003f;
+    wind += (eo_mb_wind - wind) * (eo_mb_wind < wind ? 0.00012f : 0.01f);   /* (a tape-stop grinds down; the record catches at once) */
     wow += 0.6f / 44100.0f;
     if (wow >= 1.0f)
         wow -= 1.0f;
@@ -1769,8 +1772,8 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
             x += (eo_lookup(eo_wt_sn, bx_ph[k]) + 0.35f * eo_lookup(eo_wt_sn, bx_p2[k]) * bx_e[k]) * bx_e[k];
             bx_e[k] *= 0.99993f;
         }
-        fkm += x * (0.3f + 0.7f * dy) * 0.045f;
-        rs += x * 0.04f;
+        sm += x * (0.3f + 0.7f * dy) * 0.045f;
+        rs += x * 0.03f;
     }
     {   /* the theremin: a pure tone with a little of its octave, gliding everywhere, a wide singing vibrato that grows as a note is held, a slow swell in and out */
         float tg;
@@ -1791,12 +1794,12 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
             th_vib += (5.4f + 1.0f * dy) / 44100.0f;
             if (th_vib >= 1.0f)
                 th_vib -= 1.0f;
-            th_ph += th_inc * (1.0f + dv * (0.007f + 0.008f * dy) * fm_sinf(6.2831853f * th_vib));
+            th_ph += th_inc * wind * (1.0f + dv * (0.007f + 0.008f * dy) * fm_sinf(6.2831853f * th_vib));
             th_ph -= (float)(int32_t)th_ph;
             p = th_ph;
             q = p * 2.0f;
             q -= (float)(int32_t)q;
-            fkm += (eo_lookup(eo_wt_sn, p) + 0.18f * eo_lookup(eo_wt_sn, q)) * th_lev * (0.15f + 0.85f * dy * dy) * 0.07f;
+            sm += (eo_lookup(eo_wt_sn, p) + 0.18f * eo_lookup(eo_wt_sn, q)) * th_lev * (0.15f + 0.85f * dy * dy) * 0.07f;
             rs += eo_lookup(eo_wt_sn, p) * th_lev * 0.05f;
             th_age += 1.0f / 44100.0f;
         }
@@ -1822,16 +1825,16 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
             if (st_lev[k] < 0.0005f)
                 continue;
             st_inc[k] += (st_tinc[k] - st_inc[k]) * 0.0005f;
-            st_p1[k] += st_inc[k] * vb;
+            st_p1[k] += st_inc[k] * vb * wind;
             st_p1[k] -= (float)(int32_t)st_p1[k];
-            st_p2[k] += st_inc[k] * vb * 1.004f;
+            st_p2[k] += st_inc[k] * vb * 1.004f * wind;
             st_p2[k] -= (float)(int32_t)st_p2[k];
             x += (eo_lookup(eo_wt_saw, st_p1[k]) + eo_lookup(eo_wt_saw, st_p2[k])) * st_lev[k];
         }
         a = (350.0f + 1700.0f * dy * dy) * 1.4247e-4f;
         st_l1 += a * (x - st_l1);
         st_l2 += a * (st_l1 - st_l2);
-        fkm += st_l2 * (0.1f + 0.9f * dy * dy) * 0.02f;
+        sm += st_l2 * (0.1f + 0.9f * dy * dy) * 0.02f;
         rs += st_l2 * 0.03f;
     }
     if (bs_seen != eo_mb_bs_trig) {          /* the bass: plucked (an upright, dusty), round, it dies away; never a held drone */
@@ -1843,7 +1846,7 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
     }
     if (bs_e > 0.001f) {
         float x;
-        bs_ph += bs_inc;
+        bs_ph += bs_inc * wind;
         bs_ph -= (float)(int32_t)bs_ph;
         x = eo_lookup(eo_wt_sn, bs_ph) + 0.4f * eo_lookup(eo_wt_tri, bs_ph);
         bs_l += 0.1f * (x - bs_l);
@@ -1857,23 +1860,23 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
     }
     if (kk_age < 0.4f) {                     /* the kick: dusty and round (a sine that drops from about 90 Hz to 50, soft at the front) */
         float f = 50.0f + 40.0f * fm_exp2f(-kk_age * 30.0f), e = (kk_age < 0.003f ? kk_age * 333.0f : 1.0f) * fm_exp2f(-kk_age * 9.0f);
-        kk_ph += f / 44100.0f;
+        kk_ph += f * wind / 44100.0f;
         kk_ph -= (float)(int32_t)kk_ph;
-        fkm += eo_lookup(eo_wt_sn, kk_ph) * e * (0.5f + 0.5f * dy) * 0.3f;
+        sm += eo_lookup(eo_wt_sn, kk_ph) * e * (0.5f + 0.5f * dy) * 0.34f;
         kk_age += 1.0f / 44100.0f;
     }
     if (sn_seen != eo_mb_sn_trig) {
         sn_seen = eo_mb_sn_trig;
         sn_age = 0.0f;
     }
-    if (sn_age < 0.35f) {                    /* the snare: a big, slow, dusty crack (noise around 1.6 kHz and a low ring), dark like an old record */
+    if (sn_age < 0.22f) {                    /* the snare: a crack off an old funk record (noise around 1.6 kHz and a low ring), dark like an old record */
         float n = pp_gs_nz(&nz), h, e = fm_exp2f(-sn_age * 11.0f);
         h = n - sn_l - 0.5f * sn_b;
         sn_b += 0.2f * h;
         sn_l += 0.2f * sn_b;
-        sn_ph += 185.0f / 44100.0f;
+        sn_ph += 185.0f * wind / 44100.0f;
         sn_ph -= (float)(int32_t)sn_ph;
-        fkm += (sn_b * 0.9f + eo_lookup(eo_wt_sn, sn_ph) * fm_exp2f(-sn_age * 30.0f) * 0.6f) * e * eo_mb_sn_v * (0.5f + 0.5f * dy) * 0.1f;
+        sm += (sn_b * 0.9f + eo_lookup(eo_wt_sn, sn_ph) * fm_exp2f(-sn_age * 30.0f) * 0.6f) * e * eo_mb_sn_v * (0.5f + 0.5f * dy) * 0.13f;
         rs += sn_b * e * eo_mb_sn_v * 0.05f;
         sn_age += 1.0f / 44100.0f;
     }
@@ -1884,7 +1887,7 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
     if (hh_age < 0.05f) {                    /* the hat: a short tick of bright noise */
         float n = pp_gs_nz(&nz), h = n - hh_h;
         hh_h += 0.5f * h;
-        fkm += h * fm_exp2f(-hh_age * 90.0f) * eo_mb_hh_v * 0.03f;
+        sm += h * fm_exp2f(-hh_age * 90.0f) * eo_mb_hh_v * 0.035f;
         hh_age += 1.0f / 44100.0f;
     }
     {   /* the record: a quiet hiss and the odd pop */
@@ -1894,6 +1897,19 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
             pop = 1.0f;
         crk_l += 0.3f * (pop * 4.0f - crk_l);
         fkm += (h * 0.004f + crk_l * 0.02f) * eo_mb_crk;
+    }
+    {   /* the record: everything sampled runs through it: a lower sample rate (held every fourth sample), a little crunch (fewer steps of level), the DJ's filter riding it open and shut, the chop gate, and the tape-stop's fade */
+        float a, q;
+        flt += (eo_mb_flt - flt) * 0.00008f;
+        chop += (eo_mb_chop - chop) * 0.02f;
+        if ((bus_n++ & 3u) == 0u)
+            bus_sh = sm;
+        q = (float)(int32_t)(bus_sh * 160.0f) / 160.0f;
+        a = (380.0f + 7500.0f * flt * flt) * 1.4247e-4f;
+        bus_l1 += a * (q - bus_l1);
+        bus_l2 += a * (bus_l1 - bus_l2);
+        smp = bus_l2 * chop * (wind < 0.98f ? wind : 1.0f) * 1.15f;
+        fkm += smp;
     }
     *o_fkm += fkm;
     *o_rs += rs;
@@ -9284,8 +9300,13 @@ static void pp_box_pos(uint32_t pos)         /* one sixteenth of Level 15 (music
     {   /* the dynamics: a lone music box, very soft; the beat comes in and it grows; the bridge winds down to almost nothing, then the record catches and the last verse is full; it fades out */
         float y = (float)pos / 16.0f, x = (float)sc + y;
         eo_mb_dyn = pp_tbar < lis ? 0.25f : last ? 0.8f - 0.6f * y : sec == 0u ? 0.35f + 0.2f * x / 8.0f : sec == 1u ? 0.6f + 0.15f * (x - 8.0f) / 8.0f : sec == 2u ? 0.45f - 0.15f * (x - 16.0f) / 4.0f : 1.0f;
-        eo_mb_wind = sec == 2u && pp_tbar >= lis && sc >= 18u ? 1.0f - 0.06f * (x - 18.0f) / 2.0f : 1.0f;   /* (the box winds down: its tune sags a little flat, then springs back) */
+        eo_mb_wind = sec == 2u && pp_tbar >= lis && sc == 19u && pos >= 8u ? 0.0f : 1.0f;   /* (the tape-stop: the record grinds to a halt at the end of the bridge, then catches) */
         eo_mb_crk = sec == 2u ? 0.6f : 0.3f;
+        eo_mb_flt = pp_tbar < lis ? 0.15f + 0.1f * ((float)pp_tbar + y) / (float)lis   /* (the DJ's filter: the loop starts muffled, opens through the first verse, wide open after; shut down in the bridge) */
+                  : sec == 0u ? 0.3f + 0.6f * x / 8.0f : sec == 2u ? 0.35f : 1.0f;
+        eo_mb_chop = 1.0f;
+        if (pp_tbar >= lis && sec != 2u && (m == 3u || m == 7u) && pos >= 12u && (pos & 1u))
+            eo_mb_chop = 0.0f;               /* (the chop: the last beat of a phrase is cut up, a sixteenth on, a sixteenth off) */
     }
     if (last) {
         if (pos == 0u) {
@@ -9327,18 +9348,24 @@ static void pp_box_pos(uint32_t pos)         /* one sixteenth of Level 15 (music
             eo_mb_bs -= 12;
         eo_mb_bs_trig++;
     }
-    if (!pp_thin_on && !(sec == 2u && sc < 19u)) {   /* the beat (half time: kick on the one and the and of two, the snare on three; hats in eighths), from the first verse, quiet at first; in the bridge it drops out and comes back in its last bar */
-        if (pos == 0u || pos == 6u || (sec >= 1u && pos == 14u)) {
+    if (!pp_thin_on && !(sec == 2u && !(sc == 19u && pos < 8u)) && (sec != 0u || sc >= 2u)) {   /* the break, chopped off a funk record: kick on the one and the and of three, snare on two and four, ghost notes around them, hats in sixteenths; the kick alone at first; at a phrase's end the snare stutters; the bridge drops it, it plays half a bar before the tape-stop */
+        uint32_t kick = (uint32_t)(pos == 0u || pos == 10u || (sec >= 1u && pos == 3u)), snare = (uint32_t)(pos == 4u || pos == 12u), ghost = (uint32_t)(pos == 7u || pos == 9u || pos == 15u);
+        uint32_t full = (uint32_t)(sec != 0u || sc >= 4u);
+        if (kick) {
             eo_mb_kk_trig++;
             pp_mb_dr_n++;
         }
-        if (pos == 8u || (sec == 3u && pos == 15u)) {
-            eo_mb_sn_v = pos == 8u ? 1.0f : 0.35f;
+        if (full && (snare || (ghost && sec >= 1u))) {
+            eo_mb_sn_v = snare ? 1.0f : 0.28f;
             eo_mb_sn_trig++;
             pp_mb_dr_n++;
         }
-        if (ev && (sec >= 1u || sc >= 4u)) {
-            eo_mb_hh_v = (pos & 3u) == 0u ? 0.8f : 0.45f;
+        if (full && sec >= 1u && (m == 3u || m == 7u) && pos >= 13u) {   /* (the stutter) */
+            eo_mb_sn_v = 0.5f + 0.15f * (float)(pos - 13u);
+            eo_mb_sn_trig++;
+        }
+        if (full) {
+            eo_mb_hh_v = (pos & 3u) == 0u ? 0.7f : (pos & 1u) ? 0.3f : 0.5f;
             eo_mb_hh_trig++;
         }
     }
