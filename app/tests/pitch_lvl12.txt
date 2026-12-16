@@ -84,14 +84,14 @@ expect ppmel 0
 shot pp_lvl12_scored.png
 expect ppmsg >2
 # the first time on this level: its story beat
-expect ppsnr >4
+expect ppgsorg >3
 peakreset
 wait 8000
 expect peak_db_max -6
 expect ppstory 3
 shot pp_story12.png
 # level 12 has three pranks: a timeout, a kick, then the kicked one comes back under a new name and is kicked again
-wait 47500
+wait 65000
 expect ppphase 2
 expect ppprank 3
 expect pptout 1

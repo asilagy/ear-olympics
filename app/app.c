@@ -125,8 +125,8 @@ static const pp_gen_t PPG[13] = {
     {0, 1, 0, 0, 0, 0.30f, 0.40f, 0.35f, 0.18f, 0.0f, 0.9998f, 0.30f, 0.30f, 0.50f, 0.12f, 0.35f, 0.45f, 0.0f, 0.0f, 0.8f, 0.0f, 0.10f, 0.0f, 0},
     /* 10 waltz (inspired by Strauss, 150 bpm in three): Level 10's synth orchestra plays it (the oom-pah-pah, the tune, the strings, the brass); the band's own voices are silent */
     {0, 1, 0, 0, 0, 0.30f, 0.40f, 0.35f, 0.18f, 0.0f, 0.9998f, 0.30f, 0.30f, 0.50f, 0.12f, 0.35f, 0.45f, 0.0f, 0.0f, 0.8f, 0.0f, 0.10f, 0.0f, 0},
-    /* 11 dub: a dark square skank, a melodica-ish square with a long echo, a deep sine bass */
-    {1, 1, 0, 0, 0, 0.12f, 0.35f, 0.30f, 0.15f, 0.18f, 0.9999f, 0.50f, 0.70f, 0.50f, 0.07f, 0.08f, 0.1f, 0.0f, 0.9f, 1.1f, 0.0f, 0.10f, 0.8f, 0},
+    /* 11 gospel (12/8, 84 bpm a beat of three): a Hammond organ through a Leslie, a gospel piano, a lead singer, a choir, claps, tambourine, a round bass (their own voices); the band's own lead and stabs are silent; the kit's kick and snare */
+    {0, 1, 0, 0, 0, 0.30f, 0.40f, 0.35f, 0.18f, 0.0f, 0.9998f, 0.30f, 0.30f, 0.50f, 0.12f, 0.35f, 0.45f, 0.0f, 0.0f, 0.8f, 0.0f, 0.10f, 0.55f, 0},
     /* 12 everything else: as it always was */
     {0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.30f, 0.30f, 1.6f, 1.0f, 0.0f, 0.9f, 0.55f, 0.0f, 0.16f, 1.0f, 0}};
 static const float *pp_wtsel(uint32_t k)     /* a wave table by number */
@@ -638,6 +638,10 @@ static volatile int32_t eo_bq_tr_up = -1, eo_bq_tr_lo = -1;   /* Level 10: a tri
 static volatile uint32_t eo_bq_tr_trig;
 static volatile float eo_bq_tr_len;          /* how long it trills, in seconds, before it settles */
 static volatile uint32_t eo_bq_bs_trig;
+static volatile int32_t eo_gs_org[4] = {-1, -1, -1, -1}, eo_gs_pn[4] = {-1, -1, -1, -1}, eo_gs_run = -1, eo_gs_ld = -1, eo_gs_ch[3] = {-1, -1, -1}, eo_gs_bs = -1;   /* Level 12 (gospel): the organ's chord, the piano's chord, a note of a piano run, the lead singer's note, the choir's three notes, the bass's note (-1: silent) */
+static volatile uint32_t eo_gs_org_trig, eo_gs_pn_trig, eo_gs_run_trig, eo_gs_ld_trig, eo_gs_ch_trig, eo_gs_bs_trig, eo_gs_cl_trig, eo_gs_tb_trig;   /* an organ strike (the key click), a piano chord, a run note, a sung note, a choir change, a bass note, a clap, a tambourine shake */
+static volatile float eo_gs_pn_v, eo_gs_tb_v, eo_gs_dyn = 0.6f;   /* the piano's strength, the tambourine's, the dynamics (the organ's swell pedal follows them) */
+static volatile uint8_t eo_gs_fast, eo_gs_vow;   /* the Leslie: 0 slow (chorale), 1 fast (tremolo); the choir's vowel: 0 ooh, 1 ah */
 static volatile float eo_bq_br_g = 1.0f;    /* the brass's loudness (Level 11's pahs are louder than Level 10's pad) */
 static volatile float eo_bq_dyn = 0.5f;      /* Level 10: the dynamics, 0 (very soft) to 1 (full): the phrases swell and fall back */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
 static volatile float eo_bn_gt_v, eo_bn_sh_v, eo_bn_gt_mute;   /* (eo_bn_gt_mute: 0 open, ringing and brighter; 1 palm-muted, short and dark) */
@@ -1258,6 +1262,236 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
     *o_fkm += fkm;
     *o_rs += rs;
 }
+static float pp_gs_nz(uint32_t *st)          /* a white-noise sample, -1 to 1 */
+{
+    *st ^= *st << 13;
+    *st ^= *st >> 17;
+    *st ^= *st << 5;
+    return (float)(int32_t)(*st >> 8) / 8388608.0f - 1.0f;
+}
+static void __attribute__((noinline)) pp_voice_gospel(float *o_fkm, float *o_rs)   /* one sample of Level 12's own voices: a Hammond organ through a Leslie, a gospel piano, a lead singer, a choir, a round bass, claps, a tambourine */
+{
+    float fkm = 0.0f, rs = 0.0f, dy;
+    static uint32_t og_seen, pn_seen, rn_seen, ld_seen, ch_seen, bs_seen, cl_seen, tb_seen, nzs = 0x6A55E1u, pn_rr;
+    static float dyn = 0.6f, swl = 0.6f, les_r = 0.8f, les_ph, og_ph[4], og_inc[4], og_lev[4], og_ck = 0.0f, og_pc = 0.0f;
+    static float pn_ph[8], pn_inc[8], pn_e[8], pn_hm[8];
+    static float ld_ph, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_b1, ld_l1, ld_b2, ld_l2, ld_b3, ld_l3;
+    static float ch_ph[3][2], ch_inc[3], ch_tinc[3], ch_lev[3], ch_vib, ch_b1, ch_l1, ch_b2, ch_l2, ch_f1 = 0.06f, ch_f2 = 0.12f;
+    static float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l1, bs_l2, bs_age;
+    static float cl_age = 9.0f, cl_b, cl_l, tb_age = 9.0f, tb_v, tb_h, tb_ph;
+    uint32_t k;
+    dyn += (eo_gs_dyn - dyn) * 0.00006f;
+    dy = dyn;
+    swl += (dy - swl) * 0.0002f;             /* (the organ's swell pedal: a foot, a little slower than the band) */
+    les_r += ((eo_gs_fast ? 6.6f : 0.8f) - les_r) * (eo_gs_fast ? 0.00004f : 0.000025f);   /* (the Leslie's horn speeds up and slows down over a second or two) */
+    les_ph += les_r / 44100.0f;
+    if (les_ph >= 1.0f)
+        les_ph -= 1.0f;
+    {   /* the Hammond: drawbars 16', 8', 5 1/3', 4', 2 2/3', 2' (a gospel registration: full and warm), a key click and the percussion on each strike, all through the Leslie (a swirl of loudness and pitch) */
+        float s1 = fm_sinf(6.2831853f * les_ph), x = 0.0f, am = 1.0f + 0.22f * s1, pm = 1.0f + 0.0016f * fm_sinf(6.2831853f * les_ph + 1.3f);
+        static const float DB[6] = {0.55f, 1.0f, 0.6f, 0.55f, 0.28f, 0.35f}, RT[6] = {1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};
+        if (og_seen != eo_gs_org_trig) {
+            og_seen = eo_gs_org_trig;
+            for (k = 0; k < 4u; k++)
+                if (eo_gs_org[k] >= 0)
+                    og_inc[k] = eo_note_inc(eo_gs_org[k]) * 0.5f;   /* (the phase runs at the 16' pitch; every drawbar is a multiple of it) */
+            og_ck = 1.0f;
+            og_pc = 1.0f;
+        }
+        for (k = 0; k < 4u; k++) {
+            float tg = eo_gs_org[k] >= 0 ? 1.0f : 0.0f, p;
+            uint32_t d;
+            og_lev[k] += (tg - og_lev[k]) * 0.004f;
+            if (og_lev[k] < 0.0005f)
+                continue;
+            og_ph[k] += og_inc[k] * pm;
+            og_ph[k] -= (float)(int32_t)og_ph[k];
+            for (d = 0; d < 6u; d++) {
+                p = og_ph[k] * RT[d];
+                p -= (float)(int32_t)p;
+                x += eo_lookup(eo_wt_sn, p) * DB[d] * og_lev[k];
+            }
+            p = og_ph[k] * 6.0f;             /* (the percussion: the third harmonic struck, then gone) */
+            p -= (float)(int32_t)p;
+            x += eo_lookup(eo_wt_sn, p) * og_pc * 0.5f * og_lev[k];
+        }
+        og_pc *= 0.99985f;
+        x += pp_gs_nz(&nzs) * og_ck * 0.35f;   /* (the key click) */
+        og_ck *= 0.993f;
+        fkm += x * am * (0.35f + 0.65f * swl) * 0.011f;
+        rs += x * am * 0.005f;
+    }
+    if (pn_seen != eo_gs_pn_trig) {          /* the piano: a chord */
+        pn_seen = eo_gs_pn_trig;
+        for (k = 0; k < 4u; k++)
+            if (eo_gs_pn[k] >= 0) {
+                uint32_t v = pn_rr++ & 7u;
+                pn_inc[v] = eo_note_inc(eo_gs_pn[k]);
+                pn_e[v] = eo_gs_pn_v;
+                pn_hm[v] = 1.0f;
+                pn_ph[v] = 0.0f;
+            }
+    }
+    if (rn_seen != eo_gs_run_trig) {         /* the piano: a note of a church run */
+        rn_seen = eo_gs_run_trig;
+        if (eo_gs_run >= 0) {
+            uint32_t v = pn_rr++ & 7u;
+            pn_inc[v] = eo_note_inc(eo_gs_run);
+            pn_e[v] = 0.75f;
+            pn_hm[v] = 1.0f;
+            pn_ph[v] = 0.0f;
+        }
+    }
+    {
+        float x = 0.0f;
+        for (k = 0; k < 8u; k++) {           /* a bright upright: the note, its octave and twelfth, the upper ones dying first; a felt hammer's thump */
+            float p, q, r;
+            if (pn_e[k] < 0.001f)
+                continue;
+            pn_ph[k] += pn_inc[k];
+            pn_ph[k] -= (float)(int32_t)pn_ph[k];
+            p = pn_ph[k];
+            q = p * 2.0f;
+            q -= (float)(int32_t)q;
+            r = p * 3.0f;
+            r -= (float)(int32_t)r;
+            x += (eo_lookup(eo_wt_sn, p) + (0.5f * eo_lookup(eo_wt_sn, q) + 0.22f * eo_lookup(eo_wt_sn, r)) * pn_hm[k]) * pn_e[k];
+            pn_e[k] *= 0.99993f;
+            pn_hm[k] *= 0.99975f;
+        }
+        fkm += x * (0.4f + 0.6f * dy) * 0.028f;
+        rs += x * 0.012f;
+    }
+    {   /* the lead singer: a voice (a saw through the formants of "ah"), scooping up into each note, a vibrato that blooms on long notes */
+        float tg;
+        if (ld_seen != eo_gs_ld_trig) {
+            ld_seen = eo_gs_ld_trig;
+            if (eo_gs_ld >= 0) {
+                ld_tinc = eo_note_inc(eo_gs_ld);
+                ld_inc = ld_lev < 0.05f ? ld_tinc * 0.944f : ld_inc * 0.985f + ld_tinc * 0.015f;   /* (from silence: a scoop from a tone below; between notes: a slide) */
+                ld_age = 0.0f;
+            }
+        }
+        tg = eo_gs_ld >= 0 ? 1.0f : 0.0f;
+        ld_lev += (tg - ld_lev) * (tg > ld_lev ? 0.0025f : 0.0007f);
+        if (ld_lev > 0.0005f) {
+            float dv = ld_age < 0.25f ? 0.0f : ld_age > 0.8f ? 1.0f : (ld_age - 0.25f) / 0.55f, x, h;
+            ld_inc += (ld_tinc - ld_inc) * 0.0016f;
+            ld_vib += 5.4f / 44100.0f;
+            if (ld_vib >= 1.0f)
+                ld_vib -= 1.0f;
+            ld_ph += ld_inc * (1.0f + dv * 0.009f * fm_sinf(6.2831853f * ld_vib));
+            ld_ph -= (float)(int32_t)ld_ph;
+            x = eo_lookup(eo_wt_saw, ld_ph);
+            h = x - ld_l1 - 0.16f * ld_b1;       /* (formant 1, about 700 Hz) */
+            ld_b1 += 0.0995f * h;
+            ld_l1 += 0.0995f * ld_b1;
+            h = x - ld_l2 - 0.18f * ld_b2;       /* (formant 2, about 1150 Hz) */
+            ld_b2 += 0.163f * h;
+            ld_l2 += 0.163f * ld_b2;
+            h = x - ld_l3 - 0.25f * ld_b3;       /* (formant 3, about 2600 Hz) */
+            ld_b3 += 0.36f * h;
+            ld_l3 += 0.36f * ld_b3;
+            x = ld_b1 * 0.11f + ld_b2 * 0.07f + ld_b3 * 0.03f;
+            fkm += x * ld_lev * (0.6f + 0.4f * dy) * (0.95f + 0.15f * dv) * 0.26f;
+            rs += x * ld_lev * 0.08f;
+            ld_age += 1.0f / 44100.0f;
+        }
+    }
+    {   /* the choir: three parts, two singers each (a little apart), through one shared set of formants: "ooh" for the pads, "ah" when it sings out */
+        float x = 0.0f, h, a1 = eo_gs_vow ? 0.0995f : 0.055f, a2 = eo_gs_vow ? 0.163f : 0.11f;
+        if (ch_seen != eo_gs_ch_trig) {
+            ch_seen = eo_gs_ch_trig;
+            for (k = 0; k < 3u; k++)
+                if (eo_gs_ch[k] >= 0) {
+                    ch_tinc[k] = eo_note_inc(eo_gs_ch[k]);
+                    if (ch_lev[k] < 0.05f)
+                        ch_inc[k] = ch_tinc[k];
+                }
+        }
+        ch_f1 += (a1 - ch_f1) * 0.0005f;
+        ch_f2 += (a2 - ch_f2) * 0.0005f;
+        ch_vib += 5.1f / 44100.0f;
+        if (ch_vib >= 1.0f)
+            ch_vib -= 1.0f;
+        for (k = 0; k < 3u; k++) {
+            float tg = eo_gs_ch[k] >= 0 ? 1.0f : 0.0f, vb = 1.0f + 0.004f * fm_sinf(6.2831853f * ch_vib + (float)k * 2.1f);
+            ch_lev[k] += (tg - ch_lev[k]) * (tg > ch_lev[k] ? 0.0009f : 0.0005f);
+            if (ch_lev[k] < 0.0005f)
+                continue;
+            ch_inc[k] += (ch_tinc[k] - ch_inc[k]) * 0.002f;
+            ch_ph[k][0] += ch_inc[k] * vb;
+            ch_ph[k][0] -= (float)(int32_t)ch_ph[k][0];
+            ch_ph[k][1] += ch_inc[k] * vb * 1.006f;
+            ch_ph[k][1] -= (float)(int32_t)ch_ph[k][1];
+            x += (eo_lookup(eo_wt_saw, ch_ph[k][0]) + eo_lookup(eo_wt_saw, ch_ph[k][1])) * ch_lev[k];
+        }
+        h = x - ch_l1 - 0.2f * ch_b1;
+        ch_b1 += ch_f1 * h;
+        ch_l1 += ch_f1 * ch_b1;
+        h = x - ch_l2 - 0.22f * ch_b2;
+        ch_b2 += ch_f2 * h;
+        ch_l2 += ch_f2 * ch_b2;
+        x = ch_b1 * 0.07f + ch_b2 * 0.04f;
+        fkm += x * (0.45f + 0.55f * dy) * 0.12f;
+        rs += x * 0.05f;
+    }
+    {   /* the bass: round (a sine and a soft triangle, a low-pass), sliding up into the downbeats */
+        float tg;
+        if (bs_seen != eo_gs_bs_trig) {
+            bs_seen = eo_gs_bs_trig;
+            if (eo_gs_bs >= 0) {
+                bs_tinc = eo_note_inc(eo_gs_bs);
+                if (bs_lev < 0.05f || eo_gs_bs < 0)
+                    bs_inc = bs_tinc;
+                bs_age = 0.0f;
+            }
+        }
+        tg = eo_gs_bs >= 0 ? 1.0f : 0.0f;
+        bs_lev += (tg - bs_lev) * (tg > bs_lev ? 0.004f : 0.0008f);
+        if (bs_lev > 0.0005f) {
+            float x, a;
+            bs_inc += (bs_tinc - bs_inc) * 0.003f;
+            bs_ph += bs_inc;
+            bs_ph -= (float)(int32_t)bs_ph;
+            x = eo_lookup(eo_wt_sn, bs_ph) + 0.35f * eo_lookup(eo_wt_tri, bs_ph);
+            a = (bs_age < 0.05f ? 0.2f : 0.09f);
+            bs_l1 += a * (x - bs_l1);
+            bs_l2 += 0.12f * (bs_l1 - bs_l2);
+            fkm += bs_l2 * bs_lev * (0.6f + 0.4f * dy) * 0.12f;
+            bs_age += 1.0f / 44100.0f;
+        }
+    }
+    if (cl_seen != eo_gs_cl_trig) {
+        cl_seen = eo_gs_cl_trig;
+        cl_age = 0.0f;
+    }
+    if (cl_age < 0.12f) {                    /* the clap: a room full of hands (three quick bursts, then a short tail), around 1.2 kHz */
+        float e = cl_age < 0.004f ? 1.0f : cl_age < 0.008f ? 0.5f : cl_age < 0.012f ? 0.9f : cl_age < 0.016f ? 0.45f : 0.8f * (1.0f - (cl_age - 0.016f) / 0.104f), h, n = pp_gs_nz(&nzs);
+        h = n - cl_l - 0.6f * cl_b;
+        cl_b += 0.17f * h;
+        cl_l += 0.17f * cl_b;
+        fkm += cl_b * e * e * (0.5f + 0.5f * dy) * 0.09f;
+        rs += cl_b * e * 0.03f;
+        cl_age += 1.0f / 44100.0f;
+    }
+    if (tb_seen != eo_gs_tb_trig) {
+        tb_seen = eo_gs_tb_trig;
+        tb_age = 0.0f;
+        tb_v = eo_gs_tb_v;
+    }
+    if (tb_age < 0.09f) {                    /* the tambourine: jingles (bright noise, a ring) */
+        float e = tb_age < 0.003f ? tb_age * 333.0f : 1.0f - (tb_age - 0.003f) / 0.087f, n = pp_gs_nz(&nzs), h;
+        h = n - tb_h;
+        tb_h += 0.35f * h;
+        tb_ph += 7300.0f / 44100.0f;
+        tb_ph -= (float)(int32_t)tb_ph;
+        fkm += (h * 0.8f + h * fm_sinf(6.2831853f * tb_ph) * 0.6f) * e * e * tb_v * 0.05f;
+        tb_age += 1.0f / 44100.0f;
+    }
+    *o_fkm += fkm * 0.78f;   /* (the whole band a little down: it is a big sound) */
+    *o_rs += rs;
+}
 static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of disco's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
@@ -1659,6 +1893,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t rk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 4u);
     const uint8_t st = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 6u);   /* Level 7 (storm) */
     const uint8_t ds = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 7u);   /* Level 8 (disco) */
+    const uint8_t gs = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 11u);   /* Level 12 (gospel) */
     const uint8_t bq = (uint8_t)(eo_ppmode && !ad && (eo_pplvl == 9u || eo_pplvl == 10u));   /* Levels 10 (baroque) and 11 (waltz): the synth orchestra */
     const uint8_t bn = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 8u);   /* Level 9 (bossa) */   /* Level 5 (rock) */
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
@@ -2692,6 +2927,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     pp_voice_bossa(&fkm, &rg_rs, &rg_ds);
                 if (bq)
                     pp_voice_baroque(&fkm, &rg_rs);
+                if (gs)
+                    pp_voice_gospel(&fkm, &rg_rs);
                 if (ds)
                     pp_voice_disco(&fkm, &rg_rs, &rg_ds);
                 if (st)
@@ -3823,7 +4060,7 @@ static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
 static void pp_exit(void);
 static void pp_knob(int32_t e);
-static const char *const PP_LVNAME[12] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "STORM", "DISCO", "BOSSA", "BAROQUE", "WALTZ", "DUB"};   /* each level's name (the bar under the chat, the waiting room) */
+static const char *const PP_LVNAME[12] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "STORM", "DISCO", "BOSSA", "BAROQUE", "WALTZ", "GOSPEL"};   /* each level's name (the bar under the chat, the waiting room) */
 static void pp_knob_bass(int32_t e);
 static void pp_knob_key(int32_t e);
 static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
@@ -7153,7 +7390,7 @@ static void look_enter(void)
 #define PP_PASS 60000
 #define PP_TOP set.van_hx[0]                 /* the saved progress: how many levels have been passed (0 to 6), in the settings record's spare byte */
 #define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
-#define PP_NB (PP_BARS + (pp_lvl == 7u ? 8u : pp_lvl == 9u || pp_lvl == 10u ? 5u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
+#define PP_NB (PP_BARS + (pp_lvl == 7u ? 8u : pp_lvl >= 9u && pp_lvl <= 11u ? 5u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
 #define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
@@ -7203,15 +7440,15 @@ static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the 
 /* the sound check: step 1 she plays a test tone, C, for a bar, and you match it; step 2 she plays a C major chord for two bars and you play the same C on it (the root: home). Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 0}};
 static const uint8_t PP_SCN[2] = {1, 2};
-static const uint8_t PP_CH[6][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}};   /* C, Am, F, G, Dm, Em (pitch classes) */
-#define PP_NCH 6u                            /* how many chords there are; a chord index this big or more is none (9) */
+static const uint8_t PP_CH[7][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp) (pitch classes) */
+#define PP_NCH 7u                            /* how many chords there are; a chord index this big or more is none (9) */
 #define PP_NLVL 12u
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
 static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
 static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {2, 2, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}};
 static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2};   /* bars in one go round of the chords */
-static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 300u, 200u, 333u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
+static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 300u, 200u, 238u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
 
 static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a bar of the round: the loop while you listen, then A, A', B, A'' and a last C */
 {
@@ -7226,6 +7463,17 @@ static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a ba
         if (sc >= 28u)
             return 0u;
         return CN[(sc >= 20u ? sc - 20u : sc) & 7u];
+    }
+    if (lvl == 11u) {                        /* Level 12 (gospel, 12/8): C E7 Am F C G F C (E7 pulls into A minor; F to C is the Amen); the bridge F G E7 Am; it ends on a held C */
+        static const uint8_t CG[8] = {0, 6, 1, 2, 0, 3, 2, 0}, BG[4] = {2, 3, 6, 1};
+        if (bar < lis)
+            return CG[bar & 7u];
+        sc = bar - lis;
+        if (sc >= 16u && sc < 20u)
+            return BG[sc - 16u];
+        if (sc >= 28u)
+            return 0u;
+        return CG[(sc >= 20u ? sc - 20u : sc) & 7u];
     }
     if (lvl == 10u) {                        /* Level 11 (waltz): each engine bar is two bars of three; C G7 G7 C C F G7 C; the bridge Am Dm G G; it ends on a held C */
         static const uint8_t CW[8] = {0, 3, 3, 0, 0, 2, 3, 0}, BW[4] = {1, 4, 3, 3};
@@ -7342,7 +7590,7 @@ static uint32_t pp_hash(uint32_t x)          /* a fixed scramble of a step numbe
     x *= 2246822519u;
     return x ^ (x >> 13);
 }
-static const uint8_t PP_EXT[6][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
+static const uint8_t PP_EXT[7][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}, {2, 6, 2}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
 static void pp_lofi_ext(uint32_t emb, uint32_t bm)   /* the jazz notes over the stab: a 7th first, then the 9th, then the colour tone, as the arrangement grows. They sit above the triad, never under the root. */
 {
     uint32_t ch = pp_ch_now, r, j;
@@ -8040,6 +8288,237 @@ static void pp_waltz_pos(uint32_t step)      /* one eighth of Level 11 (the walt
         }
     }
 }
+static volatile uint32_t pp_gs_org_n, pp_gs_pn_n, pp_gs_run_n, pp_gs_ld_n, pp_gs_ch_n, pp_gs_cl_n;   /* Level 12: organ strikes, piano chords, run notes, sung notes, choir entries, claps so far (the tests count them) */
+/* Level 12's tune (DRAFT, an original gospel line): one 12/8 bar per chord of C E7 Am F C G F C, in eighths (beats at 0, 3, 6, 9); 0 holds, -1 rests. The lead calls in the first half of the odd bars and rests: the choir answers */
+static const int8_t PP_GSM[8][12] = {
+    {67, 0, 0, 72, 0, 74, 76, 0, 0, 79, 0, 76}, {80, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0}, {81, 0, 0, 79, 0, 76, 72, 0, 0, 74, 0, 76}, {77, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0},
+    {67, 0, 0, 72, 0, 74, 76, 0, 0, 79, 0, 81}, {79, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0}, {84, 0, 0, 81, 0, 77, 76, 0, 0, 74, 0, 72}, {72, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0}};
+static const int8_t PP_GSA[4][2][3] = {   /* the choir's answers (the odd bars, beats 3 and 4): E7 (G# B D, then E on top), F (A C F, then F A C), G7 (G B D, then F B D), Amen (C F G, then C E G) */
+    {{68, 71, 74}, {68, 71, 76}}, {{69, 72, 77}, {65, 69, 72}}, {{67, 71, 74}, {65, 71, 74}}, {{67, 72, 77}, {67, 72, 76}}};
+static const int8_t PP_GSB[4][12] = {   /* the bridge (F G E7 Am, stop time): she sings over the hits */
+    {77, 0, 0, 0, 0, 0, 76, 0, 0, 74, 0, 72}, {74, 0, 0, 0, 0, 0, 77, 0, 0, 79, 0, 0}, {80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {81, 0, 0, 0, 0, 0, 79, 0, 0, 76, 0, 79}};
+static int32_t pp_gs_up(int32_t pc, int32_t lo)   /* the pitch class pc at or above note lo */
+{
+    int32_t n = lo + ((pc - lo % 12) % 12 + 12) % 12;
+    return n;
+}
+static void pp_gospel_pos(uint32_t pos)      /* one half eighth of Level 12 (gospel, 12/8): the organ, the piano, the singers, the bass, the drums, claps and tambourine */
+{
+    uint32_t lis = 2u * PP_CYC[11], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e = pos >> 1, ib = e % 3u, ev = (pos & 1u) == 0u, last, m, sec = pp_sec, k;
+    int32_t r, n;
+    pp_off = 0;
+    pp_gate = 1.0f;
+    pp_gon = 0u;
+    if (ch >= PP_NCH || pp_tbar >= lis + PP_NB) {   /* the end */
+        if (ev) {
+            for (k = 0; k < 4u; k++)
+                eo_gs_org[k] = -1;
+            eo_gs_ld = eo_gs_bs = -1;
+            eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
+            eo_gs_ld_trig++;
+            eo_gs_ch_trig++;
+        }
+        return;
+    }
+    if (pos == 0u) {                         /* (the surprise key) */
+        int32_t ks = pp_basekey;
+        if (ks != pp_keysemi) {
+            pp_keysemi = ks;
+            eo_keymul = ks ? fm_exp2f((float)ks / 12.0f) : 1.0f;
+        }
+    }
+    last = (uint32_t)(pp_tbar >= lis && sc == PP_NB - 1u);
+    m = (sc >= 20u ? sc - 20u : sc) & 7u;
+    if (pp_tbar < lis)
+        m = pp_tbar & 7u;
+    r = (int32_t)PP_CH[ch][0];
+    {   /* the dynamics: the organ alone and soft, the band in, the repeat fuller, the bridge's hits, the shout chorus, the Amen */
+        float x = (float)sc + (float)e / 12.0f;
+        eo_gs_dyn = pp_tbar < lis ? 0.45f + 0.25f * ((float)pp_tbar + (float)e / 12.0f) / (float)lis
+                  : last ? 1.0f : sec == 0u ? 0.7f : sec == 1u ? 0.82f : sec == 2u ? 0.8f + 0.2f * (x - 16.0f) / 4.0f : 1.0f;
+        eo_gs_fast = (uint8_t)(pp_tbar >= lis && (sec == 3u || last || (sec == 2u && sc >= 18u)));   /* (the Leslie goes fast for the E7 in the bridge and the shout chorus) */
+        eo_gs_vow = (uint8_t)(sec >= 2u && pp_tbar >= lis);
+    }
+    if (pos == 0u) {                         /* the organ: the chord held under the bar (root at the bottom, so it helps you find it); struck again each bar */
+        int32_t b = pp_gs_up(r, 55);
+        eo_gs_org[0] = b;
+        eo_gs_org[1] = pp_gs_up((int32_t)PP_CH[ch][1], b);
+        eo_gs_org[2] = pp_gs_up((int32_t)PP_CH[ch][2], b);
+        eo_gs_org[3] = ch == 6u ? pp_gs_up(2, b) : b + 12;   /* (E7: its seventh, D) */
+        eo_gs_org_trig++;
+        pp_gs_org_n++;
+    }
+    if (pp_tbar < lis) {                     /* while you listen: the organ alone, then the bass; a church run into the first verse */
+        if (pp_tbar >= 2u && ev && (e == 0u || e == 6u)) {
+            eo_gs_bs = 36 + r + (e == 6u ? 7 : 0);
+            eo_gs_bs_trig++;
+        }
+        if (pp_tbar == lis - 1u && pos >= 18u) {
+            static const int8_t RN[6] = {84, 81, 79, 76, 74, 72};
+            eo_gs_run = RN[pos - 18u];
+            eo_gs_run_trig++;
+            pp_gs_run_n++;
+        }
+        return;
+    }
+    if (last) {                              /* the Amen: everyone holds the C chord; one big hit */
+        if (pos == 0u) {
+            eo_step_trig++;
+            eo_snare_vel = 1.0f;
+            eo_snare_trig++;
+            eo_gs_ld = 84;
+            eo_gs_ld_trig++;
+            eo_gs_ch[0] = 67;
+            eo_gs_ch[1] = 72;
+            eo_gs_ch[2] = 76;
+            eo_gs_ch_trig++;
+            eo_gs_bs = 36;
+            eo_gs_bs_trig++;
+            for (k = 0; k < 4u; k++)
+                eo_gs_pn[k] = k == 0u ? 48 : 60 + (int32_t)PP_CH[0][k - 1u];
+            eo_gs_pn_v = 1.0f;
+            eo_gs_pn_trig++;
+        }
+        if (ev && e >= 1u && e <= 5u) {     /* (the tambourine shakes on) */
+            eo_gs_tb_v = 0.9f;
+            eo_gs_tb_trig++;
+        }
+        return;
+    }
+    if (pp_thin_on) {                        /* (a bar the help ladder thins: the organ and the bass only) */
+        if (pos == 0u) {
+            eo_gs_ld = -1;
+            eo_gs_ld_trig++;
+            eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
+            eo_gs_ch_trig++;
+            eo_gs_bs = 36 + r;
+            eo_gs_bs_trig++;
+        }
+        return;
+    }
+    if (sec == 2u) {                         /* the bridge: stop time (the band hits the one, the organ holds, she sings over it); the E7 holds with the Leslie flying; then the drums build into the shout chorus */
+        if (pos == 0u) {
+            eo_step_trig++;
+            eo_snare_vel = 0.9f;
+            eo_snare_trig++;
+            eo_gs_cl_trig++;
+            pp_gs_cl_n++;
+            eo_gs_bs = 36 + r;
+            eo_gs_bs_trig++;
+            for (k = 0; k < 3u; k++)
+                eo_gs_ch[k] = pp_gs_up((int32_t)PP_CH[ch][k], 64);
+            eo_gs_ch_trig++;
+            pp_gs_ch_n++;
+            for (k = 0; k < 4u; k++)
+                eo_gs_pn[k] = k == 0u ? 48 + r : pp_gs_up((int32_t)PP_CH[ch][k - 1u], 60);
+            eo_gs_pn_v = 1.0f;
+            eo_gs_pn_trig++;
+            pp_gs_pn_n++;
+        }
+        if (ev) {
+            n = PP_GSB[sc - 16u][e];
+            if (n != 0) {
+                eo_gs_ld = n < 0 ? -1 : n;
+                eo_gs_ld_trig++;
+                if (n > 0)
+                    pp_gs_ld_n++;
+            }
+        }
+        if (sc == 19u && ev) {               /* (the build: the snare in triplets, louder and louder) */
+            eo_snare_vel = 0.25f + 0.7f * (float)e / 11.0f;
+            eo_snare_trig++;
+        }
+        return;
+    }
+    if (ev) {   /* the drums (12/8): kick on 1 and 3 (and a push before them in the shout), snare on 2 and 4, the ride in triplets (a soft brush), claps from the repeat, tambourine in the shout */
+        uint32_t beat = e / 3u;
+        if (ib == 0u && (beat == 0u || beat == 2u))
+            eo_step_trig++;
+        else if (sec == 3u && (e == 5u || e == 11u))
+            eo_step_trig++;
+        if (ib == 0u && (beat == 1u || beat == 3u)) {
+            eo_snare_vel = sec == 0u ? 0.55f : sec == 1u ? 0.7f : 0.9f;
+            eo_snare_trig++;
+            if (sec >= 1u) {
+                eo_gs_cl_trig++;
+                pp_gs_cl_n++;
+            }
+        }
+        eo_brush_vel = ib == 0u ? 0.55f : 0.3f;
+        eo_brush_trig++;
+        if (sec == 3u) {
+            eo_gs_tb_v = ib == 0u ? 0.9f : 0.5f;
+            eo_gs_tb_trig++;
+        }
+        if (ib != 1u) {                      /* the piano: the chord on each beat and on its last triplet (1 . a 2 . a), the beats leaning */
+            for (k = 0; k < 4u; k++)
+                eo_gs_pn[k] = k == 0u ? 48 + r : pp_gs_up((int32_t)PP_CH[ch][k - 1u], 60);
+            if (ch == 6u)
+                eo_gs_pn[3] = 62;            /* (E7: the D on top) */
+            eo_gs_pn_v = ib == 0u ? 0.75f : 0.4f;
+            eo_gs_pn_trig++;
+            pp_gs_pn_n++;
+        }
+        {   /* the bass: the root on 1 (sliding up into it), again on the last triplet of 2, the fifth on 3, then a step that leads into the next chord (E7 to A minor: from G sharp) */
+            int32_t bn = -2;
+            if (e == 0u || e == 5u)
+                bn = 36 + r;
+            else if (e == 6u)
+                bn = 36 + (int32_t)PP_CH[ch][2] + ((int32_t)PP_CH[ch][2] < r ? 12 : 0);
+            else if (e == 11u) {
+                int32_t nr = (int32_t)PP_CH[pp_ch_next < PP_NCH ? pp_ch_next : 0u][0];
+                bn = (ch == 6u && pp_ch_next == 1u) ? 44 : pp_scale_step(36 + nr, 1);
+                if (bn > 47)
+                    bn -= 12;
+            }
+            if (bn >= 0) {
+                eo_gs_bs = bn;
+                eo_gs_bs_trig++;
+            }
+        }
+    }
+    if (ev) {   /* the singers */
+        n = PP_GSM[m][e];
+        if (n != 0) {
+            eo_gs_ld = n < 0 ? -1 : n;
+            eo_gs_ld_trig++;
+            if (n > 0)
+                pp_gs_ld_n++;
+        }
+        if ((m & 1u) && (e == 6u || e == 9u)) {   /* the choir answers the call */
+            const int8_t *a = PP_GSA[m >> 1][e == 9u ? 1u : 0u];
+            for (k = 0; k < 3u; k++)
+                eo_gs_ch[k] = a[k];
+            eo_gs_ch_trig++;
+            pp_gs_ch_n++;
+        } else if (e == 0u) {
+            if (sec == 1u) {                 /* the repeat: the choir hums the chord under her ("ooh") */
+                for (k = 0; k < 3u; k++)
+                    eo_gs_ch[k] = pp_gs_up((int32_t)PP_CH[ch][k], 60);
+                pp_gs_ch_n++;
+            } else if (sec == 0u) {
+                eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
+            }
+            eo_gs_ch_trig++;
+        }
+        if (sec == 3u && !(m & 1u) && n > 0) {   /* the shout chorus: the choir sings her line with her, in harmony (a third and a sixth below) */
+            int32_t h1 = pp_scale_step(pp_scale_step(n, -1), -1), h2 = h1;
+            for (k = 0; k < 3u; k++)
+                h2 = pp_scale_step(h2, -1);
+            eo_gs_ch[0] = h2;
+            eo_gs_ch[1] = h1;
+            eo_gs_ch[2] = n - 12;
+            eo_gs_ch_trig++;
+            pp_gs_ch_n++;
+        }
+    }
+    if ((m == 3u || m == 7u) && pos >= 18u && sec != 0u) {   /* a church run down the scale into the next phrase (from the repeat on) */
+        static const int8_t RN[6] = {84, 81, 79, 76, 74, 72};
+        eo_gs_run = RN[pos - 18u];
+        eo_gs_run_trig++;
+        pp_gs_run_n++;
+    }
+}
 static volatile uint32_t pp_key_n;            /* key changes so far (the tests count them) */
 static volatile uint32_t pp_ds_bs_n, pp_ds_ar_n, pp_ds_hh_n;   /* Level 8: bass sixteenths, arpeggio notes, hats so far */
 static void pp_disco_pos(uint32_t pos)       /* one sixteenth of Level 8 (disco, Moroder): the sequenced bass, the arpeggio, the hats, the clap, the strings, the filter's journey */
@@ -8244,6 +8723,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_ds_pd_vol = 0.0f;
     if (((pp_lvl != 9u && pp_lvl != 10u) || !pp_beat_on) && (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0 || eo_bq_vn[2] >= 0))   /* (the synth orchestra's players stop) */
         eo_bq_vn[0] = eo_bq_vn[1] = eo_bq_vn[2] = -1;
+    if (pp_lvl != 11u || !pp_beat_on) {      /* (Level 12's players stop) */
+        eo_gs_org[0] = eo_gs_org[1] = eo_gs_org[2] = eo_gs_org[3] = -1;
+        eo_gs_ld = eo_gs_bs = -1;
+        eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
+    }
     if ((pp_lvl != 9u && pp_lvl != 10u) || !pp_beat_on) {
         eo_bq_bs = -1;
         eo_bq_br[0] = eo_bq_br[1] = eo_bq_br[2] = eo_bq_br[3] = -1;
@@ -8308,7 +8792,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         pp_tick_bar();
     } else if (++acc >= pn) {
         acc = 0u;
-        step = step + 1u >= (pp_lvl == 10u ? 12u : 8u) ? 0u : step + 1u;   /* (Level 11, the waltz: twelve eighths, two bars of three) */
+        step = step + 1u >= (pp_lvl == 10u || pp_lvl == 11u ? 12u : 8u) ? 0u : step + 1u;   /* (Level 12, gospel, is in 12/8: twelve eighths too) */   /* (Level 11, the waltz: twelve eighths, two bars of three) */
         fire = 1u;
         if (step == 0u) {
             pp_tbar++;
@@ -8318,8 +8802,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 pp_thin_n++;
             pp_thin_req = 0u;
         }
-    } else if ((pp_lvl == 2u || pp_lvl == 3u || pp_lvl == 4u || pp_lvl == 6u || pp_lvl == 7u || pp_lvl == 8u || pp_lvl == 9u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4, 5, 7, 8 and 9: the sixteenths between the eighths */
-        if (pp_lvl == 9u)
+    } else if ((pp_lvl == 2u || pp_lvl == 3u || pp_lvl == 4u || pp_lvl == 6u || pp_lvl == 7u || pp_lvl == 8u || pp_lvl == 9u || pp_lvl == 11u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4, 5, 7, 8 and 9: the sixteenths between the eighths */
+        if (pp_lvl == 11u)
+            pp_gospel_pos(step * 2u + 1u);
+        else if (pp_lvl == 9u)
             pp_baroque_pos(step * 2u + 1u);
         else if (pp_lvl == 8u)
             pp_bossa_pos(step * 2u + 1u);
@@ -8334,7 +8820,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         else
             pp_reggae_pos(step * 2u + 1u);
         return;
-    } else if (acc == pn / 2u && pp_fill && !pp_rk_stop && pp_lvl != 10u && (step == 6u || step == 7u || (pp_build == 2u && (step == 4u || step == 5u))) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat (Level 1: exactly halfway through this eighth, and as late as its other drums) */
+    } else if (acc == pn / 2u && pp_fill && !pp_rk_stop && pp_lvl != 10u && pp_lvl != 11u && (step == 6u || step == 7u || (pp_build == 2u && (step == 4u || step == 5u))) && pp_beat_on) {   /* the sixteenths of the fill: they get louder up to the downbeat (Level 1: exactly halfway through this eighth, and as late as its other drums) */
         if (pp_lvl == 0u) {
             pp_lag_hv = (step == 6u ? 0.6f : 0.85f) * 0.9f;
             pp_lag_h = 8u;
@@ -8356,6 +8842,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     if (pp_lvl == 10u) {                     /* Level 11 (the waltz) plays only its own parts */
         if (fire)
             pp_waltz_pos(step);
+        return;
+    }
+    if (pp_lvl == 11u) {                     /* Level 12 (gospel) too: every half eighth (the piano's runs, the tambourine) */
+        if (fire)
+            pp_gospel_pos(step * 2u);
         return;
     }
     if (!fire || pp_tbar >= 2u * PP_CYC[pp_lvl] + PP_NB)
@@ -13937,6 +14428,18 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_bq_v1_n;
     else if (!strcmp(what, "ppbqv3"))        /* Level 10: the string section's notes */
         *got = (int)pp_bq_v3_n;
+    else if (!strcmp(what, "ppgsorg"))       /* Level 12: organ strikes */
+        *got = (int)pp_gs_org_n;
+    else if (!strcmp(what, "ppgspn"))        /* Level 12: piano chords */
+        *got = (int)pp_gs_pn_n;
+    else if (!strcmp(what, "ppgsrun"))       /* Level 12: church-run notes */
+        *got = (int)pp_gs_run_n;
+    else if (!strcmp(what, "ppgsld"))        /* Level 12: sung notes */
+        *got = (int)pp_gs_ld_n;
+    else if (!strcmp(what, "ppgsch"))        /* Level 12: choir entries */
+        *got = (int)pp_gs_ch_n;
+    else if (!strcmp(what, "ppgscl"))        /* Level 12: claps */
+        *got = (int)pp_gs_cl_n;
     else if (!strcmp(what, "ppwzoom"))       /* Level 11: bass ooms */
         *got = (int)pp_wz_oom_n;
     else if (!strcmp(what, "ppwzpah"))       /* Level 11: brass pahs */
