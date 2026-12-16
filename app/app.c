@@ -1547,7 +1547,7 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
 {
     float fkm = 0.0f, rs = 0.0f, dy;
     static PLAT_POOL uint32_t pd_seen, ld_seen, bs_seen, pl_seen, ar_seen, bl_seen, tm_seen, gg_seen, pl_rr, ar_rr;
-    static uint32_t nz = 0x51E77u;
+    static uint32_t nz = 335479u;
     static PLAT_POOL float pd_p1[4], pd_p2[4], pd_inc[4], pd_tinc[4], pd_lev[4], pd_age, pd_l1, pd_l2, pd_vib;
     static float dyn = 0.5f;
     static PLAT_POOL float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2, ld_sw;
