@@ -767,13 +767,14 @@ static float rg_rs, rg_ds, rg_thr, rg_rim, md_lp, rm_ph2;    /* reggae: the reve
 static void __attribute__((noinline)) pp_voice_reggae(float *o_fkm, float pp_lp_b, float bend)   /* one sample of Level 4's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f;
-    static uint32_t sk_seen, og_seen;
-    static float sk_age = 9.0f, sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_age = 9.0f, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
-    static uint32_t hn_seen;
-    static float hn_lev, hn_br, hn_p1[3], hn_p2[3], hn_l1, hn_l2;   /* reggae's horns */
-    static uint32_t td_w, sp_seen, sp_i, sp_api[3];
-    static uint8_t td_ok, td_ph;
-    static float td_acc, td_lp, td_hp, td_out, td_wob, td_dv, td_gate, sp_gate, sp_lp, sp_out;
+    static PLAT_POOL uint32_t sk_seen, og_seen;
+    static PLAT_POOL float sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
+    static float sk_age = 9.0f, og_age = 9.0f;
+    static PLAT_POOL uint32_t hn_seen;
+    static PLAT_POOL float hn_lev, hn_br, hn_p1[3], hn_p2[3], hn_l1, hn_l2;   /* reggae's horns */
+    static PLAT_POOL uint32_t td_w, sp_seen, sp_i, sp_api[3];
+    static PLAT_POOL uint8_t td_ok, td_ph;
+    static PLAT_POOL float td_acc, td_lp, td_hp, td_out, td_wob, td_dv, td_gate, sp_gate, sp_lp, sp_out;
       uint32_t k;
       float o = 0.0f, ds = 0.0f, rs = 0.0f;
       if (sk_seen != eo_rg_sk_trig) {
@@ -936,13 +937,16 @@ static void __attribute__((noinline)) pp_voice_reggae(float *o_fkm, float pp_lp_
 static void __attribute__((noinline)) pp_voice_bossa(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of bossa's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
-    static uint32_t bg_seen, bf_seen, br_seen, bh_seen, bn_s = 0xB055Au, bg_rr;
-    static float bg_ph[8], bg_inc[8], bg_e[8], bg_lp, bf_ph, bf_inc, bf_tinc, bf_lev, bf_vib, bf_nl, bf_nb, bf_age, br_age = 9.0f, br_ph, br_ph2, bh_age = 9.0f, bh_v, bh_l, bh_l2;   /* bossa: the guitar, the flute, the rim, the shaker */
-    static uint8_t bf_on;
-    static float cm_inc, cm_tinc, cm_lev, cm_p1, cm_p2, cm_l1, cm_l2, cm_vib;   /* bossa: the counter-melody */
-    static float bf_br, bg_dk[8] = {0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f}, bg_fc[8], bg_vl[8];   /* bossa guitar: each pluck's decay, filter and its state */
-    static uint32_t bk_w[8], bk_len[8];
-    static float bk_fr[8], bk_prev[8], bk_lp[8], bk_on[8];   /* bossa: the nylon strings (plucked-string models) */
+    static PLAT_POOL uint32_t bg_seen, bf_seen, br_seen, bh_seen, bg_rr;
+    static uint32_t bn_s = 0xB055Au;
+    static PLAT_POOL float bg_ph[8], bg_inc[8], bg_e[8], bg_lp, bf_ph, bf_inc, bf_tinc, bf_lev, bf_vib, bf_nl, bf_nb, bf_age, br_ph, br_ph2, bh_v, bh_l, bh_l2;   /* bossa: the guitar, the flute, the rim, the shaker */
+    static float br_age = 9.0f, bh_age = 9.0f;
+    static PLAT_POOL uint8_t bf_on;
+    static PLAT_POOL float cm_inc, cm_tinc, cm_lev, cm_p1, cm_p2, cm_l1, cm_l2, cm_vib;   /* bossa: the counter-melody */
+    static PLAT_POOL float bf_br, bg_fc[8], bg_vl[8];   /* bossa guitar: each pluck's decay, filter and its state */
+    static float bg_dk[8] = {0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f, 0.999f};
+    static PLAT_POOL uint32_t bk_w[8], bk_len[8];
+    static PLAT_POOL float bk_fr[8], bk_prev[8], bk_lp[8], bk_on[8];   /* bossa: the nylon strings (plucked-string models) */
     {
       uint32_t k;
       float gx = 0.0f;
@@ -1091,16 +1095,19 @@ static float pp_gs_nz(uint32_t *st)          /* a white-noise sample, -1 to 1 */
 static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs)   /* one sample of Level 10's own voices (a Switched-On Bach sound: each part its own clean synth voice, played with dynamics, swells and vibrato) */
 {
     float fkm = 0.0f, rs = 0.0f, dy;
-    static uint32_t hp_seen, hp_rr, vn_seen[3], bs_seen, br_seen;
-    static float dyn = 0.5f, hp_ph[6], hp_inc[6], hp_e[6], hp_a[6], hp_fe[6], hp_l[6], hp_b[6];
-    static float vn_inc[3], vn_tinc[3], vn_lev[3], vn_p1[3], vn_p2[3], vn_p3[3], vn_l[3], vn_b[3], vn_fe[3], vn_vib[3], vn_age[3];
-    static float br_p1[4], br_p2[4], br_inc[4], br_lev[4], br_l[4], br_b[4], br_age[4], br_int = 0.3f, br_rz;
+    static PLAT_POOL uint32_t hp_seen, hp_rr, vn_seen[3], bs_seen, br_seen;
+    static PLAT_POOL float hp_ph[6], hp_inc[6], hp_e[6], hp_a[6], hp_fe[6], hp_l[6], hp_b[6];
+    static float dyn = 0.5f;
+    static PLAT_POOL float vn_inc[3], vn_tinc[3], vn_lev[3], vn_p1[3], vn_p2[3], vn_p3[3], vn_l[3], vn_b[3], vn_fe[3], vn_vib[3], vn_age[3];
+    static PLAT_POOL float br_p1[4], br_p2[4], br_inc[4], br_lev[4], br_l[4], br_b[4], br_age[4], br_rz;
+    static float br_int = 0.3f;
     static uint32_t br_nz = 0x3B1D7u;
     static int32_t br_n[4] = {-1, -1, -1, -1};
-    static uint32_t tr_seen;
-    static float tr_t = 9.0f, tr_next, tr_d, tr_len, tr_ui, tr_mi, tr_li, br_bt[4], br_bs[4];
-    static uint8_t tr_on, tr_up;
-    static float bs_inc, bs_tinc, bs_lev, bs_ph, bs_ph2, bs_l1, bs_l2, bs_fe, bs_age, bs_vib;
+    static PLAT_POOL uint32_t tr_seen;
+    static PLAT_POOL float tr_next, tr_d, tr_len, tr_ui, tr_mi, tr_li, br_bt[4], br_bs[4];
+    static float tr_t = 9.0f;
+    static PLAT_POOL uint8_t tr_on, tr_up;
+    static PLAT_POOL float bs_inc, bs_tinc, bs_lev, bs_ph, bs_ph2, bs_l1, bs_l2, bs_fe, bs_age, bs_vib;
     uint32_t k;
     dyn += (eo_bq_dyn - dyn) * eo_bq_dyn_k;   /* (the dynamics move smoothly: a crescendo, never a step; Level 13's step, as baroque echoes do) */
     dy = dyn;
@@ -1312,13 +1319,17 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
 static void __attribute__((noinline)) pp_voice_gospel(float *o_fkm, float *o_rs)   /* one sample of Level 12's own voices: a Hammond organ through a Leslie, a gospel piano, a lead singer, a choir, a round bass, claps, a tambourine */
 {
     float fkm = 0.0f, rs = 0.0f, dy;
-    static uint32_t og_seen, pn_seen, rn_seen, ld_seen, ch_seen, bs_seen, cl_seen, tb_seen, nzs = 0x6A55E1u, pn_rr;
-    static float dyn = 0.6f, swl = 0.6f, les_r = 0.8f, les_ph, og_ph[4], og_inc[4], og_lev[4], og_ck = 0.0f, og_pc = 0.0f;
-    static float pn_ph[8], pn_inc[8], pn_e[8], pn_hm[8];
-    static float ld_ph, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_b1, ld_l1, ld_b2, ld_l2, ld_b3, ld_l3;
-    static float ch_ph[3][2], ch_inc[3], ch_tinc[3], ch_lev[3], ch_vib, ch_b1, ch_l1, ch_b2, ch_l2, ch_f1 = 0.06f, ch_f2 = 0.12f;
-    static float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l1, bs_l2, bs_age;
-    static float cl_age = 9.0f, cl_b, cl_l, tb_age = 9.0f, tb_v, tb_h, tb_ph;
+    static PLAT_POOL uint32_t og_seen, pn_seen, rn_seen, ld_seen, ch_seen, bs_seen, cl_seen, tb_seen, pn_rr;
+    static uint32_t nzs = 0x6A55E1u;
+    static PLAT_POOL float les_ph, og_ph[4], og_inc[4], og_lev[4];
+    static float dyn = 0.6f, swl = 0.6f, les_r = 0.8f, og_ck = 0.0f, og_pc = 0.0f;
+    static PLAT_POOL float pn_ph[8], pn_inc[8], pn_e[8], pn_hm[8];
+    static PLAT_POOL float ld_ph, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_b1, ld_l1, ld_b2, ld_l2, ld_b3, ld_l3;
+    static PLAT_POOL float ch_ph[3][2], ch_inc[3], ch_tinc[3], ch_lev[3], ch_vib, ch_b1, ch_l1, ch_b2, ch_l2;
+    static float ch_f1 = 0.06f, ch_f2 = 0.12f;
+    static PLAT_POOL float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l1, bs_l2, bs_age;
+    static PLAT_POOL float cl_b, cl_l, tb_v, tb_h, tb_ph;
+    static float cl_age = 9.0f, tb_age = 9.0f;
     uint32_t k;
     dyn += (eo_gs_dyn - dyn) * 0.00006f;
     dy = dyn;
@@ -1535,13 +1546,16 @@ static void __attribute__((noinline)) pp_voice_gospel(float *o_fkm, float *o_rs)
 static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)   /* one sample of Level 14's own voices, after Vangelis: a CS-80 brass pad that swells and glides, a "Chariots" pulse, a singing lead that swoops in, a glassy sequencer arpeggio, bells, timpani, a gong swell, a deep bass; all into a big reverb. Everything stays clear of the player's notes (F3 to E4): the bass under them, the rest above */
 {
     float fkm = 0.0f, rs = 0.0f, dy;
-    static uint32_t pd_seen, ld_seen, bs_seen, pl_seen, ar_seen, bl_seen, tm_seen, gg_seen, nz = 0x51E77u, pl_rr, ar_rr;
-    static float dyn = 0.5f, pd_p1[4], pd_p2[4], pd_inc[4], pd_tinc[4], pd_lev[4], pd_age, pd_l1, pd_l2, pd_vib;
-    static float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2, ld_sw;
-    static uint8_t ld_fall;
-    static float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l;
-    static float pl_ph[4], pl_inc[4], pl_e[4], ar_ph[4], ar_inc[4], ar_e[4], ar_dk[6], ar_l[6], ar_f[6], bl_ph, bl_inc, bl_e, bl_mp;
-    static float tm_age = 9.0f, tm_ph, tm_v, gg_age = 99.0f, gg_len = 2.0f, gg_l, gg_b;
+    static PLAT_POOL uint32_t pd_seen, ld_seen, bs_seen, pl_seen, ar_seen, bl_seen, tm_seen, gg_seen, pl_rr, ar_rr;
+    static uint32_t nz = 0x51E77u;
+    static PLAT_POOL float pd_p1[4], pd_p2[4], pd_inc[4], pd_tinc[4], pd_lev[4], pd_age, pd_l1, pd_l2, pd_vib;
+    static float dyn = 0.5f;
+    static PLAT_POOL float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2, ld_sw;
+    static PLAT_POOL uint8_t ld_fall;
+    static PLAT_POOL float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l;
+    static PLAT_POOL float pl_ph[4], pl_inc[4], pl_e[4], ar_ph[4], ar_inc[4], ar_e[4], ar_dk[6], ar_l[6], ar_f[6], bl_ph, bl_inc, bl_e, bl_mp;
+    static PLAT_POOL float tm_ph, tm_v, gg_l, gg_b;
+    static float tm_age = 9.0f, gg_age = 99.0f, gg_len = 2.0f;
     uint32_t k;
     dyn += (eo_vg_dyn - dyn) * 0.00005f;
     dy = dyn;
@@ -1744,14 +1758,18 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
 static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   /* one sample of Level 15's own voices: a music box, a theremin, dark strings, dusty trip-hop drums, vinyl crackle, a plucky bass. The player's notes (F3 to E4) stay clear: the bass under them, the rest above */
 {
     float fkm = 0.0f, rs = 0.0f, dy, sm = 0.0f;   /* (sm: everything that is "sampled" off a record goes through the lo-fi bus) */
-    static uint32_t bx_seen, th_seen, st_seen, bs_seen, kk_seen, sn_seen, hh_seen, nz = 0x7C3A1u, bx_rr;
-    static float dyn = 0.4f, bx_ph[6], bx_p2[6], bx_inc[6], bx_e[6], wind = 1.0f, wow;
-    static float th_ph, th_inc, th_tinc, th_lev, th_age, th_vib;
-    static float st_p1[3], st_p2[3], st_inc[3], st_tinc[3], st_lev[3], st_l1, st_l2, st_vib;
-    static float bs_ph, bs_inc, bs_e, bs_l;
-    static float kk_age = 9.0f, kk_ph, sn_age = 9.0f, sn_b, sn_l, sn_ph, hh_age = 9.0f, hh_h, crk_h, crk_l;
-    static float bus_sh, bus_l1, bus_l2, flt = 0.3f, chop = 1.0f, smp;
-    static uint32_t bus_n;
+    static PLAT_POOL uint32_t bx_seen, th_seen, st_seen, bs_seen, kk_seen, sn_seen, hh_seen, bx_rr;
+    static uint32_t nz = 0x7C3A1u;
+    static PLAT_POOL float bx_ph[6], bx_p2[6], bx_inc[6], bx_e[6], wow;
+    static float dyn = 0.4f, wind = 1.0f;
+    static PLAT_POOL float th_ph, th_inc, th_tinc, th_lev, th_age, th_vib;
+    static PLAT_POOL float st_p1[3], st_p2[3], st_inc[3], st_tinc[3], st_lev[3], st_l1, st_l2, st_vib;
+    static PLAT_POOL float bs_ph, bs_inc, bs_e, bs_l;
+    static PLAT_POOL float kk_ph, sn_b, sn_l, sn_ph, hh_h, crk_h, crk_l;
+    static float kk_age = 9.0f, sn_age = 9.0f, hh_age = 9.0f;
+    static PLAT_POOL float bus_sh, bus_l1, bus_l2, smp;
+    static float flt = 0.3f, chop = 1.0f;
+    static PLAT_POOL uint32_t bus_n;
     uint32_t k;
     dyn += (eo_mb_dyn - dyn) * 0.00005f;
     dy = dyn;
@@ -1925,12 +1943,15 @@ static void __attribute__((noinline)) pp_voice_box(float *o_fkm, float *o_rs)   
 static void __attribute__((noinline)) pp_voice_wave(float *o_fkm, float *o_rs)   /* one sample of Level 16's own voices, 80s synthwave: a pumping octave bass, a punchy kick, a gated-reverb snare, sixteenth hats, toms, a Juno-style pad with chorus, an echoing arpeggio, a gliding saw lead, a riser. The player's notes (F3 to E4) stay clear */
 {
     float fkm = 0.0f, rs = 0.0f, dy, br, duck;
-    static uint32_t pd_seen, ld_seen, bs_seen, ar_seen, kk_seen, sn_seen, hh_seen, tm_seen, rs_seen, nz = 0x2D9F3u, ar_rr;
-    static float dyn = 0.5f, brt = 0.3f, pd_p1[3], pd_p2[3], pd_inc[3], pd_tinc[3], pd_lev[3], pd_l1, pd_l2, cho;
-    static float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2;
-    static float bs_ph, bs_p2, bs_inc, bs_e, bs_f, bs_l1, bs_l2;
-    static float ar_ph[6], ar_inc[6], ar_e[6], ar_f[6], ar_l[6];
-    static float kk_age = 9.0f, kk_ph, sn_age = 9.0f, sn_b, sn_l, sn_ph, sn_v, hh_age = 9.0f, hh_h, hh_v, tm_age = 9.0f, tm_ph, tm_f, rs_age = 99.0f, rs_len = 2.0f, rs_b, rs_l;
+    static PLAT_POOL uint32_t pd_seen, ld_seen, bs_seen, ar_seen, kk_seen, sn_seen, hh_seen, tm_seen, rs_seen, ar_rr;
+    static uint32_t nz = 0x2D9F3u;
+    static PLAT_POOL float pd_p1[3], pd_p2[3], pd_inc[3], pd_tinc[3], pd_lev[3], pd_l1, pd_l2, cho;
+    static float dyn = 0.5f, brt = 0.3f;
+    static PLAT_POOL float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2;
+    static PLAT_POOL float bs_ph, bs_p2, bs_inc, bs_e, bs_f, bs_l1, bs_l2;
+    static PLAT_POOL float ar_ph[6], ar_inc[6], ar_e[6], ar_f[6], ar_l[6];
+    static PLAT_POOL float kk_ph, sn_b, sn_l, sn_ph, sn_v, hh_h, hh_v, tm_ph, tm_f, rs_b, rs_l;
+    static float kk_age = 9.0f, sn_age = 9.0f, hh_age = 9.0f, tm_age = 9.0f, rs_age = 99.0f, rs_len = 2.0f;
     uint32_t k;
     dyn += (eo_sw_dyn - dyn) * 0.00005f;
     dy = dyn;
@@ -2087,8 +2108,9 @@ static void __attribute__((noinline)) pp_voice_wave(float *o_fkm, float *o_rs)  
     {   /* the lead: two saws a little apart, gliding, a vibrato that blooms on held notes, opening up with the sunrise */
         float tg;
         static const int8_t *fg;
-        static uint32_t fg_seen, fg_i;
-        static float fg_t, fg_off = -1.0f;
+        static PLAT_POOL uint32_t fg_seen, fg_i;
+        static PLAT_POOL float fg_t;
+        static float fg_off = -1.0f;
         (void)ld_seen;
         if (fg_seen != eo_sw_fig_trig) {     /* a new bar: its figure (the hook in rhythmic figures: triplet stabs, quick runs, held notes) */
             fg_seen = eo_sw_fig_trig;
@@ -2137,9 +2159,11 @@ static void __attribute__((noinline)) pp_voice_wave(float *o_fkm, float *o_rs)  
 static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of disco's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
-    static float ds_ao;
-    static uint32_t db_seen, da_seen, dh_seen, dc_seen, ds_s = 0xD15C0u;
-    static float db_ph, db_ph2, db_inc, db_age = 9.0f, db_acc, db_l, db_b, da_ph, da_ph2, da_inc, da_age = 9.0f, da_l, da_b, dh_age = 9.0f, dh_len, dh_v, dh_hp, dh_hp2, dc_age = 9.0f, dc_lp, dc_lp2, dp_ph3[3][2], dp_v, dp_l, dp_l2, ds_sw;   /* disco: the bass, the arpeggio, the hats, the clap, the strings */
+    static PLAT_POOL float ds_ao;
+    static PLAT_POOL uint32_t db_seen, da_seen, dh_seen, dc_seen;
+    static uint32_t ds_s = 0xD15C0u;
+    static PLAT_POOL float db_ph, db_ph2, db_inc, db_acc, db_l, db_b, da_ph, da_ph2, da_inc, da_l, da_b, dh_len, dh_v, dh_hp, dh_hp2, dc_lp, dc_lp2, dp_ph3[3][2], dp_v, dp_l, dp_l2, ds_sw;   /* disco: the bass, the arpeggio, the hats, the clap, the strings */
+    static float db_age = 9.0f, da_age = 9.0f, dh_age = 9.0f, dc_age = 9.0f;
     {
       uint32_t k;
       ds_sw += (eo_ds_sweep - ds_sw) * 0.0002f;
@@ -2249,11 +2273,15 @@ static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, 
 static void __attribute__((noinline)) pp_voice_storm(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of storm's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
-    static uint32_t ri_seen, sw_seen;
-    static float sw_age = 99.0f, sw_len = 1.0f, sw_l1, sw_l2;   /* the brush swell */
-    static float ri_age = 9.0f, ri_v, ri_p[6], ri_hp, ri_hp2, ri_tr;   /* the ride cymbal */
-    static uint32_t rh_seen, rso_seen, th_seen, rh_rr, rh_gate[9], st_s = 0x5704Bu;
-    static float rh_pc[9], rh_pm[9], rh_inc[9], rh_env[9], rh_idx[9], rh_rel[9], rh_trem, st_rain, st_rl1, st_rl2, th_age = 99.0f, th_v, th_l1, th_l2, th_cr, dp_age = 9.0f, st_dph, dp_f;   /* storm: the Rhodes' six voices, the rain, the thunder, the drips */
+    static PLAT_POOL uint32_t ri_seen, sw_seen;
+    static PLAT_POOL float sw_l1, sw_l2;   /* the brush swell */
+    static float sw_age = 99.0f, sw_len = 1.0f;
+    static PLAT_POOL float ri_v, ri_p[6], ri_hp, ri_hp2, ri_tr;   /* the ride cymbal */
+    static float ri_age = 9.0f;
+    static PLAT_POOL uint32_t rh_seen, rso_seen, th_seen, rh_rr, rh_gate[9];
+    static uint32_t st_s = 0x5704Bu;
+    static PLAT_POOL float rh_pc[9], rh_pm[9], rh_inc[9], rh_env[9], rh_idx[9], rh_rel[9], rh_trem, st_rain, st_rl1, st_rl2, th_v, th_l1, th_l2, th_cr, st_dph, dp_f;   /* storm: the Rhodes' six voices, the rain, the thunder, the drips */
+    static float th_age = 99.0f, dp_age = 9.0f;
     {
       uint32_t k;
       float x = 0.0f, tr;
@@ -2402,7 +2430,7 @@ static void __attribute__((noinline)) pp_voice_storm(float *o_fkm, float *o_rs, 
 static void __attribute__((noinline)) pp_voice_solina(float *o_fkm, float bend)   /* one sample of Level 6's bridge Solina (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f;
-      static float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
+      static PLAT_POOL float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
       uint32_t k, m;
       so_v += (eo_dr_sol_vol - so_v) * 0.00004f;
       if (so_v > 0.0005f) {
@@ -2437,7 +2465,7 @@ static void __attribute__((noinline)) pp_voice_check(float *o_fkm, float bend)  
 {
     float fkm = 0.0f;
     static int32_t ck_n[3] = {-1, -1, -1};
-    static float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
+    static PLAT_POOL float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
       uint32_t k;
       float x = 0.0f;
       ck_rot += 5.5f / 44100.0f;
@@ -2468,14 +2496,14 @@ static void __attribute__((noinline)) pp_voice_check(float *o_fkm, float bend)  
 }
 static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t part)
 {
-    static int32_t last_note = -1;       /* the melody voice's note at the last block: a new one restarts its envelopes */
-    static float age, e1, e2, e3, ph2, ph3, s1l, s1b, s2l, s2b;
-    static float batk;                   /* the bell's strike ramp: 0 to 1 over 4 ms at each new note */
+    static int32_t last_note = -1;
+    static PLAT_POOL float age, e1, e2, e3, ph2, ph3, s1l, s1b, s2l, s2b;
+    static PLAT_POOL float batk;                   /* the bell's strike ramp: 0 to 1 over 4 ms at each new note */
     uint32_t i, pkt;
     int port;
     int32_t note = voice_note, dnote = eo_drone_note;
     uint32_t vc = voice_fx < VOICES_ALL ? voice_fx : eo_voice < VOICES ? eo_voice : 0u;
-    static uint32_t jam_vc = V_WARM;     /* the jam: a released note keeps the voice it was playing in while it fades (a switch to another voice mid-fade is a click) */
+    static uint32_t jam_vc = V_WARM;
     float target = note >= 0 ? VOICE_GAIN * voice_vel * eo_voice_gain[vc] * eo_voice_trim : 0.0f;
     if (eo_jam_fx && (part & 1u)) {
         if (note >= 0)
@@ -2484,7 +2512,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
             vc = jam_vc;
     }
     float dtarget = dnote >= 0 ? DRONE_GAIN * eo_drone_vol : 0.0f;
-    static float last_inc;               /* a released note keeps its pitch while it fades: a frozen phase would leave a thump */
+    static PLAT_POOL float last_inc;               /* a released note keeps its pitch while it fades: a frozen phase would leave a thump */
     float inc = note >= 0 ? eo_note_inc0(note) : last_inc;
     float vk = eo_soft_env ? 0.0006f : 0.002f;
     if (eo_jam_fx && (vc == V_WARM || vc == V_EPIANO))   /* the jam's instruments (yours and his): a gentle attack (about 20 ms) and release (about 60 ms), so no clicks */
@@ -2497,7 +2525,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         vk = target > voice_level ? 0.003f : 0.00006f;
     if (vc == V_BELL && !eo_soft_env)    /* the bell: a quick strike (~5 ms) and a softer release (~25 ms), so it never clicks */
         vk = target > voice_level ? 0.005f : 0.0009f;
-    static float lfo_ph;                 /* the ostinato swells in volume and fades back, about every 3.5 s */
+    static PLAT_POOL float lfo_ph;                 /* the ostinato swells in volume and fades back, about every 3.5 s */
     if (eo_soft_env && (part & 1u)) {
         lfo_ph += 0.28f * (float)n / 44100.0f;
         if (lfo_ph >= 1.0f)
@@ -2511,7 +2539,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     float f1 = 0.0f, f2 = 0.0f, mamp = 1.0f, inc_m = inc;
     const uint8_t ad = (uint8_t)(eo_ppmode && eo_ad_gain < 0.99f);   /* an ad break: its jingle plays on the lead, but plain: not the level's glides, scoops, echo or reverb */
     pp_gen_t pgl = PPG[eo_ppmode && eo_pplvl < PP_NLVL ? eo_pplvl : PP_NLVL];   /* Pitch Please: this level's instruments (or the usual ones) */
-    static float fk_soup;                /* 0 to 1: the funk bridge's soupy sound (the lead and the pad go dark, deep in reverb and echo) */
+    static PLAT_POOL float fk_soup;                /* 0 to 1: the funk bridge's soupy sound (the lead and the pad go dark, deep in reverb and echo) */
     if ((part & 2u) && !ad && eo_ppmode && eo_pplvl == 2u)
         fk_soup += ((float)eo_fk_soup - fk_soup) * 0.015f;
     else if (part & 2u)
@@ -2541,89 +2569,121 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t mb = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 14u);   /* Level 15 (music box) */
     const uint8_t sw = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 15u);   /* Level 16 (synthwave) */   /* Level 14 (prelude, in a Vangelis sound) */   /* Levels 10 (baroque) and 11 (waltz): the synth orchestra */
     const uint8_t bn = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 8u);   /* Level 9 (bossa) */   /* Level 5 (rock) */
-    static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
-    static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
-    static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
-    static int32_t rd_tr;
-    static float rd_mel, rd_wob, rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_age = 9.0f, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
-    static uint8_t rd_w[9], rd_cur = 255u, rd_rr;
-    static float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
-    static uint32_t dp_seen, dp_next;
-    static float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
-    static uint32_t sc_cseen, sc_s = 0x1F2E3D4Cu, sc_t, sc_syl, sc_nsyl, sc_pst, sc_ptick;
+    static PLAT_POOL uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
+    static PLAT_POOL float blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
+    static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f;
+    static PLAT_POOL uint32_t rd_t, rd_step, rd_loops, rd_prog;
+    static uint32_t nz_s = 0x2545F491u, rd_s = 0x9E3779B9u, rd_hold = 2u;
+    static PLAT_POOL int32_t rd_tr;
+    static PLAT_POOL float rd_mel, rd_wob, rd_lev, rd_duck, rd_lp, rd_lp2, rd_ph[9], rd_inc[9], rd_e[9], rd_g[9], rd_ac[9], rd_dc[9], rd_br, cr_ph;   /* nine voices: 0-7 chords, pads or bells, 8 the bass; gain, attack, decay each */
+    static float cr_age = 9.0f;
+    static PLAT_POOL uint8_t rd_w[9], rd_rr;
+    static uint8_t rd_cur = 255u;
+    static PLAT_POOL float dp_amp[4], dp_ph[4], dp_inc[4], dp_nz[4];   /* the raindrop voices */
+    static PLAT_POOL uint32_t dp_seen, dp_next;
+    static PLAT_POOL float sc_lev, sc_ph, sc_n1, sc_crk, sc_lp, sc_hp, sc_vp, sc_g, sc_a1[2], sc_a2[2], sc_y1[2], sc_y2[2], sc_env, sc_f0, sc_pe[6], sc_pp[6], sc_pc, sc_ci[3], sc_cenv, sc_cph, sc_wl;
+    static PLAT_POOL uint32_t sc_cseen, sc_t, sc_syl, sc_nsyl, sc_pst, sc_ptick;
+    static uint32_t sc_s = 0x1F2E3D4Cu;
     static uint32_t rd_len = 10176u;
-    static uint32_t cr_seen;
-    static uint32_t fb_seen;
-    static float fr_lev, fr_p[16];
-    static uint32_t sg_seen, sb_seen, sg_s = 2463534242u;
-    static float sb_age = 9.0f, sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
-    static int16_t mf_buf[2048];
-    static float rd_prev;                                  /* the radio's last sample, sent into the reverb one sample late (the drifting-away wash) */
-    static float fb_prev;                                  /* the last bubble sample, sent into the reverb one sample late */
-    static float rv_env, rv_tgt, rv_p[3];                  /* a footstep's floor: the gliding level, its target, and three tones' phases */
-    static uint32_t rv_par;
+    static PLAT_POOL uint32_t cr_seen;
+    static PLAT_POOL uint32_t fb_seen;
+    static PLAT_POOL float fr_lev, fr_p[16];
+    static PLAT_POOL uint32_t sg_seen, sb_seen;
+    static uint32_t sg_s = 2463534242u;
+    static PLAT_POOL float sb_ph, sb_inc, sb_lp, mf_lev, mf_lp;
+    static float sb_age = 9.0f;
+    static PLAT_POOL int16_t mf_buf[2048];
+    static PLAT_POOL float rd_prev;                                  /* the radio's last sample, sent into the reverb one sample late (the drifting-away wash) */
+    static PLAT_POOL float fb_prev;                                  /* the last bubble sample, sent into the reverb one sample late */
+    static PLAT_POOL float rv_env, rv_tgt, rv_p[3];                  /* a footstep's floor: the gliding level, its target, and three tones' phases */
+    static PLAT_POOL uint32_t rv_par;
     static const float RV_F[3] = {82.0f, 131.0f, 196.0f}, RV_A[3] = {1.0f, 0.7f, 0.45f};
-    static uint32_t mf_i;
-    static float sg_age = 9.0f, sg_dur = 0.1f, sg_ph, sg_pm, sg_note, sg_det;
-    static uint8_t sg_long;
-    static float fb_age = 1.0f, fb_ph, fb_inc, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
-    static float lf_ph[6], lf_lev[6], lf_a = 1.0f, lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_scd = 1.0f, lf_kn, lf_hp;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
-    static uint8_t lf_was;
-    static float bass_tinc, bass_len = 0.16f, fk_bph2, fk_bl, fk_bb, fk_benv, fk_swv, fk_vph, fk_lfo, fk_pl, fk_pb, fk_pvol, fk_pf = 0.2f, fk_brl1, fk_brl2, fk_brcut, fk_bage = 9.0f, fk_blen, fk_bvel, fk_bsc, fk_bfall = 1.0f, fk_cenv, fk_clp, fk_chp;   /* Level 3 (funk): the squelchy bass, the filter sweep, the lead's vibrato, the clav, the brass, the pad */
-    static float fk_cph[3], fk_cinc[3], fk_bp1[3], fk_bp2[3], fk_binc[3], fk_pph[3], fk_pph2[3], fk_pinc[3];
-    static uint32_t fk_cseen, fk_bseen, fk_pcnt;
-    static uint8_t fk_scoop;
-    static float mg_age = 9.0f, mg_len, mg_inc, mg_tinc, mg_ph, mg_ph2, mg_ph3, mg_vph, mg_l, mg_b;   /* Level 3's sustained synth line */
-    static uint32_t mg_seen;
-    static uint32_t vc_seen, cp_seen, dv_seen;
+    static PLAT_POOL uint32_t mf_i;
+    static PLAT_POOL float sg_ph, sg_pm, sg_note, sg_det;
+    static float sg_age = 9.0f, sg_dur = 0.1f;
+    static PLAT_POOL uint8_t sg_long;
+    static PLAT_POOL float fb_ph, fb_inc;
+    static float fb_age = 1.0f, fb_dur = 0.07f, fb_up = 0.9f, fb_gain = 0.5f;
+    static PLAT_POOL float lf_ph[6], lf_lev[6], lf_d, lf_w1, lf_w2, lf_w3, lf_pph[3], lf_pinc[3], lf_plev[3], lf_plp, lf_kn, lf_hp;   /* Level 1's lo-fi voices: the Rhodes tines, the wow and flutter, the pad, and the sidechain */
+    static float lf_a = 1.0f, lf_scd = 1.0f;
+    static PLAT_POOL uint8_t lf_was;
+    static PLAT_POOL float bass_tinc, fk_bph2, fk_bl, fk_bb, fk_benv, fk_swv, fk_vph, fk_lfo, fk_pl, fk_pb, fk_pvol, fk_brl1, fk_brl2, fk_brcut, fk_blen, fk_bvel, fk_bsc, fk_cenv, fk_clp, fk_chp;   /* Level 3 (funk): the squelchy bass, the filter sweep, the lead's vibrato, the clav, the brass, the pad */
+    static float bass_len = 0.16f, fk_pf = 0.2f, fk_bage = 9.0f, fk_bfall = 1.0f;
+    static PLAT_POOL float fk_cph[3], fk_cinc[3], fk_bp1[3], fk_bp2[3], fk_binc[3], fk_pph[3], fk_pph2[3], fk_pinc[3];
+    static PLAT_POOL uint32_t fk_cseen, fk_bseen, fk_pcnt;
+    static PLAT_POOL uint8_t fk_scoop;
+    static PLAT_POOL float mg_len, mg_inc, mg_tinc, mg_ph, mg_ph2, mg_ph3, mg_vph, mg_l, mg_b;   /* Level 3's sustained synth line */
+    static float mg_age = 9.0f;
+    static PLAT_POOL uint32_t mg_seen;
+    static PLAT_POOL uint32_t vc_seen, cp_seen, dv_seen;
     static uint32_t md_s = 0x51ED27u;
-    static uint32_t so_seen, sy_seen;
-    static float ds_phl, ds_phx[6], ds_phy[6], ds_phfb;
+    static PLAT_POOL uint32_t so_seen, sy_seen;
+    static PLAT_POOL float ds_phl, ds_phx[6], ds_phy[6], ds_phfb;
    /* disco: the lead's phaser */
-    static float sy_inc, sy_age = 9.0f, sy_m, sy_sl, sy_lp;   /* the synth riff */
-    static uint8_t so_on, so_fl;
-    static float rk_pre, so_tinc, so_inc, so_lev, so_ph, so_ph2, so_ph3, so_vph, so_pick, so_age, so_c1, so_c2;   /* the amp's input filter; the solo guitar */
-    static uint32_t ks_seen, ks_i[3], ks_len[3], tp_seen, tp_k = 12u, tp_cnt, cr_seen2, rk_s = 0xC0FFEEu;
-    static float ks_fr[3], ks_prev[3], ks_damp = 0.999f, ks_mlp, ks_lev[3], rk_cab1, rk_cab2, rk_hp, rk_pres, tp_inc, tp_ph, tp_ph2, tp_env, cr_age2 = 9.0f, cr_hp, cr_v;   /* rock: the strings, the cabinet, the tapping, the crash */
-    static float dr_brs_out;                 /* the backbeat swish, a sample late (dreamy sends it to the reverb) */
-    static float vc_age = 9.0f, vc_ph, vc_inc, vc_l1, vc_b1, vc_l2, vc_b2, vc_f1 = 0.05f, vc_f2 = 0.12f;   /* the vocoder chant */
-    static float cp_age = 9.0f, cp_vel, cp_lp, cp_lp2;                                                 /* the handclap */
-    static float dv_age = 9.0f, dv_ph, oo_l1, oo_b1, oo_l2, oo_b2, fk_phl, fk_phx[4], fk_phy[4];        /* the dive-bomb, the pad's choir, the phaser */
-    static float mg_depth = 1.0f, tk_l1, tk_b1, tk_l2, tk_b2, tk_f1 = 0.04f, tk_f2 = 0.12f;   /* the line's vibrato depth; the lead's talk box (two moving vowel filters) */
-    static float fk_kf, fk_kae, fk_kph;   /* the 808 kick: its pitch drop, its level, its phase */
-    static uint32_t lf_cc;
+    static PLAT_POOL float sy_inc, sy_m, sy_sl, sy_lp;   /* the synth riff */
+    static float sy_age = 9.0f;
+    static PLAT_POOL uint8_t so_on, so_fl;
+    static PLAT_POOL float rk_pre, so_tinc, so_inc, so_lev, so_ph, so_ph2, so_ph3, so_vph, so_pick, so_age, so_c1, so_c2;   /* the amp's input filter; the solo guitar */
+    static PLAT_POOL uint32_t ks_seen, ks_i[3], ks_len[3], tp_seen, tp_cnt, cr_seen2;
+    static uint32_t tp_k = 12u, rk_s = 0xC0FFEEu;
+    static PLAT_POOL float ks_fr[3], ks_prev[3], ks_mlp, ks_lev[3], rk_cab1, rk_cab2, rk_hp, rk_pres, tp_inc, tp_ph, tp_ph2, tp_env, cr_hp, cr_v;   /* rock: the strings, the cabinet, the tapping, the crash */
+    static float ks_damp = 0.999f, cr_age2 = 9.0f;
+    static PLAT_POOL float dr_brs_out;                 /* the backbeat swish, a sample late (dreamy sends it to the reverb) */
+    static PLAT_POOL float vc_ph, vc_inc, vc_l1, vc_b1, vc_l2, vc_b2;   /* the vocoder chant */
+    static float vc_age = 9.0f, vc_f1 = 0.05f, vc_f2 = 0.12f;
+    static PLAT_POOL float cp_vel, cp_lp, cp_lp2;                                                 /* the handclap */
+    static float cp_age = 9.0f;
+    static PLAT_POOL float dv_ph, oo_l1, oo_b1, oo_l2, oo_b2, fk_phl, fk_phx[4], fk_phy[4];        /* the dive-bomb, the pad's choir, the phaser */
+    static float dv_age = 9.0f;
+    static PLAT_POOL float tk_l1, tk_b1, tk_l2, tk_b2;   /* the line's vibrato depth; the lead's talk box (two moving vowel filters) */
+    static float mg_depth = 1.0f, tk_f1 = 0.04f, tk_f2 = 0.12f;
+    static PLAT_POOL float fk_kf, fk_kae, fk_kph;   /* the 808 kick: its pitch drop, its level, its phase */
+    static PLAT_POOL uint32_t lf_cc;
     static float lf_wob = 1.0f, lf_wp = 1.0f, lf_trm = 1.0f;
-    static uint32_t wsh_seen, wsh_s = 0xBEEF123u;
-    static float wsh_age = 9.0f, wsh_lo, wsh_bd;     /* the whoosh: white noise through a resonant filter that sweeps up */
-    static uint32_t step_seen, knock_seen, knock_s = 22222u;
-    static float step_age = 1.0f, step_ph, knock_age = 1.0f, knock_ph, knock_lp;
-    static uint32_t snr_seen, snr_s = 0x1234567u;
-    static float snr_age = 1.0f, snr_ph, snr_lp, snr_lp2, snr_v = 0.7f, kck_lp, pp_duck = 1.0f;
-    static float g_inc, dl_buf[3859], dl_acc;   /* the jam: the gliding pitch of your notes, and an echo line (350 ms, kept at a quarter of the sample rate: 15 KB) */
-    static uint32_t g_sil, dl_wp, dl_ph;
-    static uint8_t dl_on;
-    static float pop_s1, pn_ph[3], pn_inc[3], pn_e, pn_a, pop_pl, pop_ppl;   /* pop: the lead's chorus voice, the piano's notes, the strings' filters */
-    static uint8_t pn_was;
-    static float pop_og, hp_ph[6], hp_inc[6], hp_e[6];   /* pop: the octave double's level, and the harp's six voices */
-    static uint32_t hp_seen, hp_left, hp_cnt, hp_rr;
-    static int32_t hp_note;
-    static uint32_t ch_seen, ch_t, ch_i, ch_gate;   /* the chant's clock, which of its six notes is next, and how long this one is held */
-    static float ch_inc, ch_inc2, ch_inc3, ch_ph5, ch_ph, ch_ph2, ch_ph3, ch_ph4, ch_env, ch_nz, ch_nlp;
-    static uint32_t ms_seen;             /* the first core's own copy of the kick's age (for Level 1's sidechain): the band owns the real one */
+    static PLAT_POOL uint32_t wsh_seen;
+    static uint32_t wsh_s = 0xBEEF123u;
+    static PLAT_POOL float wsh_lo, wsh_bd;     /* the whoosh: white noise through a resonant filter that sweeps up */
+    static float wsh_age = 9.0f;
+    static PLAT_POOL uint32_t step_seen, knock_seen;
+    static uint32_t knock_s = 22222u;
+    static PLAT_POOL float step_ph, knock_ph, knock_lp;
+    static float step_age = 1.0f, knock_age = 1.0f;
+    static PLAT_POOL uint32_t snr_seen;
+    static uint32_t snr_s = 0x1234567u;
+    static PLAT_POOL float snr_ph, snr_lp, snr_lp2, kck_lp;
+    static float snr_age = 1.0f, snr_v = 0.7f, pp_duck = 1.0f;
+    static PLAT_POOL float g_inc, dl_buf[3859], dl_acc;   /* the jam: the gliding pitch of your notes, and an echo line (350 ms, kept at a quarter of the sample rate: 15 KB) */
+    static PLAT_POOL uint32_t g_sil, dl_wp, dl_ph;
+    static PLAT_POOL uint8_t dl_on;
+    static PLAT_POOL float pop_s1, pn_ph[3], pn_inc[3], pn_e, pn_a, pop_pl, pop_ppl;   /* pop: the lead's chorus voice, the piano's notes, the strings' filters */
+    static PLAT_POOL uint8_t pn_was;
+    static PLAT_POOL float pop_og, hp_ph[6], hp_inc[6], hp_e[6];   /* pop: the octave double's level, and the harp's six voices */
+    static PLAT_POOL uint32_t hp_seen, hp_left, hp_cnt, hp_rr;
+    static PLAT_POOL int32_t hp_note;
+    static PLAT_POOL uint32_t ch_seen, ch_t, ch_i, ch_gate;   /* the chant's clock, which of its six notes is next, and how long this one is held */
+    static PLAT_POOL float ch_inc, ch_inc2, ch_inc3, ch_ph5, ch_ph, ch_ph2, ch_ph3, ch_ph4, ch_env, ch_nz, ch_nlp;
+    static PLAT_POOL uint32_t ms_seen;             /* the first core's own copy of the kick's age (for Level 1's sidechain): the band owns the real one */
     static float ms_age = 1.0f;
-    static uint32_t brs_seen, brs_s = 7771u;
-    static float brs_age = 1.0f, brs_lp, brs_lp2, brs_v = 1.0f, brs_len = 0.1f;
-    static uint32_t clk_seen, clk_s = 9181u;
-    static float clk_age = 1.0f, clk_ph, clk_lp;
-    static float blub_ph, blub_inc, bass_age = 1.0f, bass_ph, bass_inc, bass_lp, bass_v, gong_age = 9.0f, gong_ph[5], gong_e[5], gong_inc;
-    static uint32_t gong_seen;
-    static float pad_ph[3], pad_ph2[3], pad_inc[3], pad_w[3] = {0.5f, 0.5f, 0.5f}, pad_lev, pad_lp, pad_lp2, pad_lfo;
-    static uint32_t pad_cnt;
-    static uint8_t stopping, rising;
-    static float smp_pos, smp_g;
-    static uint8_t smp_run, smp_stop;
+    static PLAT_POOL uint32_t brs_seen;
+    static uint32_t brs_s = 7771u;
+    static PLAT_POOL float brs_lp, brs_lp2;
+    static float brs_age = 1.0f, brs_v = 1.0f, brs_len = 0.1f;
+    static PLAT_POOL uint32_t clk_seen;
+    static uint32_t clk_s = 9181u;
+    static PLAT_POOL float clk_ph, clk_lp;
+    static float clk_age = 1.0f;
+    static PLAT_POOL float blub_ph, blub_inc, bass_ph, bass_inc, bass_lp, bass_v, gong_ph[5], gong_e[5], gong_inc;
+    static float bass_age = 1.0f, gong_age = 9.0f;
+    static PLAT_POOL uint32_t gong_seen;
+    static PLAT_POOL float pad_ph[3], pad_ph2[3], pad_inc[3], pad_lev, pad_lp, pad_lp2, pad_lfo;
+    static float pad_w[3] = {0.5f, 0.5f, 0.5f};
+    static PLAT_POOL uint32_t pad_cnt;
+    static PLAT_POOL uint8_t stopping, rising;
+    static PLAT_POOL float smp_pos, smp_g;
+    static PLAT_POOL uint8_t smp_run, smp_stop;
     const uint8_t *rb = eo_res_base, *intro = rb ? rb + EO_RES_OFF_INTRO : 0;   /* (one look per block: the region could be gone the next moment) */
-    static float beep_age = 1.0f, beep_ph;
+    static PLAT_POOL float beep_ph;
+    static float beep_age = 1.0f;
     float cinc[CHORD_VOICES], ctgt[CHORD_VOICES];
     for (i = 0; i < CHORD_VOICES; i++) {
         int32_t cn = eo_chord_note[i];
@@ -2885,7 +2945,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
             switch (vc) {
             case V_WARM:
                 if (eo_ppmode) {         /* Pitch Please: your part is a bass: the warm tone for weight plus a saw rounded off at about 800 Hz, so the harmonics still carry on the small speaker */
-                    static float pbl;
+                    static PLAT_POOL float pbl;
                     float full = VOICE_GAIN * voice_vel * eo_voice_gain[vc] * eo_voice_trim, op = full > 0.0f ? voice_level / full : 0.0f;
                     op = op > 1.0f ? 1.0f : op;
                     pbl += (0.03f + 0.09f * op) * (eo_lookup(eo_wt_saw, voice_phase) - pbl);   /* the filter opens as the note comes in (about 400 Hz to 1.5 kHz) and closes as it lets go */
@@ -2974,8 +3034,9 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         {   /* Chord Dogtor: the chord's notes (a soft pad), and the heart monitor's beep (1 kHz, 0.1 s, fading) */
             uint32_t j;
             float cs = 0.0f, bv = 0.0f, tb = 0.0f, tw = 0.0f;
-            static float pp_lp_a, pp_lp_b, pp_glide, mel_env = 1.0f;
-            static uint32_t mseen;
+            static PLAT_POOL float pp_lp_a, pp_lp_b, pp_glide;
+            static float mel_env = 1.0f;
+            static PLAT_POOL uint32_t mseen;
             for (j = 0; (part & 2u) && j < CHORD_VOICES; j++) {
                 eo_clev[j] += (ctgt[j] - eo_clev[j]) * (eo_pppad ? 0.0003f : 0.0012f);
                 if (j == 3u && eo_ppmode) {      /* the top voice glides from note to note (portamento, about a third of a second) */
@@ -3092,7 +3153,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                             }
                             tw += w * eo_clev[3] * mel_env;
                         } else {
-                            static float pp_c2[3];       /* a second, slightly sharp copy of each chord note: a unison that thickens a single oscillator */
+                            static PLAT_POOL float pp_c2[3];       /* a second, slightly sharp copy of each chord note: a unison that thickens a single oscillator */
                             pp_c2[j] += cinc[j] * bend * 1.0045f;
                             if (pp_c2[j] >= 1.0f)
                                 pp_c2[j] -= 1.0f;
@@ -3105,8 +3166,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
             }
             if (eo_ppmode && (part & 2u)) {
-                static float pp_stenv;
-                static uint8_t pp_stwas;
+                static PLAT_POOL float pp_stenv;
+                static PLAT_POOL uint8_t pp_stwas;
                 float sa, fkm = 0.0f;
                 {                                    /* a stab is a pluck: the filter opens on each new chord and closes again (about 150 ms) */
                     uint8_t on = ctgt[0] > 0.01f;
@@ -3564,7 +3625,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
                 if (eo_pplvl == 5u && !ad)       /* (dreamy: the last strike of each fill rings out in the reverb) */
                 {                                /* (softened: only its lower, rounder part goes in) */
-                    static float dr_sl;
+                    static PLAT_POOL float dr_sl;
                     dr_sl += 0.25f * (dr_brs_out * 1.75f - dr_sl);   /* (halfway between the bright first try and the darker second) */
                     rg_rs += dr_sl;
                 }
@@ -3714,7 +3775,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
                 pp_duck = step_age < 0.09f ? 1.0f - 0.28f * (1.0f - step_age * (1.0f / 0.09f)) : 1.0f;   /* the chords and the tune breathe out of the kick's way (a little pump) */
                 if (eo_pplvl == 5u && !ad) {         /* Level 6 (dreamy): each chord swells in over about a second, and its low end is cut (below about 250 Hz) to leave room for your bass */
-                    static float dr_sw, dr_hp;
+                    static PLAT_POOL float dr_sw, dr_hp;
                     if (pp_stenv > 0.999f)
                         dr_sw = 0.15f;
                     dr_sw += (1.0f - dr_sw) * 0.00005f;
@@ -4421,7 +4482,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                         o += (sc_pp[0] * 2.0f - 1.0f) * sc_pe[0] * 0.7f;
                         sc_pe[0] *= 0.99985f;
                         for (q = 0; q < 3u; q++) {                // the chord: three saws, a short stab
-                            static float cp[3];
+                            static PLAT_POOL float cp[3];
                             cp[q] += sc_ci[q];
                             if (cp[q] >= 1.0f)
                                 cp[q] -= 1.0f;
@@ -4429,7 +4490,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                             sc_pe[1u + q] *= 0.99975f;
                         }
                         {                                         // the tune: two reeds a hair apart (a musette)
-                            static float mp1, mp2;
+                            static PLAT_POOL float mp1, mp2;
                             mp1 += sc_pe[5];
                             mp2 += sc_pe[5] * 1.006f;
                             if (mp1 >= 1.0f)
