@@ -1524,6 +1524,7 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
     static uint32_t pd_seen, ld_seen, bs_seen, pl_seen, ar_seen, bl_seen, tm_seen, gg_seen, nz = 0x51E77u, pl_rr, ar_rr;
     static float dyn = 0.5f, pd_p1[4], pd_p2[4], pd_inc[4], pd_tinc[4], pd_lev[4], pd_age, pd_l1, pd_l2, pd_vib;
     static float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2, ld_sw;
+    static uint8_t ld_fall;
     static float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l;
     static float pl_ph[4], pl_inc[4], pl_e[4], ar_ph[4], ar_inc[4], ar_e[4], ar_dk[6], ar_l[6], ar_f[6], bl_ph, bl_inc, bl_e, bl_mp;
     static float tm_age = 9.0f, tm_ph, tm_v, gg_age = 99.0f, gg_len = 2.0f, gg_l, gg_b;
@@ -1541,11 +1542,12 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
         pd_age = 0.0f;
     }
     {
-        float x = 0.0f, op, a, vb;
-        pd_vib += 4.6f / 44100.0f;
+        float x = 0.0f, op, a, vb, pr;
+        pd_vib += (4.2f + 1.2f * dy) / 44100.0f;
         if (pd_vib >= 1.0f)
             pd_vib -= 1.0f;
-        vb = 1.0f + 0.0025f * fm_sinf(6.2831853f * pd_vib) * (pd_age > 0.6f ? 1.0f : pd_age / 0.6f);   /* (the aftertouch vibrato that creeps in) */
+        pr = (pd_age > 1.6f ? 1.0f : pd_age / 1.6f) * (0.5f + 0.5f * dy);   /* (the aftertouch: he leans into each chord as it sounds, and lets up for the next) */
+        vb = 1.0f + (0.0008f + 0.0045f * dy) * pr * fm_sinf(6.2831853f * pd_vib);   /* (the vibrato comes with the pressure, wider as it gets louder) */
         for (k = 0; k < 4u; k++) {
             float tg = eo_vg_pad[k] >= 0 ? 1.0f : 0.0f;
             pd_lev[k] += (tg - pd_lev[k]) * (tg > pd_lev[k] ? 0.00015f : 0.00006f);   /* (a slow swell in, a long release) */
@@ -1559,10 +1561,10 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
             x += (eo_lookup(eo_wt_saw, pd_p1[k]) + eo_lookup(eo_wt_saw, pd_p2[k])) * pd_lev[k];
         }
         op = pd_age < 0.5f ? pd_age / 0.5f : pd_age < 1.6f ? 1.0f - 0.45f * (pd_age - 0.5f) / 1.1f : 0.55f;   /* (the brassy swell: the filter opens over half a second, then settles) */
-        a = (350.0f + (700.0f + 1500.0f * dy) * op) * 1.4247e-4f;   /* (a one-pole's coefficient: 2 pi f over the rate) */
+        a = (220.0f + (350.0f + 2200.0f * dy) * op + 1500.0f * pr * dy) * 1.4247e-4f;   /* (a one-pole's coefficient: 2 pi f over the rate; dark when soft, bright when big, opening with the pressure) */
         pd_l1 += a * (x - pd_l1);
         pd_l2 += a * (pd_l1 - pd_l2);
-        fkm += pd_l2 * (0.3f + 0.7f * dy) * 0.017f;
+        fkm += pd_l2 * (0.04f + 0.96f * dy * dy) * 0.021f;   /* (a wide range: soft is really soft) */
         rs += pd_l2 * 0.03f;
         pd_age += 1.0f / 44100.0f;
     }
@@ -1572,30 +1574,33 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
             ld_seen = eo_vg_ld_trig;
             if (eo_vg_ld >= 0) {
                 ld_tinc = eo_note_inc(eo_vg_ld);
-                if (ld_lev < 0.05f)
-                    ld_inc = ld_tinc * 0.94f;
+                ld_inc = ld_lev < 0.05f ? ld_tinc * 0.94f : ld_inc;   /* (from silence it swoops up a tone; between notes it glides) */
                 ld_age = 0.0f;
+                ld_fall = 0;
+            } else if (ld_lev > 0.1f) {
+                ld_tinc *= 0.8909f;              /* (letting go of a phrase: the ribbon drops two half steps as the note fades) */
+                ld_fall = 1;
             }
         }
         tg = eo_vg_ld >= 0 ? 1.0f : 0.0f;
         ld_lev += (tg - ld_lev) * (tg > ld_lev ? 0.0015f : 0.0003f);
         if (ld_lev > 0.0005f) {
             float dv = ld_age < 0.35f ? 0.0f : ld_age > 1.1f ? 1.0f : (ld_age - 0.35f) / 0.75f, vb, x, a;
-            ld_inc += (ld_tinc - ld_inc) * 0.0012f;
-            ld_vib += 5.2f / 44100.0f;
+            ld_inc += (ld_tinc - ld_inc) * (ld_fall ? 0.00018f : 0.0012f);
+            ld_vib += (4.7f + 1.4f * dy) / 44100.0f;   /* (the vibrato quickens as it gets louder) */
             if (ld_vib >= 1.0f)
                 ld_vib -= 1.0f;
-            vb = 1.0f + dv * 0.008f * fm_sinf(6.2831853f * ld_vib);
+            vb = 1.0f + dv * (0.004f + 0.009f * dy) * fm_sinf(6.2831853f * ld_vib);   /* (and widens) */
             ld_p1 += ld_inc * vb;
             ld_p1 -= (float)(int32_t)ld_p1;
             ld_p2 += ld_inc * vb * 1.003f;
             ld_p2 -= (float)(int32_t)ld_p2;
             x = eo_lookup(eo_wt_saw, ld_p1) + 0.8f * eo_lookup(eo_wt_saw, ld_p2);
             ld_sw = 0.85f + 0.3f * (ld_age > 1.2f ? 1.0f : ld_age / 1.2f);
-            a = (900.0f + 1400.0f * dy + 600.0f * dv) * 1.4247e-4f;
+            a = (600.0f + 1800.0f * dy * dy + 1500.0f * dv * dy) * 1.4247e-4f;   /* (the held note opens up as he presses into it) */
             ld_l1 += a * (x - ld_l1);
             ld_l2 += a * (ld_l1 - ld_l2);
-            fkm += ld_l2 * ld_lev * ld_sw * (0.5f + 0.5f * dy) * 0.05f;
+            fkm += ld_l2 * ld_lev * ld_sw * (0.15f + 0.85f * dy * dy) * 0.062f;
             rs += ld_l2 * ld_lev * 0.05f;
             ld_age += 1.0f / 44100.0f;
         }
@@ -1662,14 +1667,14 @@ static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)  
                 p = ar_ph[k];
                 q = p * 3.0f;
                 q -= (float)(int32_t)q;
-                c = (300.0f + 3800.0f * ar_f[k]) * 1.4247e-4f;
+                c = (220.0f + (800.0f + 3800.0f * dy) * ar_f[k]) * 1.4247e-4f;   /* (the pluck darker when soft, brighter when big) */
                 ar_l[k] += c * (eo_lookup(eo_wt_saw, p) - ar_l[k]);
                 y += (0.7f * eo_lookup(eo_wt_sn, p) + 0.15f * eo_lookup(eo_wt_sn, q) + 0.55f * ar_l[k]) * ar_e[k];
                 ar_e[k] *= ar_dk[k];
                 ar_f[k] *= 0.9993f;
             }
         }
-        fkm += x * (0.4f + 0.6f * dy) * 0.03f + y * (0.55f + 0.45f * dy) * 0.044f;
+        fkm += x * (0.1f + 0.9f * dy * dy) * 0.032f + y * (0.12f + 0.88f * dy * dy) * 0.06f;
         rs += x * 0.02f + y * 0.03f;
     }
     if (bl_seen != eo_vg_bl_trig) {          /* a bell (two operators: a sine bent by another at 3.5 times its pitch, the bend dying away: a CS-80 bell) */
@@ -8991,7 +8996,13 @@ static void pp_prelude_pos(uint32_t pos)     /* one sixteenth of Level 14 (prelu
     v = pp_tbar < lis ? (pp_tbar & 7u) : sec == 2u ? 8u + (sc - 16u) : (sc >= 20u ? sc - 20u : sc) & 7u;
     {   /* the dynamics: a slow dawn while you listen, the pulse's verse, the tune's, the pedal's build, the full last verse, the long fade */
         float y = (float)pos / 16.0f;
-        eo_vg_dyn = pp_tbar < lis ? 0.45f + 0.2f * ((float)pp_tbar + y) / (float)lis : last ? 0.8f - 0.5f * y : sec == 0u ? 0.6f : sec == 1u ? 0.72f : sec == 2u ? 0.55f + 0.45f * ((float)(sc - 16u) + y) / 4.0f : 0.95f;
+        float x = (float)sc + y, ph = 0.07f * fm_sinf(3.14159f * (x - 4.0f * (float)(int32_t)(x / 4.0f)) / 4.0f);   /* (each four-bar phrase swells and ebbs) */
+        eo_vg_dyn = pp_tbar < lis ? 0.2f + 0.1f * ((float)pp_tbar + y) / (float)lis   /* (very soft and dark to begin) */
+                  : last ? 0.9f - 0.6f * y
+                  : sec == 0u ? 0.3f + 0.08f * x / 8.0f + ph
+                  : sec == 1u ? 0.42f + 0.1f * (x - 8.0f) / 8.0f + ph
+                  : sec == 2u ? 0.45f + 0.55f * (x - 16.0f) / 4.0f   /* (the crescendo into the last verse) */
+                  : 1.0f - (x > 26.0f ? 0.08f * (x - 26.0f) / 2.0f : 0.0f);
     }
     if (pos == 0u) {                         /* each bar: the pad's chord (high, above you), the bass (the chord's lowest note, low, under you) */
         int32_t b = 67;
