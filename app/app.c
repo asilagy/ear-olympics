@@ -646,6 +646,7 @@ static volatile uint32_t eo_gs_org_trig, eo_gs_pn_trig, eo_gs_run_trig, eo_gs_ld
 static volatile float eo_gs_pn_v, eo_gs_tb_v, eo_gs_dyn = 0.6f;   /* the piano's strength, the tambourine's, the dynamics (the organ's swell pedal follows them) */
 static volatile uint8_t eo_gs_fast, eo_gs_vow;   /* the Leslie: 0 slow (chorale), 1 fast (tremolo); the choir's vowel: 0 ooh, 1 ah */
 static volatile float eo_bq_br_g = 1.0f, eo_bq_br_att = 0.0005f, eo_bq_br_rel = 0.00025f, eo_bq_br_brt = 0.0f, eo_bq_dyn_k = 0.00006f;   /* the brass section's loudness, how fast it starts and stops (Level 13 plays it as strings, short and bright), the dynamics' speed (Level 13's are terraced: they change at once) */
+static volatile float eo_bq_br_int = 0.5f, eo_bq_br_v = 1.0f;   /* Level 13: how hard the strings play (0: muted, quiet, soft-edged; 1: full, biting, a little gritty), and this stroke's accent */
 static volatile uint8_t eo_bq_ld_fast, eo_bq_br_rebite;   /* Level 13: the lead moves fast (a solo violin's runs), with no glide; the brass section (as strings) bites again on every new stroke, even of the same chord (the motor) */
 /* (above:) the brass's loudness (Level 11's pahs are louder than Level 10's pad) */
 static volatile float eo_bq_dyn = 0.5f;      /* Level 10: the dynamics, 0 (very soft) to 1 (full): the phrases swell and fall back */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
@@ -1060,13 +1061,21 @@ static void __attribute__((noinline)) pp_voice_bossa(float *o_fkm, float *o_rs, 
     (void)rg_ds;
 }
 
+static float pp_gs_nz(uint32_t *st)          /* a white-noise sample, -1 to 1 */
+{
+    *st ^= *st << 13;
+    *st ^= *st >> 17;
+    *st ^= *st << 5;
+    return (float)(int32_t)(*st >> 8) / 8388608.0f - 1.0f;
+}
 static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs)   /* one sample of Level 10's own voices (a Switched-On Bach sound: each part its own clean synth voice, played with dynamics, swells and vibrato) */
 {
     float fkm = 0.0f, rs = 0.0f, dy;
     static uint32_t hp_seen, hp_rr, vn_seen[3], bs_seen, br_seen;
     static float dyn = 0.5f, hp_ph[6], hp_inc[6], hp_e[6], hp_a[6], hp_fe[6], hp_l[6], hp_b[6];
     static float vn_inc[3], vn_tinc[3], vn_lev[3], vn_p1[3], vn_p2[3], vn_p3[3], vn_l[3], vn_b[3], vn_fe[3], vn_vib[3], vn_age[3];
-    static float br_p1[4], br_p2[4], br_inc[4], br_lev[4], br_l[4], br_b[4], br_age[4];
+    static float br_p1[4], br_p2[4], br_inc[4], br_lev[4], br_l[4], br_b[4], br_age[4], br_int = 0.3f, br_rz;
+    static uint32_t br_nz = 0x3B1D7u;
     static int32_t br_n[4] = {-1, -1, -1, -1};
     static uint32_t tr_seen;
     static float tr_t = 9.0f, tr_next, tr_d, tr_len, tr_ui, tr_mi, tr_li, br_bt[4], br_bs[4];
@@ -1203,7 +1212,9 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
             if (eo_bq_br[k] >= 0 && (eo_bq_br[k] != br_n[k] || br_lev[k] < 0.3f || eo_bq_br_rebite)) {   /* (a new note, or the same one played again after a rest, or any new stroke on Level 13) */
                 br_inc[k] = eo_note_inc(eo_bq_br[k]);
                 br_age[k] = 0.0f;
-                br_bt[k] = 1.0f;                 /* (a small bite at the start of each new note) */
+                br_bt[k] = eo_bq_br_rebite ? eo_bq_br_v : 1.0f;   /* (a small bite at the start of each new note; on Level 13 as hard as the stroke is accented) */
+                if (eo_bq_br_rebite && k == 0u)
+                    br_rz = eo_bq_br_v;          /* (and the rosin: a scratch of the bow biting the string) */
             }
             if (eo_bq_br[k] >= 0)
                 br_n[k] = eo_bq_br[k];
@@ -1222,12 +1233,23 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
         br_bs[k] += (br_bt[k] - br_bs[k]) * 0.006f;   /* (the bite rises in a few ms: an edge, not a click) */
         br_bt[k] *= 0.99965f;                /* (and is gone in about a tenth of a second: a soft sforzando, then piano) */
         op = br_bs[k];
-        fc = 260.0f + 1400.0f * op + 200.0f * dy + eo_bq_br_brt;   /* (dark and soft, a little brighter in the bite) */
+        if (eo_bq_br_rebite) {               /* Level 13's strings: the harder they play, the brighter, the sharper the bite and the grittier the tone; soft, they are muffled */
+            float it = br_int;
+            fc = 200.0f + 650.0f * it + (350.0f + 3000.0f * it * it) * op;
+            if (k == 0u) {
+                br_int += (eo_bq_br_int - br_int) * 0.002f;
+                x += pp_gs_nz(&br_nz) * br_rz * it * 1.4f;
+                br_rz *= 0.985f;
+            }
+            x *= 1.0f + 2.2f * it;
+            x = x / (1.0f + (x < 0.0f ? -x : x) * 0.5f);   /* (a soft clip: the muscle of a section digging in) */
+        } else
+            fc = 260.0f + 1400.0f * op + 200.0f * dy + eo_bq_br_brt;   /* (dark and soft, a little brighter in the bite) */
         f = fc * 1.4247e-4f;
         br_l[k] += f * br_b[k];
         hi = x - br_l[k] - 0.9f * br_b[k];
         br_b[k] += f * hi;
-        fkm += br_l[k] * br_lev[k] * (0.55f + 0.45f * op) * (0.5f + 0.5f * dy) * 0.0085f * eo_bq_br_g;
+        fkm += br_l[k] * br_lev[k] * (eo_bq_br_rebite ? (0.4f + 0.6f * op) * (0.22f + 0.78f * br_int) * 0.55f : (0.55f + 0.45f * op) * (0.5f + 0.5f * dy)) * 0.0085f * eo_bq_br_g;
         rs += br_l[k] * br_lev[k] * 0.006f;
         br_age[k] += 1.0f / 44100.0f;
     }
@@ -1266,13 +1288,6 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
     }
     *o_fkm += fkm;
     *o_rs += rs;
-}
-static float pp_gs_nz(uint32_t *st)          /* a white-noise sample, -1 to 1 */
-{
-    *st ^= *st << 13;
-    *st ^= *st >> 17;
-    *st ^= *st << 5;
-    return (float)(int32_t)(*st >> 8) / 8388608.0f - 1.0f;
 }
 static void __attribute__((noinline)) pp_voice_gospel(float *o_fkm, float *o_rs)   /* one sample of Level 12's own voices: a Hammond organ through a Leslie, a gospel piano, a lead singer, a choir, a round bass, claps, a tambourine */
 {
@@ -8561,7 +8576,7 @@ static void pp_vivace_pos(uint32_t pos)      /* one sixteenth of Level 13 (vivac
 {
     uint32_t lis = 2u * PP_CYC[12], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, m, tutti, solo, storm;
     int32_t t[5], b, r;
-    eo_bq_br_g = 3.2f;
+    eo_bq_br_g = 9.0f;
     eo_bq_br_att = 0.02f;
     eo_bq_br_rel = 0.004f;
     eo_bq_br_brt = 1300.0f;
@@ -8582,10 +8597,27 @@ static void pp_vivace_pos(uint32_t pos)      /* one sixteenth of Level 13 (vivac
     storm = (uint32_t)(pp_tbar >= lis && pp_sec == 2u);
     solo = (uint32_t)(pp_tbar >= lis && sc >= 8u && sc < 12u);
     tutti = (uint32_t)(pp_tbar >= lis && !storm && !solo && !(sc == 24u || sc == 25u));
-    {   /* the dynamics, terraced (they step, they do not swell): soft while you listen, loud for the tutti, soft for the solo and the echo; the storm grows */
-        float d = pp_tbar < lis ? 0.55f : last || tutti ? 1.0f : storm ? 0.7f + 0.3f * ((float)(sc - 16u) + (float)pos / 16.0f) / 4.0f : 0.5f;
-        eo_bq_dyn = d;
-        eo_bq_dyn_k = storm ? 0.0003f : 0.003f;
+    {   /* the intensity, the way a good ensemble shapes it (draft 2): quiet and muted to begin, building through the introduction; each tutti grows as it goes; the solo and the echo drop back to muted; the storm surges; the last ritornello is the hardest of all */
+        float y = (float)pos / 16.0f, it;
+        if (pp_tbar < lis)
+            it = pp_tbar < 4u ? 0.12f + 0.04f * ((float)pp_tbar + y) : 0.28f + 0.3f * ((float)(pp_tbar - 4u) + y) / 4.0f;
+        else if (last)
+            it = 1.0f;
+        else if (solo)
+            it = 0.22f + 0.12f * ((float)(sc - 8u) + y) / 4.0f;
+        else if (storm)
+            it = 0.45f + 0.55f * ((float)(sc - 16u) + y) / 4.0f;
+        else if (sc == 24u || sc == 25u)
+            it = 0.3f;
+        else if (sc < 8u)
+            it = 0.62f + 0.25f * ((float)sc + y) / 8.0f;
+        else if (sc < 16u)
+            it = 0.72f + 0.2f * ((float)(sc - 12u) + y) / 4.0f;
+        else
+            it = sc >= 26u ? 1.0f : 0.85f + 0.1f * ((float)(sc - 20u) + y) / 4.0f;
+        eo_bq_br_int = it;
+        eo_bq_dyn = 0.15f + 0.85f * it;
+        eo_bq_dyn_k = 0.003f;
     }
     eo_bq_ld_fast = (uint8_t)(solo || storm);
     r = (int32_t)PP_CH[ch][0];
@@ -8636,10 +8668,11 @@ static void pp_vivace_pos(uint32_t pos)      /* one sixteenth of Level 13 (vivac
         int32_t q = 57 + ((r - 57) % 12 + 12) % 12;
         uint32_t on = (uint32_t)((tutti || storm) ? 1u : ev && (pp_tbar >= 4u));
         if (on && !pp_thin_on) {
+            eo_bq_br_v = (pos & 3u) == 0u ? (pos == 0u ? 1.15f : 1.0f) : 0.55f;   /* (the beats lean in, the downbeat most) */
             eo_bq_br[0] = q;
             eo_bq_br[1] = q + (int32_t)((PP_CH[ch][1] + 12u - PP_CH[ch][0]) % 12u);
             eo_bq_br[2] = q + (int32_t)((PP_CH[ch][2] + 12u - PP_CH[ch][0]) % 12u);
-            eo_bq_br[3] = storm ? q + 12 : -1;
+            eo_bq_br[3] = (tutti || storm) && eo_bq_br_int > 0.6f ? q - 12 : -1;   /* (the cellos dig in an octave under it when it is loud) */
             eo_bq_br_trig++;
             pp_vv_mot_n++;
         } else if (pp_tbar < 4u || pp_thin_on) {
