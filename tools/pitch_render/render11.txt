@@ -51,133 +51,153 @@ expect pplvl 10
 expect ppauto 1
 wav level11.wav
 wait 1300
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 2664
+wait 2400
 expect ppemb >-1
 expect ppgon >-1
 expect ppscore >-1
-wait 1250
+wait 2400
+expect ppemb >-1
+expect ppgon >-1
+expect ppscore >-1
+wait 2400
+expect ppemb >-1
+expect ppgon >-1
+expect ppscore >-1
+wait 2400
+expect ppemb >-1
+expect ppgon >-1
+expect ppscore >-1
+wait 2400
+expect ppemb >-1
+expect ppgon >-1
+expect ppscore >-1
+wait 300
 expect ppphase 2
+expect ppwzoom >60
+expect ppwzpah >100
+expect ppwzmel >40
 wavstop
