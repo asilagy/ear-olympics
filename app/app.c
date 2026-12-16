@@ -647,6 +647,9 @@ static volatile int32_t eo_gs_org[4] = {-1, -1, -1, -1}, eo_gs_pn[4] = {-1, -1, 
 static volatile uint32_t eo_gs_org_trig, eo_gs_pn_trig, eo_gs_run_trig, eo_gs_ld_trig, eo_gs_ch_trig, eo_gs_bs_trig, eo_gs_cl_trig, eo_gs_tb_trig;   /* an organ strike (the key click), a piano chord, a run note, a sung note, a choir change, a bass note, a clap, a tambourine shake */
 static volatile float eo_gs_pn_v, eo_gs_tb_v, eo_gs_dyn = 0.6f;   /* the piano's strength, the tambourine's, the dynamics (the organ's swell pedal follows them) */
 static volatile uint8_t eo_gs_fast, eo_gs_vow;   /* the Leslie: 0 slow (chorale), 1 fast (tremolo); the choir's vowel: 0 ooh, 1 ah */
+static volatile int32_t eo_vg_pad[4] = {-1, -1, -1, -1}, eo_vg_ld = -1, eo_vg_bs = -1, eo_vg_pl = -1, eo_vg_ar = -1, eo_vg_bl = -1;   /* Level 14 (a Vangelis sound): the brass pad's chord, the lead's note, the bass's, a pulse note, an arpeggio note, a bell (-1: silent) */
+static volatile uint32_t eo_vg_pad_trig, eo_vg_ld_trig, eo_vg_bs_trig, eo_vg_pl_trig, eo_vg_ar_trig, eo_vg_bl_trig, eo_vg_tm_trig, eo_vg_gg_trig;   /* a new chord, a sung note, a bass note, a pulse, an arpeggio note, a bell, a timpani stroke, a gong (its swell starts) */
+static volatile float eo_vg_dyn = 0.5f, eo_vg_tm_v = 1.0f, eo_vg_gg_len = 2.0f;   /* the dynamics; the timpani stroke's strength; how long the gong swells before it strikes (s) */
 static volatile float eo_bq_br_g = 1.0f, eo_bq_br_att = 0.0005f, eo_bq_br_rel = 0.00025f, eo_bq_br_brt = 0.0f, eo_bq_dyn_k = 0.00006f;   /* the brass section's loudness, how fast it starts and stops (Level 13 plays it as strings, short and bright), the dynamics' speed (Level 13's are terraced: they change at once) */
 static volatile float eo_bq_br_int = 0.5f, eo_bq_br_v = 1.0f;   /* Level 13: how hard the strings play (0: muted, quiet, soft-edged; 1: full, biting, a little gritty), and this stroke's accent */
 static volatile float eo_bq_cm_g = 1.0f, eo_bq_hp_g = 1.0f, eo_bq_hp_dk = 0.99990f;   /* (and how long a pluck rings: Level 14's ring on, as with the piano's pedal down) */   /* how loud the lines under the tune are (the round or clarinet, the strings) and the harpsichord (Level 13 brings them up) */
@@ -1515,6 +1518,205 @@ static void __attribute__((noinline)) pp_voice_gospel(float *o_fkm, float *o_rs)
     *o_fkm += fkm * 0.78f;   /* (the whole band a little down: it is a big sound) */
     *o_rs += rs;
 }
+static void __attribute__((noinline)) pp_voice_vang(float *o_fkm, float *o_rs)   /* one sample of Level 14's own voices, after Vangelis: a CS-80 brass pad that swells and glides, a "Chariots" pulse, a singing lead that swoops in, a glassy sequencer arpeggio, bells, timpani, a gong swell, a deep bass; all into a big reverb. Everything stays clear of the player's notes (F3 to E4): the bass under them, the rest above */
+{
+    float fkm = 0.0f, rs = 0.0f, dy;
+    static uint32_t pd_seen, ld_seen, bs_seen, pl_seen, ar_seen, bl_seen, tm_seen, gg_seen, nz = 0x51E77u, pl_rr, ar_rr;
+    static float dyn = 0.5f, pd_p1[4], pd_p2[4], pd_inc[4], pd_tinc[4], pd_lev[4], pd_age, pd_l1, pd_l2, pd_vib;
+    static float ld_p1, ld_p2, ld_inc, ld_tinc, ld_lev, ld_age, ld_vib, ld_l1, ld_l2, ld_sw;
+    static float bs_ph, bs_inc, bs_tinc, bs_lev, bs_l;
+    static float pl_ph[4], pl_inc[4], pl_e[4], ar_ph[4], ar_inc[4], ar_e[4], bl_ph, bl_inc, bl_e, bl_mp;
+    static float tm_age = 9.0f, tm_ph, tm_v, gg_age = 99.0f, gg_len = 2.0f, gg_l, gg_b;
+    uint32_t k;
+    dyn += (eo_vg_dyn - dyn) * 0.00005f;
+    dy = dyn;
+    if (pd_seen != eo_vg_pad_trig) {         /* a new chord: the pad's voices glide to their new notes (a CS-80's portamento), and the filter swells again */
+        pd_seen = eo_vg_pad_trig;
+        for (k = 0; k < 4u; k++)
+            if (eo_vg_pad[k] >= 0) {
+                pd_tinc[k] = eo_note_inc(eo_vg_pad[k]);
+                if (pd_lev[k] < 0.05f)
+                    pd_inc[k] = pd_tinc[k];
+            }
+        pd_age = 0.0f;
+    }
+    {
+        float x = 0.0f, op, a, vb;
+        pd_vib += 4.6f / 44100.0f;
+        if (pd_vib >= 1.0f)
+            pd_vib -= 1.0f;
+        vb = 1.0f + 0.0025f * fm_sinf(6.2831853f * pd_vib) * (pd_age > 0.6f ? 1.0f : pd_age / 0.6f);   /* (the aftertouch vibrato that creeps in) */
+        for (k = 0; k < 4u; k++) {
+            float tg = eo_vg_pad[k] >= 0 ? 1.0f : 0.0f;
+            pd_lev[k] += (tg - pd_lev[k]) * (tg > pd_lev[k] ? 0.00015f : 0.00006f);   /* (a slow swell in, a long release) */
+            if (pd_lev[k] < 0.0005f)
+                continue;
+            pd_inc[k] += (pd_tinc[k] - pd_inc[k]) * 0.0004f;
+            pd_p1[k] += pd_inc[k] * vb;
+            pd_p1[k] -= (float)(int32_t)pd_p1[k];
+            pd_p2[k] += pd_inc[k] * vb * 1.0045f;
+            pd_p2[k] -= (float)(int32_t)pd_p2[k];
+            x += (eo_lookup(eo_wt_saw, pd_p1[k]) + eo_lookup(eo_wt_saw, pd_p2[k])) * pd_lev[k];
+        }
+        op = pd_age < 0.5f ? pd_age / 0.5f : pd_age < 1.6f ? 1.0f - 0.45f * (pd_age - 0.5f) / 1.1f : 0.55f;   /* (the brassy swell: the filter opens over half a second, then settles) */
+        a = (350.0f + (700.0f + 1500.0f * dy) * op) * 1.4247e-4f;   /* (a one-pole's coefficient: 2 pi f over the rate) */
+        pd_l1 += a * (x - pd_l1);
+        pd_l2 += a * (pd_l1 - pd_l2);
+        fkm += pd_l2 * (0.3f + 0.7f * dy) * 0.017f;
+        rs += pd_l2 * 0.03f;
+        pd_age += 1.0f / 44100.0f;
+    }
+    {   /* the lead: two saws, a warm low-pass; it swoops up into a note from silence (the CS-80's ribbon), glides between notes, and its vibrato blooms as it is held; it swells a little on a long note */
+        float tg;
+        if (ld_seen != eo_vg_ld_trig) {
+            ld_seen = eo_vg_ld_trig;
+            if (eo_vg_ld >= 0) {
+                ld_tinc = eo_note_inc(eo_vg_ld);
+                if (ld_lev < 0.05f)
+                    ld_inc = ld_tinc * 0.94f;
+                ld_age = 0.0f;
+            }
+        }
+        tg = eo_vg_ld >= 0 ? 1.0f : 0.0f;
+        ld_lev += (tg - ld_lev) * (tg > ld_lev ? 0.0015f : 0.0003f);
+        if (ld_lev > 0.0005f) {
+            float dv = ld_age < 0.35f ? 0.0f : ld_age > 1.1f ? 1.0f : (ld_age - 0.35f) / 0.75f, vb, x, a;
+            ld_inc += (ld_tinc - ld_inc) * 0.0012f;
+            ld_vib += 5.2f / 44100.0f;
+            if (ld_vib >= 1.0f)
+                ld_vib -= 1.0f;
+            vb = 1.0f + dv * 0.008f * fm_sinf(6.2831853f * ld_vib);
+            ld_p1 += ld_inc * vb;
+            ld_p1 -= (float)(int32_t)ld_p1;
+            ld_p2 += ld_inc * vb * 1.003f;
+            ld_p2 -= (float)(int32_t)ld_p2;
+            x = eo_lookup(eo_wt_saw, ld_p1) + 0.8f * eo_lookup(eo_wt_saw, ld_p2);
+            ld_sw = 0.85f + 0.3f * (ld_age > 1.2f ? 1.0f : ld_age / 1.2f);
+            a = (900.0f + 1400.0f * dy + 600.0f * dv) * 1.4247e-4f;
+            ld_l1 += a * (x - ld_l1);
+            ld_l2 += a * (ld_l1 - ld_l2);
+            fkm += ld_l2 * ld_lev * ld_sw * (0.5f + 0.5f * dy) * 0.05f;
+            rs += ld_l2 * ld_lev * 0.05f;
+            ld_age += 1.0f / 44100.0f;
+        }
+    }
+    {   /* the bass: deep and round (a sine and a little triangle), gliding; it holds the chord's lowest note, which is often not its root */
+        float tg;
+        if (bs_seen != eo_vg_bs_trig) {
+            bs_seen = eo_vg_bs_trig;
+            if (eo_vg_bs >= 0) {
+                bs_tinc = eo_note_inc(eo_vg_bs);
+                if (bs_lev < 0.05f)
+                    bs_inc = bs_tinc;
+            }
+        }
+        tg = eo_vg_bs >= 0 ? 1.0f : 0.0f;
+        bs_lev += (tg - bs_lev) * (tg > bs_lev ? 0.0008f : 0.0002f);
+        if (bs_lev > 0.0005f) {
+            float x;
+            bs_inc += (bs_tinc - bs_inc) * 0.0008f;
+            bs_ph += bs_inc;
+            bs_ph -= (float)(int32_t)bs_ph;
+            x = eo_lookup(eo_wt_sn, bs_ph) + 0.3f * eo_lookup(eo_wt_tri, bs_ph);
+            bs_l += 0.08f * (x - bs_l);
+            fkm += bs_l * bs_lev * (0.6f + 0.4f * dy) * 0.13f;
+        }
+    }
+    if (pl_seen != eo_vg_pl_trig) {          /* the pulse: a bright synth-piano note, repeated in eighths (the Chariots heartbeat), high above you */
+        pl_seen = eo_vg_pl_trig;
+        if (eo_vg_pl >= 0) {
+            uint32_t v = pl_rr++ & 3u;
+            pl_inc[v] = eo_note_inc(eo_vg_pl);
+            pl_e[v] = 1.0f;
+            pl_ph[v] = 0.0f;
+        }
+    }
+    if (ar_seen != eo_vg_ar_trig) {          /* the sequencer: a glassy note (a sine and a ringing partial a twelfth up) */
+        ar_seen = eo_vg_ar_trig;
+        if (eo_vg_ar >= 0) {
+            uint32_t v = ar_rr++ & 3u;
+            ar_inc[v] = eo_note_inc(eo_vg_ar);
+            ar_e[v] = 1.0f;
+            ar_ph[v] = 0.0f;
+        }
+    }
+    {
+        float x = 0.0f, y = 0.0f;
+        for (k = 0; k < 4u; k++) {
+            if (pl_e[k] > 0.001f) {
+                float p, q;
+                pl_ph[k] += pl_inc[k];
+                pl_ph[k] -= (float)(int32_t)pl_ph[k];
+                p = pl_ph[k];
+                q = p * 2.0f;
+                q -= (float)(int32_t)q;
+                x += (eo_lookup(eo_wt_sn, p) + 0.4f * eo_lookup(eo_wt_sn, q) * pl_e[k]) * pl_e[k];
+                pl_e[k] *= 0.99988f;
+            }
+            if (ar_e[k] > 0.001f) {
+                float p, q;
+                ar_ph[k] += ar_inc[k];
+                ar_ph[k] -= (float)(int32_t)ar_ph[k];
+                p = ar_ph[k];
+                q = p * 3.0f;
+                q -= (float)(int32_t)q;
+                y += (eo_lookup(eo_wt_sn, p) + 0.35f * eo_lookup(eo_wt_sn, q)) * ar_e[k];
+                ar_e[k] *= 0.99985f;
+            }
+        }
+        fkm += x * (0.4f + 0.6f * dy) * 0.03f + y * (0.4f + 0.6f * dy) * 0.016f;
+        rs += x * 0.02f + y * 0.03f;
+    }
+    if (bl_seen != eo_vg_bl_trig) {          /* a bell (two operators: a sine bent by another at 3.5 times its pitch, the bend dying away: a CS-80 bell) */
+        bl_seen = eo_vg_bl_trig;
+        if (eo_vg_bl >= 0) {
+            bl_inc = eo_note_inc(eo_vg_bl);
+            bl_e = 1.0f;
+            bl_ph = bl_mp = 0.0f;
+        }
+    }
+    if (bl_e > 0.001f) {
+        float m;
+        bl_ph += bl_inc;
+        bl_ph -= (float)(int32_t)bl_ph;
+        bl_mp += bl_inc * 3.5f;
+        bl_mp -= (float)(int32_t)bl_mp;
+        m = eo_lookup(eo_wt_sn, bl_mp) * 1.6f * bl_e;
+        fkm += fm_sinf(6.2831853f * bl_ph + m) * bl_e * 0.035f;
+        rs += fm_sinf(6.2831853f * bl_ph + m) * bl_e * 0.05f;
+        bl_e *= 0.99994f;
+    }
+    if (tm_seen != eo_vg_tm_trig) {
+        tm_seen = eo_vg_tm_trig;
+        tm_age = 0.0f;
+        tm_v = eo_vg_tm_v;
+    }
+    if (tm_age < 1.2f) {                     /* the timpani: a skin that drops from about 110 Hz to 95, a soft mallet thud, a long ring */
+        float f = 95.0f + 15.0f * fm_exp2f(-tm_age * 25.0f), e = (tm_age < 0.004f ? tm_age * 250.0f : 1.0f) * fm_exp2f(-tm_age * 3.2f);
+        tm_ph += f / 44100.0f;
+        tm_ph -= (float)(int32_t)tm_ph;
+        fkm += (eo_lookup(eo_wt_sn, tm_ph) + 0.25f * pp_gs_nz(&nz) * fm_exp2f(-tm_age * 60.0f)) * e * tm_v * 0.16f;
+        rs += eo_lookup(eo_wt_sn, tm_ph) * e * tm_v * 0.05f;
+        tm_age += 1.0f / 44100.0f;
+    }
+    if (gg_seen != eo_vg_gg_trig) {
+        gg_seen = eo_vg_gg_trig;
+        gg_age = 0.0f;
+        gg_len = eo_vg_gg_len;
+    }
+    if (gg_age < gg_len + 3.0f) {            /* the gong: a wash of noise that swells up (a cymbal played backwards) and then strikes and rings away */
+        float n = pp_gs_nz(&nz), e, h;
+        e = gg_age < gg_len ? (gg_age / gg_len) * (gg_age / gg_len) : fm_exp2f(-(gg_age - gg_len) * 1.4f);
+        h = n - gg_l - 0.5f * gg_b;
+        gg_b += 0.25f * h;
+        gg_l += 0.25f * gg_b;
+        fkm += gg_b * e * 0.035f;
+        rs += gg_b * e * 0.05f;
+        gg_age += 1.0f / 44100.0f;
+    }
+    *o_fkm += fkm;
+    *o_rs += rs;
+}
 static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of disco's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
@@ -1917,7 +2119,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t st = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 6u);   /* Level 7 (storm) */
     const uint8_t ds = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 7u);   /* Level 8 (disco) */
     const uint8_t gs = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 11u);   /* Level 12 (gospel) */
-    const uint8_t bq = (uint8_t)(eo_ppmode && !ad && (eo_pplvl == 9u || eo_pplvl == 10u || eo_pplvl == 12u || eo_pplvl == 13u));   /* (and Levels 13, vivace, and 14, prelude) */   /* Levels 10 (baroque) and 11 (waltz): the synth orchestra */
+    const uint8_t bq = (uint8_t)(eo_ppmode && !ad && (eo_pplvl == 9u || eo_pplvl == 10u || eo_pplvl == 12u));   /* (and Level 13, vivace) */
+    const uint8_t vg = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 13u);   /* Level 14 (prelude, in a Vangelis sound) */   /* Levels 10 (baroque) and 11 (waltz): the synth orchestra */
     const uint8_t bn = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 8u);   /* Level 9 (bossa) */   /* Level 5 (rock) */
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
     static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
@@ -2952,6 +3155,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     pp_voice_baroque(&fkm, &rg_rs);
                 if (gs)
                     pp_voice_gospel(&fkm, &rg_rs);
+                if (vg)
+                    pp_voice_vang(&fkm, &rg_rs);
                 if (ds)
                     pp_voice_disco(&fkm, &rg_rs, &rg_ds);
                 if (st)
@@ -8762,65 +8967,79 @@ static const int8_t PP_PRM[12][8] = {
     {76, 0, 0, 0, 81, 0, 0, 0}, {78, 0, 0, 0, 0, 0, 74, 0}, {79, 0, 0, 0, 0, 0, 77, 0}, {76, 0, 0, 0, 0, 0, 0, 0},
     {81, 0, 0, 0, 0, 0, 0, 0}, {79, 0, 0, 0, 76, 0, 0, 0}, {77, 0, 0, 0, 74, 0, 0, 0}, {71, 0, 0, 0, 74, 0, 77, 0}};
 static const int8_t PP_PRC[12] = {72, 69, 67, 67, 72, 72, 71, 67, 72, 72, 71, 65};   /* the counter line under the tune (the strings): one long note a bar */
-static void pp_prelude_pos(uint32_t pos)     /* one sixteenth of Level 14 (prelude): the broken chord, the bass, the tune and its counter line, the dynamics */
+static int32_t pp_vg_up(int32_t n, int32_t lo)   /* a note moved up by octaves to at least lo (out of the player's way) */
 {
-    uint32_t lis = 2u * PP_CYC[13], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, v, h;
-    static const uint8_t FIG[8] = {0, 1, 2, 3, 4, 2, 3, 4};   /* (each half bar: the bass, the middle, then the top three twice) */
-    pp_bq_defaults();
-    eo_bq_hp_dk = 0.99997f;                  /* (the notes ring on, the pedal down) */
-    eo_bq_hp_g = 1.3f;
-    eo_bq_cm_g = 1.6f;
+    while (n < lo)
+        n += 12;
+    return n;
+}
+static void pp_prelude_pos(uint32_t pos)     /* one sixteenth of Level 14 (prelude, after Vangelis): the pad, the bass, the pulse, the sequencer, the tune, the bells, timpani and gong. The player's notes (F3 to E4) are left clear */
+{
+    uint32_t lis = 2u * PP_CYC[13], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, v, k, sec = pp_sec;
+    static const uint8_t FIG[8] = {0, 1, 2, 3, 4, 2, 3, 4};
     if (ch >= PP_NCH || pp_tbar >= lis + PP_NB) {
-        if (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0 || eo_bq_vn[2] >= 0) {
-            pp_bq_play(0u, -1);
-            pp_bq_play(1u, -1);
-            pp_bq_play(2u, -1);
-        }
-        eo_bq_bs = -1;
+        eo_vg_pad[0] = eo_vg_pad[1] = eo_vg_pad[2] = eo_vg_pad[3] = -1;
+        eo_vg_ld = eo_vg_bs = -1;
         return;
     }
     last = (uint32_t)(pp_tbar >= lis && sc == PP_NB - 1u);
-    v = pp_tbar < lis ? (pp_tbar & 7u) : pp_sec == 2u ? 8u + (sc - 16u) : (sc >= 20u ? sc - 20u : sc) & 7u;
-    {   /* the dynamics: each bar breathes (a little swell to its middle); soft while you listen; the tune enters warmer; the G pedal builds; the last verse sings out; the end dies away */
-        float y = (float)pos / 16.0f, d, sw = 0.08f * fm_sinf(3.14159f * y);
-        d = pp_tbar < lis ? 0.45f : last ? 0.7f - 0.4f * y : pp_sec == 0u ? 0.55f : pp_sec == 1u ? 0.7f : pp_sec == 2u ? 0.6f + 0.35f * ((float)(sc - 16u) + y) / 4.0f : 0.85f;
-        eo_bq_dyn = d + sw;
+    v = pp_tbar < lis ? (pp_tbar & 7u) : sec == 2u ? 8u + (sc - 16u) : (sc >= 20u ? sc - 20u : sc) & 7u;
+    {   /* the dynamics: a slow dawn while you listen, the pulse's verse, the tune's, the pedal's build, the full last verse, the long fade */
+        float y = (float)pos / 16.0f;
+        eo_vg_dyn = pp_tbar < lis ? 0.35f + 0.25f * ((float)pp_tbar + y) / (float)lis : last ? 0.8f - 0.5f * y : sec == 0u ? 0.6f : sec == 1u ? 0.72f : sec == 2u ? 0.55f + 0.45f * ((float)(sc - 16u) + y) / 4.0f : 0.95f;
     }
-    if (last) {                              /* the end: a slow roll up the C chord over a low C, then it rings */
-        static const int8_t RL[6] = {36, 48, 55, 60, 64, 72};
-        if (pos < 6u) {
-            eo_bq_hp = RL[pos];
-            eo_bq_hp_v = 0.8f;
-            eo_bq_hp_trig++;
+    if (pos == 0u) {                         /* each bar: the pad's chord (high, above you), the bass (the chord's lowest note, low, under you) */
+        int32_t b = 67;
+        for (k = 0; k < 3u; k++) {
+            eo_vg_pad[k] = pp_vg_up(PP_PRV[last ? 0u : v][2u + k], b);
+            b = eo_vg_pad[k] + 1;
         }
-        if (pos == 0u) {
-            eo_bq_bs = 36;
-            eo_bq_bs_trig++;
-            pp_bq_play(1u, 72);
-            pp_bq_play(2u, 64);
-        }
-        return;
-    }
-    h = pos & 7u;
-    eo_bq_hp = PP_PRV[v][FIG[h]];            /* the broken chord, the same figure every half bar */
-    eo_bq_hp_v = h == 0u ? 0.85f : h == 1u ? 0.7f : 0.55f + (h == 2u || h == 5u ? 0.08f : 0.0f);
-    eo_bq_hp_trig++;
-    pp_pr_arp_n++;
-    if (h == 0u) {                           /* the bass: the chord's lowest note, held under each half bar (on the bridge, the G that will not move) */
-        eo_bq_bs = PP_PRV[v][0];
-        eo_bq_bs_trig++;
+        eo_vg_pad[3] = sec >= 2u && pp_tbar >= lis ? eo_vg_pad[0] + 12 : -1;
+        eo_vg_pad_trig++;
+        eo_vg_bs = last ? 36 : PP_PRV[v][0] - 12;
+        eo_vg_bs_trig++;
         pp_pr_bs_n++;
+        if (pp_tbar == 0u || (pp_tbar >= lis && (sc == 0u || sc == 8u || sc == 20u || last))) {   /* a bell at each new section (and the first bar) */
+            eo_vg_bl = pp_vg_up((int32_t)PP_CH[ch][0], 84);
+            eo_vg_bl_trig++;
+        }
+        if (pp_tbar >= lis && (sc == 16u || sc == 20u || last)) {   /* a timpani stroke where the big sections land */
+            eo_vg_tm_v = 1.0f;
+            eo_vg_tm_trig++;
+        }
+        if (pp_tbar >= lis && sc == 18u) {   /* the gong swells for two bars, to strike as the last verse lands */
+            eo_vg_gg_len = 2.0f * 8.0f * (float)PP_PER[13] / 1000.0f;
+            eo_vg_gg_trig++;
+        }
     }
-    if (pp_tbar < lis || pp_thin_on || !ev)
+    if (last)
         return;
-    if (pp_sec != 0u) {                      /* the tune, from the repeat on (the synth clarinet, singing) */
-        int8_t n = PP_PRM[v][e8];
-        pp_bq_play(1u, n);
-        if (n > 0)
-            pp_pr_ld_n++;
+    if (pp_tbar >= lis && sc == 19u && (pos & 1u) == 0u && pos >= 4u) {   /* the timpani roll into the last verse, growing */
+        eo_vg_tm_v = 0.3f + 0.6f * (float)(pos - 4u) / 12.0f;
+        eo_vg_tm_trig++;
     }
-    if (e8 == 0u)                            /* the counter line under it, in the bridge and the last verse */
-        pp_bq_play(2u, pp_sec >= 2u ? PP_PRC[v] : -1);
+    if ((pos & 3u) == 0u || pp_tbar >= 2u) {   /* the sequencer: the chord broken high (an octave and more above you), quiet, glassy (from the third bar; eighths while you listen) */
+        if (pp_tbar >= 2u && (ev || pp_tbar >= lis)) {
+            eo_vg_ar = pp_vg_up(PP_PRV[v][FIG[pos & 7u]], 72);
+            eo_vg_ar_trig++;
+            pp_pr_arp_n++;
+        }
+    }
+    if (pp_thin_on || pp_tbar < lis)
+        return;
+    if (ev && sec != 2u) {                   /* the pulse: the chord's top note, high, in even eighths (the heartbeat under the tune) */
+        eo_vg_pl = pp_vg_up(PP_PRV[v][4], 76);
+        eo_vg_pl_trig++;
+    }
+    if (ev && sec != 0u) {                   /* the tune, from the repeat on (an octave up in the last verse) */
+        int8_t n = PP_PRM[v][e8];
+        if (n != 0) {
+            eo_vg_ld = n < 0 ? -1 : n + (sec == 3u ? 12 : 0);
+            eo_vg_ld_trig++;
+            if (n > 0)
+                pp_pr_ld_n++;
+        }
+    }
 }
 static volatile uint32_t pp_key_n;            /* key changes so far (the tests count them) */
 static volatile uint32_t pp_ds_bs_n, pp_ds_ar_n, pp_ds_hh_n;   /* Level 8: bass sixteenths, arpeggio notes, hats so far */
@@ -9024,14 +9243,18 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_dr_sol_vol = 0.0f;
     if (pp_lvl != 7u || !pp_beat_on)
         eo_ds_pd_vol = 0.0f;
-    if (((pp_lvl != 9u && pp_lvl != 10u && pp_lvl != 12u && pp_lvl != 13u) || !pp_beat_on) && (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0 || eo_bq_vn[2] >= 0))   /* (the synth orchestra's players stop) */
+    if (((pp_lvl != 9u && pp_lvl != 10u && pp_lvl != 12u) || !pp_beat_on) && (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0 || eo_bq_vn[2] >= 0))   /* (the synth orchestra's players stop) */
         eo_bq_vn[0] = eo_bq_vn[1] = eo_bq_vn[2] = -1;
     if (pp_lvl != 11u || !pp_beat_on) {      /* (Level 12's players stop) */
         eo_gs_org[0] = eo_gs_org[1] = eo_gs_org[2] = eo_gs_org[3] = -1;
         eo_gs_ld = eo_gs_bs = -1;
         eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
     }
-    if ((pp_lvl != 9u && pp_lvl != 10u && pp_lvl != 12u && pp_lvl != 13u) || !pp_beat_on) {
+    if (pp_lvl != 13u || !pp_beat_on) {      /* (Level 14's players stop) */
+        eo_vg_pad[0] = eo_vg_pad[1] = eo_vg_pad[2] = eo_vg_pad[3] = -1;
+        eo_vg_ld = eo_vg_bs = -1;
+    }
+    if ((pp_lvl != 9u && pp_lvl != 10u && pp_lvl != 12u) || !pp_beat_on) {
         eo_bq_bs = -1;
         eo_bq_br[0] = eo_bq_br[1] = eo_bq_br[2] = eo_bq_br[3] = -1;
     }

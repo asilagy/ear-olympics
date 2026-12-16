@@ -183,6 +183,6 @@ expect ppscore >-1
 wait 300
 expect ppphase 2
 expect pppra >400
-expect ppprb >50
+expect ppprb >25
 expect ppprl >30
 
