@@ -412,7 +412,34 @@ const KEYMAP = {};
 Object.assign(KEYMAP, { KeyP: { btn: BTN.PLAY }, Backquote: { btn: BTN.REC }, Escape: { btn: BTN.HOME } });
 const shortcuts = $("shortcuts");
 if (prefs.shortcuts === false) shortcuts.checked = false;
-shortcuts.addEventListener("change", () => { prefs.shortcuts = shortcuts.checked; savePrefs(); });
+/* the computer key that plays each note, written on the key (two where both rows reach it); hidden when the shortcuts are off */
+const keyLabels = (() => {
+  const ns = "http://www.w3.org/2000/svg", g = document.createElementNS(ns, "g"), on = {};
+  const name = (c) => c.startsWith("Key") ? c.slice(3) : c.startsWith("Digit") ? c.slice(5) : { Comma: ",", Period: ".", Semicolon: ";" }[c] || "";
+  for (const [c, m] of Object.entries(KEYMAP)) if (m.key !== undefined) (on[m.key] = on[m.key] || []).push(name(c));
+  g.setAttribute("aria-hidden", "true");
+  g.setAttribute("pointer-events", "none");
+  for (const [n, ls] of Object.entries(on)) {
+    const b = keys[n].g.getBBox(), white = WHITE_K.includes(Number(n)) || WHITE_K.includes(n);
+    ls.forEach((l, i) => {
+      const t = document.createElementNS(ns, "text");
+      t.textContent = l;
+      t.setAttribute("x", b.x + b.width / 2);
+      t.setAttribute("y", b.y + b.height - (white ? 12 : 9) - (ls.length - 1 - i) * (white ? 18 : 16));
+      t.setAttribute("text-anchor", "middle");
+      t.setAttribute("font-family", "Barlow, system-ui, sans-serif");
+      t.setAttribute("font-weight", "600");
+      t.setAttribute("font-size", white ? "15" : "13");
+      t.setAttribute("fill", white ? "#6b7280" : "#4b5563");   /* (the panel's black keys are drawn light grey: dark letters on both) */
+      g.appendChild(t);
+    });
+  }
+  svg.appendChild(g);
+  return g;
+})();
+const showKeyLabels = () => { keyLabels.style.display = shortcuts.checked ? "" : "none"; };
+showKeyLabels();
+shortcuts.addEventListener("change", () => { prefs.shortcuts = shortcuts.checked; savePrefs(); showKeyLabels(); });
 controls.addEventListener("keydown", (e) => {
   if (!node || !shortcuts.checked || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === "ArrowUp" || e.code === "ArrowDown") { turn(knobs.SELECT, e.code === "ArrowUp" ? 1 : -1); e.preventDefault(); return; }
