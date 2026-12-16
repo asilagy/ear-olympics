@@ -9008,12 +9008,12 @@ static void pp_prelude_pos(uint32_t pos)     /* one sixteenth of Level 14 (prelu
             eo_vg_bl = pp_vg_up((int32_t)PP_CH[ch][0], 84);
             eo_vg_bl_trig++;
         }
-        if (pp_tbar >= lis && (sc == 16u || sc == 20u || last)) {   /* a timpani stroke where the big sections land */
+        if (pp_tbar >= lis && (sc == 20u || last)) {   /* a timpani stroke where the big sections land (no percussion before the build into the last verse, about a minute in) */
             eo_vg_tm_v = 1.0f;
             eo_vg_tm_trig++;
         }
-        if (pp_tbar >= lis && sc == 18u) {   /* the gong swells for two bars, to strike as the last verse lands */
-            eo_vg_gg_len = 2.0f * 8.0f * (float)PP_PER[13] / 1000.0f;
+        if (pp_tbar >= lis && sc == 19u) {   /* the gong swells for a bar, with the timpani roll, to strike as the last verse lands */
+            eo_vg_gg_len = 8.0f * (float)PP_PER[13] / 1000.0f;
             eo_vg_gg_trig++;
         }
     }
