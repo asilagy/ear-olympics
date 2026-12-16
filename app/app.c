@@ -115,8 +115,8 @@ static const pp_gen_t PPG[13] = {
     {0, 0, 0, 1, 0, 0.30f, 0.22f, 0.25f, 0.22f, 0.30f, 1.0f, 0.18f, 0.12f, 0.20f, 0.35f, 1.0f, 1.0f, 0.3f, 0.9f, 0.5f, 1.2f, 0.10f, 1.0f, 0},
     /* 5 dreamy: a soft sine pad, a bell-like sine top with lots of reverb and an echo, a sub bass, a soft shaker */
     {3, 3, 0, 0, 0, 0.06f, 0.42f, 0.40f, 0.08f, 0.20f, 0.99995f, 1.10f, 0.60f, 0.50f, 0.06f, 0.05f, 0.0f, 0.0f, 0.9f, 1.0f, 0.0f, 0.24f, 0.7f, 0},
-    /* 6 surf: a tremolo-picked saw chord (a stab on every eighth), a twangy saw lead with a splashy reverb and echo, a driving saw-and-square bass, a busy hat */
-    {0, 0, 0, 0, 0, 0.34f, 0.26f, 0.45f, 0.26f, 0.22f, 0.9998f, 0.50f, 0.28f, 0.20f, 0.42f, 1.8f, 0.8f, 0.5f, 0.9f, 0.4f, 0.0f, 0.10f, 1.1f, 0},
+    /* 6 storm (inspired by Riders on the Storm, 104 bpm, D Dorian: Dm to G): a Rhodes with tremolo comping and soloing (its own voice, below), a round bass riff, soft drums, rain and thunder */
+    {0, 0, 0, 0, 0, 0.34f, 0.26f, 0.45f, 0.26f, 0.22f, 0.9998f, 0.50f, 0.28f, 0.30f, 0.22f, 1.0f, 0.5f, 0.0f, 0.9f, 0.9f, 0.0f, 0.07f, 0.7f, 0},
     /* 7 disco: a square clavinet-ish chank on the offbeat, a strings-like saw lead that sustains in a big reverb, a round octave-pumping bass, an open hat on the offbeat */
     {1, 0, 0, 0, 0, 0.40f, 0.30f, 0.30f, 0.16f, 0.22f, 1.0f, 0.55f, 0.20f, 0.22f, 0.40f, 1.4f, 0.6f, 0.2f, 0.9f, 0.7f, 0.0f, 0.20f, 1.2f, 0},
     /* 8 bossa: a soft nylon pluck (triangle), a breathy flute-like sine on top, a round upright-ish bass, a quiet shaker */
@@ -617,6 +617,14 @@ static volatile uint8_t eo_pop_oct;          /* Level 2: 1 while the lead double
 static volatile uint32_t eo_rg_sk_trig, eo_rg_og_trig;   /* Level 4 (reggae): the guitar skank and the organ bubble, each struck by a count; their chords and how hard */
 static volatile int32_t eo_rg_sk[3] = {-1, -1, -1}, eo_rg_og[3] = {-1, -1, -1};
 static volatile float eo_rg_sk_vel, eo_rg_og_vel;
+static volatile uint32_t eo_st_rh_trig, eo_st_so_trig, eo_st_th_trig;   /* Level 7 (storm): a Rhodes chord (its notes, how hard, how long), the Rhodes solo's next note (-1 lets go), a thunderclap */
+static volatile int32_t eo_st_rh[4] = {-1, -1, -1, -1}, eo_st_so = -1;
+static volatile float eo_st_rh_v, eo_st_th_v;
+static volatile uint32_t eo_st_rh_len;
+static volatile uint32_t eo_st_sw_trig, eo_st_sw_len;   /* Level 7: a brush swell (rubbed, rising into the downbeat), and how long, in samples */
+static volatile uint32_t eo_st_ride_trig;    /* Level 7: a ride cymbal hit (how hard) in place of the closed hat */
+static volatile float eo_st_ride_v;
+static volatile uint8_t eo_st_rain;          /* 1 while it rains (all through Level 7), louder in the bridge (2) */
 static volatile int32_t eo_dr_sol[3] = {-1, -1, -1};   /* Level 6's bridge: a Solina string ensemble holds the chord */
 static volatile float eo_dr_sol_vol;
 static volatile uint8_t eo_ppchk;            /* 1 during the sound check: its own plain sound (a soft organ pad on the chords), whatever level you are on */
@@ -763,7 +771,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t fk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 2u);   /* Level 3 (funk) */
     const uint8_t rg = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 3u);   /* Level 4 (reggae) */
     const uint8_t chk = (uint8_t)(eo_ppmode && eo_ppchk && eo_pplvl == 12u);   /* the sound check's organ pad */
-    const uint8_t rk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 4u);   /* Level 5 (rock) */
+    const uint8_t rk = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 4u);
+    const uint8_t st = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 6u);   /* Level 7 (storm) */   /* Level 5 (rock) */
     static uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
     static float bend_s = 1.0f, blub_age = 1.0f, blub_dur = 0.07f, blub_up = 0.9f, blub_pm, blub_mode, nz_lp, nz_lp2, nz_lp3, nz_lev, hm_lev, hm_p1, hm_p2, hm_p3, tn_lev, tn_p1, tn_p2;
     static uint32_t nz_s = 0x2545F491u, rd_t, rd_step, rd_s = 0x9E3779B9u, rd_loops, rd_hold = 2u, rd_prog;
@@ -803,6 +812,11 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static float sk_age = 9.0f, sk_inc[3], sk_ph[3], sk_vel, sk_hl, sk_lp, og_age = 9.0f, og_inc[3], og_ph[3], og_vel, og_rot, og_pc;   /* reggae: the skank, the organ */
     static uint32_t hn_seen;
     static uint32_t so_seen, sy_seen;
+    static uint32_t ri_seen, sw_seen;
+    static float sw_age = 99.0f, sw_len = 1.0f, sw_l1, sw_l2;   /* the brush swell */
+    static float ri_age = 9.0f, ri_v, ri_p[6], ri_hp, ri_hp2, ri_tr;   /* the ride cymbal */
+    static uint32_t rh_seen, rso_seen, th_seen, rh_rr, rh_gate[9], st_s = 0x5704Bu;
+    static float rh_pc[9], rh_pm[9], rh_inc[9], rh_env[9], rh_idx[9], rh_rel[9], rh_trem, st_rain, st_rl1, st_rl2, th_age = 99.0f, th_v, th_l1, th_l2, th_cr, dp_age = 9.0f, st_dph, dp_f;   /* storm: the Rhodes' six voices, the rain, the thunder, the drips */
     static int32_t ck_n[3] = {-1, -1, -1};
     static float ck_inc[3], ck_ph[3], ck_lev[3], ck_rot;   /* the sound check's organ pad */
     static float sy_inc, sy_age = 9.0f, sy_m, sy_sl, sy_lp;   /* the synth riff */
@@ -1962,6 +1976,146 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     dr_sl += 0.25f * (dr_brs_out * 1.75f - dr_sl);   /* (halfway between the bright first try and the darker second) */
                     rg_rs += dr_sl;
                 }
+                if (st) {                            /* storm: a Rhodes (two-operator tines, a bell on the front, a long decay, a slow tremolo), rain, and thunder */
+                    uint32_t k;
+                    float x = 0.0f, tr;
+                    if (rh_seen != eo_st_rh_trig) {      /* a chord: up to four notes into the next free voices (voice 8 is the solo's own) */
+                        rh_seen = eo_st_rh_trig;
+                        for (k = 0; k < 4u; k++) {
+                            uint32_t v;
+                            if (eo_st_rh[k] < 0)
+                                continue;
+                            v = rh_rr++ % 8u;
+                            rh_inc[v] = eo_note_inc(eo_st_rh[k]);
+                            rh_env[v] = eo_st_rh_v;
+                            rh_idx[v] = 1.0f;
+                            rh_gate[v] = eo_st_rh_len;
+                            rh_rel[v] = 1.0f;
+                        }
+                    }
+                    if (rso_seen != eo_st_so_trig) {     /* the solo: one voice, legato, let go on a rest */
+                        rso_seen = eo_st_so_trig;
+                        if (eo_st_so >= 0) {
+                            rh_inc[8] = eo_note_inc(eo_st_so);
+                            rh_env[8] = 0.9f;
+                            rh_idx[8] = 0.8f;
+                            rh_gate[8] = 0xFFFFFFu;
+                            rh_rel[8] = 1.0f;
+                        } else {
+                            rh_gate[8] = 0;
+                        }
+                    }
+                    rh_trem += 4.2f / 44100.0f;
+                    if (rh_trem >= 1.0f)
+                        rh_trem -= 1.0f;
+                    tr = 0.72f + 0.28f * fm_sinf(6.2831853f * rh_trem);
+                    for (k = 0; k < 9u; k++) {
+                        float m, c;
+                        if (rh_env[k] * rh_rel[k] < 0.0005f)
+                            continue;
+                        rh_pm[k] += rh_inc[k];
+                        rh_pm[k] -= (float)(int32_t)rh_pm[k];
+                        m = eo_lookup(eo_wt_sn, rh_pm[k]);
+                        rh_pc[k] += rh_inc[k] * (1.0f + rh_idx[k] * 0.55f * m * 0.01f);
+                        rh_pc[k] += 0.0f;
+                        rh_pc[k] -= (float)(int32_t)rh_pc[k];
+                        c = rh_pc[k] + (0.25f + 0.9f * rh_idx[k]) * 0.16f * m;
+                        c -= (float)(int32_t)c;
+                        if (c < 0.0f)
+                            c += 1.0f;
+                        x += eo_lookup(eo_wt_sn, c) * rh_env[k] * rh_rel[k];
+                        rh_idx[k] *= 0.99975f;
+                        rh_env[k] *= 0.99998f;
+                        if (rh_gate[k])
+                            rh_gate[k]--;
+                        else
+                            rh_rel[k] *= 0.9993f;
+                    }
+                    fkm += x * tr * 0.10f;
+                    rg_rs += x * tr * 0.035f;
+                    if (ri_seen != eo_st_ride_trig) {    /* the ride: six square waves at clashing pitches (a metal plate), high-passed, a ping on the front and a long shimmer */
+                        ri_seen = eo_st_ride_trig;
+                        ri_age = 0.0f;
+                        ri_tr = 1.0f;
+                        ri_v = eo_st_ride_v;
+                    }
+                    if (ri_age < 1.1f) {             /* the ride: sizzle, bright noise with the lows cut, a long wash */
+                        float e = 1.0f - ri_age * (1.0f / 1.1f), nz9, sz, bel;
+                        st_s ^= st_s << 13;
+                        st_s ^= st_s >> 17;
+                        st_s ^= st_s << 5;
+                        nz9 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+                        ri_hp += 0.55f * (nz9 - ri_hp);
+                        sz = nz9 - ri_hp;                /* (only the top: about 6 kHz and up) */
+                        ri_tr *= 0.9995f;                 /* a low-pass that starts open and closes (a bright stick hit, then a darker wash) */
+                        ri_hp2 += (0.12f + 0.80f * ri_tr) * (sz - ri_hp2);
+                        ri_p[0] += 2950.0f / 44100.0f;
+                        ri_p[1] += 3180.0f / 44100.0f;
+                        ri_p[0] -= (float)(int32_t)ri_p[0];
+                        ri_p[1] -= (float)(int32_t)ri_p[1];
+                        bel = (fm_sinf(6.2831853f * ri_p[0]) + 0.6f * fm_sinf(6.2831853f * ri_p[1])) * (ri_age < 0.25f ? (1.0f - ri_age * 4.0f) : 0.0f);
+                        fkm += ri_hp2 * e * (0.6f + 0.4f * e) * ri_v * (ri_age < 0.002f ? ri_age * 500.0f : 1.0f) * 0.11f;   /* (pure sizzle, "tsssss": no bell, no ping) */
+                        (void)bel;
+                        rg_rs += ri_hp2 * e * e * ri_v * 0.006f;
+                        ri_age += 1.0f / 44100.0f;
+                    }
+                    if (sw_seen != eo_st_sw_trig) {
+                        sw_seen = eo_st_sw_trig;
+                        sw_age = 0.0f;
+                        sw_len = (float)eo_st_sw_len / 44100.0f;
+                    }
+                    if (sw_age < sw_len + 0.04f) {   /* the swell: soft noise that grows (and brightens a little) to the downbeat, then lets go */
+                        float t = sw_age / sw_len, e = t < 1.0f ? t * t : 1.0f - (sw_age - sw_len) * 25.0f, nzs;
+                        st_s ^= st_s << 13;
+                        st_s ^= st_s >> 17;
+                        st_s ^= st_s << 5;
+                        nzs = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+                        sw_l1 += (0.12f + 0.15f * (t < 1.0f ? t : 1.0f)) * (nzs - sw_l1);
+                        sw_l2 += 0.04f * (sw_l1 - sw_l2);
+                        fkm += (sw_l1 - sw_l2) * e * 0.035f;
+                        sw_age += 1.0f / 44100.0f;
+                    }
+                    st_rain += ((float)eo_st_rain * 0.5f - st_rain) * 0.00005f;   /* the rain: a soft hiss of filtered noise, and now and then a drip */
+                    if (st_rain > 0.002f) {
+                        float nz7;
+                        st_s ^= st_s << 13;
+                        st_s ^= st_s >> 17;
+                        st_s ^= st_s << 5;
+                        nz7 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+                        st_rl1 += 0.30f * (nz7 - st_rl1);
+                        st_rl2 += 0.03f * (st_rl1 - st_rl2);
+                        fkm += (st_rl1 - st_rl2) * st_rain * 0.020f;
+                        if (dp_age > 0.03f && (st_s & 4095u) == 9u) {
+                            dp_age = 0.0f;
+                            dp_f = 1800.0f + (float)((st_s >> 12) & 2047u);
+                        }
+                    }
+                    if (dp_age < 0.03f) {
+                        float e = 1.0f - dp_age * 33.0f;
+                        st_dph += dp_f * (1.0f - dp_age * 8.0f) / 44100.0f;
+                        st_dph -= (float)(int32_t)st_dph;
+                        fkm += fm_sinf(6.2831853f * st_dph) * e * e * st_rain * 0.03f;
+                        dp_age += 1.0f / 44100.0f;
+                    }
+                    if (th_seen != eo_st_th_trig) {      /* thunder: a crack, then a long low rumble that rolls away over three seconds */
+                        th_seen = eo_st_th_trig;
+                        th_age = 0.0f;
+                        th_v = eo_st_th_v;
+                    }
+                    if (th_age < 3.5f) {
+                        float nz8, e = th_age < 0.12f ? th_age * 8.3f : 1.0f - (th_age - 0.12f) * 0.296f, rl;
+                        st_s ^= st_s << 13;
+                        st_s ^= st_s >> 17;
+                        st_s ^= st_s << 5;
+                        nz8 = (float)(int32_t)(st_s >> 8) / 8388608.0f - 1.0f;
+                        th_l1 += 0.012f * (nz8 - th_l1);
+                        th_l2 += 0.012f * (th_l1 - th_l2);
+                        th_cr += 0.2f * (nz8 - th_cr);
+                        rl = 0.6f + 0.4f * fm_sinf(6.2831853f * th_age * 1.7f);   /* (it rolls) */
+                        fkm += (th_l2 * 9.0f * e * e * rl + (th_age < 0.3f ? th_cr * (1.0f - th_age * 3.3f) * 0.6f : 0.0f)) * th_v * 0.10f;
+                        th_age += 1.0f / 44100.0f;
+                    }
+                }
                 if (eo_pplvl == 5u && !ad) {         /* dreamy's bridge: a Solina (string machine): three saws a note, each wavering at its own slow and fast rate (the ensemble), soft and dark, swelling in */
                     static float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
                     uint32_t k, m;
@@ -2232,8 +2386,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     bass_age += 1.0f / 44100.0f;
                     }
                 }
-                if ((part & 2u) && step_age < (pg->lofi ? 0.09f : fk ? 0.28f : 0.16f)) {          /* a footstep's midrange layer: a dull thump, like the low one an octave and more up (a kick falling from 170 to 85 Hz), with its 2nd and 3rd harmonics, no noise and nothing bright */
-                    float u = step_age * (pg->lofi ? 1.0f / 0.09f : fk ? 1.0f / 0.28f : 1.0f / 0.16f), e = (1.0f - u) * (1.0f - u);
+                if ((part & 2u) && step_age < (pg->lofi ? 0.09f : fk ? 0.28f : st ? 0.18f : 0.16f)) {          /* a footstep's midrange layer: a dull thump, like the low one an octave and more up (a kick falling from 170 to 85 Hz), with its 2nd and 3rd harmonics, no noise and nothing bright */
+                    float u = step_age * (pg->lofi ? 1.0f / 0.09f : fk ? 1.0f / 0.28f : st ? 1.0f / 0.18f : 1.0f / 0.16f), e = (1.0f - u) * (1.0f - u);
                     step_ph += pg->lofi ? (108.0f - 50.0f * (u > 0.3f ? 1.0f : u * 3.333f)) / 44100.0f : (170.0f - 85.0f * (u > 0.5f ? 1.0f : u * 2.0f)) / 44100.0f;   /* (Level 1's kick: a pillow in the drum, 108 down to 58 Hz) */
                     if (step_ph >= 1.0f)
                         step_ph -= 1.0f;
@@ -2246,7 +2400,16 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                             kck_lp += 0.5f * ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp);
                             kb = pg->lofi ? pp_clip(kb * 1.3f, 0.7f) * 0.85f + (step_age < 0.002f ? ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp) * 0.10f : 0.0f) : pp_clip(kb * 1.6f, 1.2f) * 0.8f + (step_age < 0.003f ? ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f - kck_lp) * 0.55f * (1.0f - step_age * 333.0f) : 0.0f);
                         }
-                        if (fk) {                /* Level 3's kick: an 808, a sine that drops from a punch to a deep sub and rings, a snap of click on the front, pushed into a soft clip */
+                        if (st) {                /* Level 7's kick: a drum machine's, tight and punchy: a sine that snaps from about 190 Hz to 52 Hz in a few ms, a short sharp click, a little drive */
+                            float ae, cl;
+                            fk_kf *= 0.9930f;         /* (even punchier: it starts higher and snaps down faster, a harder click with a tick of noise, shorter, pushed harder) */
+                            fk_kph += (56.0f + 200.0f * fk_kf * fk_kf) / 44100.0f;
+                            fk_kph -= (float)(int32_t)fk_kph;
+                            fk_kae *= 0.99965f;
+                            ae = step_age < 0.0008f ? step_age * 1250.0f : 1.0f;
+                            cl = step_age < 0.003f ? (1.0f - step_age * 333.0f) * (fm_sinf(6.2831853f * step_age * 3200.0f) * 0.7f + ((float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f) * 0.35f) : 0.0f;
+                            kb = pp_clip(fm_sinf(6.2831853f * fk_kph) * fk_kae * ae * 2.2f + cl, 1.3f) * (step_age > 0.15f ? (0.18f - step_age) * 33.0f : 1.0f);
+                        } else if (fk) {                /* Level 3's kick: an 808, a sine that drops from a punch to a deep sub and rings, a snap of click on the front, pushed into a soft clip */
                             float ae, sn;
                             fk_kf *= 0.9984f;
                             fk_kph += (46.0f + 150.0f * fk_kf * fk_kf) / 44100.0f;
@@ -2281,7 +2444,17 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
                 if (part & 2u)
                     rg_rim = 0.0f;
-                if ((part & 2u) && rk && snr_age < 0.30f) {   /* rock's snare: a big crack, then a gated reverb (a wash of noise that holds and is cut off at 280 ms) */
+                if ((part & 2u) && st && snr_age < 0.32f) {   /* Level 7's snare: a brush, a soft swish of mid-range noise that rises in a few ms and breathes out */
+                    float t = snr_age, e = t < 0.008f ? t * 125.0f : (1.0f - (t - 0.008f) * (1.0f / 0.312f)), nzb;
+                    snr_s ^= snr_s << 13;
+                    snr_s ^= snr_s >> 17;
+                    snr_s ^= snr_s << 5;
+                    nzb = (float)(int32_t)(snr_s >> 8) / 8388608.0f - 1.0f;
+                    snr_lp += 0.30f * (nzb - snr_lp);
+                    snr_lp2 += 0.05f * (snr_lp - snr_lp2);
+                    bl += (snr_lp - snr_lp2) * e * e * BLUB_GAIN * 2.8f * snr_v;
+                    snr_age += 1.0f / 44100.0f;
+                } else if ((part & 2u) && rk && snr_age < 0.30f) {   /* rock's snare: a big crack, then a gated reverb (a wash of noise that holds and is cut off at 280 ms) */
                     float t = snr_age, eb = t < 0.12f ? (1.0f - t * 8.3f) : 0.0f, gt = t < 0.27f ? 0.55f - 0.6f * t : (0.30f - t) * 12.0f, nz4;
                     snr_s ^= snr_s << 13;
                     snr_s ^= snr_s >> 17;
@@ -2307,7 +2480,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     rg_rim = ((fm_sinf(6.2831853f * snr_ph) * 0.8f + fm_sinf(6.2831853f * rm_ph2) * 0.5f * e) * e + (t < 0.0015f ? nzr * 0.8f : 0.0f)) * BLUB_GAIN * 1.2f * snr_v;
                     bl += rg_rim;
                     snr_age += 1.0f / 44100.0f;
-                } else if ((part & 2u) && eo_ppmode && !rg && !rk && snr_age < (fk ? 0.10f : 0.14f)) {  /* Pitch Please's snare: a noise burst (mid band with some air on top) over a short tone that falls from 200 to 160 Hz, so the backbeat has a body and not only a hiss */
+                } else if ((part & 2u) && eo_ppmode && !rg && !rk && !st && snr_age < (fk ? 0.10f : 0.14f)) {  /* Pitch Please's snare: a noise burst (mid band with some air on top) over a short tone that falls from 200 to 160 Hz, so the backbeat has a body and not only a hiss */
                     float u = snr_age * (fk ? 1.0f / 0.10f : 1.0f / 0.14f), en = (1.0f - u) * (1.0f - u) * (1.0f - u), eb = (1.0f - u) * (1.0f - u) * (1.0f - u) * (1.0f - u), nz3;
                     snr_s ^= snr_s << 13;
                     snr_s ^= snr_s >> 17;
@@ -6465,11 +6638,11 @@ static const uint8_t PP_SCN[2] = {1, 2};
 static const uint8_t PP_CH[5][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}};   /* C, Am, F, G, Dm (pitch classes) */
 #define PP_NLVL 12u
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
-static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {0, 2, 0, 2}, {0, 1, 0, 1}, {4, 3, 0, 0}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}};
+static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {4, 3, 0, 0}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}};
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
-static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {0, 2, 0, 2}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}};
+static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}};
 static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2};   /* bars in one go round of the chords */
-static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 333u, 333u, 333u, 333u, 333u, 333u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
+static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 333u, 333u, 333u, 333u, 333u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
 
 static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a bar of the round: the loop while you listen, then A, A', B, A'' and a last C */
 {
@@ -6497,8 +6670,8 @@ static const uint8_t PP_KICK[PP_NLVL] = {0x21, 0x55, 0x00, 0x10, 0x19, 0x11, 0x5
 static const uint8_t PP_SNR[PP_NLVL] = {0x44, 0x44, 0x00, 0x10, 0x44, 0x00, 0x44, 0x44, 0x24, 0x44, 0x44, 0x10};   /* the snare (steps of the bar): the backbeat on 2 and 4; reggae the one drop on 3; dreamy none */
 static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60, 35, 70, 85, 75};            /* and how hard, in hundredths */
 static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA, 0x00, 0xAA, 0x44, 0x00};     /* the loud brush (a backbeat) */
-static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 35, 25, 25, 30, 25, 15};                 /* the quiet brush, in hundredths */
-static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x55, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xAA, 0x4A, 0xAA, 0x01, 0x44};   /* the chord stabs */
+static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 18, 25, 25, 30, 25, 15};                 /* the quiet brush, in hundredths */
+static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x55, 0x00, 0x00, 0x00, 0x01, 0x00, 0xAA, 0x4A, 0xAA, 0x01, 0x44};   /* the chord stabs */
 static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 7, 0, 0, 0, 0, 7, 0};                       /* 0: a short stab; else it rings for this many eighths */
 /* the bass line per step: 0 none, 1 the root, 2 its octave, 3 the fifth, 4 the third, 5 and 6 the two steps that lead to the next root */
 static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
@@ -6833,6 +7006,101 @@ static void pp_rock_solo(uint32_t pos)       /* one sixteenth of the solo (the b
     if (v > 0)
         pp_rk_so_n++;
 }
+/* Level 7's bass riff (an original Dorian ostinato, semitones above the chord's root; -1 a rest), an eighth a step; the second row leads to the next chord */
+static const int8_t PP_STB[2][8] = {{0, -1, 7, 10, 12, 10, 7, 5}, {0, -1, 7, 10, 12, -1, 10, 7}};
+/* the Rhodes solo (the repeat), a sixteenth a step, MIDI notes: 0 rings on, -1 lets go. Dm, G, Dm, G; the fifth row ends it */
+static const int8_t PP_STSO[5][16] = {   /* phrases, not arpeggios: a note struck again and again, then a run down the Dorian scale (the figure liked at 34 s, worked through the solo) */
+    {81, -1, 81, -1, 81, 79, 77, 74, 77, -1, 77, -1, 74, 0, 0, -1},
+    {77, -1, 77, -1, 77, 74, 72, 69, 72, -1, 72, -1, 69, 0, 0, -1},   /* (over G the solo keeps to D minor's pentatonic, D F G A C, no B: it stays moody) */
+    {86, -1, 86, -1, 84, 81, 77, 74, 81, -1, 79, -1, 77, -1, 74, 0},
+    {81, 77, 79, 76, 77, 74, 76, 72, 74, 0, 0, 0, 0, 0, -1, 0},   /* (a Manzarek-style fall: down a third, up a step, down a third, up a step, A F G E F D E C, resolving on D) */
+    {79, -1, 79, -1, 77, 74, 72, 0, 74, 0, 0, 0, 0, 0, -1, 0}};
+static volatile uint32_t pp_st_rh_n, pp_st_so_n, pp_st_th_n;   /* Level 7: Rhodes chords, solo notes, thunderclaps so far */
+static void pp_storm_pos(uint32_t pos)       /* one sixteenth of Level 7 (storm): the bass riff, the Rhodes (comping, a falling lick, the solo), the weather */
+{
+    uint32_t lis = 2u * PP_CYC[6], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, brk = (uint32_t)(pp_sec == 2u && !pp_thin_on), e8 = pos >> 1, k;
+    int32_t r;
+    eo_st_rain = 0u;                         /* (no rain or thunder: taken out) */
+    if (ch >= 5u || pp_tbar >= lis + PP_BARS)
+        return;
+    r = 36 + (int32_t)((PP_CH[ch][0] + 10u) % 12u) - 10;   /* the bass: D2, G1 */
+    r = r < 31 ? r + 12 : r;
+    if (0) {                                 /* (thunder: taken out) */
+        eo_st_th_v = pp_tbar == lis + 16u ? 1.0f : 0.6f;
+        eo_st_th_trig++;
+        pp_st_th_n++;
+    }
+    if ((pos & 1u) == 0u) {                  /* the bass riff, on the eighths */
+        int8_t q = PP_STB[(pp_tbar & 1u)][e8];
+        if (q >= 0) {
+            eo_bass_note = r + q;
+            eo_bass_vel = e8 == 0u ? 0.9f : 0.7f;
+            eo_bass_trig++;
+        }
+    }
+    {   /* the Rhodes: close voicings around middle C (rootless sevenths that move by step) */
+        int32_t t3 = 60 + (int32_t)((PP_CH[ch][1] + 12u - 0u) % 12u), t5 = 60 + (int32_t)(PP_CH[ch][2] % 12u), t7 = 60 + (int32_t)((PP_CH[ch][0] + 10u) % 12u);
+        uint32_t len = 0u;
+        float v = 0.0f;
+        if (brk) {                           /* the storm: one long chord a bar, the tremolo throbbing through the rain */
+            if (pos == 0u) {
+                len = (uint32_t)pp_beat_per * 8u * 44u;
+                v = 0.8f;
+            }
+        } else if (sc >= 8u && sc < 16u && pp_tbar >= lis) {   /* (the solo: the comping thins to one chord a bar) */
+            if (pos == 0u) {
+                len = (uint32_t)pp_beat_per * 3u * 44u;
+                v = 0.55f;
+            }
+        } else if (pp_tbar < 2u) {          /* (the song builds: the first two bars are the bass and the ride alone) */
+        } else if (pp_tbar < lis) {          /* (then the Rhodes comes in, one chord a bar) */
+            if (pos == 0u) {
+                len = (uint32_t)pp_beat_per * 6u * 44u;
+                v = 0.7f;
+            }
+        } else if (pos == 0u || pos == 6u || pos == 12u) {   /* comping: 1, the and of 2, 4 */
+            len = (uint32_t)pp_beat_per * (pos == 0u ? 3u : 1u) * 44u;
+            v = pos == 0u ? 0.85f : 0.6f;
+        }
+        if (len) {
+            static const int8_t VO[5][4] = {{64, 67, 71, -1}, {64, 67, 72, -1}, {65, 69, 72, -1}, {65, 71, 74, -1}, {65, 69, 72, -1}};   /* (draft 2) close rootless voicings that move by step: Dm7 F A C, G7 F B D, F F A C */   /* close voicings that move by step: Dm7 F A C, G7 F B D (F holds, A to B, C to D), F F A C, C E G B, Am E G C */
+            (void)t3;
+            (void)t5;
+            (void)t7;
+            for (k = 0; k < 4u; k++)          /* (the same voicing all through) */
+                eo_st_rh[k] = VO[ch][k];
+            eo_st_rh_v = v;
+            eo_st_rh_len = len;
+            eo_st_rh_trig++;
+            pp_st_rh_n++;
+        }
+    }
+    if (pp_tbar >= lis && sc >= 8u && sc < 16u && !pp_thin_on) {   /* the Rhodes solo, through the repeat */
+        static const int8_t SM[8] = {0, -1, -1, 3, -1, 1, -1, 4};   /* the solo's eight bars: a phrase, space, space, the fall (down a third, up a step), space, a phrase, space, the ending (no phrase twice) */
+        int8_t row = SM[sc - 8u], q = row < 0 ? (pos == 0u ? -1 : 0) : PP_STSO[row][pos];
+        if (q != 0) {
+            eo_st_so = q < 0 ? -1 : q;
+            eo_st_so_trig++;
+            if (q > 0)
+                pp_st_so_n++;
+        }
+    } else if (!brk && (pos & 1u) == 0u && pp_tbar >= lis && ((sc >= 4u && sc < 6u) || sc >= 20u)) {   /* the hook: first when the band is all in (bars 5 and 6), then again for the last verse (home again). It used to play every two bars from the very start (the listening rounds too): the minor third repeated, then down to the root; then a long low G for the G bar. An anchor for your ear */
+        static const int8_t HK[2][8] = {{77, 77, 77, 77, 74, 0, 0, -1}, {67, 0, 0, 0, 0, 0, -1, 0}};   /* F F F F D: the minor third, repeated, then down to the root (it lands on D) */
+        int8_t q = HK[pp_tbar & 1u][e8];
+        if (q != 0) {
+            eo_st_so = q < 0 ? -1 : q;
+            eo_st_so_trig++;
+        }
+    } else if (eo_st_so >= 0 && pos == 0u) {
+        eo_st_so = -1;
+        eo_st_so_trig++;
+    }
+    if (pos == 8u && !brk && (pp_tbar & 1u) && pp_tbar >= lis && (pp_hash(pp_tbar + 31u) & 1u)) {   /* now and then the brush is rubbed round the head, swelling into the next downbeat (it breathes) */
+        eo_st_sw_len = (uint32_t)pp_beat_per * 4u * 441u / 10u;
+        eo_st_sw_trig++;
+    }
+    (void)k;
+}
 static void pp_rock_step(uint32_t step)     /* one eighth of Level 5 (rock): the rhythm guitar (palm-muted chugs, open power chords), the crash, the tapping */
 {
     uint32_t emb = pp_emb, bm = (pp_sec == 2u) || pp_thin_on, ch = pp_ch_now, lis = 2u * PP_CYC[4], sc = pp_tbar >= lis ? pp_tbar - lis : 0u, open;
@@ -6981,6 +7249,13 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     }
     if (pp_lvl != 5u || !pp_beat_on)
         eo_dr_sol_vol = 0.0f;
+    if (pp_lvl != 6u || !pp_beat_on) {
+        eo_st_rain = 0;
+        if (eo_st_so >= 0) {
+            eo_st_so = -1;
+            eo_st_so_trig++;
+        }
+    }
     if (pp_lvl != 3u || !pp_beat_on)
         eo_rg_throw = eo_rg_dub = eo_rg_horn = 0;
     if (pp_lvl != 1u || !pp_beat_on)
@@ -7009,8 +7284,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 pp_thin_n++;
             pp_thin_req = 0u;
         }
-    } else if ((pp_lvl == 2u || pp_lvl == 3u || pp_lvl == 4u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4 and 5: the sixteenths between the eighths */
-        if (pp_lvl == 4u)
+    } else if ((pp_lvl == 2u || pp_lvl == 3u || pp_lvl == 4u || pp_lvl == 6u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4, 5 and 7: the sixteenths between the eighths */
+        if (pp_lvl == 6u)
+            pp_storm_pos(step * 2u + 1u);
+        else if (pp_lvl == 4u)
             pp_rock_solo(step * 2u + 1u);
         else if (pp_lvl == 2u)
             pp_funk_pos(step * 2u + 1u);
@@ -7089,6 +7366,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             for (j = 0; j < 3u; j++)
                 eo_chord_note[j] = eo_xnote[j] = -1;
         hj = pp_hash(pp_tbar * 8u + step);
+        if (lv == 6u && bm && !pp_thin_on)   /* (Level 7's storm: the drums drop out, the rain and the Rhodes carry it) */
+            km = 0u;
         pp_rk_stop = (uint8_t)(lv == 4u && step >= 4u && !pp_thin_on && emb >= 2u && pp_tbar == 2u * PP_CYC[4] + 15u);   /* (once: the end of the repeat, into the solo) */
         if (pp_rk_stop) {                    /* (Level 5's stop: the drums, the bass and the stabs hold their breath) */
             km = 0u;
@@ -7102,10 +7381,13 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 eo_step_trig++;
             }
         }
-        if (!pp_rk_stop && (((bm ? PP_SNR[lv] & 0x10u : PP_SNR[lv]) >> step) & 1u)) {
+        if (!pp_rk_stop && !(lv == 6u && bm && !pp_thin_on) && !(lv == 6u && pp_tbar < 2u * PP_CYC[6]) && (((bm ? PP_SNR[lv] & 0x10u : PP_SNR[lv]) >> step) & 1u)) {
             if (lv == 0u) {
                 pp_lag_sv = (float)PP_SNV[lv] * 0.01f * (0.94f + 0.02f * (float)((hj >> 5) % 4u));
                 pp_lag_s = (uint8_t)(12u + (hj >> 3) % 6u);
+            } else if (lv == 6u) {               /* (Level 7's brush: sometimes on the beat, sometimes a touch behind, a little different each time, and not always as hard) */
+                pp_lag_sv = (float)PP_SNV[lv] * 0.01f * (0.85f + 0.05f * (float)((hj >> 5) % 4u));
+                pp_lag_s = (uint8_t)(((hj >> 9) % 5u) < 2u ? 1u : 8u + (hj >> 3) % 9u);   /* (about two hits in five dead on the beat, the rest 8 to 16 ms back: a little flavour) */
             } else {
                 eo_snare_vel = (float)PP_SNV[lv] * 0.01f;
                 eo_snare_trig++;
@@ -7141,6 +7423,13 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         if (lv == 0u) {
             pp_lag_hv = eo_brush_vel * (0.88f + 0.02f * (float)((hj >> 9) % 5u));
             pp_lag_h = (uint8_t)(6u + (hj >> 7) % 6u);
+        } else if (lv == 6u) {               /* Level 7: a ride cymbal, not a hat: ding, ding-a ding, ding-a (quiet in the storm bridge) */
+            if (step != 1u && step != 5u) {
+                eo_st_ride_v = (step == 2u || step == 6u) ? 1.0f : (step == 3u || step == 7u) ? 0.5f : 0.75f;
+                if (bm && !pp_thin_on)
+                    eo_st_ride_v *= 0.4f;
+                eo_st_ride_trig++;
+            }
         } else if (lv != 2u && !pp_rk_stop) {               /* (Level 3's hats are all played by pp_funk_pos) */
             eo_brush_open = (uint8_t)(lv == 3u && step == 7u && !bm);   /* (reggae: an open hat on the and of 4) */
             eo_brush_trig++;
@@ -7190,6 +7479,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_funk_pos(step * 2u);
         else if (lv == 3u)
             pp_reggae_pos(step * 2u);
+        else if (lv == 6u)
+            pp_storm_pos(step * 2u);
         else if (lv == 4u) {
             pp_rock_step(step);
             pp_rock_solo(step * 2u);
@@ -7223,7 +7514,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             int32_t note = -2;               /* -2 leave it, -1 rest */
             if (pp_sec == 2u) {              /* the bridge: one long note a bar, gliding: third, fifth, the octave, fifth */
                 static const uint8_t BT[4] = {3, 5, 8, 5};
-                if (lv == 4u)                /* (Level 5: the bridge is the guitar solo, no tune) */
+                if (lv == 4u || lv == 6u)    /* (Level 5: the bridge is the guitar solo; Level 7: the storm; no tune) */
                     note = -1;
                 else if (step == 0u)
                     note = PP_OCT + 12 + (int32_t)PP_SCALE[si + BT[(pp_tbar - 2u * PP_CYC[lv] - 16u) & 3u] - 1u];
@@ -7233,6 +7524,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                 if (step == 0u && (d == 0u || d == R_) && lv != 2u)
                     d = R_;
                 if (lv == 4u && pp_rk_stop)   /* (the lead stops for the tapped run) */
+                    d = R_;
+                if (lv == 6u)                /* (Level 7's top line is the Rhodes, played by pp_storm_pos) */
                     d = R_;
                 if (lv == 2u && pp_fill && emb >= 2u && step >= 5u && pp_tbar >= 2u * PP_CYC[2])   /* (the break before the ensemble hits) */
                     d = R_;
@@ -7283,7 +7576,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                     }
                 }
         }
-        if (lv != 2u && !pp_rk_stop) {   /* the bass line of the level: the music points where it goes (Level 3's is played by pp_funk_pos) */
+        if (lv != 2u && lv != 6u && !pp_rk_stop) {   /* (Level 7's bass riff is played by pp_storm_pos) the bass line of the level: the music points where it goes (Level 3's is played by pp_funk_pos) */
             int32_t n = -1;
             float v = 0.8f;
             uint32_t code = (lv == 1u && pp_tbar >= 2u * PP_CYC[1] + 12u && pp_sec != 2u) ? PP_BASSB[step] : PP_BASS[lv][step];
@@ -12498,6 +12791,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_mg_n;
     else if (!strcmp(what, "ppchant"))       /* Level 2: the "take a chance" chants so far */
         *got = (int)pp_chant_n;
+    else if (!strcmp(what, "ppstrh"))        /* Level 7: Rhodes chords so far */
+        *got = (int)pp_st_rh_n;
+    else if (!strcmp(what, "ppstso"))        /* Level 7: Rhodes solo notes so far */
+        *got = (int)pp_st_so_n;
+    else if (!strcmp(what, "ppstth"))        /* Level 7: thunderclaps so far */
+        *got = (int)pp_st_th_n;
     else if (!strcmp(what, "ppdrsol"))       /* Level 6: the bridge Solina's chords so far */
         *got = (int)pp_dr_sol_n;
     else if (!strcmp(what, "ppharp"))        /* Level 2: the harp glissandos so far */

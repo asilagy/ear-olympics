@@ -1,4 +1,4 @@
-# Pitch Please level 7 (surf), reached by setting the passed levels to 6.
+# Pitch Please level 7 (storm; was surf), reached by setting the passed levels to 6.
 # Pitch Please's Helper: lost on a wrong note, he first points the way, and when you are really lost he says exactly how many half steps.
 wait 600
 tap HOME
@@ -75,7 +75,7 @@ expect ppphase 1
 wait 8200
 wait 1500
 expect ppphase 2
-# level 7 is surf: C then F, twangy and busy; it starts stripped down like all the others
+# level 7 is storm (0.55.221): Dm then G; it builds up: the brush snare waits for the scored bars
 expect pplvl 6
 wait 3000
 shot pp_lvl7_listen.png
@@ -83,7 +83,7 @@ wait 9000
 expect ppmel 0
 shot pp_lvl7_scored.png
 expect ppmsg >2
-expect ppsnr >4
+expect ppsnr >1
 peakreset
 wait 8000
 expect peak_db_max -6
