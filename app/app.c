@@ -8074,8 +8074,8 @@ static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the 
 /* the sound check: step 1 she plays a test tone, C, for a bar, and you match it; step 2 she plays a C major chord for two bars and you play the same C on it (the root: home). Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 0}};
 static const uint8_t PP_SCN[2] = {1, 2};
-static const uint8_t PP_CH[12][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb (Level 16) (pitch classes) */
-#define PP_NCH 12u                            /* how many chords there are; a chord index this big or more is none (9) */
+static const uint8_t PP_CH[13][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}, {11, 3, 6}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb, B (Level 16: the door to E minor) (pitch classes) */
+#define PP_NCH 13u                            /* how many chords there are; a chord index this big or more is none (9) */
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
 static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}, {1, 4, 3, 0}, {0, 4, 3, 0}, {1, 6, 1, 1}, {9, 10, 11, 9}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
@@ -8097,17 +8097,17 @@ static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a ba
             return 0u;
         return CN[(sc >= 20u ? sc - 20u : sc) & 7u];
     }
-    if (lvl == 15u) {                        /* Level 16 (synthwave): the same home, C, in two moods: the verse in C minor (Cm Ab Bb Cm Cm Ab Bb Bb), the chorus in C major (C F G C C F G G); the bridge Ab Bb Ab G; the last verse minor then major; it ends on a held C major */
-        static const uint8_t VM[8] = {9, 10, 11, 9, 9, 10, 11, 11}, VJ[8] = {0, 2, 3, 0, 0, 2, 3, 3}, BW[4] = {10, 11, 10, 3};
+    if (lvl == 15u) {                        /* Level 16 (synthwave): a far-away key. The verse in C minor (Cm Ab Bb Cm Cm Ab Bb B: B flat slips up to B, the door), the chorus in E minor (Em C D Em Em C D B; its B slips up to C minor again); the bridge Ab Bb Ab G; the last verse Cm Ab Bb B, then the chorus; it ends on a held E minor */
+        static const uint8_t VM[8] = {9, 10, 11, 9, 9, 10, 11, 12}, VJ[8] = {5, 0, 8, 5, 5, 0, 8, 12}, BW[4] = {10, 11, 10, 3};
         if (bar < lis)
             return VM[bar & 7u];
         sc = bar - lis;
         if (sc >= 28u)
-            return 0u;
+            return 5u;
         if (sc >= 16u && sc < 20u)
             return BW[sc - 16u];
         if (sc >= 20u)
-            return sc < 24u ? VM[sc - 20u] : VJ[sc - 24u + 4u];
+            return sc < 24u ? VM[sc - 20u + 4u] : VJ[sc - 24u];
         return sc < 8u ? VM[sc] : VJ[sc - 8u];
     }
     if (lvl == 14u) {                        /* Level 15 (music box, A minor): Am E7 Am Am C G Am E7 (E7 brings G sharp, pulling home to A minor); the bridge F C Dm E7; it ends on a held A minor */
@@ -8273,7 +8273,7 @@ static uint32_t pp_hash(uint32_t x)          /* a fixed scramble of a step numbe
     x *= 2246822519u;
     return x ^ (x >> 13);
 }
-static const uint8_t PP_EXT[12][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}, {2, 6, 2}, {9, 9, 9}, {0, 4, 0}, {10, 2, 10}, {7, 10, 7}, {9, 0, 9}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
+static const uint8_t PP_EXT[13][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}, {2, 6, 2}, {9, 9, 9}, {0, 4, 0}, {10, 2, 10}, {7, 10, 7}, {9, 0, 9}, {4, 4, 4}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
 static void pp_lofi_ext(uint32_t emb, uint32_t bm)   /* the jazz notes over the stab: a 7th first, then the 9th, then the colour tone, as the arrangement grows. They sit above the triad, never under the root. */
 {
     uint32_t ch = pp_ch_now, r, j;
@@ -9613,12 +9613,12 @@ static void pp_box_pos(uint32_t pos)         /* one sixteenth of Level 15 (music
     (void)beat;
 }
 static volatile uint32_t pp_sw_bs_n, pp_sw_ld_n, pp_sw_dr_n;   /* Level 16: bass sixteenths, lead notes, drum hits so far (the tests count them) */
-/* Level 16's hook (DRAFT, original): the major chorus (C F G C C F G G) and its minor twin for the last verse (Cm Ab Bb Cm); in eighths; 0 holds, -1 rests */
+/* Level 16's hook (DRAFT, original): the chorus in E minor, and the verse's line for the last verse (Cm Ab Bb B: its E flat is the B chord's D sharp, the same note); in eighths; 0 holds, -1 rests */
 static const int8_t PP_SWJ[8][8] = {
-    {79, 0, 0, 76, 0, 0, 72, 0}, {77, 0, 0, 81, 0, 0, 84, 0}, {83, 0, 0, 0, 81, 0, 79, 0}, {76, 0, 0, 0, 0, 0, 0, 0},
-    {79, 0, 0, 76, 0, 0, 72, 0}, {77, 0, 0, 81, 0, 0, 84, 0}, {86, 0, 0, 0, 83, 0, 79, 0}, {79, 0, 0, 0, 0, 0, 74, 0}};
+    {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 0, 0},
+    {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (draft 2: the chorus in E minor, Em C D Em Em C D B) */
 static const int8_t PP_SWM[4][8] = {
-    {79, 0, 0, 75, 0, 0, 72, 0}, {75, 0, 0, 80, 0, 0, 84, 0}, {82, 0, 0, 0, 79, 0, 77, 0}, {75, 0, 0, 0, 0, 0, 0, 0}};
+    {79, 0, 0, 75, 0, 0, 72, 0}, {75, 0, 0, 80, 0, 0, 84, 0}, {82, 0, 0, 0, 79, 0, 77, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};
 static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synthwave) */
 {
     uint32_t lis = 2u * PP_CYC[15], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, sec = pp_sec, k, major, phr;
@@ -9636,9 +9636,10 @@ static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synth
     {   /* the dynamics and the light: night while you listen (dark, filtered), the minor verse growing, the sunrise (the chorus in major, bright and open), the bridge's neon, the last verse dark then bright */
         float y = (float)pos / 16.0f, x = (float)sc + y;
         eo_sw_dyn = pp_tbar < lis ? 0.35f + 0.15f * ((float)pp_tbar + y) / (float)lis : last ? 0.95f - 0.5f * y : sec == 0u ? 0.5f + 0.25f * x / 8.0f : sec == 1u ? 0.9f : sec == 2u ? 0.6f + 0.35f * (x - 16.0f) / 4.0f : 1.0f;
-        eo_sw_br = major ? 0.95f : 0.25f;
+        eo_sw_br = (pp_tbar >= lis && (sec == 1u || (sec == 3u && sc >= 24u) || last)) ? 0.95f : 0.25f;   /* (dark in C minor; the far key, E minor, bright and open) */
+        (void)major;
     }
-    if (pos == 0u && (pp_tbar == lis - 1u || (pp_tbar >= lis && (sc == 7u || sc == 23u)))) {   /* a riser into each sunrise */
+    if (pos == 0u && (pp_tbar == lis - 1u || (pp_tbar >= lis && (sc == 7u || sc == 23u)))) {   /* a riser into each far-away chorus */
         eo_sw_rs_len = 8.0f * (float)PP_PER[15] / 1000.0f;
         eo_sw_rs_trig++;
     }
@@ -9658,9 +9659,9 @@ static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synth
             eo_sw_kk_trig++;
             eo_sw_sn_v = 1.0f;
             eo_sw_sn_trig++;
-            eo_sw_ld = 84;
+            eo_sw_ld = 83;
             eo_sw_ld_trig++;
-            eo_sw_bs = 36;
+            eo_sw_bs = 40;
             eo_sw_bs_trig++;
         }
         if (pos == 8u) {
@@ -9722,7 +9723,7 @@ static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synth
         if (sec == 1u)
             n = PP_SWJ[sc - 8u][e8];
         else if (sec == 3u)
-            n = sc < 24u ? PP_SWM[sc - 20u][e8] : PP_SWJ[sc - 20u][e8];
+            n = sc < 24u ? PP_SWM[sc - 20u][e8] : PP_SWJ[sc - 24u][e8];
         else if (e8 == 0u && eo_sw_ld >= 0)
             n = -1;
         if (n != 0) {
@@ -10413,7 +10414,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     }
 }
 /* ---- the stream's chat: her lines get bolder level by level (shy at first, at home by the end); the Helper only speaks after a long struggle; the Drive-by wanders in and out. All DRAFT copy, kept in the SpeakHer dialogue sheet. ---- */
-static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. surf one. i have never seen water", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "house. it goes boots. i dont have boots", "gospel. i asked the choir. the choir is me", "dub. i turned the echo up. up. up", "ok this one is fast. like, italian fast", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "it is night in the song. wait for the sunrise"};
+static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. surf one. i have never seen water", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "house. it goes boots. i dont have boots", "gospel. i asked the choir. the choir is me", "dub. i turned the echo up. up. up", "ok this one is fast. like, italian fast", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "it is night in the song. hold on, we are going far"};
 static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont", "wave coming. hold on", "mirror ball moment. be ready", "bridge. sip something", "drop incoming. maybe", "everybody now", "echo bridge. bridge. bridge", "its getting stormy in here", "that low G will not leave. ignore it", "chat the music box is winding down. stay with me", "neon. so much neon"};
 static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again", "is this the beach stream", "wait is that a disco ball", "is this the jazz cafe", "who turned on the club", "wait is this church", "i can hear the reverb from here", "who put the violin on fast forward", "is this a lullaby or a test", "why is this so moody. i love it", "is this a driving game. it sounds like a driving game"};
 static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher", "gotta catch a wave", "staying alive. bye", "ciao", "rave on. bye", "amen. bye", "bye. bye. bye", "too many notes. bye", "too pretty. need a nap. bye", "too sad to stay. jk. bye", "gotta drive into the sunset. bye"};
@@ -10421,7 +10422,7 @@ static const char *const PC_GOOD[4] = {"ok this is actually nice", "wait the bas
 static const char *const PC_MEH[3] = {"hmm", "is it supposed to do that", "i like the drums"};
 static const char *const SH_LIFT[3] = {"wait is that a melody", "ok that fill was cool", "who added that bass??"};
 static const char *const SH_BASS = "oh the bass is you!";
-static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "that was a lot of waves. i stayed upright. mostly.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "the floor was full. i think. i cant see the floor.", "i got chills. speakers dont get chills. i got them.", "that echo is still going somewhere. thank you.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "minor, then major, same home. you drove right through it"};
+static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "that was a lot of waves. i stayed upright. mostly.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "the floor was full. i think. i cant see the floor.", "i got chills. speakers dont get chills. i got them.", "that echo is still going somewhere. thank you.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "the song drove off to E minor and you followed it. wow"};
 static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "the wave got us. again? i will bring a towel.", "the ball spun without us. again?", "bossa is sneaky. the chords move early. again?", "the beat kept going without us. again?", "the choir lost its place. one more time?", "the echo ate us. again?", "those chords fell fast. one more go?", "that bass is a liar. listen past it. again?", "home is A this time, not C. one more go?", "the sun came up and we lost the road. again?"};
 /* THE ROSTER. 0 SpeakHer, 1 the Helper, 2 to 4 the Drive-by (by level), then the regulars: 5 a spammer, 6 a pedant, 7 a hype goblin, 8 a supporter, 9 a weirdo, 10 a lurker, 11 to 13 the pranksters (the only ones the mod kicks), 14 the mod. 15 and 16 are the system (the bot, and the mod's actions): drawn as a dim band with a stripe, not as a chatter. */
 #define PC_MOD 14u
@@ -10667,7 +10668,7 @@ static const char *const PC_GREAT[3] = {"that last round was CLEAN", "back to ba
 static const char *const PC_LATE[4] = {"just got here. whats happening", "is this the pitch thing", "did i miss it", "wait is she live"};
 static uint8_t pc_ses_kick, pc_cb_done;        /* how many have been kicked since the game was switched on, and whether the callback has been said */
 
-static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "so this is a wave. cool. wet", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song got happy and the home note stayed. respect"};
+static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "so this is a wave. cool. wet", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song moved to a new key. no forwarding address"};
 static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "128 bpm. we are at 90. whatever", "faith in a tempo. i have faith in naps", "sponsored by echo. by echo. ok", "allegro. is that a snack", "well tempered. like a snack at room temperature", "a minor. is that a small snack", "a neon grid. can i eat it"};
 static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
 static const char *const PC_VAN_BACK = "still here. chat got bigger. nice";
@@ -10689,7 +10690,7 @@ static const pc_conv_t PC_STORY[PP_NLVL] = {
     {{0, 14, 0}, {"someone requested four seasons. i only have one season", "which one", "stream season"}},   /* (Level 13: DRAFT) */
     {{0, 8, 0}, {"my bass note has been lying to me this whole time", "the bass is not the boss", "putting that on a mug"}},   /* (Level 14: DRAFT) */
     {{0, 9, 0}, {"todays home is A minor. its a little sad in here", "sad is a home too", "ok that was beautiful gerald"}},   /* (Level 15: DRAFT) */
-    {{0, 7, 0}, {"same home, two moods. me every monday", "minor monday major friday", "putting that on the mug too"}}};   /* (Level 16: DRAFT) */
+    {{0, 7, 0}, {"my song moved to E minor. i didnt even pack", "how far is E minor from here", "four half steps and a whole vibe"}}};   /* (Level 16: DRAFT) */
 static const char *const PC_REPLAY[3] = {"rewatching the classics", "this is the one where it got good", "i was here for this one"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
