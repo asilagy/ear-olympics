@@ -198,4 +198,6 @@ expect ppscore >-1
 wait 300
 expect ppphase 2
 expect ppbqv2 >20
+expect ppbqv3 >30
+expect ppbqbr >12
 wavstop

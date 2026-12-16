@@ -199,6 +199,8 @@ expect ppscore >-1
 wait 300
 expect ppphase 2
 expect ppbqv2 >20
-expect ppbqv1 >60
+expect ppbqv1 >40
+expect ppbqv3 >30
+expect ppbqbr >12
 expect ppbqhp >300
 
