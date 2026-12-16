@@ -634,6 +634,9 @@ static volatile int32_t eo_bq_hp = -1, eo_bq_vn[3] = {-1, -1, -1}, eo_bq_br[4] =
 static volatile float eo_bq_hp_v;            /* the pluck's strength */
 static volatile uint32_t eo_bq_vn_trig[3], eo_bq_br_trig;   /* a new note of the lead, the round, the strings; a new brass chord */
 static volatile int32_t eo_bq_bs = -1;       /* Level 10: the bass's note (-1: silent) */
+static volatile int32_t eo_bq_tr_up = -1, eo_bq_tr_lo = -1;   /* Level 10: a trill on the lead's note: its upper note, and the lower note of its closing turn (-1: none) */
+static volatile uint32_t eo_bq_tr_trig;
+static volatile float eo_bq_tr_len;          /* how long it trills, in seconds, before it settles */
 static volatile uint32_t eo_bq_bs_trig;
 static volatile float eo_bq_dyn = 0.5f;      /* Level 10: the dynamics, 0 (very soft) to 1 (full): the phrases swell and fall back */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
 static volatile float eo_bn_gt_v, eo_bn_sh_v, eo_bn_gt_mute;   /* (eo_bn_gt_mute: 0 open, ringing and brighter; 1 palm-muted, short and dark) */
@@ -1055,6 +1058,9 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
     static float vn_inc[3], vn_tinc[3], vn_lev[3], vn_p1[3], vn_p2[3], vn_p3[3], vn_l[3], vn_b[3], vn_fe[3], vn_vib[3], vn_age[3];
     static float br_p1[4], br_p2[4], br_inc[4], br_lev[4], br_l[4], br_b[4], br_age[4];
     static int32_t br_n[4] = {-1, -1, -1, -1};
+    static uint32_t tr_seen;
+    static float tr_t = 9.0f, tr_next, tr_d, tr_len, tr_ui, tr_mi, tr_li, br_bt[4], br_bs[4];
+    static uint8_t tr_on, tr_up;
     static float bs_inc, bs_tinc, bs_lev, bs_ph, bs_ph2, bs_l1, bs_l2, bs_fe, bs_age, bs_vib;
     uint32_t k;
     dyn += (eo_bq_dyn - dyn) * 0.00006f;    /* (the dynamics move smoothly: a crescendo, never a step) */
@@ -1103,14 +1109,53 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
                 vn_age[k] = 0.0f;
             }
         }
+        if (k == 0u) {                       /* the trill: it leans on the upper note, starts slower and speeds up, slurred (one bow, no new attacks); at a cadence it closes with a turn (the note below, then home) */
+            if (tr_seen != eo_bq_tr_trig) {
+                tr_seen = eo_bq_tr_trig;
+                if (eo_bq_tr_up >= 0 && eo_bq_vn[0] >= 0) {
+                    tr_ui = eo_note_inc(eo_bq_tr_up);
+                    tr_mi = eo_note_inc(eo_bq_vn[0]);
+                    tr_li = eo_bq_tr_lo >= 0 ? eo_note_inc(eo_bq_tr_lo) : 0.0f;
+                    tr_len = eo_bq_tr_len;
+                    tr_on = 1;
+                    tr_up = 1;
+                    tr_t = 0.0f;
+                    tr_d = 0.16f;                /* (the lean on the upper note) */
+                    tr_next = tr_d;
+                    vn_tinc[0] = tr_ui;
+                }
+            }
+            if (tr_on) {
+                if (eo_bq_vn[0] < 0 || vn_seen[0] != eo_bq_vn_trig[0]) {
+                    tr_on = 0;
+                } else if (tr_t >= tr_len) {     /* the close */
+                    if (tr_li > 0.0f && tr_t < tr_len + 0.075f)
+                        vn_tinc[0] = tr_li;
+                    else {
+                        vn_tinc[0] = tr_mi;
+                        tr_on = 0;
+                    }
+                } else if (tr_t >= tr_next) {
+                    tr_up = (uint8_t)!tr_up;
+                    tr_d = tr_d > 0.075f ? 0.095f - 0.04f * (tr_t / tr_len) : 0.055f + 0.02f * (1.0f - tr_t / tr_len);   /* (slower at first, then faster) */
+                    if (tr_d < 0.05f)
+                        tr_d = 0.05f;
+                    tr_next = tr_t + tr_d;
+                    vn_tinc[0] = tr_up ? tr_ui : tr_mi;
+                }
+                tr_t += 1.0f / 44100.0f;
+            }
+        }
         vn_lev[k] += (tg - vn_lev[k]) * (tg > vn_lev[k] ? (k == 2u ? 0.0012f : 0.003f) : (k == 2u ? 0.0004f : 0.0008f));   /* (the strings bow in and let go more slowly) */
         if (vn_lev[k] < 0.0005f)
             continue;
-        vn_inc[k] += (vn_tinc[k] - vn_inc[k]) * (k == 0u ? 0.0025f : 0.004f);
+        vn_inc[k] += (vn_tinc[k] - vn_inc[k]) * (k == 0u ? (tr_on ? 0.012f : 0.0025f) : 0.004f);   /* (a trill moves fast but smoothly, a finger, not a jump) */
         vn_vib[k] += (5.2f + 0.6f * dy) / 44100.0f;
         if (vn_vib[k] >= 1.0f)
             vn_vib[k] -= 1.0f;
         dv = vn_age[k] < 0.2f ? 0.0f : vn_age[k] > 0.8f ? 1.0f : (vn_age[k] - 0.2f) / 0.6f;
+        if (k == 0u && tr_on)
+            dv = 0.0f;                       /* (no vibrato while it trills) */
         vb = 1.0f + dv * (k == 0u ? 0.0065f : 0.004f) * fm_sinf(6.2831853f * vn_vib[k]);
         sw = 0.82f + 0.3f * (vn_age[k] > 0.9f ? 1.0f : vn_age[k] / 0.9f);   /* (the swell on a held note) */
         vn_p1[k] += vn_inc[k] * vb;
@@ -1147,8 +1192,8 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
         for (k = 0; k < 4u; k++) {
             if (eo_bq_br[k] >= 0 && eo_bq_br[k] != br_n[k]) {
                 br_inc[k] = eo_note_inc(eo_bq_br[k]);
-                if (br_lev[k] < 0.05f)
-                    br_age[k] = 0.0f;
+                br_age[k] = 0.0f;
+                br_bt[k] = 1.0f;                 /* (a small bite at the start of each new note) */
             }
             if (eo_bq_br[k] >= 0)
                 br_n[k] = eo_bq_br[k];
@@ -1164,14 +1209,16 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
         br_p2[k] += br_inc[k] * 1.003f;
         br_p2[k] -= (float)(int32_t)br_p2[k];
         x = eo_lookup(eo_wt_saw, br_p1[k]) + eo_lookup(eo_wt_saw, br_p2[k]);
-        op = br_age[k] < 0.12f ? br_age[k] / 0.12f : br_age[k] < 0.5f ? 1.0f - 0.4f * (br_age[k] - 0.12f) / 0.38f : 0.6f;
-        fc = (350.0f + 1500.0f * op) * (0.55f + 0.6f * dy);
+        br_bs[k] += (br_bt[k] - br_bs[k]) * 0.006f;   /* (the bite rises in a few ms: an edge, not a click) */
+        br_bt[k] *= 0.99965f;                /* (and is gone in about a tenth of a second: a soft sforzando, then piano) */
+        op = br_bs[k];
+        fc = 260.0f + 1400.0f * op + 200.0f * dy;   /* (dark and soft, a little brighter in the bite) */
         f = fc * 1.4247e-4f;
         br_l[k] += f * br_b[k];
         hi = x - br_l[k] - 0.9f * br_b[k];
         br_b[k] += f * hi;
-        fkm += br_l[k] * br_lev[k] * (0.3f + 0.7f * dy) * 0.016f;
-        rs += br_l[k] * br_lev[k] * 0.01f;
+        fkm += br_l[k] * br_lev[k] * (0.55f + 0.45f * op) * (0.5f + 0.5f * dy) * 0.0085f;
+        rs += br_l[k] * br_lev[k] * 0.006f;
         br_age[k] += 1.0f / 44100.0f;
     }
     {   /* the bass: a warm bowed synth bass (two saws a hair apart and a triangle under them, a gentle two-stage low-pass that opens a little at each note); legato, no hard starts or stops (no clicks) */
@@ -7699,7 +7746,7 @@ static void pp_bossa_pos(uint32_t pos)       /* one sixteenth of Level 9 (bossa)
         }
     }
 }
-static volatile uint32_t pp_bq_hp_n, pp_bq_v1_n, pp_bq_v2_n, pp_bq_v3_n, pp_bq_br_n;   /* Level 10: harpsichord plucks, first-violin notes, second-violin notes so far (the tests count them) */
+static volatile uint32_t pp_bq_hp_n, pp_bq_v1_n, pp_bq_v2_n, pp_bq_v3_n, pp_bq_br_n, pp_bq_tr_n;   /* Level 10: harpsichord plucks, first-violin notes, second-violin notes so far (the tests count them) */
 /* Level 10's tune (DRAFT, an original line in a baroque style, not Pachelbel's; draft 4): one bar per chord of C G Am Em F C F G, in eighths; 0 holds, -1 rests */
 static const int8_t PP_BQM[8][8] = {
     {76, 0, 0, 77, 76, 0, 74, 0}, {79, 0, 0, 0, 83, 0, 81, 0}, {84, 0, 0, 0, 81, 0, 79, 0}, {76, 0, 0, 0, 79, 0, 0, 0},
@@ -7797,14 +7844,6 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
         eo_bq_hp_trig++;
         pp_bq_hp_n++;
     }
-    if (pp_tbar >= lis && !pp_thin_on && !last && pp_sec == 3u && pp_emb >= 1u) {   /* a trill at the end of each half of the tune (once the round is in), the way a harpsichordist (or a Moog) would ornament it */
-        uint32_t m = (sc >= 20u ? sc - 20u : sc) & 7u;
-        if ((m == 3u || m == 7u) && pos >= 10u && pos <= 14u) {   /* (on the long note that ends each half: G-A, then D-E) */
-            int32_t lo = m == 3u ? 79 : 74;
-            pp_bq_play(0u, pos == 14u ? lo : (pos & 1u) ? lo : lo + 2);
-            return;
-        }
-    }
     if (!ev || pp_tbar < lis)
         return;
     if (pp_thin_on) {                        /* (a bar the help ladder thins: the violins rest) */
@@ -7845,6 +7884,13 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
             pp_bq_play(0u, n);
             if (pp_sec == 3u)
                 pp_bq_play(2u, n > 0 ? n - 12 : n);
+            if (pp_sec == 3u && e8 == 4u && (m == 3u || m == 7u) && pp_emb >= 1u) {   /* a baroque trill on the long note that ends each half of the tune (the last verse): from the note above, G-A, then D-E with a closing turn into the cadence */
+                eo_bq_tr_up = m == 3u ? 81 : 76;
+                eo_bq_tr_lo = m == 7u ? 72 : -1;
+                eo_bq_tr_len = m == 7u ? 0.85f : 0.7f;
+                eo_bq_tr_trig++;
+                pp_bq_tr_n++;
+            }
         }
         if (sc >= 8u && pp_emb >= 1u)        /* the second violin: the same tune two bars behind and an octave down, a round (from the repeat, once you are playing along) */
         {
@@ -13723,6 +13769,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_bq_v1_n;
     else if (!strcmp(what, "ppbqv3"))        /* Level 10: the string section's notes */
         *got = (int)pp_bq_v3_n;
+    else if (!strcmp(what, "ppbqtr"))        /* Level 10: trills */
+        *got = (int)pp_bq_tr_n;
     else if (!strcmp(what, "ppbqbr"))        /* Level 10: brass chords */
         *got = (int)pp_bq_br_n;
     else if (!strcmp(what, "ppbqv2"))        /* Level 10: second-violin notes (the round) */

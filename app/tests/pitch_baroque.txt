@@ -202,5 +202,6 @@ expect ppbqv2 >20
 expect ppbqv1 >40
 expect ppbqv3 >30
 expect ppbqbr >12
+expect ppbqtr >1
 expect ppbqhp >300
 

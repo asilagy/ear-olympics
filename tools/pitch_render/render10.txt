@@ -200,4 +200,5 @@ expect ppphase 2
 expect ppbqv2 >20
 expect ppbqv3 >30
 expect ppbqbr >12
+expect ppbqtr >1
 wavstop
