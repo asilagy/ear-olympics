@@ -617,6 +617,8 @@ static volatile uint8_t eo_pop_oct;          /* Level 2: 1 while the lead double
 static volatile uint32_t eo_rg_sk_trig, eo_rg_og_trig;   /* Level 4 (reggae): the guitar skank and the organ bubble, each struck by a count; their chords and how hard */
 static volatile int32_t eo_rg_sk[3] = {-1, -1, -1}, eo_rg_og[3] = {-1, -1, -1};
 static volatile float eo_rg_sk_vel, eo_rg_og_vel;
+static volatile int32_t eo_dr_sol[3] = {-1, -1, -1};   /* Level 6's bridge: a Solina string ensemble holds the chord */
+static volatile float eo_dr_sol_vol;
 static volatile uint8_t eo_ppchk;            /* 1 during the sound check: its own plain sound (a soft organ pad on the chords), whatever level you are on */
 static volatile uint32_t eo_rk_gt_trig, eo_rk_tap_trig, eo_rk_cr_trig;   /* Level 5 (rock): a guitar pluck (its notes, palm-muted or open, how hard), a tapped run (its chord, its speed), a crash */
 static volatile int32_t eo_rk_gt[3] = {-1, -1, -1}, eo_rk_tap[3];
@@ -812,6 +814,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static uint32_t td_w, sp_seen, sp_i, sp_api[3];
     static uint8_t td_ok, td_ph;
     static float td_acc, td_lp, td_hp, td_out, td_wob, td_dv, td_gate, sp_gate, sp_lp, sp_out;
+    static float dr_brs_out;                 /* the backbeat swish, a sample late (dreamy sends it to the reverb) */
     static float rg_rs, rg_ds, rg_thr, rg_rim, md_lp, rm_ph2;    /* reggae: the reverb and echo sends (a sample late), the throw's level, the cross-stick's last sample, the melodica's breath */
     static float vc_age = 9.0f, vc_ph, vc_inc, vc_l1, vc_b1, vc_l2, vc_b2, vc_f1 = 0.05f, vc_f2 = 0.12f;   /* the vocoder chant */
     static float cp_age = 9.0f, cp_vel, cp_lp, cp_lp2;                                                 /* the handclap */
@@ -1953,6 +1956,43 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 } else {
                     rg_ds = rg_rs = rg_thr = 0.0f;
                 }
+                if (eo_pplvl == 5u && !ad)       /* (dreamy: the last strike of each fill rings out in the reverb) */
+                {                                /* (softened: only its lower, rounder part goes in) */
+                    static float dr_sl;
+                    dr_sl += 0.25f * (dr_brs_out * 1.75f - dr_sl);   /* (halfway between the bright first try and the darker second) */
+                    rg_rs += dr_sl;
+                }
+                if (eo_pplvl == 5u && !ad) {         /* dreamy's bridge: a Solina (string machine): three saws a note, each wavering at its own slow and fast rate (the ensemble), soft and dark, swelling in */
+                    static float so_v, so_p[3][3], so_l1, so_l2, so_hp, so_lfo[2];
+                    uint32_t k, m;
+                    so_v += (eo_dr_sol_vol - so_v) * 0.00004f;
+                    if (so_v > 0.0005f) {
+                        float x = 0.0f, l0, l1;
+                        so_lfo[0] += 0.63f / 44100.0f;
+                        so_lfo[1] += 5.7f / 44100.0f;
+                        if (so_lfo[0] >= 1.0f)
+                            so_lfo[0] -= 1.0f;
+                        if (so_lfo[1] >= 1.0f)
+                            so_lfo[1] -= 1.0f;
+                        for (k = 0; k < 3u; k++) {
+                            float inc;
+                            if (eo_dr_sol[k] < 0)
+                                continue;
+                            inc = eo_note_inc(eo_dr_sol[k]) * bend;
+                            for (m = 0; m < 3u; m++) {
+                                l0 = fm_sinf(6.2831853f * (so_lfo[0] + 0.33f * (float)m));
+                                l1 = fm_sinf(6.2831853f * (so_lfo[1] + 0.33f * (float)m));
+                                so_p[k][m] += inc * (1.0f + 0.0035f * l0 + 0.0012f * l1);
+                                so_p[k][m] -= (float)(int32_t)so_p[k][m];
+                                x += eo_lookup(eo_wt_saw, so_p[k][m]);
+                            }
+                        }
+                        so_l1 += 0.22f * (x - so_l1);
+                        so_l2 += 0.22f * (so_l1 - so_l2);
+                        so_hp += 0.03f * (so_l2 - so_hp);
+                        fkm += (so_l2 - so_hp) * so_v * 0.011f;
+                    }
+                }
                 if (pop) {                           /* the piano: the chord struck on each eighth (a hammer, a bright start that mellows as it rings), three notes of sines and their octave and twelfth */
                     uint8_t on = ctgt[0] > 0.01f;
                     uint32_t k;
@@ -2080,6 +2120,14 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     }
                 }
                 pp_duck = step_age < 0.09f ? 1.0f - 0.28f * (1.0f - step_age * (1.0f / 0.09f)) : 1.0f;   /* the chords and the tune breathe out of the kick's way (a little pump) */
+                if (eo_pplvl == 5u && !ad) {         /* Level 6 (dreamy): each chord swells in over about a second, and its low end is cut (below about 250 Hz) to leave room for your bass */
+                    static float dr_sw, dr_hp;
+                    if (pp_stenv > 0.999f)
+                        dr_sw = 0.15f;
+                    dr_sw += (1.0f - dr_sw) * 0.00005f;
+                    dr_hp += 0.035f * (tb - dr_hp);
+                    tb = (tb - dr_hp) * dr_sw * 1.5f;
+                }
                 pp_lp_a += sa * (tb - pp_lp_a);       /* each level filters its stabs and its melody its own way */
                 pp_lp_b += pg->mel_lp * (tw - pp_lp_b);
                 cs += (pp_clip(pp_lp_a, pg->st_drv ? 3.0f : 0.0f) * pg->st_g + pp_clip(pp_lp_b, pg->mel_drv ? 3.0f : 0.0f) * pg->mel_g + fkm) * pp_duck + lf_plp;
@@ -2223,10 +2271,13 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     brs_s ^= brs_s >> 17;
                     brs_s ^= brs_s << 5;
                     nz2 = (float)(int32_t)(brs_s >> 8) / 8388608.0f - 1.0f;
-                    brs_lp += (pg->lofi ? 0.20f : 0.55f) * (nz2 - brs_lp);
+                    brs_lp += (pg->lofi ? 0.20f : eo_pplvl == 5u && eo_ppmode ? 0.16f : 0.55f) * (nz2 - brs_lp);   /* (dreamy's swish is darker too: its highs shaved) */
                     brs_lp2 += (pg->lofi ? 0.06f : 0.12f) * (brs_lp - brs_lp2);
                     bl += (brs_lp - brs_lp2) * e * (brs_age < (pg->lofi ? 0.010f : 0.004f) ? brs_age * (pg->lofi ? 100.0f : 250.0f) : 1.0f) * BLUB_GAIN * 1.6f * brs_v * pg->brs_g * (pg->lofi ? 0.62f : 1.0f);   /* (Level 1's hat: darker and dustier, a softer start) */
                     brs_age += 1.0f / 44100.0f;
+                    dr_brs_out = brs_v > 0.95f ? (brs_lp - brs_lp2) * e * BLUB_GAIN * brs_v : 0.0f;   /* (only the last, loudest strike of a fill is sent: see dreamy) */
+                } else if (part & 2u) {
+                    dr_brs_out = 0.0f;
                 }
                 if (part & 2u)
                     rg_rim = 0.0f;
@@ -2934,6 +2985,7 @@ static void pp_beat_tick(void);                      /* below, with the chord ta
 static volatile uint8_t pp_ch_now, pp_ch_next;
 static uint32_t pp_mg_n;                     /* Level 3: the sustained synth lines so far */
 static uint32_t pp_chant_n;                  /* Level 2: the chants so far */
+static uint32_t pp_dr_sol_n;                 /* Level 6: the Solina's chords so far */
 static uint32_t pp_harp_n;                   /* Level 2: the harp glissandos so far */
 static uint32_t pp_pop_str_n;                /* Level 2: the string chords laid down so far (the host tests count them) */
 static volatile uint8_t pp_build;            /* Level 2: 1 the first bar of the build into the repeat, 2 the second (it escalates), 0 otherwise */
@@ -6447,7 +6499,7 @@ static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60, 35, 70, 8
 static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA, 0x00, 0xAA, 0x44, 0x00};     /* the loud brush (a backbeat) */
 static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 35, 25, 25, 30, 25, 15};                 /* the quiet brush, in hundredths */
 static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x55, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xAA, 0x4A, 0xAA, 0x01, 0x44};   /* the chord stabs */
-static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 4, 0, 0, 0, 0, 7, 0};                       /* 0: a short stab; else it rings for this many eighths */
+static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 7, 0, 0, 0, 0, 7, 0};                       /* 0: a short stab; else it rings for this many eighths */
 /* the bass line per step: 0 none, 1 the root, 2 its octave, 3 the fifth, 4 the third, 5 and 6 the two steps that lead to the next root */
 static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
 static volatile uint32_t pp_pluck_n;         /* the groove's bass notes struck so far (the tests count them) */
@@ -6927,6 +6979,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_rk_so_note = -1;
         eo_rk_so_trig++;
     }
+    if (pp_lvl != 5u || !pp_beat_on)
+        eo_dr_sol_vol = 0.0f;
     if (pp_lvl != 3u || !pp_beat_on)
         eo_rg_throw = eo_rg_dub = eo_rg_horn = 0;
     if (pp_lvl != 1u || !pp_beat_on)
@@ -6997,6 +7051,17 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         }
         if (lv == 1u && !bm && emb >= 1u)    /* Level 2's piano pulses the chord on every eighth (the ABBA piano) once you are playing along */
             sm = 0xFFu;
+        if (lv == 5u && step == 0u) {        /* Level 6: the bridge's Solina holds each chord (it sits out otherwise) */
+            uint32_t q;
+            if (bm && !pp_thin_on && pp_ch_now < 5u) {
+                for (q = 0; q < 3u; q++)
+                    eo_dr_sol[q] = PP_OCT + 12 + (int32_t)PP_CH[pp_ch_now][q];
+                eo_dr_sol_vol = 1.0f;
+                pp_dr_sol_n++;
+            } else {
+                eo_dr_sol_vol = 0.0f;
+            }
+        }
         if (lv == 1u && step == 0u) {        /* and the strings hold the chord a bar at a time, once you are playing along or the repeat has come (the bridge keeps them, softer) */
             if (!pp_thin_on && (emb >= 1u || pp_tbar >= 2u * PP_CYC[1]) && pp_ch_now < 5u) {
                 uint32_t q;
@@ -12433,6 +12498,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_mg_n;
     else if (!strcmp(what, "ppchant"))       /* Level 2: the "take a chance" chants so far */
         *got = (int)pp_chant_n;
+    else if (!strcmp(what, "ppdrsol"))       /* Level 6: the bridge Solina's chords so far */
+        *got = (int)pp_dr_sol_n;
     else if (!strcmp(what, "ppharp"))        /* Level 2: the harp glissandos so far */
         *got = (int)pp_harp_n;
     else if (!strcmp(what, "pppopoct"))      /* Level 2: 1 while the lead doubles an octave up */
