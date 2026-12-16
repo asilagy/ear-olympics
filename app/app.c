@@ -632,7 +632,10 @@ static volatile int32_t eo_bn_gt[4] = {-1, -1, -1, -1}, eo_bn_fl = -1, eo_bn_cm 
 static volatile uint32_t eo_bq_hp_trig;      /* Level 10 (baroque): a harpsichord pluck */
 static volatile int32_t eo_bq_hp = -1, eo_bq_vn[2] = {-1, -1};   /* the pluck's note; the two violins' notes (-1: silent) */
 static volatile float eo_bq_hp_v;            /* the pluck's strength */
-static volatile uint32_t eo_bq_vn_trig[2];   /* a violin's new note (a bow change) */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
+static volatile uint32_t eo_bq_vn_trig[2];   /* a violin's new note (a bow change) */
+static volatile int32_t eo_bq_bs = -1;       /* Level 10: the bass's note (-1: silent) */
+static volatile uint32_t eo_bq_bs_trig;
+static volatile float eo_bq_dyn = 0.5f;      /* Level 10: the dynamics, 0 (very soft) to 1 (full): the phrases swell and fall back */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
 static volatile float eo_bn_gt_v, eo_bn_sh_v, eo_bn_gt_mute;   /* (eo_bn_gt_mute: 0 open, ringing and brighter; 1 palm-muted, short and dark) */
 static volatile uint32_t eo_ds_bs_trig, eo_ds_ar_trig, eo_ds_hh_trig, eo_ds_cp_trig;   /* Level 8 (disco): a bass sixteenth, an arpeggio note, a hat (closed or open), a clap */
 static volatile int32_t eo_ds_bs_n, eo_ds_ar_n, eo_ds_pd[3] = {-1, -1, -1};
@@ -1044,46 +1047,50 @@ static void __attribute__((noinline)) pp_voice_bossa(float *o_fkm, float *o_rs, 
     (void)rg_ds;
 }
 
-static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs)   /* one sample of Level 10's own voices (a Switched-On Bach sound: three different Moog patches, dry, a touch of room) */
+static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs)   /* one sample of Level 10's own voices (a Switched-On Bach sound: each part its own clean synth voice, played with dynamics, swells and vibrato) */
 {
-    float fkm = 0.0f, rs = 0.0f;
-    static uint32_t hp_seen, hp_rr, vn_seen[2];
-    static float hp_ph[6], hp_inc[6], hp_e[6], hp_fe[6], hp_l[6], hp_b[6];
+    float fkm = 0.0f, rs = 0.0f, dy;
+    static uint32_t hp_seen, hp_rr, vn_seen[2], bs_seen;
+    static float dyn = 0.5f, hp_ph[6], hp_inc[6], hp_e[6], hp_a[6], hp_fe[6], hp_l[6], hp_b[6];
     static float vn_inc[2], vn_tinc[2], vn_lev[2], vn_p1[2], vn_p2[2], vn_l[2], vn_b[2], vn_fe[2], vn_vib[2], vn_age[2];
+    static float bs_inc, bs_tinc, bs_lev, bs_ph, bs_ph2, bs_l1, bs_l2, bs_fe, bs_age, bs_vib;
     uint32_t k;
-    if (hp_seen != eo_bq_hp_trig) {          /* a blip: the arpeggio's note */
+    dyn += (eo_bq_dyn - dyn) * 0.00006f;    /* (the dynamics move smoothly: a crescendo, never a step) */
+    dy = dyn;
+    if (hp_seen != eo_bq_hp_trig) {          /* a pluck of the arpeggio */
         hp_seen = eo_bq_hp_trig;
         if (eo_bq_hp >= 0) {
             uint32_t v = hp_rr++ % 6u;
             hp_inc[v] = eo_note_inc(eo_bq_hp);
-            hp_ph[v] = 0.0f;
             hp_e[v] = eo_bq_hp_v;
+            hp_a[v] = 0.0f;
             hp_fe[v] = 1.0f;
         }
     }
     {
         float hx = 0.0f;
-        for (k = 0; k < 6u; k++) {           /* the arpeggio: a saw through a resonant low-pass that snaps shut on every note (the plucky "bwip") */
+        for (k = 0; k < 6u; k++) {           /* the arpeggio: a saw through a clean low-pass that closes after the pluck; brighter when the music is louder */
             float x, fc, f, hi;
             if (hp_e[k] < 0.001f)
                 continue;
             hp_ph[k] += hp_inc[k];
             hp_ph[k] -= (float)(int32_t)hp_ph[k];
             x = eo_lookup(eo_wt_saw, hp_ph[k]);
-            fc = 350.0f + 3200.0f * hp_fe[k] * hp_e[k];
+            fc = (300.0f + 2800.0f * hp_fe[k] * hp_e[k]) * (0.55f + 0.6f * dy);
             f = fc * 1.4247e-4f;
             hp_l[k] += f * hp_b[k];
-            hi = x - hp_l[k] - 0.95f * hp_b[k];   /* (barely any resonance: a clean bright pluck, not a squelch) */
+            hi = x - hp_l[k] - 0.95f * hp_b[k];
             hp_b[k] += f * hi;
-            hx += hp_l[k] * hp_e[k];
+            hp_a[k] += (1.0f - hp_a[k]) * 0.02f;   /* (a 1 ms start: no click) */
+            hx += hp_l[k] * hp_e[k] * hp_a[k];
             hp_e[k] *= 0.99990f;
             hp_fe[k] *= 0.99935f;
         }
-        fkm += hx * 0.065f;
+        fkm += hx * 0.065f * (0.3f + 0.7f * dy);
         rs += hx * 0.008f;
     }
-    for (k = 0; k < 2u; k++) {               /* the tune (0: a bright, nasal pulse lead with glide and a late vibrato) and the round (1: a hollow square, softer, like a synth clarinet) */
-        float tg = eo_bq_vn[k] >= 0 ? 1.0f : 0.0f, x, vb, fc, f, hi;
+    for (k = 0; k < 2u; k++) {               /* the tune (0: a singing pulse lead) and the round (1: a hollow synth clarinet): each long note swells a little and its vibrato blooms only as it is held */
+        float tg = eo_bq_vn[k] >= 0 ? 1.0f : 0.0f, x, vb, fc, f, hi, dv, sw;
         if (vn_seen[k] != eo_bq_vn_trig[k]) {
             vn_seen[k] = eo_bq_vn_trig[k];
             if (eo_bq_vn[k] >= 0) {
@@ -1094,35 +1101,70 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
                 vn_age[k] = 0.0f;
             }
         }
-        vn_lev[k] += (tg - vn_lev[k]) * (tg > vn_lev[k] ? 0.006f : 0.0015f);
+        vn_lev[k] += (tg - vn_lev[k]) * (tg > vn_lev[k] ? 0.003f : 0.0008f);
         if (vn_lev[k] < 0.0005f)
             continue;
-        vn_inc[k] += (vn_tinc[k] - vn_inc[k]) * (k == 0u ? 0.0025f : 0.004f);   /* (the glide: the lead slides between notes) */
-        vn_vib[k] += 5.6f / 44100.0f;
+        vn_inc[k] += (vn_tinc[k] - vn_inc[k]) * (k == 0u ? 0.0025f : 0.004f);
+        vn_vib[k] += (5.2f + 0.6f * dy) / 44100.0f;
         if (vn_vib[k] >= 1.0f)
             vn_vib[k] -= 1.0f;
-        vb = 1.0f + (vn_age[k] > 0.30f ? 0.005f : 0.0f) * fm_sinf(6.2831853f * vn_vib[k]);
+        dv = vn_age[k] < 0.2f ? 0.0f : vn_age[k] > 0.8f ? 1.0f : (vn_age[k] - 0.2f) / 0.6f;
+        vb = 1.0f + dv * (k == 0u ? 0.0065f : 0.004f) * fm_sinf(6.2831853f * vn_vib[k]);
+        sw = 0.82f + 0.3f * (vn_age[k] > 0.9f ? 1.0f : vn_age[k] / 0.9f);   /* (the swell on a held note) */
         vn_p1[k] += vn_inc[k] * vb;
         vn_p1[k] -= (float)(int32_t)vn_p1[k];
         if (k == 0u) {
-            float q = vn_p1[k] + 0.28f;
+            float q = vn_p1[k] + 0.3f;
             q -= (float)(int32_t)q;
-            x = eo_lookup(eo_wt_saw, vn_p1[k]) - eo_lookup(eo_wt_saw, q);   /* (two saws make a narrow pulse) */
-            fc = 900.0f + 2600.0f * vn_fe[k];
+            x = eo_lookup(eo_wt_saw, vn_p1[k]) - eo_lookup(eo_wt_saw, q);
+            fc = (700.0f + 1800.0f * vn_fe[k] + 900.0f * dv) * (0.6f + 0.6f * dy);   /* (it opens up as the note swells, and with the dynamics) */
         } else {
             vn_p2[k] += vn_inc[k] * vb * 1.002f;
             vn_p2[k] -= (float)(int32_t)vn_p2[k];
             x = eo_lookup(eo_wt_sq, vn_p1[k]) * 0.7f + eo_lookup(eo_wt_tri, vn_p2[k]) * 0.4f;
-            fc = 700.0f + 900.0f * vn_fe[k];
+            fc = (600.0f + 700.0f * vn_fe[k] + 400.0f * dv) * (0.6f + 0.6f * dy);
         }
         f = fc * 1.4247e-4f;
         vn_l[k] += f * vn_b[k];
         hi = x - vn_l[k] - 0.85f * vn_b[k];
         vn_b[k] += f * hi;
-        fkm += vn_l[k] * vn_lev[k] * (k == 0u ? 0.048f : 0.035f);
+        fkm += vn_l[k] * vn_lev[k] * sw * (0.35f + 0.65f * dy) * (k == 0u ? 0.05f : 0.036f);
         rs += vn_l[k] * vn_lev[k] * 0.012f;
-        vn_fe[k] *= 0.99975f;
+        vn_fe[k] *= 0.99985f;
         vn_age[k] += 1.0f / 44100.0f;
+    }
+    {   /* the bass: a warm bowed synth bass (two saws a hair apart and a triangle under them, a gentle two-stage low-pass that opens a little at each note); legato, no hard starts or stops (no clicks) */
+        float tg, x, a;
+        if (bs_seen != eo_bq_bs_trig) {
+            bs_seen = eo_bq_bs_trig;
+            if (eo_bq_bs >= 0) {
+                bs_tinc = eo_note_inc(eo_bq_bs);
+                if (bs_lev < 0.02f)
+                    bs_inc = bs_tinc;
+                bs_fe = 1.0f;
+                bs_age = 0.0f;
+            }
+        }
+        tg = eo_bq_bs >= 0 ? 1.0f : 0.0f;
+        bs_lev += (tg - bs_lev) * (tg > bs_lev ? 0.002f : 0.0006f);
+        if (bs_lev > 0.0005f) {
+            float vb = 1.0f + (bs_age > 0.5f ? 0.0025f : 0.0f) * fm_sinf(6.2831853f * bs_vib);
+            bs_inc += (bs_tinc - bs_inc) * 0.006f;   /* (a quick, smooth move between notes) */
+            bs_vib += 4.8f / 44100.0f;
+            if (bs_vib >= 1.0f)
+                bs_vib -= 1.0f;
+            bs_ph += bs_inc * vb;
+            bs_ph -= (float)(int32_t)bs_ph;
+            bs_ph2 += bs_inc * vb * 1.0025f;
+            bs_ph2 -= (float)(int32_t)bs_ph2;
+            x = 0.4f * (eo_lookup(eo_wt_saw, bs_ph) + eo_lookup(eo_wt_saw, bs_ph2)) + 0.6f * eo_lookup(eo_wt_tri, bs_ph);
+            a = (220.0f + 520.0f * bs_fe + 260.0f * dy) * 1.4247e-4f * 6.2831853f;
+            bs_l1 += a * (x - bs_l1);
+            bs_l2 += a * (bs_l1 - bs_l2);
+            fkm += bs_l2 * bs_lev * (0.82f + 0.18f * bs_fe) * (0.5f + 0.5f * dy) * 0.11f;
+            bs_fe *= 0.99975f;
+            bs_age += 1.0f / 44100.0f;
+        }
     }
     *o_fkm += fkm;
     *o_rs += rs;
@@ -1630,7 +1672,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         bass_seen = eo_bass_trig;
         bass_age = 0.0f;
         bass_tinc = eo_note_inc(eo_bass_note);
-        if (!((fk && eo_bass_slide) || bq))   /* (a funk bass note can slide in from the one before; Level 10's Moog bass always glides a little) */
+        if (!(fk && eo_bass_slide))   /* (a funk bass note can slide in from the one before) */
             bass_inc = bass_tinc;
         bass_len = fk && eo_bass_len > 0.0f ? eo_bass_len : pg->b_len;
         fk_benv = 1.0f;
@@ -2774,23 +2816,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 if ((part & 2u) && bass_age < bass_len) {      /* a plucked bass: a saw whose brightness closes as it decays, over a sub sine; 4 ms in, then a fall (Pitch Please: each level's own) */
                     float fr = 1.0f - bass_age / bass_len;
                     float env = (bass_age < 0.004f ? bass_age * 250.0f : 1.0f) * fr * fr;
-                    if (bq) {                        /* Level 10: a clean synth bassoon-cello (Wendy Carlos-style: a saw and a soft triangle through a gentle two-stage low-pass that opens a little at each note, a soft attack, no drive, no resonance) */
-                        float a2, xb;
-                        env = (bass_age < 0.008f ? bass_age * 125.0f : 1.0f) * (fr < 0.0f ? 0.0f : 0.35f + 0.65f * fr);
-                        bass_inc += (bass_tinc - bass_inc) * 0.0012f;
-                        bass_ph += bass_inc;
-                        if (bass_ph >= 1.0f)
-                            bass_ph -= 1.0f;
-                        xb = eo_lookup(eo_wt_saw, bass_ph) * 0.55f + eo_lookup(eo_wt_tri, bass_ph) * 0.6f;
-                        fk_benv *= 0.99982f;
-                        a2 = (260.0f + 650.0f * fk_benv) * 1.4247e-4f * 6.2831853f;
-                        fk_bl += a2 * (xb - fk_bl);
-                        fk_bb += a2 * (fk_bl - fk_bb);
-                        bs = fk_bb * env * bass_v * BASS_GAIN * 0.95f;
-                        if (bass_age > bass_len)
-                            bs = 0.0f;
-                        bass_age += 1.0f / 44100.0f;
-                    } else if (fk) {                 /* Level 3: the P-Funk bass: a saw over a square an octave down through a resonant filter that snaps shut on every note (the squelch), a sweep from the song, and a slide into the note */
+                    if (fk) {                        /* Level 3: the P-Funk bass: a saw over a square an octave down through a resonant filter that snaps shut on every note (the squelch), a sweep from the song, and a slide into the note */
                         float fc, f, hi, sw;
                         env = (bass_age < 0.003f ? bass_age * 333.0f : 1.0f) * (fr < 0.0f ? 0.0f : fr);
                         bass_inc += (bass_tinc - bass_inc) * 0.0006f;
@@ -7633,10 +7659,11 @@ static void pp_bossa_pos(uint32_t pos)       /* one sixteenth of Level 9 (bossa)
     }
 }
 static volatile uint32_t pp_bq_hp_n, pp_bq_v1_n, pp_bq_v2_n;   /* Level 10: harpsichord plucks, first-violin notes, second-violin notes so far (the tests count them) */
-/* Level 10's tune (DRAFT, an original line in a baroque style, not Pachelbel's): one bar per chord of C G Am Em F C F G, in eighths; 0 holds, -1 rests */
+/* Level 10's tune (DRAFT, an original line in a baroque style, not Pachelbel's; draft 4): one bar per chord of C G Am Em F C F G, in eighths; 0 holds, -1 rests */
 static const int8_t PP_BQM[8][8] = {
-    {72, 0, 76, 79, 84, 0, 83, 0}, {79, 0, 74, 79, 83, 0, 81, 0}, {81, 0, 76, 81, 84, 0, 83, 0}, {79, 0, 76, 79, 83, 0, 0, 0},
-    {81, 0, 77, 81, 84, 0, 86, 84}, {84, 0, 79, 76, 72, 0, 74, 76}, {77, 0, 81, 77, 74, 0, 72, 0}, {74, 0, 0, 0, 71, 0, 74, 0}};
+    {76, 0, 0, 77, 76, 0, 74, 0}, {79, 0, 0, 0, 83, 0, 81, 0}, {84, 0, 0, 0, 81, 0, 79, 0}, {76, 0, 0, 0, 79, 0, 0, 0},
+    {77, 0, 81, 0, 84, 0, 0, 0}, {79, 0, 0, 81, 79, 0, 76, 0}, {84, 0, 0, 0, 72, 0, 74, 0}, {79, 0, 0, 0, 74, 0, 0, 0}};
+/* (draft 4: long notes to sing on; every strong beat is a note of this bar's chord AND of the chord two bars on, so the round under it never clashes) */
 static void pp_bq_play(uint32_t k, int32_t n)
 {
     if (n == 0)
@@ -7659,6 +7686,7 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
             pp_bq_play(0u, -1);
             pp_bq_play(1u, -1);
         }
+        eo_bq_bs = -1;
         return;
     }
     last = (uint32_t)(pp_tbar >= lis && sc == PP_NB - 1u);
@@ -7671,6 +7699,37 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
     t[2] = b + (int32_t)((PP_CH[ch][2] + 12u - PP_CH[ch][0]) % 12u);
     t[3] = b + 12;
     t[4] = t[1] + 12;
+    {   /* the dynamics (like a player's, not a machine's): soft while you listen; each verse swells and falls back; the repeat is bigger; the bridge drops soft and builds; the last verse is full; the end tapers away */
+        float f = (float)pos / 16.0f, x, d;
+        if (pp_tbar < lis)
+            d = 0.5f + 0.12f * ((float)pp_tbar + f) / (float)lis;
+        else if (last)
+            d = 0.8f - 0.45f * f;
+        else {
+            x = (float)sc + f;
+            d = sc < 8u ? 0.62f + 0.18f * fm_sinf(3.14159f * x / 8.0f)
+              : sc < 16u ? 0.75f + 0.22f * fm_sinf(3.14159f * (x - 8.0f) / 8.0f)
+              : sc < 20u ? 0.48f + 0.5f * (x - 16.0f) / 4.0f
+              : x < 26.0f ? 1.0f : 1.0f - 0.2f * (x - 26.0f) / 2.0f;
+        }
+        eo_bq_dyn = d;
+    }
+    if ((pos & 3u) == 0u) {                  /* the bass: its own line, only notes of the chord (no leading notes): a broken octave in quarters in the verses, halves while you listen, a long note a bar in the bridge, a held C at the end */
+        int32_t r = 36 + (int32_t)PP_CH[ch][0], q = (int32_t)(pos >> 2), n = 0;
+        static const int8_t BQ[4] = {0, 7, 12, 7};
+        if (last)
+            n = q == 0 ? 36 : 0;
+        else if (pp_sec == 2u && pp_tbar >= lis)
+            n = q == 0 ? r : 0;
+        else if (pp_tbar < lis || pp_thin_on)
+            n = (q & 1u) ? 0 : r + (q == 2 ? 7 : 0);
+        else
+            n = r + BQ[q];
+        if (n > 0) {
+            eo_bq_bs = n;
+            eo_bq_bs_trig++;
+        }
+    }
     if (last ? pos < 5u : (full || ev)) {    /* the harpsichord: up and down the chord (the last bar: one slow roll up, then it rings) */
         static const uint8_t UP[16] = {0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1};
         eo_bq_hp = t[last ? pos : full ? UP[pos] : UP[e8 * 2u] ];
@@ -7682,12 +7741,9 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
     }
     if (pp_tbar >= lis && !pp_thin_on && !last && pp_sec != 2u && sc >= 8u && pp_emb >= 1u) {   /* a trill at the end of each half of the tune (once the round is in), the way a harpsichordist (or a Moog) would ornament it */
         uint32_t m = (sc >= 20u ? sc - 20u : sc) & 7u;
-        if (m == 3u && pos >= 10u && pos <= 14u) {
-            pp_bq_play(0u, pos == 14u ? 83 : (pos & 1u) ? 83 : 84);
-            return;
-        }
-        if (m == 7u && pos >= 2u && pos <= 6u) {
-            pp_bq_play(0u, pos == 6u ? 74 : (pos & 1u) ? 74 : 76);
+        if ((m == 3u || m == 7u) && pos >= 10u && pos <= 14u) {   /* (on the long note that ends each half: G-A, then D-E) */
+            int32_t lo = m == 3u ? 79 : 74;
+            pp_bq_play(0u, pos == 14u ? lo : (pos & 1u) ? lo : lo + 2);
             return;
         }
     }
@@ -7708,7 +7764,7 @@ static void pp_baroque_pos(uint32_t pos)     /* one sixteenth of Level 10 (baroq
         return;
     }
     if (pp_sec == 2u) {                      /* the bridge (Am Em F G): long notes, two a bar on top, one a bar under it */
-        static const int8_t B1[4][2] = {{84, 83}, {83, 79}, {81, 84}, {83, 86}}, B2[4] = {76, 79, 77, 74};
+        static const int8_t B1[4][2] = {{76, 0}, {79, 0}, {81, 84}, {83, 86}}, B2[4] = {69, 67, 65, 67};   /* (the top climbs while the round falls: a build into the last verse) */
         if (e8 == 0u || e8 == 4u)
             pp_bq_play(0u, B1[sc - 16u][e8 >> 2]);
         if (e8 == 0u)
@@ -7930,6 +7986,8 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_ds_pd_vol = 0.0f;
     if ((pp_lvl != 9u || !pp_beat_on) && (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0))   /* (Level 10's violins lift their bows) */
         eo_bq_vn[0] = eo_bq_vn[1] = -1;
+    if (pp_lvl != 9u || !pp_beat_on)
+        eo_bq_bs = -1;
     if (pp_lvl != 8u || !pp_beat_on) {
         pp_d7 = 0;
         eo_bn_cm = -1;
@@ -8293,7 +8351,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
                     }
                 }
         }
-        if (lv != 2u && lv != 6u && lv != 7u && !pp_rk_stop) {   /* (Level 7's bass riff is played by pp_storm_pos) the bass line of the level: the music points where it goes (Level 3's is played by pp_funk_pos) */
+        if (lv != 2u && lv != 6u && lv != 7u && lv != 9u && !pp_rk_stop) {   /* (Level 10's bass is its own: pp_baroque_pos) */   /* (Level 7's bass riff is played by pp_storm_pos) the bass line of the level: the music points where it goes (Level 3's is played by pp_funk_pos) */
             int32_t n = -1;
             float v = 0.8f;
             uint32_t code = (lv == 1u && pp_tbar >= 2u * PP_CYC[1] + 12u && pp_sec != 2u) ? PP_BASSB[step] : PP_BASS[lv][step];
