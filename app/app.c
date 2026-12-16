@@ -647,6 +647,7 @@ static volatile float eo_gs_pn_v, eo_gs_tb_v, eo_gs_dyn = 0.6f;   /* the piano's
 static volatile uint8_t eo_gs_fast, eo_gs_vow;   /* the Leslie: 0 slow (chorale), 1 fast (tremolo); the choir's vowel: 0 ooh, 1 ah */
 static volatile float eo_bq_br_g = 1.0f, eo_bq_br_att = 0.0005f, eo_bq_br_rel = 0.00025f, eo_bq_br_brt = 0.0f, eo_bq_dyn_k = 0.00006f;   /* the brass section's loudness, how fast it starts and stops (Level 13 plays it as strings, short and bright), the dynamics' speed (Level 13's are terraced: they change at once) */
 static volatile float eo_bq_br_int = 0.5f, eo_bq_br_v = 1.0f;   /* Level 13: how hard the strings play (0: muted, quiet, soft-edged; 1: full, biting, a little gritty), and this stroke's accent */
+static volatile float eo_bq_cm_g = 1.0f, eo_bq_hp_g = 1.0f;   /* how loud the lines under the tune are (the round or clarinet, the strings) and the harpsichord (Level 13 brings them up) */
 static volatile uint8_t eo_bq_ld_fast, eo_bq_br_rebite;   /* Level 13: the lead moves fast (a solo violin's runs), with no glide; the brass section (as strings) bites again on every new stroke, even of the same chord (the motor) */
 /* (above:) the brass's loudness (Level 11's pahs are louder than Level 10's pad) */
 static volatile float eo_bq_dyn = 0.5f;      /* Level 10: the dynamics, 0 (very soft) to 1 (full): the phrases swell and fall back */   /* (eo_bn_cm: the counter-melody's note, -1 none) */
@@ -1113,7 +1114,7 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
             hp_e[k] *= 0.99990f;
             hp_fe[k] *= 0.99935f;
         }
-        fkm += hx * 0.065f * (0.3f + 0.7f * dy);
+        fkm += hx * 0.065f * (0.3f + 0.7f * dy) * eo_bq_hp_g;
         rs += hx * 0.008f;
     }
     for (k = 0; k < 3u; k++) {               /* the tune (0: a singing pulse lead, 2: a string section) and the round (1: a hollow synth clarinet): each long note swells a little and its vibrato blooms only as it is held */
@@ -1201,7 +1202,7 @@ static void __attribute__((noinline)) pp_voice_baroque(float *o_fkm, float *o_rs
         vn_l[k] += f * vn_b[k];
         hi = x - vn_l[k] - 0.85f * vn_b[k];
         vn_b[k] += f * hi;
-        fkm += vn_l[k] * vn_lev[k] * sw * (0.35f + 0.65f * dy) * (k == 0u ? 0.05f : k == 1u ? 0.036f : 0.04f);
+        fkm += vn_l[k] * vn_lev[k] * sw * (0.35f + 0.65f * dy) * (k == 0u ? 0.05f : (k == 1u ? 0.036f : 0.04f) * eo_bq_cm_g);
         rs += vn_l[k] * vn_lev[k] * (k == 2u ? 0.03f : 0.012f);
         vn_fe[k] *= 0.99985f;
         vn_age[k] += 1.0f / 44100.0f;
@@ -8051,6 +8052,8 @@ static void pp_bq_defaults(void)            /* the synth orchestra's usual setti
     eo_bq_dyn_k = 0.00006f;
     eo_bq_ld_fast = 0;
     eo_bq_br_rebite = 0;
+    eo_bq_cm_g = 1.0f;
+    eo_bq_hp_g = 1.0f;
 }
 static void pp_bq_play(uint32_t k, int32_t n)
 {
@@ -8581,6 +8584,8 @@ static void pp_vivace_pos(uint32_t pos)      /* one sixteenth of Level 13 (vivac
     eo_bq_br_rel = 0.004f;
     eo_bq_br_brt = 1300.0f;
     eo_bq_br_rebite = 1;
+    eo_bq_cm_g = 1.9f;                       /* (the lines under the tune come forward) */
+    eo_bq_hp_g = 1.5f;
     if (ch >= PP_NCH || pp_tbar >= lis + PP_NB) {
         if (eo_bq_vn[0] >= 0 || eo_bq_vn[1] >= 0 || eo_bq_vn[2] >= 0) {
             pp_bq_play(0u, -1);
@@ -9124,7 +9129,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             km = 0u;
             sm = 0u;
         }
-        if (((km >> step) & 1u) || (!bm && emb >= 1u && step == 6u && lv != 2u)) {
+        if (((km >> step) & 1u) || (!bm && emb >= 1u && step == 6u && lv != 2u && lv != 9u && lv != 12u)) {   /* (no extra kick for the orchestra: Levels 10 and 13 have no drums) */
             if (lv == 0u) {
                 pp_lag_last = (uint8_t)(4u + hj % 4u);
                 pp_lag_k = pp_lag_last;
