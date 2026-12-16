@@ -201,4 +201,5 @@ expect ppphase 2
 expect ppwzoom >60
 expect ppwzpah >100
 expect ppwzmel >40
+expect ppwzcl >20
 
