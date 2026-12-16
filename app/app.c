@@ -8097,17 +8097,17 @@ static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a ba
             return 0u;
         return CN[(sc >= 20u ? sc - 20u : sc) & 7u];
     }
-    if (lvl == 15u) {                        /* Level 16 (synthwave): a far-away key. The verse in C minor (Cm Ab Bb Cm Cm Ab Bb B: B flat slips up to B, the door), the chorus in E minor (Em C D Em Em C D B; its B slips up to C minor again); the bridge Ab Bb Ab G; the last verse Cm Ab Bb B, then the chorus; it ends on a held E minor */
-        static const uint8_t VM[8] = {9, 10, 11, 9, 9, 10, 11, 12}, VJ[8] = {5, 0, 8, 5, 5, 0, 8, 12}, BW[4] = {10, 11, 10, 3};
+    if (lvl == 15u) {                        /* Level 16 (synthwave): a far-away key, and a door into it. While you listen, C minor, Cm Ab Bb Cm Cm Ab Bb G (G pulls home to C minor). The verse Cm Ab Bb Cm, then Ab G Am B: G belongs to both keys (C minor's pull home, and E minor's own), and Am B is E minor's strongest way home, so B arrives only as the door. The chorus in E minor, Em C D Em Em C D G (G pulls back to C minor). The bridge Ab Bb Ab G. The last verse Cm G Am B, then the chorus; it ends on a held E minor */
+        static const uint8_t LM[8] = {9, 10, 11, 9, 9, 10, 11, 3}, VM[8] = {9, 10, 11, 9, 10, 3, 1, 12}, VJ[8] = {5, 0, 8, 5, 5, 0, 8, 3}, BW[4] = {10, 11, 10, 3}, LV[4] = {9, 3, 1, 12};
         if (bar < lis)
-            return VM[bar & 7u];
+            return LM[bar & 7u];
         sc = bar - lis;
         if (sc >= 28u)
             return 5u;
         if (sc >= 16u && sc < 20u)
             return BW[sc - 16u];
         if (sc >= 20u)
-            return sc < 24u ? VM[sc - 20u + 4u] : VJ[sc - 24u];
+            return sc < 24u ? LV[sc - 20u] : VJ[sc - 24u];
         return sc < 8u ? VM[sc] : VJ[sc - 8u];
     }
     if (lvl == 14u) {                        /* Level 15 (music box, A minor): Am E7 Am Am C G Am E7 (E7 brings G sharp, pulling home to A minor); the bridge F C Dm E7; it ends on a held A minor */
@@ -9616,9 +9616,9 @@ static volatile uint32_t pp_sw_bs_n, pp_sw_ld_n, pp_sw_dr_n;   /* Level 16: bass
 /* Level 16's hook (DRAFT, original): the chorus in E minor, and the verse's line for the last verse (Cm Ab Bb B: its E flat is the B chord's D sharp, the same note); in eighths; 0 holds, -1 rests */
 static const int8_t PP_SWJ[8][8] = {
     {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 0, 0},
-    {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (draft 2: the chorus in E minor, Em C D Em Em C D B) */
+    {79, 0, 0, 76, 0, 0, 71, 0}, {76, 0, 0, 79, 0, 0, 84, 0}, {86, 0, 0, 0, 81, 0, 78, 0}, {79, 0, 0, 0, 0, 0, 74, 0}};   /* (draft 3: the chorus in E minor, Em C D Em Em C D G) */
 static const int8_t PP_SWM[4][8] = {
-    {79, 0, 0, 75, 0, 0, 72, 0}, {75, 0, 0, 80, 0, 0, 84, 0}, {82, 0, 0, 0, 79, 0, 77, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};
+    {79, 0, 0, 75, 0, 0, 72, 0}, {74, 0, 0, 79, 0, 0, 83, 0}, {84, 0, 0, 0, 81, 0, 76, 0}, {78, 0, 0, 0, 0, 0, 75, 0}};   /* (the last verse's way in: Cm G Am B) */
 static void pp_wave_pos(uint32_t pos)        /* one sixteenth of Level 16 (synthwave) */
 {
     uint32_t lis = 2u * PP_CYC[15], ch = pp_ch_now, sc = pp_tbar >= lis ? pp_tbar - lis : 0u, e8 = pos >> 1, ev = (pos & 1u) == 0u, last, sec = pp_sec, k, major, phr;
