@@ -62,9 +62,20 @@ check("app/build/gen/eo_res.bin is what the packer builds now", built.exists() a
 mapfile = ROOT / "app/build/gen/eo_res_map.h"
 check("eo_res_map.h is what the packer writes now", mapfile.exists() and mapfile.read_text() == gen_res.map_header(a),
       "run ./build.sh --host")
-check("the sizes are what the cast, music, title and dog should be",
-      (a["sizes"]["CAST"], a["sizes"]["INTRO"], a["sizes"]["PRES_RLE"], a["sizes"]["TITLE_RLE"], a["sizes"]["DOG"]) ==
-      (76032, 71279, 9196, 25042, 21952), str(a["sizes"]))
+check("the sizes (unpacked) are what the cast, music, title and dog should be",
+      (a["raw_sizes"]["CAST"], a["raw_sizes"]["INTRO"], a["raw_sizes"]["PRES_RLE"], a["raw_sizes"]["TITLE_RLE"], a["raw_sizes"]["DOG"]) ==
+      (76032, 71279, 9196, 25042, 21952), str(a["raw_sizes"]))
+check("the sprites are stored compressed: each item is a directory and its streams, and smaller than the pictures",
+      all(a["sizes"][n] < a["raw_sizes"][n] for n in gen_res.ZITEMS) and a["sizes"]["INTRO"] == a["raw_sizes"]["INTRO"],
+      str({n: (a["raw_sizes"][n], a["sizes"][n]) for n in gen_res.ZITEMS}))
+import struct, zlib                               # noqa: E402,E401
+for n, pics in (("CAST", 22), ("VAN", 7), ("MEOWX", 4), ("DOG", 7)):
+    blob = a["payload"][a["offsets"][n]:a["offsets"][n] + a["sizes"][n]]
+    st = struct.unpack("<%dI" % (pics + 1), blob[:(pics + 1) * 4])
+    ok = st[0] == (pics + 1) * 4 and st[-1] == len(blob) and all(x <= y for x, y in zip(st, st[1:]))
+    pic = (49 * 64) if n == "DOG" else 3456
+    ok = ok and all(len(zlib.decompress(blob[st[i]:st[i + 1]], -15)) == pic for i in range(pics))
+    check(f"{n}: {pics} pictures, a stream each, every one unpacks to {pic} bytes", ok)
 
 # 4. the packer refuses broken headers
 real = gen_res.RES

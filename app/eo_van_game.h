@@ -1617,7 +1617,7 @@ static void van_window_reflect(uint32_t t, int32_t x0, int32_t y0, int32_t w, in
     float ts = (float)t;
     if (!eo_res_ok() || amt <= 0)
         return;
-    sp = wp < 2u ? (const void *)EO_CAST[2][wp] : (const void *)EO_VAN[wp - 2u];
+    sp = wp < 2u ? (const void *)EO_CASTP(2, wp) : (const void *)EO_VANP(wp - 2u);
     spr_pal = EO_CAST_PAL[2];
     if (!bbok[wp]) {
         int32_t sx, sy, l = 96, r = 0, tp = 72;
@@ -3673,7 +3673,7 @@ static void van_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_
     }
     {
         int32_t kx, ky, w0 = EO_CAST_W * num / den, h0 = EO_CAST_H * num / den;
-        const void *sp = (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH) ? (const void *)EO_CAST[2][pose == P_LOUNGE ? 1u : alt ? 1u : 0u] : (const void *)EO_VAN[pose - P_TALK];
+        const void *sp = (pose == P_IDLE || pose == P_LOUNGE || pose == P_FISH) ? (const void *)EO_CASTP(2, pose == P_LOUNGE ? 1u : alt ? 1u : 0u) : (const void *)EO_VANP(pose - P_TALK);
         van_song_squish(now, &kx, &ky);
         spr_jit = 0;
         if (van_mode == VM_BLINK && now - van_blink_t0 > VAN_BLINK_STRAIN0) {   /* and he shivers, the way he does at the end of the song, more and more, like he is holding his eyes open */
@@ -3822,6 +3822,7 @@ static void van_meow_sleep(uint32_t t)   /* she is at 2x, curled on her cushion;
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[10];
+    const void *mx0 = EO_MEOWXP(0);       /* (unpacked once, not for each pixel) */
     for (y = 0; y < 144; y++) {
         int32_t py = y - mv_oy, run = 0, rs = 0, rc = -1;
         float fy = ((float)(y - oy)) * 0.5f;
@@ -3837,7 +3838,7 @@ static void van_meow_sleep(uint32_t t)   /* she is at 2x, curled on her cushion;
                     sy = 37.0f + (fy - 37.0f) / k;
                 }
                 if (sx >= 0.0f && (int32_t)sx < (int32_t)EO_CAST_W && sy >= 0.0f && (int32_t)sy < (int32_t)EO_CAST_H)
-                    c = cast_px((const void *)EO_MEOWX[0], (int32_t)sx, (int32_t)sy);
+                    c = cast_px(mx0, (int32_t)sx, (int32_t)sy);
                 if (c >= 0) {                /* the dark room: everything pulled down and washed blue, like she is in another room with the lights off */
                     uint32_t q = (uint32_t)c, rr = ((q >> 11) & 31u) * 255u / 31u, gg = ((q >> 5) & 63u) * 255u / 63u, bb = (q & 31u) * 255u / 31u;
                     rr = rr * 40u / 100u + 8u;
@@ -3913,7 +3914,7 @@ static void van_fisheye(uint32_t now)   /* his face through a fish-eye lens: the
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[2];
-    sp = (const void *)EO_CAST[2][0];
+    sp = (const void *)EO_CASTP(2, 0);
     for (y = 0; y < 144; y++) {
         int32_t py = y - mv_oy, run = 0, rs = 0, rc = -1;
         float fy = ((float)y - 72.0f) / 72.0f;
@@ -4116,6 +4117,7 @@ static void van_tv_reflect(uint32_t now, int32_t x0, int32_t y0, int32_t w, int3
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[2];
+    const void *vn0 = EO_VANP(0);         /* (unpacked once, not for each pixel) */
     for (y = y0; y < y0 + h; y++) {
         int32_t py = y - mv_oy;
         uint16_t *row;
@@ -4127,7 +4129,7 @@ static void van_tv_reflect(uint32_t now, int32_t x0, int32_t y0, int32_t w, int3
             uint32_t bg, fr, fg, fb, r, g, b;
             if (lx < 0 || ly < 0 || lx * 68 / fw >= 68 || ly * 66 / fh >= 66)
                 continue;
-            c = cast_px(EO_VAN[0], 95 - (14 + lx * 68 / fw), ly * 66 / fh);
+            c = cast_px(vn0, 95 - (14 + lx * 68 / fw), ly * 66 / fh);
             if (c < 0)
                 continue;
             fr = (((uint32_t)c >> 11) & 31u) * 255u / 31u * (uint32_t)blend / 100u;
@@ -4176,6 +4178,7 @@ static void van_tv_glass(uint32_t now, int32_t fy, uint32_t f, int32_t sc0, int3
     int32_t face = eo_res_ok();
     if (face)
         spr_pal = EO_CAST_PAL[2];
+    const void *vn0b = EO_VANP(0);        /* (unpacked once, not for each pixel) */
     for (y = 0; y < 240; y++) {
         int32_t runx = 0;
         uint32_t runc = 0xFFFFFFFFu;
@@ -4190,7 +4193,7 @@ static void van_tv_glass(uint32_t now, int32_t fy, uint32_t f, int32_t sc0, int3
                     int32_t dx = x - fx, dy = y - fy, r2 = dx * dx + dy * dy, k = r2 < R2 ? tv_kmin + (1000 - tv_kmin) * r2 / R2 : 1000;
                     int32_t lx = fx + dx * k / 1000 - ox, ly = fy + dy * k / 1000 - oy;
                     if (lx >= 0 && ly >= 0 && lx * 68 / w < 68 && ly * 66 / h < 66)
-                        c = cast_px(EO_VAN[0], 95 - (14 + lx * 68 / w), ly * 66 / h);
+                        c = cast_px(vn0b, 95 - (14 + lx * 68 / w), ly * 66 / h);
                 }
                 if (c >= 0) {
                     uint32_t cr = (((uint32_t)c >> 11) & 31u) * 255u / 31u * (uint32_t)blend / 100u, cg = (((uint32_t)c >> 5) & 63u) * 255u / 63u * (uint32_t)blend / 100u, cb = ((uint32_t)c & 31u) * 255u / 31u * (uint32_t)blend / 100u;
@@ -4298,7 +4301,7 @@ static int32_t van_lens_px(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_
     sy = Y * 10 / sc;
     if (sx >= 68 || sy >= 66)
         return -1;
-    return cast_px(EO_VAN[0], 95 - (sx + 14), sy);    /* mirrored: a reflection */
+    return cast_px(EO_VANP(0), 95 - (sx + 14), sy);    /* mirrored: a reflection */
 }
 static void van_lens(int32_t fx, int32_t fy, int32_t R, int32_t sc, int32_t blk, int32_t m, int32_t dim, int32_t dark, int32_t clip)
 {
@@ -4401,7 +4404,7 @@ static void van_fish_scene(uint32_t now)   /* the room behind (soft, out of focu
     mdisc(cx, cy + 110 * zm / 1000, 70 * zm / 1000, EO_RGB(50, 38, 32));       /* her shadow on the sill */
     if (eo_res_ok()) {                   /* her bowl, big */
         spr_pal = EO_CAST_PAL[0];
-        spr_paint(cast_px, EO_CAST[0][((now / 900u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, cx - 475 * zs / 10000, cy - 47 * zs / 1000 + (int32_t)((now / 700u) & 1u) * 2, zs, 1000);
+        spr_paint(cast_px, EO_CASTP(0, ((now / 900u) & 1u) ? 1u : 0u), EO_CAST_W, EO_CAST_H, cx - 475 * zs / 10000, cy - 47 * zs / 1000 + (int32_t)((now / 700u) & 1u) * 2, zs, 1000);
     }
     for (i = 0; i < 9u; i++) {           /* bubbles inside the bowl only */
         uint32_t h = (i + 1u) * 2654435761u;
@@ -4822,7 +4825,7 @@ static void van_scene0(uint32_t now)
                 int32_t z = 1000 + (int32_t)((now - st) * 420u / (16u * VAN_UNIT_MS)), px = 120 * z / 1000 - 120, py = 52 * z / 1000 - 52;   /* 1.0x to 1.42x, about her face */
                 van_room(z, 1000, px, py);
                 spr_pal = EO_CAST_PAL[10];
-                spr_paint(cast_px, EO_MEOWX[3], EO_CAST_W, EO_CAST_H, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000);
+                spr_paint(cast_px, EO_MEOWXP(3), EO_CAST_W, EO_CAST_H, 48 * z / 1000 - px, 4 * z / 1000 - py, 3 * z, 2000);
             } else if (van_jam_on && van_jam_act == VJA_FISH && eo_res_ok()) {   /* the jam: cut away to Simone, and the room sounds as it does in her bowl */
                 uint32_t i;
                 mrect(0, 0, 240, 144, EO_RGB(16, 46, 96));
@@ -4834,7 +4837,7 @@ static void van_scene0(uint32_t now)
                     mrect(bx2 + 1, by + 1, 2, 2, EO_RGB(220, 240, 255));
                 }
                 spr_pal = EO_CAST_PAL[0];
-                spr_paint(cast_px, EO_CAST[0][((now / 700u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, 48, 26 + ((now / 400u) & 1u ? 2 : 0), 3, 2);
+                spr_paint(cast_px, EO_CASTP(0, ((now / 700u) & 1u) ? 1u : 0u), EO_CAST_W, EO_CAST_H, 48, 26 + ((now / 400u) & 1u ? 2 : 0), 3, 2);
             } else if (van_jam_on && van_jam_act == VJA_MEOW && van_jam_st == VJ_VAN && eo_res_ok()) {   /* the jam: Meow has the stage, singing */
                 uint32_t beat = now / 175u, i;
                 int32_t sway = (beat & 1u) ? 2 : 0;
@@ -4849,7 +4852,7 @@ static void van_scene0(uint32_t now)
                         sing = 1;
                 if (!seq_on && van_jam_st == VJ_VAN)
                     sing = 1;
-                spr_paint(cast_px, EO_MEOWX[sing ? 1u : 3u], EO_CAST_W, EO_CAST_H, 34, 6 + sway, 9, 5);
+                spr_paint(cast_px, EO_MEOWXP(sing ? 1u : 3u), EO_CAST_W, EO_CAST_H, 34, 6 + sway, 9, 5);
             } else {
                 van_room(1, 1, 0, 0);
                 van_paint(yeah ? P_LOUNGE : van_pose, big ? 56 : 48, big ? 12 : 4, big ? 4 : 3, big ? 3 : 2, now, talk);
@@ -4861,7 +4864,7 @@ static void van_scene0(uint32_t now)
             mrect(178, 86, 56, 46, EO_RGB(40, 90, 150));
             if (eo_res_ok()) {
                 spr_pal = EO_CAST_PAL[0];
-                spr_paint(cast_px, EO_CAST[0][((now / 700u) & 1u) ? 1u : 0u], EO_CAST_W, EO_CAST_H, 186, 92 + bob * 2, 1, 2);
+                spr_paint(cast_px, EO_CASTP(0, ((now / 700u) & 1u) ? 1u : 0u), EO_CAST_W, EO_CAST_H, 186, 92 + bob * 2, 1, 2);
             }
         }
         if (van_chips || van_mode == VM_CHOICE)

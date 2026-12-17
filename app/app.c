@@ -7218,13 +7218,14 @@ static void dog_paint(int32_t ox, int32_t oy, uint32_t pose)
     int32_t x, y;
     if (!eo_res_ok())                    /* the art is in the resource region: none there, none drawn */
         return;
+    const char(*dg)[EO_DOG_W + 1] = EO_DOGP(pose);    /* (unpacked once for the whole picture) */
     for (y = 0; y < EO_DOG_H; y++) {
         if (oy + y * 3 > 150 || oy + y * 3 + 3 < -4)    /* not in this band: skip the row */
             continue;
         for (x = 0; x < EO_DOG_W;) {
-            char c = EO_DOG[pose][y][x];
+            char c = dg[y][x];
             int32_t e = x + 1;
-            while (e < EO_DOG_W && EO_DOG[pose][y][e] == c)
+            while (e < EO_DOG_W && dg[y][e] == c)
                 e++;
             if (c != '.')
                 cv_rect(ox + x * 3, oy + y * 3, (e - x) * 3, 3, eo_dog_col(c));
@@ -7780,7 +7781,7 @@ static int32_t cast_px(const void *s, int32_t x, int32_t y)
 }
 static int32_t dog_px(const void *s, int32_t x, int32_t y)
 {
-    char c = EO_DOG[(uint32_t)(uintptr_t)s][y][x];
+    char c = EO_DOGP((uint32_t)(uintptr_t)s)[y][x];
     return c == '.' ? -1 : (int32_t)eo_dog_col(c);
 }
 static uint8_t spr_flip;                 /* paint the sprite mirrored (facing the other way) */
@@ -7865,7 +7866,7 @@ static void cast_paint(uint32_t who, uint32_t pose, int32_t ox, int32_t oy, int3
     if (!eo_res_ok())
         return;
     spr_pal = EO_CAST_PAL[who];
-    spr_paint(cast_px, EO_CAST[who][pose], EO_CAST_W, EO_CAST_H, ox, oy, num, den);
+    spr_paint(cast_px, EO_CASTP(who, pose), EO_CAST_W, EO_CAST_H, ox, oy, num, den);
 }
 static void dog_paint_sc(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_t den)
 {

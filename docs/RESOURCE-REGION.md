@@ -17,7 +17,7 @@ and sound there, so the app image holds only code, fonts and tables.
 2. At build time `app/gen_res.py` (fm1.toml `gen`) packs them into `app/build/gen/eo_res.bin` and writes `eo_res_map.h` (where each array starts).
 3. fm1-base (fm1.toml `resources`) stamps the file's length and CRC-32 into the firmware and puts the file in the update package; the update loader writes it into the region after the app. The file `app/build/earolympics-res.bin` beside the package is for writing it by hand (`base/tools/fm1_resources.py`).
 4. At boot the base checks that the region holds exactly this build's file. `plat_res()` then returns a pointer into flash (or nothing).
-5. `app/eo_res.h` turns that pointer into the old array names (`EO_CAST`, `EO_INTRO`, `EO_DOG`...), so the drawing and sound code reads them as before.
+5. `app/eo_res.h` turns that pointer into the old array names (`EO_INTRO`, `EO_PRES_RLE`...), so the drawing and sound code reads them as before. The sprites (the cast, Van's poses and Meow's extras, Dogtor) are the exception: they are stored compressed, one picture each (raw DEFLATE; `ZITEMS` in `app/gen_res.py`), and `EO_CASTP(who, pose)`, `EO_VANP(i)`, `EO_MEOWXP(i)` and `EO_DOGP(pose)` unpack the picture asked for into a cache of six in the big-buffer pool (20 KB) with the decoder in `app/eo_inflate.h`. A pointer from them is good until six other pictures have been asked for, so take it where you draw and do not keep it across a frame.
 
 `backup = true` is required by the base (the resource write reuses the restore's transfer). That also gives the FM-1 a backup and restore of the saved settings over USB (`base/tools/fm1_backup.py`); the panel calibration is never part of it.
 
@@ -27,17 +27,19 @@ An install that did not write it, a torn write, or another build's file: the app
 
 ## Adding art or sound
 
-Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/gen_res.py` and a pointer in `app/eo_res.h`, then run `tests/run_tests.sh`. It checks every array byte for byte against what the C compiler reads, and `tools/budget.py` shows the room left. Anything the game needs before the region can be read (fonts, tables) stays in the app.
+Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/gen_res.py` and a pointer in `app/eo_res.h` (a new sprite kind: also `ZITEMS` and `eo_pic`), then run `tests/run_tests.sh`. It checks every array byte for byte against what the C compiler reads (a compressed picture: unpacked with the game's own decoder first), and `tools/budget.py` shows the room left. Anything the game needs before the region can be read (fonts, tables) stays in the app.
 
 ## What is verified where
 
 | Checked | Where |
 | --- | --- |
-| The packed file matches the source arrays byte for byte | tests/res/res_layout.c (native) |
+| The packed file matches the source arrays byte for byte (the sprites after unpacking each picture) | tests/res/res_layout.c (native) |
+| The decoder against zlib: every block type, cut-short and damaged streams, never writes outside its buffer | tests/host/inflate_test.c (native) |
+| The picture cache: every picture right whatever the order, a blank for what is missing or damaged, the region away and back | tests/res/pic_cache_test.c (native) |
 | Region address, sector count, no overlap with the store or panel, payload fits | tests/res_test.py, tools/budget.py |
 | Every screen is pixel-identical to before the move (117 screenshots) | simulator |
 | Movie, music, select, games, backup and restore, and the missing-region fallback | app/tests/res_region.txt and the older scripts |
-| **The flash layout, the real image size, RAM left for the backup buffer, boot time, the install writing the region, the intro music reading flash at 8 kHz without glitches, a backup and restore on hardware** | **only on the FM-1** |
+| **The flash layout, the real image size, RAM left for the backup buffer, boot time, the install writing the region, the intro music reading flash at 8 kHz without glitches, a backup and restore on hardware, how long unpacking a picture takes on the chip and the big-buffer pool left with the picture cache (20 KB)** | **only on the FM-1** |
 
 ## Install and what to check on the device
 

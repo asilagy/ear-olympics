@@ -43,6 +43,15 @@ else
     cat app/build/host/res_layout.cc.log app/build/host/res_layout.log | head -10 | sed 's/^/       /'
     FAIL=1
 fi
+# the picture cache (app/eo_res.h eo_pic): the sprites unpacked a picture at a time, against the source headers' pictures
+if cc -std=c99 -Wall -Wextra -Werror -DPLAT_HOST -Ibase/include -Iapp/build/gen -Iapp -o app/build/host/pic_cache_test tests/res/pic_cache_test.c 2> app/build/host/pic_cache_test.cc.log &&
+   app/build/host/pic_cache_test app/build/gen/eo_res.bin > app/build/host/pic_cache_test.log 2>&1; then
+    echo "  ok   pic_cache_test"
+else
+    echo "  FAIL pic_cache_test (see app/build/host/pic_cache_test.cc.log and pic_cache_test.log)"
+    cat app/build/host/pic_cache_test.cc.log app/build/host/pic_cache_test.log | head -10 | sed 's/^/       /'
+    FAIL=1
+fi
 if python3 tests/res_test.py > app/build/host/res_test.log 2>&1; then
     echo "  ok   res_test"
 else

@@ -2,7 +2,9 @@
  * Copyright (C) 2026 asilagy */
 /* The resource file against the C compiler's own reading of the source headers: tests/run_tests.sh builds this with the SOURCE headers
  * (app/res/eo_*.h, the arrays as C reads them) and checks that app/gen_res.py packed every array, byte for byte, where its map
- * (eo_res_map.h) says, 4-byte aligned, in order, with nothing else in the gaps.
+ * (eo_res_map.h) says, 4-byte aligned, in order, with nothing else in the gaps. The sprites (CAST, VAN, MEOWX, DOG) are stored
+ * compressed, a picture at a time: each is unpacked here with the game's own decoder (app/eo_inflate.h) and compared with the source's
+ * picture, byte for byte.
  *   cc -std=c99 -Wall -Wextra -Werror -Iapp/build/gen -o app/build/host/res_layout tests/res/res_layout.c
  *   app/build/host/res_layout app/build/gen/eo_res.bin */
 #include <stdint.h>
@@ -16,6 +18,7 @@
 #include "../../app/res/eo_van.h"
 #include "../../app/res/eo_look.h"
 #include "eo_res_map.h"
+#include "../../app/eo_inflate.h"
 
 static const uint8_t *bin;
 static size_t bin_n, cursor;           /* the end of the last array checked */
@@ -55,6 +58,54 @@ static void check(const char *name, uint32_t off, const void *src, size_t n)
     cursor = off + n;
 }
 
+static uint32_t le32(const uint8_t *p) { return p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+
+/* a compressed item: a directory of n + 1 stream starts, then the streams (app/gen_res.py ZITEMS); src is the n pictures as the source holds them */
+static void check_z(const char *name, uint32_t off, const void *src, size_t total, size_t pic)
+{
+    size_t n = total / pic, i, in_bytes;
+    uint8_t out[4096];
+    int ok = 1;
+    if (total % pic || pic > sizeof out) {
+        printf("FAIL %s: %zu bytes is not a whole number of %zu-byte pictures\n", name, total, pic);
+        fails++;
+        return;
+    }
+    if (off % 4u || off < cursor || off + (n + 1u) * 4u > bin_n) {
+        printf("FAIL %s: offset %u is misplaced (4-byte aligned, after %zu, inside the file)\n", name, off, cursor);
+        fails++;
+        return;
+    }
+    for (i = cursor; i < off; i++)
+        if (bin[i]) {
+            printf("FAIL %s: byte %zu in the gap before it is not zero\n", name, i);
+            ok = 0;
+            break;
+        }
+    if (le32(bin + off) != (n + 1u) * 4u) {
+        printf("FAIL %s: the first stream should start right after the %zu-entry directory\n", name, n + 1u);
+        ok = 0;
+    }
+    for (i = 0; ok && i < n; i++) {
+        uint32_t a = le32(bin + off + i * 4u), z = le32(bin + off + i * 4u + 4u);
+        if (a > z || off + z > bin_n) {
+            printf("FAIL %s: picture %zu's stream runs %u..%u, not inside the file\n", name, i, a, z);
+            ok = 0;
+        } else if (eo_inflate(bin + off + a, z - a, out, (uint32_t)pic) != pic) {
+            printf("FAIL %s: picture %zu does not unpack to %zu bytes\n", name, i, pic);
+            ok = 0;
+        } else if (memcmp(out, (const uint8_t *)src + i * pic, pic)) {
+            printf("FAIL %s: picture %zu unpacks to other bytes than the header's\n", name, i);
+            ok = 0;
+        }
+    }
+    in_bytes = ok ? le32(bin + off + n * 4u) : 0;
+    if (ok)
+        printf("  ok %-10s at %7u, %zu pictures of %zu bytes: %6zu packed to %6zu\n", name, off, n, pic, total, in_bytes);
+    fails += !ok;
+    cursor = off + in_bytes;
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
@@ -74,7 +125,7 @@ int main(int argc, char **argv)
         fclose(f);
     }
     check("CAST_PAL", EO_RES_OFF_CAST_PAL, EO_CAST_PAL, sizeof EO_CAST_PAL);
-    check("CAST", EO_RES_OFF_CAST, EO_CAST, sizeof EO_CAST);
+    check_z("CAST", EO_RES_OFF_CAST, EO_CAST, sizeof EO_CAST, EO_POSE_BYTES);
     check("INTRO", EO_RES_OFF_INTRO, EO_INTRO, sizeof EO_INTRO);
     check("PRES_PAL", EO_RES_OFF_PRES_PAL, EO_PRES_PAL, sizeof EO_PRES_PAL);
     check("PRES_ROW", EO_RES_OFF_PRES_ROW, EO_PRES_ROW, sizeof EO_PRES_ROW);
@@ -82,9 +133,9 @@ int main(int argc, char **argv)
     check("TITLE_PAL", EO_RES_OFF_TITLE_PAL, EO_TITLE_PAL, sizeof EO_TITLE_PAL);
     check("TITLE_ROW", EO_RES_OFF_TITLE_ROW, EO_TITLE_ROW, sizeof EO_TITLE_ROW);
     check("TITLE_RLE", EO_RES_OFF_TITLE_RLE, EO_TITLE_RLE, sizeof EO_TITLE_RLE);
-    check("DOG", EO_RES_OFF_DOG, EO_DOG, sizeof EO_DOG);
-    check("VAN", EO_RES_OFF_VAN, EO_VAN, sizeof EO_VAN);
-    check("MEOWX", EO_RES_OFF_MEOWX, EO_MEOWX, sizeof EO_MEOWX);
+    check_z("DOG", EO_RES_OFF_DOG, EO_DOG, sizeof EO_DOG, (EO_DOG_W + 1) * EO_DOG_H);
+    check_z("VAN", EO_RES_OFF_VAN, EO_VAN, sizeof EO_VAN, EO_POSE_BYTES);
+    check_z("MEOWX", EO_RES_OFF_MEOWX, EO_MEOWX, sizeof EO_MEOWX, EO_POSE_BYTES);
     check("ROOM_PAL", EO_RES_OFF_ROOM_PAL, EO_ROOM_PAL, sizeof EO_ROOM_PAL);
     check("ROOM_ROW", EO_RES_OFF_ROOM_ROW, EO_ROOM_ROW, sizeof EO_ROOM_ROW);
     check("ROOM_RLE", EO_RES_OFF_ROOM_RLE, EO_ROOM_RLE, sizeof EO_ROOM_RLE);

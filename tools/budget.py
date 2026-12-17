@@ -89,16 +89,17 @@ def total(path):
 # where: "slot" (in the app image: counted from the header) or "res" (in the resource region: the size gen_res.py packs, by item name)
 CATS = [
     ("Fonts (6 sizes, ASCII)", ["app/build/gen/felucca_font.h"], 80_000, "slot"),
-    ("Cast sprites (11 characters x 2 poses, 96x72, 4-bit)", ["CAST_PAL", "CAST"], 160_000, "res"),
+    ("Cast sprites (11 characters x 2 poses, 96x72, 4-bit, each picture packed)", ["CAST_PAL", "CAST"], 160_000, "res"),
     ("Intro music (the movie's sample)", ["INTRO"], 90_000, "res"),
     ("Title and presents art", ["PRES_PAL", "PRES_ROW", "PRES_RLE", "TITLE_PAL", "TITLE_ROW", "TITLE_RLE"], 50_000, "res"),
-    ("Dogtor sprites (1 byte per pixel, unpacked, 7 poses)", ["DOG"], 30_000, "res"),
+    ("Dogtor sprites (7 poses, rows of letters, each picture packed)", ["DOG"], 30_000, "res"),
     ("Cat head", ["app/eo_cat.h"], 5_000, "slot"),
     ("Game tables (Copycat, Dogtor, Simon)", ["app/eo_copycat.h", "app/eo_dogtor.h", "app/eo_simon.h"], 10_000, "slot"),
 ]
 
-# what the plans would add: (what, bytes, where). A pose is 96x72 at 4 bits = 3,456 bytes.
-POSE = 96 * 72 // 2
+# what the plans would add: (what, bytes, where). A pose is 96x72 at 4 bits = 3,456 bytes unpacked; packed (the sprites are stored
+# compressed, one picture each) the cast averages about 1.3 KB a pose, so that is what a new one costs the region.
+POSE = 1_300
 PLANNED = [
     ("Simone: 6 more poses (worried, blank, smug, sunk, thinking, forgetful)", 6 * POSE, "res"),
     ("Every character: 4 more poses each (11 x 4)", 11 * 4 * POSE, "res"),
