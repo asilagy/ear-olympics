@@ -4660,6 +4660,7 @@ static volatile uint32_t seq_lit;        /* the key sounding now, as a bit (0 wh
 static volatile uint32_t seq_root_ms;    /* 0, or: the drone is loud for this long, then soft */
 static volatile uint8_t seq_on, seq_done, seq_show;
 
+static volatile uint8_t pp_rew;                      /* 1: the beat starts again from the first beat of the bar it is in (the pause is over); the bar is not counted again */
 static volatile uint8_t pp_beat_on;                  /* Pitch Please's backing beat: on, the length of an eighth in ms, and a count that restarts the bar */
 static volatile uint16_t pp_beat_per = 333u;
 static volatile uint32_t pp_beat_sig;
@@ -4773,6 +4774,10 @@ static uint8_t pp_on;                     /* Pitch Please's gameplay prototype i
 static uint32_t pp_lit;                   /* the key you hold lights up while it is the right one (nothing else is lit) */
 static void pp_enter(void);
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
+static void pp_run(uint32_t real, uint32_t new_keys, uint32_t keys, uint32_t new_btn);
+static uint8_t pp_pz;                        /* the pause: 0 playing, 1 paused (BUFFERING), 2 the count-in on the way back */
+static uint32_t pp_poff;                     /* the ms the stream has spent paused (so far): its own clock is the real one minus this, and stands still while paused */
+static uint32_t pp_ms(void) { return plat_ms() - pp_poff; }
 static void pp_exit(void);
 static void pp_knob(int32_t e);
 static const char *const PP_LVNAME[PP_NLVL] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "MOODY JAZZ", "DISCO", "BOSSA", "BAROQUE", "WALTZ", "GOSPEL", "VIVACE", "PRELUDE", "MUSIC BOX", "SYNTHWAVE"};   /* each level's name (the bar under the chat, the waiting room) */
@@ -6555,6 +6560,8 @@ static void input(void)
         if (pp_on) {                         /* the gameplay prototype: keys play, PLAY goes on, HOME leaves, knob 1 picks a level you have passed (or the next one) */
             for (k = 0; k < NE; k++) {
                 int32_t e = plat_enc((int)k);
+                if (pp_pz)                   /* (paused: a knob turned now is read and dropped, so it does not come back afterwards) */
+                    continue;
                 if (e && k == EN_K1)
                     pp_knob(e);
                 else if (e && k == EN_K2)
@@ -6562,7 +6569,7 @@ static void input(void)
                 else if (e && k == EN_K3)
                     pp_knob_key(e);
             }
-            pp_frame(plat_ms(), new_keys, keys, new_btn);
+            pp_run(plat_ms(), new_keys, keys, new_btn);
             ui.keys = keys;
             ui.btn = btn;
             lights();
@@ -10100,7 +10107,14 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         pn = (uint32_t)((float)pp_beat_per * f);
         pn = step % 6u < 2u ? pn - 42u : step % 6u >= 4u ? pn + 42u : pn;   /* (draft 3: a broader lilt, beat two about 85 ms early) */
     }   /* this eighth's length (Level 1 swings a little: the bar is as long as ever) */
-    if (seen != pp_beat_sig) {
+    if (pp_rew) {                            /* the pause is over: the first beat of the bar the music stopped in (that bar is set up again, not counted again) */
+        pp_rew = 0;
+        seen = pp_beat_sig;
+        acc = 0u;
+        step = 0u;
+        fire = 1u;
+        pp_tick_bar();
+    } else if (seen != pp_beat_sig) {
         seen = pp_beat_sig;
         acc = 0u;
         step = 0u;
@@ -10586,7 +10600,7 @@ static void pc_clear(void)
     pc_ont = 0u;
     pc_helped = 0u;
     pc_hintn = 0u;
-    pc_hint_t = plat_ms() - 5000u;
+    pc_hint_t = pp_ms() - 5000u;
 }
 static void pc_put(uint8_t who, const char *t)
 {
@@ -11203,6 +11217,8 @@ static void pp_enter(void)
 {
     uint32_t top = PP_TOP > PP_NLVL ? 0u : PP_TOP;     /* the levels you have passed (saved): you come back to the next one */
     pp_on = 1;
+    pp_pz = 0u;
+    pp_poff = 0u;
     eo_ppmode = 1;
     pp_lvl = (uint8_t)(top >= PP_NLVL ? PP_NLVL - 1u : top);
     pp_last = plat_ms();
@@ -11229,6 +11245,8 @@ static void pp_enter(void)
 static void pp_exit(void)
 {
     pp_on = 0;
+    pp_pz = 0u;
+    pp_poff = 0u;
     pp_pre = 0u;
     eo_ppmode = 0;
     pp_keysemi = 0;
@@ -11279,7 +11297,7 @@ static void pp_knob(int32_t e)               /* knob 1: browsing the new creator
         return;
     pp_lvl = (uint8_t)n;
     pp_cur = -1;
-    pp_found_begin(plat_ms());
+    pp_found_begin(pp_ms());
 }
 static void pp_knob_bass(int32_t e)          /* knob 2: your bass, louder or softer (the chat bot says where it is) */
 {
@@ -11649,8 +11667,101 @@ static uint32_t pp_count(void)               /* 4, 3, 2, 1 on the four beats of 
     uint32_t b;
     if (pp_ph != PP_PLAY || !pp_listen || pp_bar != 2u * PP_CYC[pp_lvl] - 1u)
         return 0u;
-    b = (plat_ms() - pp_bar_t) / (2u * pp_beat_per);
+    b = (pp_ms() - pp_bar_t) / (2u * pp_beat_per);
     return b < 4u ? 4u - b : 1u;
+}
+static uint32_t pp_pz_t0, pp_pz_cin, pp_pz_n, pp_pz_clicks;   /* when the pause began (real ms); when the count-in began; the count-in's clicks so far, and in all (the tests count them) */
+static int32_t pp_pz_key;                    /* the key the band was in when it stopped (stopping the band puts it back in C) */
+static float pp_pz_mul;
+static uint32_t pp_pz_n_total;               /* pauses so far (the tests count them) */
+static uint32_t pp_pz_bar;                   /* the bar the beat was in when the pause began (a test checks it is the same after) */
+static void pp_pause_draw(void)              /* the stream has buffered: a box in the middle with the word BUFFERING and a wheel that goes round; on the way back, the count in its place */
+{
+    int32_t k, lead = (int32_t)((plat_ms() / 90u) & 7u);
+    const char *t = pp_pz == 1u ? "BUFFERING" : "BACK IN";
+    mrect(24, 74, 192, 98, EO_RGB(125, 82, 200));
+    mrect(26, 76, 188, 94, EO_RGB(24, 14, 38));
+    mtext(120 - text_w(&FONT_L, t) / 2, 82, &FONT_L, t, C_WHITE);
+    if (pp_pz == 1u) {
+        for (k = 0; k < 8; k++) {            /* eight dots in a ring: the one in front is bright, the ones behind it fade */
+            int32_t back = (lead - k + 8) & 7;
+            float a = (float)k * 0.785398f;
+            mdisc(120 + (int32_t)(15.0f * fm_sinf(a)), 130 - (int32_t)(15.0f * fm_sinf(a + 1.570796f)), 3, mv_scale(EO_RGB(249, 57, 177), (uint32_t)(8 - back)));
+        }
+        mtext(120 - text_w(&FONT_S, "PLAY TO RESUME") / 2, 154, &FONT_S, "PLAY TO RESUME", EO_RGB(176, 166, 205));
+    } else {
+        uint32_t beat = 2u * pp_beat_per, n = (plat_ms() - pp_pz_cin) / beat;
+        char b[2];
+        b[0] = (char)('0' + (n < 4u ? 4u - n : 1u));
+        b[1] = 0;
+        mtext(120 - text_w(&FONT_L, b) / 2, 118, &FONT_L, b, EO_RGB(249, 57, 177));
+    }
+}
+static void pp_run(uint32_t real, uint32_t new_keys, uint32_t keys, uint32_t new_btn)   /* every frame of Pitch Please: PLAY in a round pauses the stream (everything stands still, the band stops); PLAY again counts four and the band comes back on the first beat of the bar it stopped in. HOME still leaves. */
+{
+    uint32_t j;
+    if (!pp_pz) {
+        if (pp_on && (new_btn & (1u << B_PLAY)) && !(new_btn & (1u << B_HOME)) && pp_ph == PP_PLAY && !pp_pre) {
+            pp_pz = 1u;
+            pp_pz_t0 = real;
+            pp_pz_n_total++;
+            pp_pz_bar = pp_tbar;
+            pp_pz_key = pp_keysemi;
+            pp_pz_mul = eo_keymul;
+            pp_beat_on = 0;                  /* the band stops the way it does at an ad: every player lets go, and the bar it is in is kept */
+            pp_held = 0;
+            pp_chord(9u);
+            for (j = 0; j < CHORD_VOICES; j++)
+                eo_chord_note[j] = -1;
+            pp_cur = -1;
+            pp_lit = 0u;
+            voice_note = -1;
+            ui.redraw = 1;
+            return;
+        }
+        pp_frame(real - pp_poff, new_keys, keys, new_btn);
+        return;
+    }
+    if (new_btn & (1u << B_HOME)) {
+        pp_exit();
+        sel_enter();
+        return;
+    }
+    pp_cur = -1;                             /* paused: the keys do nothing */
+    pp_lit = 0u;
+    voice_note = -1;
+    ui.redraw = 1;
+    if (pp_pz == 1u) {
+        if (new_btn & (1u << B_PLAY)) {
+            pp_pz = 2u;
+            pp_pz_cin = real;
+            pp_pz_n = 0u;
+        }
+    } else {
+        uint32_t beat = 2u * pp_beat_per, el = real - pp_pz_cin;
+        if (pp_pz_n < 4u && el >= pp_pz_n * beat) {   /* a click on each of the four beats: a brush and a snare (the brush alone is too quiet to count to), the last one harder */
+            eo_brush_vel = pp_pz_n == 0u ? 0.95f : 0.65f;
+            eo_brush_trig++;
+            eo_snare_vel = pp_pz_n == 3u ? 1.0f : 0.8f;
+            eo_snare_trig++;
+            pp_pz_n++;
+            pp_pz_clicks++;
+        }
+        if (el >= 4u * beat) {               /* back: the stream's clock carries on from the moment it stopped, and the bar starts again */
+            uint32_t v;
+            pp_poff += real - pp_pz_t0;
+            v = real - pp_poff;
+            pp_last = v;
+            pp_bar_t = v;
+            pp_grace_end = v + PP_GRACE;     /* no punishing for the first moments back */
+            pp_ok_t = v;
+            pp_keysemi = pp_pz_key;
+            eo_keymul = pp_pz_mul;
+            pp_pz = 0u;
+            pp_rew = 1;
+            pp_beat_on = 1;
+        }
+    }
 }
 static int32_t look_chat_x(int32_t y, const char *who, uint16_t sq, uint16_t nc, const char *msg, int32_t gap, int32_t draw);
 static int32_t look_wrap(int32_t x, int32_t y, int32_t wpx, const char *msg, uint16_t col, int32_t draw);
@@ -11674,7 +11785,7 @@ static void pp_panel(void)                   /* the left panel: only the chat. N
         mtext(8, 46, &FONT_M, pp_pass ? "LEVEL UP" : "NOT YET", hc);
         mrect(3, 74, 101, 134, EO_RGB(125, 82, 200));
         mrect(4, 75, 99, 132, EO_RGB(36, 20, 52));
-        if (!(((plat_ms() - pp_t0) / 4500u) & 1u))
+        if (!(((pp_ms() - pp_t0) / 4500u) & 1u))
             (void)look_chat_x(80, PC_WHO[0].nm, PC_WHO[0].sq, PC_WHO[0].nc, pp_pass ? CARD_P[pp_lvl] : CARD_F[pp_lvl], 0, 1);
         else {   /* the stream recap, on the card's second page: what the stream was, in numbers (the viewers, the hearts, and what the mod had to do) */
             uint32_t v[3], k, n;
@@ -12832,9 +12943,12 @@ static void pp_perf_num(char *o, uint32_t v)   /* a number as text, up to 5 digi
     o[d] = 0;
 }
 static void look_scene(uint32_t now);
+static void pp_pause_draw(void);
 static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC turned it on) three numbers: the audio's load in percent of its budget and its glitches since boot, the time between frames, and the time a redraw takes (average and worst) */
 {
     look_scene(now);
+    if (pp_on && pp_pz)
+        pp_pause_draw();
     if (pp_on && pp_perf) {
         char a[8], b[8], c[8], d[8], e[8];
         pp_perf_num(a, plat_cpu_pct());
@@ -14166,7 +14280,7 @@ static void draw(void)
         return;
     }
     if (ui.state == ST_LOOK) {
-        mv_bands(look_scene_perf, now);
+        mv_bands(look_scene_perf, pp_on ? pp_ms() : now);
         return;
     }
     if (ui.state == ST_SELECT) {
@@ -15966,6 +16080,20 @@ int app_expect(const char *what, int *got)
         *got = pp_sec;
     else if (!strcmp(what, "ppbar"))
         *got = pp_bar;
+    else if (!strcmp(what, "pppz"))          /* the pause: 0 playing, 1 paused, 2 the count-in */
+        *got = pp_pz;
+    else if (!strcmp(what, "pppzn"))         /* pauses so far */
+        *got = (int)pp_pz_n_total;
+    else if (!strcmp(what, "pppzclk"))       /* count-in clicks so far */
+        *got = (int)pp_pz_clicks;
+    else if (!strcmp(what, "pppoff"))        /* the ms the stream has spent paused (rounded to 100 ms) */
+        *got = (int)(pp_poff / 100u);
+    else if (!strcmp(what, "pppzsame"))      /* 1 if the beat is in the bar it was in when the pause began */
+        *got = pp_tbar == pp_pz_bar;
+    else if (!strcmp(what, "pptbar"))        /* the bar the beat is in */
+        *got = pp_tbar;
+    else if (!strcmp(what, "ppbeat"))        /* 1 while the band plays */
+        *got = pp_beat_on;
     else if (!strcmp(what, "ppchkpad"))      /* 1 while the sound check plays its own organ pad (not the level's instruments) */
         *got = (int)eo_ppchk;
     else if (!strcmp(what, "pphome"))        /* how many of her "home" lines (after the chord step) have posted */

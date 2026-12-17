@@ -1,0 +1,854 @@
+# Pitch Please pause, across the levels: each level is started, paused in the middle of the round, and brought back. The beat comes back in the bar it stopped in, the band is on, HOME leaves.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+wait 30
+
+# ---- level 1: a pause in the middle of the round
+expect pptopset0 0
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 0
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 2: a pause in the middle of the round
+expect pptopset1 1
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 1
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 3: a pause in the middle of the round
+expect pptopset2 2
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 2
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 4: a pause in the middle of the round
+expect pptopset3 3
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 3
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 5: a pause in the middle of the round
+expect pptopset4 4
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 4
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 6: a pause in the middle of the round
+expect pptopset5 5
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 5
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 7: a pause in the middle of the round
+expect pptopset6 6
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 6
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 8: a pause in the middle of the round
+expect pptopset7 7
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 7
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 9: a pause in the middle of the round
+expect pptopset8 8
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 8
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 10: a pause in the middle of the round
+expect pptopset9 9
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 9
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 11: a pause in the middle of the round
+expect pptopset10 10
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 10
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 12: a pause in the middle of the round
+expect pptopset11 11
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 11
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 13: a pause in the middle of the round
+expect pptopset12 12
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 12
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 14: a pause in the middle of the round
+expect pptopset13 13
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 13
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 15: a pause in the middle of the round
+expect pptopset14 14
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 14
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30
+
+# ---- level 16: a pause in the middle of the round
+expect pptopset15 15
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+wait 2800
+key 7 down
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+wait 1500
+expect ppstep 1
+wait 2800
+key 7 down
+wait 5064
+key 7 up
+wait 300
+expect ppphase 1
+wait 9700
+expect ppphase 2
+expect pplvl 15
+wait 9500
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+wait 3000
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+expect pppzsame 1
+wait 400
+expect pppzsame 1
+wait 2500
+tap HOME
+wait 100
+expect ppon 0
+tap HOME
+wait 100
+turn PRESET 4
+wait 30

@@ -1,0 +1,129 @@
+# Pitch Please pause: PLAY in a round pauses the stream. It shows a BUFFERING box with a wheel; the band stops, the clock, the score and the chat stand still, the keys and the knobs do nothing. PLAY counts four (clicks) and the band comes back on the first beat of the bar it stopped in. HOME still leaves.
+# A perfect player (ppauto) plays Level 1. The pause is tested in a listening bar and in a scored bar.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset0 0
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 0
+expect ppauto 1
+# ---- a pause in a listening bar (bar 1 of the first two rounds of chords)
+wait 4200
+expect ppphase 2
+expect pppz 0
+expect ppbeat 1
+expect pppzn 0
+tap PLAY
+wait 100
+expect pppz 1
+expect ppbeat 0
+expect pppzn 1
+expect pptbar 1
+shot pp_pause.png
+wait 5000
+expect pptbar 1
+# everything stood still: still paused, the band stopped, no time counted yet
+expect pppz 1
+expect ppbeat 0
+expect pppoff 0
+# the keys and the knobs do nothing while paused
+key 7 down
+wait 300
+expect pplit 0
+key 7 up
+turn K1 1
+wait 100
+expect pplvl 0
+expect pppz 1
+# PLAY: the count of four, a click on each beat
+tap PLAY
+wait 100
+expect pppz 2
+expect pppzclk 1
+shot pp_pause_count.png
+wait 700
+expect pppzclk 2
+wait 750
+expect pppzclk 3
+wait 750
+expect pppzclk 4
+wait 900
+# back: playing, the band on again
+expect pppz 0
+expect ppbeat 1
+expect pppzn 1
+# the bar did not move while it was paused (the beat counts bars, and it stood still); the bar starts again from its first beat
+expect pptbar 1
+expect ppbar 1
+wait 2500
+expect pptbar 1
+wait 500
+expect pptbar 2
+# the 8.6 s the stream spent paused are not counted (5.5 s paused, 3 s counting in)
+expect pppoff 86
+# ---- a pause in a scored bar: the score stands still while paused, and the perfect player carries on afterwards
+wait 6500
+expect pptbar 4
+expect ppscore >50
+tap PLAY
+wait 100
+expect pppz 1
+expect ppscore 57
+wait 4000
+expect ppscore 57
+tap PLAY
+wait 3300
+expect pppz 0
+expect ppbeat 1
+wait 2000
+expect ppscore >51
+# ---- HOME leaves while paused
+tap PLAY
+wait 100
+expect pppz 1
+tap HOME
+wait 100
+expect ppon 0
+expect pppz 0
+expect ppbeat 0
