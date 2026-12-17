@@ -6,6 +6,7 @@ usb_product = "Ear Olympics FM-1"
 ble = false                    # an arcade: no radio
 usb_audio_out = false          # nothing to play through it
 words = "words.tsv"
+font_trim = true              # each letter stored as its lit box only: the same pixels, the fonts about 55 % smaller (fm1-base tools/gen_font.py)
 
 cpu2 = true                    # the second core renders Pitch Please's chords, tune, bass and drums (app_render: part 2)
 cpu2_fallback = true           # if it ever fails, carry on with one core instead of restarting
