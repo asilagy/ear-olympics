@@ -20,6 +20,7 @@
 #include "eo_cat.h"
 #include "eo_dogtor.h"
 #include "eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
+#include "eo_adpcm.h"               /* the intro music is 4-bit ADPCM */
 #include "eo_res.h"                 /* the cast, the title art, Dogtor and the intro music: in the resource region (app/res/eo_*.h) */
 
 enum { GAME_SIMON, GAME_COPYCAT, GAME_DOGTOR, GAMES };
@@ -170,7 +171,6 @@ static volatile uint8_t eo_van_water;    /* Van's jam: Simone is cut away to, an
 static volatile uint8_t eo_water;        /* the crystal ball: the sound goes under water (low-pass, delay, reverb) */
 static volatile uint32_t eo_smp_trig, eo_smp_halt;   /* the intro music: the main loop counts a start / a stop up */
 static volatile uint8_t eo_smp_run, eo_smp_kill;   /* (eo_smp_kill: app_panic stops the sample at once: it reads the resource region, which an update erases) */
-static float eo_ulaw[256];               /* mu-law bytes to floats, once */
 #define SMP_GAIN 1.1f
 static volatile uint32_t eo_rec_stop, eo_rec_go, eo_rec_up;   /* Simone's intro: the music slows to a stop like a record (stop), or is whole again (go) */
 static volatile uint32_t eo_gong_trig;  /* Simone's success: a low gong (MIDI note), with its own slow decay, one per trigger */
@@ -283,14 +283,6 @@ static void eo_tones_init(void)
             eo_wt_sn[i] = fm_sinf(x);
             eo_wt_pad[i] = fm_sinf(x) + 0.3f * fm_sinf(2.0f * x) + 0.12f * fm_sinf(3.0f * x);
             eo_wt_bs[i] = fm_sinf(x) + 0.4f * fm_sinf(2.0f * x);
-        }
-    }
-    {   /* G.711 mu-law decode table */
-        uint32_t b;
-        for (b = 0; b < 256u; b++) {
-            uint32_t u = ~b & 0xFFu, ex = (u >> 4) & 7u, ma = u & 15u;
-            int32_t mag = (int32_t)(((ma << 3) + 0x84u) << ex) - 0x84;
-            eo_ulaw[b] = (float)((u & 0x80u) ? -mag : mag) / 32768.0f;
         }
     }
 }
@@ -2679,8 +2671,9 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static float pad_w[3] = {0.5f, 0.5f, 0.5f};
     static PLAT_POOL uint32_t pad_cnt;
     static PLAT_POOL uint8_t stopping, rising;
-    static PLAT_POOL float smp_pos, smp_g;
-    static PLAT_POOL uint8_t smp_run, smp_stop;
+    static PLAT_POOL float smp_pos, smp_g, smp_a0, smp_a1;   /* (the two neighbours of smp_pos, as floats) */
+    static PLAT_POOL uint8_t smp_run, smp_stop, smp_ok;      /* (smp_ok: the decoder has been started on this play) */
+    static PLAT_POOL eo_adpcm_t smp_d;
     const uint8_t *rb = eo_res_base, *intro = rb ? rb + EO_RES_OFF_INTRO : 0;   /* (one look per block: the region could be gone the next moment) */
     static PLAT_POOL float beep_ph;
     static float beep_age = 1.0f;
@@ -2739,6 +2732,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         smp_seen = eo_smp_trig;
         smp_pos = 0.0f;
         smp_g = 1.0f;
+        smp_ok = 0;
         smp_run = 1;
         smp_stop = 0;
     }
@@ -4588,11 +4582,20 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
             continue;
         if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */
             uint32_t k = (uint32_t)smp_pos;
-            if (!intro || k + 1u >= EO_INTRO_LEN) {
+            if (!intro || k + 1u >= EO_INTRO_N) {
                 smp_run = 0;
             } else {
-                float a0 = eo_ulaw[intro[k]];
-                v += (a0 + (eo_ulaw[intro[k + 1u]] - a0) * (smp_pos - (float)k)) * SMP_GAIN * smp_g;
+                if (!smp_ok) {           /* a new play: the decoder starts at the first sample */
+                    eo_adpcm_start(&smp_d, intro);
+                    smp_a0 = (float)smp_d.pred / 32768.0f;
+                    smp_a1 = (float)eo_adpcm_next(&smp_d, intro) / 32768.0f;
+                    smp_ok = 1;
+                }
+                while (smp_d.k <= k) {   /* forward only: smp_a0 is sample k, smp_a1 sample k + 1 */
+                    smp_a0 = smp_a1;
+                    smp_a1 = (float)eo_adpcm_next(&smp_d, intro) / 32768.0f;
+                }
+                v += (smp_a0 + (smp_a1 - smp_a0) * (smp_pos - (float)k)) * SMP_GAIN * smp_g;
                 smp_pos += EO_INTRO_RATE / 44100.0f;
                 if (smp_stop) {
                     smp_g -= 0.002f;

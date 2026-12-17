@@ -6,7 +6,7 @@ and sound there, so the app image holds only code, fonts and tables.
 | Where | What | Size |
 | --- | --- | --- |
 | App slot (0x8DFBC bytes) | code, fonts, cat head, game tables | data 63,061 B (10.8% of the slot); the device build prints the real image size |
-| Resource region, 0x97000 to 0xDBFFF | cast sprites, title and presents art, Dogtor sprites, intro music | 204,904 B of 282,592 B (72.5%), after a 32-byte header |
+| Resource region, 0x97000 to 0xDBFFF | cast sprites, title and presents art, Dogtor sprites, intro music | 143,728 B of 282,592 B (50.9%), after a 32-byte header; the intro music is 4-bit ADPCM, 35,642 B |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
@@ -36,10 +36,11 @@ Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/ge
 | The packed file matches the source arrays byte for byte (the sprites after unpacking each picture) | tests/res/res_layout.c (native) |
 | The decoder against zlib: every block type, cut-short and damaged streams, never writes outside its buffer | tests/host/inflate_test.c (native) |
 | The picture cache: every picture right whatever the order, a blank for what is missing or damaged, the region away and back | tests/res/pic_cache_test.c (native) |
+| The intro music's decoder: every sample matches the checksum the generator made with its own decoder, no clipping, a damaged step index cannot leave its table | tests/host/adpcm_test.c (native) |
 | Region address, sector count, no overlap with the store or panel, payload fits | tests/res_test.py, tools/budget.py |
 | Every screen is pixel-identical to before the move (117 screenshots) | simulator |
 | Movie, music, select, games, backup and restore, and the missing-region fallback | app/tests/res_region.txt and the older scripts |
-| **The flash layout, the real image size, RAM left for the backup buffer, boot time, the install writing the region, the intro music reading flash at 8 kHz without glitches, a backup and restore on hardware, how long unpacking a picture takes on the chip and the big-buffer pool left with the picture cache (20 KB)** | **only on the FM-1** |
+| **The flash layout, the real image size, RAM left for the backup buffer, boot time, the install writing the region, the intro music reading flash at 8 kHz without glitches and how it sounds through the real DAC (4-bit ADPCM, made by app/gen_intro.py from the original recording), a backup and restore on hardware, how long unpacking a picture takes on the chip and the big-buffer pool left with the picture cache (20 KB)** | **only on the FM-1** |
 
 ## Install and what to check on the device
 

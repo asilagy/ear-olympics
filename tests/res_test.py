@@ -64,7 +64,7 @@ check("eo_res_map.h is what the packer writes now", mapfile.exists() and mapfile
       "run ./build.sh --host")
 check("the sizes (unpacked) are what the cast, music, title and dog should be",
       (a["raw_sizes"]["CAST"], a["raw_sizes"]["INTRO"], a["raw_sizes"]["PRES_RLE"], a["raw_sizes"]["TITLE_RLE"], a["raw_sizes"]["DOG"]) ==
-      (76032, 71279, 9196, 25042, 21952), str(a["raw_sizes"]))
+      (76032, 35642, 9196, 25042, 21952), str(a["raw_sizes"]))
 check("the sprites are stored compressed: each item is a directory and its streams, and smaller than the pictures",
       all(a["sizes"][n] < a["raw_sizes"][n] for n in gen_res.ZITEMS) and a["sizes"]["INTRO"] == a["raw_sizes"]["INTRO"],
       str({n: (a["raw_sizes"][n], a["sizes"][n]) for n in gen_res.ZITEMS}))
