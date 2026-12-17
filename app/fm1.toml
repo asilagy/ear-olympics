@@ -5,7 +5,6 @@ usb_manufacturer = "Ear Olympics"
 usb_product = "Ear Olympics FM-1"
 ble = false                    # an arcade: no radio
 usb_audio_out = false          # nothing to play through it
-usb_audio_in = false           # nothing to record over the cable (USB MIDI stays)
 words = "words.tsv"
 font_trim = true              # each letter stored as its lit box only: the same pixels, the fonts about 55 % smaller (fm1-base tools/gen_font.py)
 
