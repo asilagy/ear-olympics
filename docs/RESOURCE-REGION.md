@@ -29,6 +29,12 @@ An install that did not write it, a torn write, or another build's file: the app
 
 Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/gen_res.py` and a pointer in `app/eo_res.h` (a new sprite kind: also `ZITEMS` and `eo_pic`), then run `tests/run_tests.sh`. It checks every array byte for byte against what the C compiler reads (a compressed picture: unpacked with the game's own decoder first), and `tools/budget.py` shows the room left. Anything the game needs before the region can be read (fonts, tables) stays in the app.
 
+**Changing the intro music.** It is 4-bit IMA ADPCM at 8 kHz (`app/res/eo_intro.h`, played by `app/eo_adpcm.h`). Make a new one with `python3 app/gen_intro.py Ear_olympics.wav` (the original 48 kHz recording is not in the repo, so keep a copy; run by hand, the build does not run it), commit the new header, then run `tests/run_tests.sh` (`tests/host/adpcm_test.c` checks the unpacked samples against the generator's checksum). A different sample length is fine: the player reads the count from the header (`EO_INTRO_N`).
+
+**Fonts.** `font_trim = true` in `app/fm1.toml` stores each letter as its lit box only. Van's own font is made by hand: `python3 app/gen_vfont.py`, then commit `app/eo_font_v.h`.
+
+**Memory.** The big-buffer pool carries a 20,736 B picture cache (6 pictures). Working variables of new code go in the pool (`static PLAT_POOL ...`); numbers in decimal, not hex (the build's register check).
+
 ## What is verified where
 
 | Checked | Where |
