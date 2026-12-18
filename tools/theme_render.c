@@ -64,10 +64,10 @@ static void table(void)
         }
     }
     {
-        static const char *bn[8] = {"dtime", "dfb", "dmix", "dlp", "sck", "scb", "satt", "srel"};
-        static char names3[8][24];
+        static const char *bn[10] = {"dtime", "dfb", "dmix", "dlp", "sck", "scb", "satt", "srel", "dlo", "dhi"};
+        static char names3[10][24];
         int k;
-        for (k = 0; k < 8; k++) {
+        for (k = 0; k < 10; k++) {
             snprintf(names3[k], 24, "bfx.%s", bn[k]);
             add(names3[k], &((float *)&th_bfx)[k]);
         }

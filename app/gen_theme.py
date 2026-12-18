@@ -94,6 +94,15 @@ PAT_LEN = 55                            # ms: short, articulated
 PAT_ACC, PAT_SOFT = 112, 76             # velocities: the quarter, the three 16ths after it
 LAYER_VEL = 48                          # the octave layer, quieter
 F_FROM, F_TO = 3948, 5348               # ms: the F, held
+# 0.55.266: the pulse 2.5 dB up (BASS_GAIN in app/eo_theme.h), the held F and A 3 dB down from where they were, the two last Gs
+# where they were: so against the pulse, the F and the A are 5.5 dB softer and the Gs 2.5 dB
+HELD_SCALE = 10 ** (-5.5 / 20)
+LAST_SCALE = 10 ** (-2.5 / 20)
+# the brass's swell under the climb, exaggerated (0.55.266): the brief steps its level from 87 down to 52 (-9 dB) between 5.82 and
+# 6.64 s and back up at 6.98 s, after its held notes (E4 to 6.64 s, D5 to 6.91 s) have ended. Now it falls smoothly to -22 dB by
+# 6.30 s and swells back to full by 6.90 s, so the D5 rises into its release. Points every 20 ms.
+SWELL = [(5823, 0.0), (6300, -22.0), (6900, 0.0)]
+SWELL_STEP = 20
 
 
 def bass_pattern(notes):
@@ -110,8 +119,29 @@ def bass_pattern(notes):
         out.append([t, PAT_LEN - 10, key + (24 if up else 12), LAYER_VEL + (8 if acc else 0), 2])   # an octave up; now and then two
     f = [n for n in notes if n[4] == 2 and F_FROM <= n[0] < F_TO]
     assert f and all(n[2] == f[0][2] for n in f), "the F section is not all one note"
-    out.append([F_FROM, F_TO - F_FROM, f[0][2], max(n[3] for n in f), 2])
+    out.append([F_FROM, F_TO - F_FROM, f[0][2], int(round(max(n[3] for n in f) * HELD_SCALE)), 2])
+    for n in keep:
+        if n[4] == 2:                                              # the held A, and the two last Gs
+            n[3] = int(round(n[3] * (HELD_SCALE if n[1] > 1000 else LAST_SCALE)))
     return keep + out
+
+
+def swell(vol):
+    """the brass's level curve with the swell under the climb drawn in (the brief's own points there dropped)"""
+    import math
+    t0, t1 = SWELL[0][0], SWELL[-1][0]
+    out = [p for p in vol if p[0] < t0]
+    for t in range(t0, t1 + 1, SWELL_STEP):
+        for (a, da), (b, db) in zip(SWELL, SWELL[1:]):
+            if a <= t <= b:
+                x = (t - a) / (b - a)
+                d = da + (db - da) * (0.5 - 0.5 * math.cos(math.pi * x))     # eased, so it never lurches
+                break
+        out.append((t, max(1, min(127, int(round(87 * 10 ** (d / 40.0)))))))   # (the level is the square of the value)
+    out += [p for p in vol if p[0] > t1 and p[0] > 7100]
+    if out[-1][1] != 87 and not any(p[0] > t1 for p in out[-3:]):
+        out.append((t1 + SWELL_STEP, 87))
+    return out
 
 
 def build(cue):
@@ -147,6 +177,7 @@ def build(cue):
             if i + 1 < len(p) and p[i + 1][0] - t > HOLD:
                 q.append((p[i + 1][0], v))
         bend[ch] = [(t, int(round(v))) for t, v in thin(q)]
+    vol[1] = swell(vol[1])
     for ch in vol:                                                   # a step curve: drop repeats of the same value
         out = [vol[ch][0]]
         for t, v in vol[ch][1:]:

@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -25,6 +25,11 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   that creeps up a further octave now and then (the last 16th of every second beat, and the three 16ths leading into the F). The
   F (3.948 to 5.348 s) is one held note instead of five. The held A under the climb and the two last Gs are as before. Where the
   layer creeps up is a placement by ear: in the recording the brass's chord tones sit on almost every 16th, so it cannot show it.
+- **Balance (0.55.266).** The bass pulse is 2.5 dB louder and the held F and A 3 dB softer (the two last Gs where they were); the
+  octave leaps (G3 and up) go fully into the bass delay, so they echo clearly, the deep notes only 40%. The brass's swell under
+  the climb is exaggerated: the brief steps it down 9 dB (5.82 to 6.64 s) and back up at 6.98 s, after its held E4 and D5 have
+  ended, so the swell was never heard; now it eases down 22 dB by 6.30 s and back to full by 6.90 s, the D5 rising into its
+  release. Every part's level now glides over about 8 ms, so the drawn swell has no steps.
 
 | Part | Sound |
 |---|---|
@@ -47,6 +52,7 @@ Scored against the original V3 preview (`Ear_olympics.wav`) by `tools/theme_tune
 | 0.55.263 (all settings by the tuner) | 3.26 | 0.68 |
 | 0.55.264 (the brass by ear, its level by the table) | 3.47 | 0.66 |
 | 0.55.265 (the bass pattern by ear, its level by the table) | 3.77 | 0.70 |
+| 0.55.266 (the owner's balance: pulse up, held notes down, the brass swell deeper) | not re-scored | 1.16 (on purpose: the held A and the dipped brass under the climb are below the table) |
 
 The spectral match: both set to the same loudness, cut into 13 frequency bands every 10.7 ms from 0.4 s to 8.2 s, the mean
 difference in dB (0 would be the same balance over time, not the same sounds). The part balance: each part rendered alone, its

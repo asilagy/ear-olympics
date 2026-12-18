@@ -12,6 +12,8 @@
  *     within 1 cent of its pitch by 80 ms, and its filter blooms open and settles back;
  *  7. the bass (0.55.265): 30 sixteenths from 0.831 s, accented on each quarter, each with a quieter layer an octave up (now and
  *     then two); one F held from 3.948 to 5.348 s; its delay is a dotted eighth; a kick ducks it at once and it comes back;
+ *  8. 0.55.266: the held F and A at least 5 dB under the pulse's accents (velocity), the octave leaps (G3 up) sent fully into the
+ *     delay and the deep notes less, the brass's level under the climb down at least 18 dB by 6.30 s and back within 1 dB by 6.90 s;
  *  5. the level: with the game's reverb, as loud as the recording it replaces (app/res/eo_intro.h, within 1 dB), the peak
  *     (with SMP_GAIN) below -2.5 dBFS, and a second play is the same as the first, sample for sample. */
 #include <stdint.h>
@@ -71,7 +73,7 @@ int main(void)
     static float first[TH_FADE1 + 100u];
     uint32_t i, k, drums = 0, part_n[4] = {0, 0, 0, 0}, last_attack = 0, max_on = 0, early_ok = 1;
     double sq = 0.0, rec_sq = 0.0;
-    float peak = 0.0f, send, prev = 0.0f;
+    float peak = 0.0f, send, prev = 0.0f, sw0 = 1.0f;
 
     /* 1. the table */
     CHECK(EO_TH_NOTES == 298u, "%u notes: the brief's 258, the bass pattern's 61 for its 21", EO_TH_NOTES);
@@ -119,6 +121,7 @@ int main(void)
             if (p == 2u && eo_th_t[i] >= 3900u && eo_th_t[i] < 5600u) {
                 f++;
                 CHECK(eo_th_t[i] == 3948u && eo_th_len[i] == 1400u && (eo_th_key[i] & 127u) == 29u, "the F is not one note held 3.948 to 5.348 s");
+                CHECK((eo_th_vel[i] & 127u) <= 63u, "the held F is velocity %u, not 5 dB under the accents (112)", eo_th_vel[i] & 127u);
             }
         }
         CHECK(f == 1u, "%u bass notes in the F section, not one", f);
@@ -204,6 +207,22 @@ int main(void)
         }
         if (i == TH_MS(845u))
             CHECK(th.dk > 0.4f, "the kick at 0.831 s does not duck the bass (%.2f)", (double)th.dk);
+        if (i == TH_MS(1560u)) {         /* the layer's first leap (G3, at 1.557 s) and the deep note with it */
+            uint32_t q, hi = 0, lo = 0;
+            for (q = 8u; q < TH_PV; q++)
+                if (th.v[q].on && th.v[q].left) {
+                    hi += th.v[q].ds > 0.9f;
+                    lo += th.v[q].ds > 0.2f && th.v[q].ds < 0.6f;
+                }
+            CHECK(hi == 1u && lo == 1u, "at 1.56 s the leap is not sent fully into the delay and the deep note partly (%u, %u)", hi, lo);
+        }
+        if (i == TH_MS(5700u))
+            sw0 = th.vs[1];
+        if (i == TH_MS(6300u))
+            CHECK(th.vs[1] < sw0 * 0.126f, "the brass under the climb is at %.3f of its level at 6.30 s, not under 0.126 (-18 dB)",
+                  (double)(th.vs[1] / sw0));   /* (vs is an amplitude gain) */
+        if (i == TH_MS(6900u))
+            CHECK(th.vs[1] > sw0 * 0.89f, "the brass has not swelled back (within 1 dB) by 6.90 s");
         if (i == TH_MS(1020u))
             CHECK(th.dk < 0.15f, "the bass is still ducked 190 ms after the kick (%.2f)", (double)th.dk);
         if (i == 1u)

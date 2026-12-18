@@ -47,6 +47,7 @@ typedef struct {
 typedef struct {                     /* the bass's own effects: a delay and a sidechain duck */
     float dtime, dfb, dmix, dlp;     /* delay time (s), feedback, level of the repeats, their darkening (0..1, per kept sample) */
     float sck, scb, satt, srel;      /* how far a kick and a brass stab duck the bass (0..1), how fast it ducks and comes back (s) */
+    float dlo, dhi;                  /* how much of a bass note goes into the delay: below G3, and from G3 up (the octave leaps) */
 } th_bfx_t;
 
 typedef struct {
@@ -61,7 +62,7 @@ typedef struct {
 
 #define BRASS_GAIN 0.34f                 /* (set against the brief's balance table: docs/THEME.md) */
 #define TOM_GAIN 1.0f
-#define BASS_GAIN 0.57f
+#define BASS_GAIN 0.76f                  /* (0.55.266: 2.5 dB up for the pulse; the held notes are turned down in the table) */
 #ifdef EO_THEME_TUNE
 #define TH_CONST                         /* tools/theme_render.c sets them from the command line */
 #else
@@ -92,10 +93,11 @@ static TH_CONST th_kit_t th_kit = {230.0f, 80.84f, 70.53f, 10.7f, 0.15f, 0.8554f
                                    1091.0f, 0.4959f, 0.1708f, 0.1049f,
                                    /* tom: D4 falling to G2, a 0.35 s decay, an FM bite that fades in about 80 ms */
                                    294.0f, 98.0f, 6.0f, 2.9f, 1.5f, 2.5f, 12.0f, TOM_GAIN};
-/* the bass's delay: a dotted eighth (3 sixteenths, 0.3114 s), three or four repeats, each darker; the duck: a kick takes the bass
+/* the bass's delay: a dotted eighth (3 sixteenths, 0.3114 s), three or four repeats, each darker; the octave leaps (G3 and up) go
+   in fully and echo clearly, the deep notes only 40% (0.55.266); the duck: a kick takes the bass
    down by half (-6 dB), a brass stab by 30%, in 4 ms, and it swells back over about 120 ms: the bass breathes around the hits */
-static TH_CONST th_bfx_t th_bfx = {0.31142f, 0.30f, 0.35f, 0.35f, 0.50f, 0.30f, 0.004f, 0.12f};
-static TH_CONST float th_out = 0.4476f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
+static TH_CONST th_bfx_t th_bfx = {0.31142f, 0.30f, 0.55f, 0.35f, 0.50f, 0.30f, 0.004f, 0.12f, 0.4f, 1.0f};
+static TH_CONST float th_out = 0.4473f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
 static TH_CONST float th_lim = 0.55f;    /* a peak limiter: no sample above this (-5.2 dBFS; it lets go over about 80 ms). When the hits
                                             land together (a stab, the snare, the kick and the bass) the peaks would reach -1.7 dBFS */
 
@@ -109,6 +111,7 @@ typedef struct {
     float pc, mpe, pm;                   /* the pitch settling: cents off now, the step it shrinks by, as a frequency ratio */
     float pwv;                           /* the pulse's width now */
     float sph[TH_SS], sr[TH_SS];         /* the supersaw's other saws: phases, and pitch against the first */
+    float ds;                            /* how much of it goes into the bass delay */
     uint32_t left;                       /* samples until the release starts */
     uint8_t on, part;
 } th_voice_t;
@@ -131,6 +134,7 @@ typedef struct {
     uint32_t di, dn, dc;                 /* where in it, its length now, samples gathered for the next kept one */
     float dacc, dy0, dy1, dlpy;          /* their sum, the last two repeats read (to join them smoothly), the darkened feedback */
     float dk, dkt;                       /* the duck: how far down the bass is now, and where it is heading */
+    float vs[4];                         /* each part's level, glided (about 8 ms), so the drawn swells move without steps */
     uint8_t run, halt;
 } eo_theme_t;
 
@@ -302,6 +306,7 @@ static void th_note(eo_theme_t *th, uint32_t part, uint32_t key, uint32_t vel, u
     v->mpe = th_mul((float)TH_CTL / P->ped);
     v->pm = th_cents(v->pc);
     v->pwv = P->pw;
+    v->ds = part == 2u ? (key >= 55u ? th_bfx.dhi : th_bfx.dlo) : 0.0f;
     {   /* the supersaw's other saws: two further out, two closer in, not quite symmetric (so they never beat in step) */
         static const float off[TH_SS] = {-1.0f, 1.0f, -0.45f, 0.55f}, ph0[TH_SS] = {0.13f, 0.61f, 0.37f, 0.89f};
         for (i = 0; i < TH_SS; i++) {
@@ -426,7 +431,7 @@ static void th_control(eo_theme_t *th)   /* every TH_CTL samples: the curves, th
 static float eo_theme_next(eo_theme_t *th, float *send)
 {
     const th_kit_t *K = &th_kit;
-    float part[4] = {0.0f, 0.0f, 0.0f, 0.0f}, out = 0.0f, rs = 0.0f, fade = 1.0f;
+    float part[4] = {0.0f, 0.0f, 0.0f, 0.0f}, out = 0.0f, rs = 0.0f, fade = 1.0f, din = 0.0f;
     uint32_t i;
     *send = 0.0f;
     if (!th->run)
@@ -498,7 +503,9 @@ static float eo_theme_next(eo_theme_t *th, float *send)
             }
             env *= v->r;
         }
-        part[v->part] += x * env * v->lev;
+        x *= env * v->lev;
+        part[v->part] += x;
+        din += x * v->ds;
     }
     {   /* the kit */
         th_drum_t *d = &th->kick;
@@ -569,7 +576,7 @@ static float eo_theme_next(eo_theme_t *th, float *send)
     {   /* the bass's delay, then the duck over both */
         const th_bfx_t *X = &th_bfx;
         float y;
-        th->dacc += part[2];
+        th->dacc += din;
         if (++th->dc >= TH_DDEC) {       /* a kept sample: read the repeat, write the input plus the darkened repeat */
             float in = th->dacc * (1.0f / (float)TH_DDEC), w;
             th->dacc = 0.0f;
@@ -588,7 +595,9 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         part[2] = (part[2] + X->dmix * y) * (1.0f - th->dk);
     }
     for (i = 0; i < 4u; i++) {
-        float s = part[i] * th->vol[i];
+        float s;
+        th->vs[i] += (th->vol[i] - th->vs[i]) * (th->n < TH_CTL ? 1.0f : 1.0f / (0.008f * TH_SR));
+        s = part[i] * th->vs[i];
         out += s;
         rs += s * (i < 3u ? th_part[i].send : K->send);
     }
