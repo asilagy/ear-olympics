@@ -57,6 +57,12 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   noise ran 1.4 s after each hit, the crash 4 s). With very little change: the brass's second saw off (the chorus already
   thickens it), the bass supersaw 3 saws (was 5) and its quiet octave layer one saw, the crash's metallic tone 3 squares (was 6);
   the bass's level raised to match. Against 0.55.269 every band is within 0.7 dB. The code grew 2.7 KB (the inlining).
+- **The notes packed (0.55.273).** Each note was 6 bytes (start and length as 2-byte numbers, key, velocity); now the time since
+  the note before and the length are one byte each (255 then two bytes when longer), so 298 notes take 1,140 B instead of 1,788.
+  The unpacking code costs about 190 B, so the theme is 456 B smaller in all. It plays back the same notes in the same order and
+  the same audio, sample for sample (checked against 0.55.272's render). Making the bass 16ths by a rule while playing (instead of
+  storing them) saved 230 B of data but cost as much in code, so it was left out: the pattern stays in app/gen_theme.py.
+  Packing the bend and volume curves the same way would save about 0.1 KB of data and cost about as much code.
 - **The movie fitted to it (0.55.271).** On the FM-1 the music then played well, but the picture and the keys' lights slowed during
   the climb. That is the cast's build-up (from 5.6 s): 12 characters drawn in three bands, and each band asked for all 12 pictures
   though the cache holds 6, so a frame unpacked 35 of them (about 20 ms on the chip, by the memory notes' estimate). Each band now
@@ -138,7 +144,7 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 | | |
 |---|---|
 | Resource region | 35,642 B freed (the recording removed in 0.55.272): the payload is 108,084 B of 282,592 B, and tools/budget.py's whole plan now fits (270,184 B) |
-| App slot | about 12 KB: the synth's code about 8.8 KB, the notes 2.2 KB, its settings and small tables about 0.9 KB (x86 -Os, measured with the theme playing; the device build prints the real size. The 7.6 KB given before was low: the tables had been left out) |
+| App slot | 11,708 B (0.55.273; 12,164 B before): the synth's code about 9.3 KB, the notes packed in 1,140 B (were 1,788), the curves 440 B, its settings and small tables about 0.9 KB (x86 -Os, measured with the theme playing; the device build prints the real size) |
 | Big-buffer pool | 12,876 B, set aside for good (not only while it plays): 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's |
 | CPU | counted in instructions (x86): the busiest second 63 M (0.55.270; 97 M at 0.55.269, 51 M at 0.55.263); on the FM-1 not measured: 0.55.269 overloaded it |
 

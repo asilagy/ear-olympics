@@ -159,13 +159,27 @@ typedef struct {                         /* one kit sound: its envelope and its 
     float lf, mlf, jc1, jc2, b1, b2, b3, bk;   /* (the crash's closing low-pass: its envelope, step, state and coefficients) */
 } th_drum_t;
 
+typedef struct {                         /* reading the packed notes (eo_th_s) in playing order */
+    uint32_t pos, last;                  /* where in eo_th_s, the last note's time */
+    uint8_t have;                        /* a note is waiting */
+    uint16_t tt, tl;                     /* the waiting note: its time, length, key and velocity (part bits on top) */
+    uint8_t tk, tv;
+} th_it_t;
+
+typedef struct {                         /* one note, as th_it_next gives it */
+    uint32_t t, len, key, vel, part;
+} th_n_t;
+
 typedef struct {
     th_voice_t v[TH_PV];
     th_drum_t kick, snare, hat, ohat, crash, tom;
     float bm[3], vol[4];                 /* bend (as a frequency ratio) and level of each part, this TH_CTL block */
     float hpa[3], hpx[3], hpy[3];        /* each part's high-pass: its coefficient, last input and output */
     float lg;                            /* the limiter's gain */
-    uint32_t n, ni, bi[3], vi[4], rng;   /* samples since the start, the next note, where each curve is */
+    uint32_t n, ni, bi[3], vi[4], rng;   /* samples since the start, notes started, where each curve is */
+    th_it_t it;                          /* the notes still to come */
+    th_n_t nx;                           /* the next one (nxh: there is one) */
+    uint8_t nxh;
     uint32_t steals;                     /* notes that had to take a voice still sounding (the host test wants none) */
     int16_t dbuf[TH_DN];                 /* the bass delay's line (x 8192), at one sample in TH_DDEC */
     uint32_t di, dn, dc;                 /* where in it, its length now, samples gathered for the next kept one */
@@ -268,6 +282,50 @@ static inline __attribute__((always_inline)) float th_noise(eo_theme_t *th)
     return (float)(int32_t)s * (1.0f / 2147483648.0f);
 }
 
+static uint32_t th_num(th_it_t *it)     /* a packed number: one byte, or 255 then two (little-endian) */
+{
+    uint32_t v = eo_th_s[it->pos++];
+    if (v == 255u) {
+        v = (uint32_t)eo_th_s[it->pos] | ((uint32_t)eo_th_s[it->pos + 1u] << 8);
+        it->pos += 2u;
+    }
+    return v;
+}
+
+static void th_it_table(th_it_t *it)     /* read the next table note, if any */
+{
+    it->have = 0;
+    if (it->pos >= EO_TH_BYTES)
+        return;
+    it->last += th_num(it);
+    it->tt = (uint16_t)it->last;
+    it->tk = eo_th_s[it->pos++];
+    it->tv = eo_th_s[it->pos++];
+    it->tl = (it->tk >> 7) && (it->tv >> 7) ? 0u : (uint16_t)th_num(it);   /* (a drum hit, part 3, has no length) */
+    it->have = 1;
+}
+
+static void th_it_start(th_it_t *it)
+{
+    it->pos = 0;
+    it->last = 0;
+    th_it_table(it);
+}
+
+/* the next note in playing order; 0 when there are no more */
+static uint32_t th_it_next(th_it_t *it, th_n_t *n)
+{
+    if (!it->have)
+        return 0;
+    n->t = it->tt;
+    n->len = it->tl;
+    n->key = it->tk & 127u;
+    n->vel = it->tv & 127u;
+    n->part = ((uint32_t)(it->tk >> 7) << 1) | (uint32_t)(it->tv >> 7);
+    th_it_table(it);
+    return 1;
+}
+
 static void eo_theme_start(eo_theme_t *th)
 {
     uint8_t *p = (uint8_t *)th;
@@ -276,6 +334,8 @@ static void eo_theme_start(eo_theme_t *th)
         p[i] = 0;
     th->rng = 22222u;
     th->lg = 1.0f;
+    th_it_start(&th->it);
+    th->nxh = (uint8_t)th_it_next(&th->it, &th->nx);
     th->dn = (uint32_t)(th_bfx.dtime * (TH_SR / (float)TH_DDEC) + 0.5f);
     if (th->dn < 1u)
         th->dn = 1u;
@@ -532,13 +592,13 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         th->run = 0;
         return 0.0f;
     }
-    while (!th->halt && th->ni < EO_TH_NOTES && TH_MS(eo_th_t[th->ni]) <= th->n) {   /* the notes that start now */
-        uint32_t k = eo_th_key[th->ni], vl = eo_th_vel[th->ni], p = ((k >> 7) << 1) | (vl >> 7);
-        if (p == 3u)
-            th_drum(th, k & 127u, vl & 127u);
+    while (!th->halt && th->nxh && TH_MS(th->nx.t) <= th->n) {   /* the notes that start now */
+        if (th->nx.part == 3u)
+            th_drum(th, th->nx.key, th->nx.vel);
         else
-            th_note(th, p, k & 127u, vl & 127u, eo_th_len[th->ni]);
+            th_note(th, th->nx.part, th->nx.key, th->nx.vel, th->nx.len);
         th->ni++;
+        th->nxh = (uint8_t)th_it_next(&th->it, &th->nx);
     }
     if ((th->n % TH_CTL) == 0u)
         th_control(th);

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* Copyright (C) 2026 asilagy */
 /* app/eo_theme.h, the intro theme played from notes, on its own (no simulator):
- *  1. the notes: 258 attacks (89 drum hits), each starting on its own sample, the parts in the brief's counts;
+ *  1. the notes: packed (0.55.273: a time step, key, velocity and length per note, mostly a byte each), unpacked to
+ *     the same 298 in playing order, each starting on its own sample, the parts in their counts;
  *  2. the listening checks: the lead's climb from 5.919 s (A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5), G6 at 6.641 s and A6 at 6.745 s,
  *     the last two chord attacks at 7.472 s and 7.782 s and nothing after them;
  *  3. the end: every note released by the cue's end (8.301 s), every voice silent soon after, the bends back in the middle,
@@ -33,6 +34,26 @@ static int fails;
     } while (0)
 
 static eo_theme_t th;
+/* the notes unpacked from the packed table (0.55.273), in playing order, as the tests below read them */
+static uint16_t eo_th_t[EO_TH_NOTES], eo_th_len[EO_TH_NOTES];
+static uint8_t eo_th_key[EO_TH_NOTES], eo_th_vel[EO_TH_NOTES];
+static uint32_t unpack(void)
+{
+    th_it_t it;
+    th_n_t n;
+    uint32_t i = 0;
+    th_it_start(&it);
+    while (th_it_next(&it, &n)) {
+        if (i < EO_TH_NOTES) {
+            eo_th_t[i] = (uint16_t)n.t;
+            eo_th_len[i] = (uint16_t)(n.part == 3u ? 0u : n.len);
+            eo_th_key[i] = (uint8_t)(n.key | ((n.part >> 1) << 7));
+            eo_th_vel[i] = (uint8_t)(n.vel | ((n.part & 1u) << 7));
+        }
+        i++;
+    }
+    return i;
+}
 static float rv[3][2048], rv_lp[3];
 static uint32_t rv_i[3];
 
@@ -75,7 +96,12 @@ int main(void)
     double sq = 0.0;
     float peak = 0.0f, send, prev = 0.0f, sw0 = 1.0f;
 
-    /* 1. the table */
+    /* 1. the table: packed, then unpacked */
+    k = unpack();
+    CHECK(k == EO_TH_NOTES, "%u notes unpacked, the table says %u", k, EO_TH_NOTES);
+    CHECK(EO_TH_TABLE == EO_TH_NOTES, "%u notes stored, %u played", EO_TH_TABLE, EO_TH_NOTES);
+    CHECK(EO_TH_BYTES < 1200u, "the packed notes are %u bytes (were 1,788 unpacked)", EO_TH_BYTES);
+    printf("notes: %u in %u bytes\n", EO_TH_NOTES, EO_TH_BYTES);
     CHECK(EO_TH_NOTES == 298u, "%u notes: the brief's 258, the bass pattern's 61 for its 21", EO_TH_NOTES);
     for (i = 0; i < EO_TH_NOTES; i++) {
         uint32_t p = ((uint32_t)(eo_th_key[i] >> 7) << 1) | (uint32_t)(eo_th_vel[i] >> 7);
