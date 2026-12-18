@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268, the lead in 0.55.269)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268, the lead in 0.55.269, made lighter for the chip in 0.55.270)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -48,6 +48,14 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   so it stays hollow) and a 100 ms delay (feedback 0.3, repeats at 0.35; kept at one sample in three, 3.2 KB). The 16ths are
   104 ms apart, so the repeats land just before each next note: they thicken the line. The lead's own vibrato is also in the code
   (off).
+- **Lighter for the chip (0.55.270).** On the FM-1, 0.55.269 slowed down and distorted (the owner's video): the audio could not keep
+  up. Counted in instructions (valgrind, x86 -Os, a stand-in for the chip), its busiest stretch (1 to 4 s) took 97 M a second,
+  nearly twice the first synth version's 51 M. Now 63 M (-35%), the whole theme 456 M (was 708 M). Without a change to the sound:
+  the small maths helpers forced inline (-15%), the chorus's sweep worked out every 32 samples and glided between, the unused
+  shimmer skipped, the filters and envelopes moved every 32 samples (was 16), the drums stopped once 54 dB down (was 80: a snare's
+  noise ran 1.4 s after each hit, the crash 4 s). With very little change: the brass's second saw off (the chorus already
+  thickens it), the bass supersaw 3 saws (was 5) and its quiet octave layer one saw, the crash's metallic tone 3 squares (was 6);
+  the bass's level raised to match. Against 0.55.269 every band is within 0.7 dB. The code grew 2.7 KB (the inlining).
 
 | Part | Sound |
 |---|---|
@@ -122,9 +130,9 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 | | |
 |---|---|
 | Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
-| App slot | the notes 2.1 KB plus the synth, about 4.9 KB together (x86 -Os; the device build's size is not measured) |
+| App slot | the notes 2.2 KB plus the synth, about 7.6 KB together (x86 -Os; the device build's size is not measured) |
 | Big-buffer pool | 12,804 B (the synth's state; 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's; 1,676 B at 0.55.264) |
-| CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
+| CPU | counted in instructions (x86): the busiest second 63 M (0.55.270; 97 M at 0.55.269, 51 M at 0.55.263); on the FM-1 not measured: 0.55.269 overloaded it |
 
 ## Changing it
 
