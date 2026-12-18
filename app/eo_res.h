@@ -70,6 +70,7 @@ static uint8_t eo_pic_buf[EO_PIC_SLOTS][EO_POSE_BYTES] PLAT_POOL;   /* (20 KB, i
 static uint16_t eo_pic_id[EO_PIC_SLOTS];                           /* what a slot holds: ((kind << 8) | picture) + 1, 0 for nothing */
 static uint32_t eo_pic_age[EO_PIC_SLOTS], eo_pic_clock, eo_pic_last;
 static const uint8_t *eo_pic_from;                                 /* the region the slots were unpacked from */
+static uint32_t eo_pic_unpacks;                                    /* pictures unpacked so far (the host tests count them a frame) */
 
 static uint32_t eo_le32(const uint8_t *p) { return p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 
@@ -113,6 +114,7 @@ static const uint8_t *eo_pic(uint32_t kind, uint32_t idx)
     {
         const uint8_t *item = base + OFF[kind];
         uint32_t a = eo_le32(item + idx * 4u), z = eo_le32(item + idx * 4u + 4u), room = EO_RES_LEN - OFF[kind];
+        eo_pic_unpacks++;
         if (a >= (COUNT[kind] + 1u) * 4u && a <= z && z <= room && eo_inflate(item + a, z - a, buf, bytes) == bytes) {
             eo_pic_id[v] = (uint16_t)id;
             eo_pic_age[v] = ++eo_pic_clock;

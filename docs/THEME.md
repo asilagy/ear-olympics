@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268, the lead in 0.55.269, made lighter for the chip in 0.55.270)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268, the lead in 0.55.269, made lighter for the chip in 0.55.270, the movie fitted to it in 0.55.271)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -56,6 +56,13 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   noise ran 1.4 s after each hit, the crash 4 s). With very little change: the brass's second saw off (the chorus already
   thickens it), the bass supersaw 3 saws (was 5) and its quiet octave layer one saw, the crash's metallic tone 3 squares (was 6);
   the bass's level raised to match. Against 0.55.269 every band is within 0.7 dB. The code grew 2.7 KB (the inlining).
+- **The movie fitted to it (0.55.271).** On the FM-1 the music then played well, but the picture and the keys' lights slowed during
+  the climb. That is the cast's build-up (from 5.6 s): 12 characters drawn in three bands, and each band asked for all 12 pictures
+  though the cache holds 6, so a frame unpacked 35 of them (about 20 ms on the chip, by the memory notes' estimate). Each band now
+  draws only the characters it touches: 12 a frame (the least this order allows; app/tests/movie_roster.txt). The movie's cues were
+  checked against the new music: the cast's build-up (5.60 s, the downbeat 5.61 s), the two stabs' lights (7.48 and 7.80 s, the
+  chords 7.47 and 7.78 s) and the title already fit; the stadium wave started at 5.72 s, before the climb (5.919 s), so it now
+  starts on the climb's first note and crosses the keys a key every 42 ms (was 55), its crest at the top key as the climb ends.
 
 | Part | Sound |
 |---|---|

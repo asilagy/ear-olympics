@@ -5159,7 +5159,8 @@ static void key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 
 /* the power-on movie's lights: once the music starts, a stadium wave rolls along the keys, left to right and round again,
  * a bright crest with a half-lit swell ahead of it and a dim wake behind */
-#define MV_WAVE_AT 5720u
+#define MV_WAVE_AT 5919u                 /* the stadium wave starts on the climb's first note (0.55.271; 5720 before, for the recording) */
+#define MV_WAVE_MS 42u                   /* and a key every 42 ms: the crest reaches the top key as the climb ends (7.06 s) */
 #define MV_STAB1 7480u                   /* the last two chord stabs, in ms of music */
 #define MV_STAB2 7800u
 static uint32_t mv_wave_t0;              /* when the music began (0: not yet) */
@@ -5181,7 +5182,7 @@ static void movie_wave(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         *mid = (1u << NKEYS) - 1u;
         return;
     }
-    head = t / 55u;                       /* one key every 55 ms: the sweep crosses the keys once, in about a second and a half */
+    head = t / MV_WAVE_MS;                /* the sweep crosses the keys once, with the climb */
     if (head >= NKEYS + 4u)
         return;
     for (k = 0; k < NKEYS; k++) {
@@ -8019,6 +8020,9 @@ static void mv_roster(uint32_t tm)                       /* the build-up to the 
         const eo_char_t *c = &eo_chars[i];
         if (tr < at)
             continue;
+        if (y + 56 <= mv_oy || y >= mv_oy + mv_h)
+            continue;                    /* not in this band: its picture is not even fetched (12 pictures do not fit the cache's 6:
+                                            every band asking for all 12 unpacked 35 a frame, about 20 ms on the chip) */
         age = tr - at;
         mrect(x, y, 56, 54, age < 30u ? C_WHITE : mv_scale(EO_RGB(c->r, c->g, c->b), 3u));
         if (age < 30u)
@@ -8066,10 +8070,11 @@ static void mv_scene(uint32_t now)
     }
 }
 
+static uint32_t mv_unp_max;             /* the most pictures unpacked in one frame of the cast's build-up (the host tests read it) */
 static void mv_bands(void (*f)(uint32_t), uint32_t now)
 {
     static const uint8_t Y[3] = {0, 36, 180}, H[3] = {36, 144, 60};
-    uint32_t i;
+    uint32_t i, u0 = eo_pic_unpacks;
     for (i = 0; i < 3u; i++) {
         mv_oy = Y[i];
         mv_h = H[i];
@@ -8077,6 +8082,8 @@ static void mv_bands(void (*f)(uint32_t), uint32_t now)
         f(now);
         cv_blit(0, Y[i]);
     }
+    if (now >= mv_m0 + MV_ROSTER && now < mv_m0 + MV_FINALE && eo_pic_unpacks - u0 > mv_unp_max)
+        mv_unp_max = eo_pic_unpacks - u0;
 }
 
 static void mv_sfx(uint32_t i, uint32_t at, uint32_t len, uint32_t key, uint8_t vo)
@@ -8092,7 +8099,7 @@ static void movie_tick(uint32_t now)                     /* the music starts wit
 {
     if (mv_stage == 0u && now >= mv_m0) {
         mv_stage = 1;
-        mv_wave_t0 = now + MV_WAVE_AT;      /* the wave starts with the arpeggio, 5.72 s into the music */
+        mv_wave_t0 = now + MV_WAVE_AT;      /* the wave starts with the climb, 5.919 s into the music */
         eo_smp_trig++;
     }
 }
@@ -14840,6 +14847,8 @@ int app_expect(const char *what, int *got)
         *got = eo_drone_note;
     else if (!strcmp(what, "state"))
         *got = ui.state;
+    else if (!strcmp(what, "unpacks"))   /* the most pictures unpacked in one frame of the movie's cast build-up */
+        *got = mv_unp_max;
     else if (!strcmp(what, "smp"))
         *got = eo_smp_run;
     else if (!strcmp(what, "res"))       /* the resource region (art and music) is there: 1 or 0 */

@@ -32,15 +32,16 @@ wait 800
 shot movie_dog.png
 wait 1000
 shot movie_cast.png
-# the stadium wave starts with the arpeggio, 5.72 s into the music: nothing before it, then a lit crest at the left end that moves right
-wait 2880
+# the stadium wave starts with the climb, 5.919 s into the music (0.55.271): nothing before it, then a lit crest at the left end that
+# moves right, a key every 42 ms
+wait 3079
 expect wave 0
 wait 100
 expect wave 2
 wait 220
-expect wave 32
+expect wave 64
 # the montage ends at 5.6 s of music and the whole cast builds up to the last stab at 7.75 s; the title lands on it
-wait 400
+wait 201
 shot movie_roster_building.png
 expect state 9
 wait 1200
