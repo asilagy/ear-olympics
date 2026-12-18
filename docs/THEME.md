@@ -38,8 +38,8 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   the brass's level there 4 dB up, the swell drawn on top, and the held A 4 dB down (about 19 dB under the chord now).
 - **A chorus on the brass (0.55.268).** To fatten it: a Juno-60-style chorus pushed wide (two short delays, 1.7 to 7.3 ms, swept
   against each other by a 0.86 Hz triangle, darkened, louder than the dry), then the brass 3 dB down. The owner also liked a
-  six-saw unison and a three-tap ensemble with a 6 Hz shimmer (both settings are in the code, off); they were left out for the
-  chip's sake (up to 30 more oscillators) until the audio load is seen on the FM-1. The speaker is mono, so the chorus gives
+  six-saw unison and a three-tap ensemble with a 6 Hz shimmer; they were left out for the chip's sake (up to 30 more
+  oscillators), and the ensemble's code was taken out in 0.55.274 (it is in git at 0.55.273; the unison is the supersaw setting). The speaker is mono, so the chorus gives
   movement and thickness, not the Juno's stereo width.
 - **The lead (0.55.269).** Compared with the original: our lead was a textbook saw (harmonics 2, 3, 4 at -6, -9, -12 dB against
   the fundamental), still (its level wavered 0.5 dB on a held note) and dry. The original's is hollower (-17, -11.5, -20 dB: weak
@@ -47,8 +47,7 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   is the same. The owner picked "M3" of seven versions: a square under the saw (weak evens), a second saw 9 cents up at 0.8 (the
   beating), noise FM (about 7 cents rms of smoothed noise on the pitch: breath and grit), a soft clip driven 4x (crunch; symmetric,
   so it stays hollow) and a 100 ms delay (feedback 0.3, repeats at 0.35; kept at one sample in three, 3.2 KB). The 16ths are
-  104 ms apart, so the repeats land just before each next note: they thicken the line. The lead's own vibrato is also in the code
-  (off).
+  104 ms apart, so the repeats land just before each next note: they thicken the line. (A vibrato was added for it, unused, and taken out in 0.55.274.)
 - **Lighter for the chip (0.55.270).** On the FM-1, 0.55.269 slowed down and distorted (the owner's video): the audio could not keep
   up. Counted in instructions (valgrind, x86 -Os, a stand-in for the chip), its busiest stretch (1 to 4 s) took 97 M a second,
   nearly twice the first synth version's 51 M. Now 63 M (-35%), the whole theme 456 M (was 708 M). Without a change to the sound:
@@ -144,8 +143,8 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 | | |
 |---|---|
 | Resource region | 35,642 B freed (the recording removed in 0.55.272): the payload is 108,084 B of 282,592 B, and tools/budget.py's whole plan now fits (270,184 B) |
-| App slot | 11,708 B (0.55.273; 12,164 B before): the synth's code about 9.3 KB, the notes packed in 1,140 B (were 1,788), the curves 440 B, its settings and small tables about 0.9 KB (x86 -Os, measured with the theme playing; the device build prints the real size) |
-| Big-buffer pool | 12,876 B, set aside for good (not only while it plays): 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's |
+| App slot | 11,406 B (0.55.274: the unused vibrato and three-tap ensemble code taken out, -302 B; 11,708 B at 0.55.273, 12,164 B before): the synth's code about 9.3 KB, the notes packed in 1,140 B (were 1,788), the curves 440 B, its settings and small tables about 0.9 KB (x86 -Os, measured with the theme playing; the device build prints the real size) |
+| Big-buffer pool | 12,856 B, set aside for good (not only while it plays): 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's |
 | CPU | counted in instructions (x86): the busiest second 63 M (0.55.270; 97 M at 0.55.269, 51 M at 0.55.263); on the FM-1 not measured: 0.55.269 overloaded it |
 
 ## Changing it
