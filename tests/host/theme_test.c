@@ -10,6 +10,8 @@
  *  6. the owner's changes (0.55.264): the opening slide is a tom (key 45 at 0.411 s, no lead note or bend there), the last chord
  *     has no pitch drop (no bend from 7.90 s, the lead's G5 in tune to the end), each brass note scoops up 30 to 45 cents and is
  *     within 1 cent of its pitch by 80 ms, and its filter blooms open and settles back;
+ *  7. the bass (0.55.265): 30 sixteenths from 0.831 s, accented on each quarter, each with a quieter layer an octave up (now and
+ *     then two); one F held from 3.948 to 5.348 s; its delay is a dotted eighth; a kick ducks it at once and it comes back;
  *  5. the level: with the game's reverb, as loud as the recording it replaces (app/res/eo_intro.h, within 1 dB), the peak
  *     (with SMP_GAIN) below -2.5 dBFS, and a second play is the same as the first, sample for sample. */
 #include <stdint.h>
@@ -72,7 +74,7 @@ int main(void)
     float peak = 0.0f, send, prev = 0.0f;
 
     /* 1. the table */
-    CHECK(EO_TH_NOTES == 258u, "%u notes, the brief has 258", EO_TH_NOTES);
+    CHECK(EO_TH_NOTES == 298u, "%u notes: the brief's 258, the bass pattern's 61 for its 21", EO_TH_NOTES);
     for (i = 0; i < EO_TH_NOTES; i++) {
         uint32_t p = ((uint32_t)(eo_th_key[i] >> 7) << 1) | (uint32_t)(eo_th_vel[i] >> 7);
         part_n[p]++;
@@ -86,7 +88,41 @@ int main(void)
     }
     CHECK(drums == 90u, "%u drum hits: the brief's 89 and the tom", drums);
     printf("parts: lead %u, brass %u, bass %u, drums %u\n", part_n[0], part_n[1], part_n[2], part_n[3]);
-    CHECK(part_n[2] == 24u, "%u bass notes, the brief has 24", part_n[2]);
+    CHECK(part_n[2] == 64u, "%u bass notes: 30 sixteenths and 30 layer notes, the F, the A and the two last Gs", part_n[2]);
+    {   /* 7. the pattern */
+        uint32_t g, acc = 0, up = 0, f = 0;
+        for (g = 8u; g <= 37u; g++) {
+            uint32_t t = (uint32_t)((float)g * 103.80625f + 0.5f), deep = 0, lay = 0;
+            for (i = 0; i < EO_TH_NOTES; i++) {
+                uint32_t p = ((uint32_t)(eo_th_key[i] >> 7) << 1) | (uint32_t)(eo_th_vel[i] >> 7), key = eo_th_key[i] & 127u;
+                if (p != 2u || eo_th_t[i] != t)
+                    continue;
+                if ((eo_th_vel[i] & 127u) > 60u) {   /* (the layer is the quiet one) */
+                    deep = key;
+                    CHECK(eo_th_len[i] < 80u, "the bass 16th at %u ms is %u ms long (short and punchy)", t, eo_th_len[i]);
+                    if ((g - 8u) % 4u == 0u)
+                        acc += (eo_th_vel[i] & 127u) > 100u;
+                    else
+                        CHECK((eo_th_vel[i] & 127u) < 90u, "the bass 16th at %u ms is accented off the quarter", t);
+                } else {
+                    lay = key;
+                }
+            }
+            CHECK(deep && lay, "the 16th at %u ms lacks the bass (%u) or its layer (%u)", t, deep, lay);
+            CHECK(lay == deep + 12u || lay == deep + 24u, "the layer at %u ms is not one or two octaves up", t);
+            up += lay == deep + 24u;
+        }
+        CHECK(acc == 8u, "%u accented quarters, not 8", acc);
+        CHECK(up > 0u && up < 10u, "the layer creeps up %u times (now and then, not always)", up);
+        for (i = 0; i < EO_TH_NOTES; i++) {
+            uint32_t p = ((uint32_t)(eo_th_key[i] >> 7) << 1) | (uint32_t)(eo_th_vel[i] >> 7);
+            if (p == 2u && eo_th_t[i] >= 3900u && eo_th_t[i] < 5600u) {
+                f++;
+                CHECK(eo_th_t[i] == 3948u && eo_th_len[i] == 1400u && (eo_th_key[i] & 127u) == 29u, "the F is not one note held 3.948 to 5.348 s");
+            }
+        }
+        CHECK(f == 1u, "%u bass notes in the F section, not one", f);
+    }
     CHECK(EO_TH_END_MS == 8301u, "the cue ends at %u ms, not 8301", EO_TH_END_MS);
     for (k = 0; k < 3u; k++)
         CHECK(th_bv[k][th_bn[k] - 1u] == 0, "part %u's last bend is %d cents, not the middle", k, th_bv[k][th_bn[k] - 1u]);
@@ -166,6 +202,12 @@ int main(void)
             for (k = 0; k < 3u; k++)
                 CHECK(th.bm[k] == 1.0f, "part %u's bend is not centred at the end (%f)", k, (double)th.bm[k]);
         }
+        if (i == TH_MS(845u))
+            CHECK(th.dk > 0.4f, "the kick at 0.831 s does not duck the bass (%.2f)", (double)th.dk);
+        if (i == TH_MS(1020u))
+            CHECK(th.dk < 0.15f, "the bass is still ducked 190 ms after the kick (%.2f)", (double)th.dk);
+        if (i == 1u)
+            CHECK(th.dn == 2289u, "the bass delay is %u kept samples, not a dotted eighth (2289)", th.dn);
         if (i == TH_MS(8400u))
             CHECK(voices_on() == 0u, "%u voices still sounding at 8.40 s", voices_on());
         if (i == TH_MS(8150u))

@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -19,12 +19,18 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
 - **The ending is firm on G.** The brief's last chord fell up to two semitones on all three pitched parts from 7.946 s, which
   muddied the resolution. Those 80 bends are gone: the lead's G5 now holds within 1 cent to the end (it was 181 cents flat by
   8.03 s).
+- **The bass is a 16th-note pattern** (0.55.265), from the owner's listening to the original: the brief's bass is longer,
+  syncopated notes. Now, from the first downbeat (0.831 s) to 3.844 s, a deep pulse on every 16th (55 ms long, accented on each
+  quarter: velocity 112 against 76), the pitch following the brief's bass (G1, two G2s), layered with a quieter part an octave up
+  that creeps up a further octave now and then (the last 16th of every second beat, and the three 16ths leading into the F). The
+  F (3.948 to 5.348 s) is one held note instead of five. The held A under the climb and the two last Gs are as before. Where the
+  layer creeps up is a placement by ear: in the recording the brass's chord tones sit on almost every 16th, so it cannot show it.
 
 | Part | Sound |
 |---|---|
 | Lead (one note at a time) | a band-limited saw through a two-pole low-pass that starts a little brighter and settles |
 | Brass (chords up to 3 notes, 6 voices) | a saw leads; a pulse under it (0.6) whose width a slow LFO moves; a second saw 7 cents up at a third of the level; a filter that blooms open on each stab and settles warm; a scoop up into each note. See "The brass" below |
-| Bass | a saw through a resonant low-pass, a gentle high-pass at 118 Hz (less 50 Hz rumble, more of the second harmonic, as the brief asks) |
+| Bass (4 voices) | a supersaw: five saws spread over 24 cents; a pluck (the filter from about 4.2 kHz down to 600 Hz and the level to 55% in about 60 ms; the accents open it further); a 60 Hz high-pass; then its own delay (a dotted eighth, 0.311 s, three or four darker repeats) and a sidechain duck (a kick takes it down 6 dB, a brass stab 3 dB, in 4 ms, back over about 120 ms) |
 | Kit | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one); tom (the opening): a sine falling from D4 to G2, decaying over about 0.35 s, phase-modulated by a second sine at 1.5 times its pitch whose depth fades in about 80 ms (a bright "thwack" that turns round) |
 
 Each part sends into the game's own small reverb (the three combs the ostinato uses), so the theme needs no second reverb in RAM.
@@ -40,6 +46,7 @@ Scored against the original V3 preview (`Ear_olympics.wav`) by `tools/theme_tune
 | The first test render (Python, untuned) | 5.59 | not measured |
 | 0.55.263 (all settings by the tuner) | 3.26 | 0.68 |
 | 0.55.264 (the brass by ear, its level by the table) | 3.47 | 0.66 |
+| 0.55.265 (the bass pattern by ear, its level by the table) | 3.77 | 0.70 |
 
 The spectral match: both set to the same loudness, cut into 13 frequency bands every 10.7 ms from 0.4 s to 8.2 s, the mean
 difference in dB (0 would be the same balance over time, not the same sounds). The part balance: each part rendered alone, its
@@ -50,6 +57,9 @@ reverb) scores the same 3.26.
 
 The original was made with a General MIDI sound set (FluidSynth, TimGM6mb). This matches its spectrum, balance and loudness, not
 its exact sounds. A spectrum match is a measure, not a taste: the owner's ears decide.
+
+The 0.55.265 rise is almost all in the lowest band (40 to 80 Hz): a short, pulsing bass leaves gaps the General MIDI original's
+held bass fills. That is the character asked for, not a fault to tune away.
 
 ## The brass (0.55.264), against the owner's sound brief
 
@@ -88,8 +98,8 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 | | |
 |---|---|
 | Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
-| App slot | the notes 1.9 KB plus the synth, about 4.2 KB together (x86 -Os; the device build's size is not measured) |
-| Big-buffer pool | 1,676 B (the synth's state; 1,320 B at 0.55.263) |
+| App slot | the notes 2.1 KB plus the synth, about 4.9 KB together (x86 -Os; the device build's size is not measured) |
+| Big-buffer pool | 7,136 B (the synth's state; 4,800 B of it is the bass delay's line, kept at one sample in six as 16-bit; 1,676 B at 0.55.264) |
 | CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
 
 ## Changing it
@@ -106,7 +116,7 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 
 | What | Where |
 |---|---|
-| The tom at 0.411 s and no slide; no bends from 7.90 s; each brass note scoops 30 to 45 cents up and is within 1 cent by 80 ms; the brass filter blooms and settles; 258 notes (90 drum hits with the tom, 24 bass notes), each starting on its own sample; the climb A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5 from 5.919 s, G6 at 6.641 s, A6 at 6.745 s; the last attacks at 7.472 s and 7.782 s; every note released by 8.301 s, the bends back in the middle, silent at 8.50 s; no note cuts another short; an early stop releases everything and centres the bends; within 1 dB of the recording's loudness; the peak under -2.5 dBFS; a second play the same as the first | tests/host/theme_test.c (native) |
+| The bass: 30 sixteenths from 0.831 s, accented on each quarter, short, each with a layer one or two octaves up (two only now and then); one F held 3.948 to 5.348 s; the delay a dotted eighth; a kick ducks it at once and it is back within 190 ms. The tom at 0.411 s and no slide; no bends from 7.90 s; each brass note scoops 30 to 45 cents up and is within 1 cent by 80 ms; the brass filter blooms and settles; 258 notes (90 drum hits with the tom, 24 bass notes), each starting on its own sample; the climb A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5 from 5.919 s, G6 at 6.641 s, A6 at 6.745 s; the last attacks at 7.472 s and 7.782 s; every note released by 8.301 s, the bends back in the middle, silent at 8.50 s; no note cuts another short; an early stop releases everything and centres the bends; within 1 dB of the recording's loudness; the peak under -2.5 dBFS; a second play the same as the first | tests/host/theme_test.c (native) |
 | The music starts with the montage, plays once, stops by itself at 8.5 s, peaks between -6 and -2 dBFS | app/tests/theme.txt (simulator) |
 | Any key during the music skips to the select and the music stops | app/tests/theme_stop.txt (simulator) |
 | **How it sounds through the FM-1's speaker; the CPU it takes on the chip (the REC button shows the audio load); the image size** | **only on the FM-1** |
@@ -117,3 +127,5 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
   `tools/budget.py`'s plan would then fit, by about 12 KB).
 - Sound character the numbers cannot settle: brightness, how hard the drums hit, the bass's resonance, the fade at the end.
 - The brass scoop: up from below (now) or a fall down from above (`brass.pe=30`); its depth and speed.
+- The bass: where the layer creeps up, the delay's time and amount (`bfx.dtime`, `bfx.dmix`), how hard the duck pumps
+  (`bfx.sck`, `bfx.scb`). Dropping the delay would give back 4.8 KB of pool.

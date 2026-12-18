@@ -84,6 +84,36 @@ def edit(ev):
     return out
 
 
+# The bass, rewritten by the owner from the original (0.55.265): a short, punchy 16th-note pattern accented on every quarter,
+# from the first downbeat until the F, which is one sustained note (the brief repeats it five times); a quieter layer on each
+# 16th, an octave up, that creeps up a further octave now and then: on the last 16th of every second beat, and on the three
+# 16ths leading into the F. The held A under the climb and the two last G hits stay as they are.
+SIXTEENTH_MS = 103.80625                # 415225 us a quarter
+PAT_FROM, PAT_TO = 8, 37                # the 16ths that play the pattern (0.831 s to 3.844 s)
+PAT_LEN = 55                            # ms: short, articulated
+PAT_ACC, PAT_SOFT = 112, 76             # velocities: the quarter, the three 16ths after it
+LAYER_VEL = 48                          # the octave layer, quieter
+F_FROM, F_TO = 3948, 5348               # ms: the F, held
+
+
+def bass_pattern(notes):
+    """notes: [t_ms, len, key, vel, ch] -> the bass replaced (ch 2)"""
+    keep = [n for n in notes if n[4] != 2 or not (n[0] < F_TO)]
+    old = sorted((n for n in notes if n[4] == 2 and n[0] < F_FROM), key=lambda n: n[0])
+    out = []
+    for g in range(PAT_FROM, PAT_TO + 1):
+        t = int(round(g * SIXTEENTH_MS))
+        key = [n[2] for n in old if n[0] <= t + 2][-1]           # the pitch of the brief's bass note at that 16th
+        acc = (g - PAT_FROM) % 4 == 0
+        out.append([t, PAT_LEN, key, PAT_ACC if acc else PAT_SOFT, 2])
+        up = (g - PAT_FROM) % 8 == 7 or g >= PAT_TO - 2
+        out.append([t, PAT_LEN - 10, key + (24 if up else 12), LAYER_VEL + (8 if acc else 0), 2])   # an octave up; now and then two
+    f = [n for n in notes if n[4] == 2 and F_FROM <= n[0] < F_TO]
+    assert f and all(n[2] == f[0][2] for n in f), "the F section is not all one note"
+    out.append([F_FROM, F_TO - F_FROM, f[0][2], max(n[3] for n in f), 2])
+    return keep + out
+
+
 def build(cue):
     ev = edit(cue["events"])
     on = {}
@@ -123,6 +153,7 @@ def build(cue):
             if v != out[-1][1]:
                 out.append((t, v))
         vol[ch] = out
+    notes = bass_pattern(notes)
     notes.sort(key=lambda n: n[0])
     return notes, bend, vol, ms(cue["end_us"])
 
