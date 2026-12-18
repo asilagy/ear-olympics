@@ -1,0 +1,78 @@
+# The intro theme, played from notes (0.55.263)
+
+The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
+played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
+same timing, the same loudness as the recording, and the full 44.1 kHz instead of 8 kHz (the recording had nothing above 4 kHz).
+`EO_THEME_SYNTH` at the top of `app/app.c` picks: 1 the notes (the default), 0 the recording (still in the resource region).
+
+## What plays
+
+Astra's four-part arrangement of the V3 theme (`Ear_Olympics_Claude.txt`, the same events as `Ear_Olympics_Felucca.mid`):
+258 note attacks, 144.5 BPM, a two-beat pickup, 8.301 s. Kept: every note, the volume moves of each part (CC7), the pitch bends
+of the three pitched parts (thinned to 100 points; a smooth glide where the original moves in 5 ms steps), the drum notes.
+Not kept: the pan on the lead (the speaker is mono) and the lead's two brightness moves (CC74, for the Felucca synth). Like the V3
+preview, the music fades from 8.20 s to 8.50 s; the last chord attacks are at 7.472 s and 7.782 s.
+
+| Part | Sound |
+|---|---|
+| Lead (one note at a time) | a band-limited saw through a two-pole low-pass that starts a little brighter and settles |
+| Brass (chords up to 3 notes, 6 voices) | a saw and a second saw 6 cents up (a detuned pair), a quarter square, a filter that opens wide on each stab and closes fast, a gentle high-pass at 150 Hz |
+| Bass | a saw through a resonant low-pass, a gentle high-pass at 118 Hz (less 50 Hz rumble, more of the second harmonic, as the brief asks) |
+| Kit | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one) |
+
+Each part sends into the game's own small reverb (the three combs the ostinato uses), so the theme needs no second reverb in RAM.
+A peak limiter at -5.2 dBFS keeps the moments when a stab, the snare, the kick and the bass land together from reaching -1.7 dBFS:
+the music peaks at -3.1 dBFS in the simulator (the recording was about -4.9), at the recording's loudness.
+
+## How close it is
+
+Scored against the original V3 preview (`Ear_olympics.wav`) by `tools/theme_tune.py`:
+
+| | Spectral match (mean dB, 13 bands over time) | Part balance (Astra's table, mean dB) |
+|---|---|---|
+| The first test render (Python, untuned) | 5.59 | not measured |
+| This version | 3.26 | 0.68 |
+
+The spectral match: both set to the same loudness, cut into 13 frequency bands every 10.7 ms from 0.4 s to 8.2 s, the mean
+difference in dB (0 would be the same balance over time, not the same sounds). The part balance: each part rendered alone, its
+loudness in the five sections of Astra's table (opening, solo, brass, sweep, ending), compared within each row. In the sweep the
+lead is 8 dB over the chords and 7 dB over the bass and the drums, as the brief asks, within 1 dB. The largest balance errors
+left: the lead 2 dB loud in the solo, the brass 2 dB loud in the sweep. The theme as the simulator plays it (with the game's
+reverb) scores the same 3.26.
+
+The original was made with a General MIDI sound set (FluidSynth, TimGM6mb). This matches its spectrum, balance and loudness, not
+its exact sounds. A spectrum match is a measure, not a taste: the owner's ears decide.
+
+## Cost
+
+| | |
+|---|---|
+| Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
+| App slot | the notes 2.0 KB plus the synth, about 3.5 KB together (x86 -Os; the device build's size is not measured) |
+| Big-buffer pool | 1,320 B (the synth's state) |
+| CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
+
+## Changing it
+
+- New notes: `python3 app/gen_theme.py Ear_Olympics_Claude.txt` (the brief is not in the repo; keep a copy), commit
+  `app/eo_theme_data.h`, run `tests/run_tests.sh`.
+- Listening: `cc -O2 -o theme_render tools/theme_render.c -lm && ./theme_render theme.wav` writes what the game plays (before the
+  master level). Settings can be tried on the command line: `./theme_render t.wav brass.fc=4000 kit.hgain=0.1`.
+- Re-tuning: `python3 tools/theme_tune.py Ear_olympics.wav 6` searches from the settings in `app/eo_theme.h` and writes the best
+  to `theme_best.json`; copy them into `th_part`, `th_kit`, `th_out` by hand.
+- The simulator writes the music as it plays it: `app/build/host/theme.wav` after `tests/run_tests.sh`.
+
+## Tests
+
+| What | Where |
+|---|---|
+| 258 notes (89 drum hits, 24 bass notes), each starting on its own sample; the climb A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5 from 5.919 s, G6 at 6.641 s, A6 at 6.745 s; the last attacks at 7.472 s and 7.782 s; every note released by 8.301 s, the bends back in the middle, silent at 8.50 s; no note cuts another short; an early stop releases everything and centres the bends; within 1 dB of the recording's loudness; the peak under -2.5 dBFS; a second play the same as the first | tests/host/theme_test.c (native) |
+| The music starts with the montage, plays once, stops by itself at 8.5 s, peaks between -6 and -2 dBFS | app/tests/theme.txt (simulator) |
+| Any key during the music skips to the select and the music stops | app/tests/theme_stop.txt (simulator) |
+| **How it sounds through the FM-1's speaker; the CPU it takes on the chip (the REC button shows the audio load); the image size** | **only on the FM-1** |
+
+## Still the owner's
+
+- Keep the recording in the resource region as a fallback until the theme is heard on the device, or drop it (35,642 B back:
+  `tools/budget.py`'s plan would then fit, by about 12 KB).
+- Sound character the numbers cannot settle: brightness, how hard the drums hit, the bass's resonance, the fade at the end.

@@ -20,7 +20,11 @@
 #include "eo_cat.h"
 #include "eo_dogtor.h"
 #include "eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
-#include "eo_adpcm.h"               /* the intro music is 4-bit ADPCM */
+#ifndef EO_THEME_SYNTH
+#define EO_THEME_SYNTH 1                 /* the intro music: 1 played from notes (app/eo_theme.h), 0 the 4-bit recording (app/res/eo_intro.h) */
+#endif
+#include "eo_adpcm.h"               /* the old intro music, 4-bit ADPCM (EO_THEME_SYNTH 0) */
+#include "eo_theme.h"               /* the intro music played from notes by its own small synth (EO_THEME_SYNTH 1) */
 #include "eo_res.h"                 /* the cast, the title art, Dogtor and the intro music: in the resource region (app/res/eo_*.h) */
 
 enum { GAME_SIMON, GAME_COPYCAT, GAME_DOGTOR, GAMES };
@@ -2674,6 +2678,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static PLAT_POOL float smp_pos, smp_g, smp_a0, smp_a1;   /* (the two neighbours of smp_pos, as floats) */
     static PLAT_POOL uint8_t smp_run, smp_stop, smp_ok;      /* (smp_ok: the decoder has been started on this play) */
     static PLAT_POOL eo_adpcm_t smp_d;
+    static PLAT_POOL eo_theme_t th_st;   /* the intro theme's synth (EO_THEME_SYNTH 1) */
+    static PLAT_POOL float th_send;      /* what it sends into the reverb, a sample late */
     const uint8_t *rb = eo_res_base, *intro = rb ? rb + EO_RES_OFF_INTRO : 0;   /* (one look per block: the region could be gone the next moment) */
     static PLAT_POOL float beep_ph;
     static float beep_age = 1.0f;
@@ -2735,14 +2741,25 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         smp_ok = 0;
         smp_run = 1;
         smp_stop = 0;
+        th_send = 0.0f;
+#if EO_THEME_SYNTH
+        eo_theme_start(&th_st);          /* every play starts clean: its notes, levels and bends from the top */
+#endif
     }
+#if EO_THEME_SYNTH
+    if (eo_smp_kill) {                   /* silence now (app_panic); the theme needs nothing from the resource region */
+#else
     if (eo_smp_kill || !eo_res_ok()) {   /* silence now (app_panic), or the resource region is not there to read */
+#endif
         eo_smp_kill = 0;
         smp_run = 0;
     }
     if (smp_hseen != eo_smp_halt) {      /* and stops, fading out over a few ms */
         smp_hseen = eo_smp_halt;
         smp_stop = 1;
+#if EO_THEME_SYNTH
+        eo_theme_halt(&th_st);           /* its notes go into their releases and the bends go back to the middle */
+#endif
     }
     if (go_seen != eo_rec_go) {          /* the record is whole again */
         go_seen = eo_rec_go;
@@ -3800,7 +3817,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 } else {
                     lf_scd = 1.0f;
                 }
-                float vo = v * voice_level * lf_scd * (eo_ppmode ? eo_ppbvol : 1.0f), rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float vo = v * voice_level * lf_scd * (eo_ppmode ? eo_ppbvol : 1.0f), rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + (smp_run ? th_send : 0.0f) + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; (part & 1u) && j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -4580,6 +4597,26 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         }
         if (part == 2u)
             continue;
+#if EO_THEME_SYNTH
+        (void)intro;                     /* (the recording's player, unused here) */
+        (void)smp_d;
+        (void)smp_a0;
+        (void)smp_a1;
+        (void)smp_ok;
+        (void)smp_pos;
+        if (smp_run) {                   /* the intro music, played from notes at the engine's own rate (app/eo_theme.h) */
+            float ts;
+            v += eo_theme_next(&th_st, &ts) * SMP_GAIN * smp_g;
+            th_send = ts * SMP_GAIN * smp_g;   /* (into the reverb on the next sample: the same small reverb as the ostinato's) */
+            if (!th_st.run)
+                smp_run = 0;
+            if (smp_stop) {
+                smp_g -= 0.002f;
+                if (smp_g <= 0.0f)
+                    smp_run = 0;
+            }
+        }
+#else
         if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */
             uint32_t k = (uint32_t)smp_pos;
             if (!intro || k + 1u >= EO_INTRO_N) {
@@ -4604,6 +4641,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
             }
         }
+#endif
         s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now * (eo_ppmode ? 1.5f * eo_ad_gain : 1.0f);   /* Pitch Please's music peaked near -19 dBFS in the simulator (the other games peak near -3): +3.5 dB, still far from clipping */
         rn_pre[i] = s;
         rn_gfs[i] = gain_now * (eo_ppmode ? 1.5f * eo_ad_gain : 1.0f);

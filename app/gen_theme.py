@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 asilagy
+"""Make app/eo_theme_data.h, the intro theme's notes, from the brief's JSON.
+
+    python3 gen_theme.py Ear_Olympics_Claude.txt [--check]
+
+Run by hand (the build does not run it); the result is committed. The brief (a text file with the four-part performance as timed MIDI
+messages between BEGIN GAME MIDI JSON and END GAME MIDI JSON) is not in the repo.
+
+What it does: reads the 258 note attacks (lead, brass, bass, drums) and the mix moves (volume, and the pitch bends of the three
+pitched parts), rounds every time to a millisecond, thins the bend curves (a point is dropped when a straight line from its
+neighbours is within TOL cents of it), and writes them as small constant tables. app/eo_theme.h plays them with its own synth.
+The pan on the lead (CC10) is not kept: the game's speaker is mono.
+
+Tables: for each note, its start (ms), its length (ms; 0 for a drum hit), its key and its velocity, with the part (0 lead, 1 brass,
+2 bass, 3 drums) in the top bit of the key (high) and of the velocity (low). Then one list per curve: times (ms) and values.
+--check only reads the file and prints the counts."""
+import json
+import sys
+from pathlib import Path
+
+TOL = 2.0               # cents: how far a thinned bend may be from the original
+HOLD = 20               # ms: bend steps further apart than this are a hold and a jump
+OUT = Path(__file__).resolve().parent / "eo_theme_data.h"
+
+
+def load(path):
+    t = Path(path).read_text()
+    return json.loads(t.split("BEGIN GAME MIDI JSON")[1].split("END GAME MIDI JSON")[0])
+
+
+def ms(us):
+    return int(round(us / 1000.0))
+
+
+def thin(pts):
+    """pts: [(t_ms, v)] -> fewer points; the same straight-line reading as the player's"""
+    out = [pts[0]]
+    i = 0
+    while i < len(pts) - 1:
+        j = i + 1
+        while j + 1 < len(pts):
+            ok = True
+            (t0, v0), (t2, v2) = pts[i], pts[j + 1]
+            for q in range(i + 1, j + 1):
+                tq, vq = pts[q]
+                if t2 == t0:
+                    ok = False
+                    break
+                if abs(v0 + (v2 - v0) * (tq - t0) / (t2 - t0) - vq) > TOL or tq == pts[q - 1][0] or tq == t2:
+                    ok = False
+                    break
+            if not ok:
+                break
+            j += 1
+        out.append(pts[j])
+        i = j
+    return out
+
+
+def build(cue):
+    ev = cue["events"]
+    on = {}
+    notes = []
+    bend = {0: [(0, 0.0)], 1: [(0, 0.0)], 2: [(0, 0.0)]}
+    vol = {0: [(0, 100)], 1: [(0, 87)], 2: [(0, 82)], 3: [(0, 96)]}
+    for us, s, a, b in ev:
+        k, ch, t = s >> 4, s & 15, ms(us)
+        if ch > 3:
+            continue
+        if k == 9 and b > 0:
+            if ch == 3:
+                notes.append([t, 0, a, b, ch])
+            else:
+                on[(ch, a)] = len(notes)
+                notes.append([t, 0, a, b, ch])
+        elif k == 8 or (k == 9 and b == 0):
+            if ch < 3 and (ch, a) in on:
+                n = notes[on.pop((ch, a))]
+                n[1] = max(1, t - n[0])
+        elif k == 11 and a == 7:
+            vol[ch].append((t, b))
+        elif k == 14:
+            bend[ch].append((t, (a | (b << 7)) - 8192))
+    assert not on, "a note was never released"
+    for ch in bend:
+        p = [(t, v * 200.0 / 8192.0) for t, v in bend[ch]]          # cents (the brief's range is +-2 semitones)
+        q = []                                                       # a bend holds until the next one: where the next is more than
+        for i, (t, v) in enumerate(p):                               # HOLD ms away, it is a hold then a jump, not a slide; closer
+            q.append((t, v))                                         # together, the small steps are one glide
+            if i + 1 < len(p) and p[i + 1][0] - t > HOLD:
+                q.append((p[i + 1][0], v))
+        bend[ch] = [(t, int(round(v))) for t, v in thin(q)]
+    for ch in vol:                                                   # a step curve: drop repeats of the same value
+        out = [vol[ch][0]]
+        for t, v in vol[ch][1:]:
+            if v != out[-1][1]:
+                out.append((t, v))
+        vol[ch] = out
+    notes.sort(key=lambda n: n[0])
+    return notes, bend, vol, ms(cue["end_us"])
+
+
+def fmt(vals, per=12):
+    return ",\n    ".join(", ".join(str(v) for v in vals[i:i + per]) for i in range(0, len(vals), per))
+
+
+def write(notes, bend, vol, end):
+    L = []
+    L.append("/* SPDX-License-Identifier: MPL-2.0 */\n/* Copyright (C) 2026 asilagy */")
+    L.append("/* The intro theme's notes and mix moves: made by app/gen_theme.py from the brief's JSON. Do not edit by hand. */")
+    L.append("#ifndef EO_THEME_DATA_H\n#define EO_THEME_DATA_H\n")
+    L.append("#define EO_TH_NOTES %du\n#define EO_TH_END_MS %du      /* the cue's last event */\n" % (len(notes), end))
+    L.append("static const uint16_t eo_th_t[EO_TH_NOTES] = {\n    %s};" % fmt([n[0] for n in notes]))
+    L.append("static const uint16_t eo_th_len[EO_TH_NOTES] = {\n    %s};" % fmt([n[1] for n in notes]))
+    L.append("static const uint8_t eo_th_key[EO_TH_NOTES] = {\n    %s};" % fmt([n[2] | ((n[4] >> 1) << 7) for n in notes]))
+    L.append("static const uint8_t eo_th_vel[EO_TH_NOTES] = {\n    %s};" % fmt([n[3] | ((n[4] & 1) << 7) for n in notes]))
+    for ch in (0, 1, 2):
+        p = bend[ch]
+        L.append("#define EO_TH_BN%d %du       /* pitch bend of part %d: points (ms, cents), a straight line between them */" % (ch, len(p), ch))
+        L.append("static const uint16_t eo_th_bt%d[EO_TH_BN%d] = {\n    %s};" % (ch, ch, fmt([t for t, _ in p])))
+        L.append("static const int16_t eo_th_bv%d[EO_TH_BN%d] = {\n    %s};" % (ch, ch, fmt([v for _, v in p])))
+    for ch in (0, 1, 2, 3):
+        p = vol[ch]
+        L.append("#define EO_TH_VN%d %du       /* volume (CC7) of part %d: from this time on, this value (a step) */" % (ch, len(p), ch))
+        L.append("static const uint16_t eo_th_vt%d[EO_TH_VN%d] = {\n    %s};" % (ch, ch, fmt([t for t, _ in p])))
+        L.append("static const uint8_t eo_th_vv%d[EO_TH_VN%d] = {\n    %s};" % (ch, ch, fmt([v for _, v in p])))
+    L.append("\n#endif")
+    OUT.write_text("\n".join(L) + "\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    notes, bend, vol, end = build(load(sys.argv[1]))
+    nb = sum(len(v) for v in bend.values()); nv = sum(len(v) for v in vol.values())
+    size = len(notes) * 6 + nb * 4 + nv * 3
+    print("%d notes (%d drums), %d bend points, %d volume points, end %d ms, about %d bytes" % (
+        len(notes), sum(1 for n in notes if n[4] == 3), nb, nv, end, size))
+    if "--check" not in sys.argv:
+        write(notes, bend, vol, end)
+        print("wrote", OUT)

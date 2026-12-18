@@ -1,0 +1,10 @@
+# An early stop: any key during the intro music skips to the game select, and the music (played from notes, app/eo_theme.h) is
+# gone within a few ms: its notes released, its bends back in the middle (tests/host/theme_test.c checks those on their own)
+master 4096
+wait 4800
+expect state 9
+expect smp 1
+tap PLAY
+wait 50
+expect smp 0
+expect state 10

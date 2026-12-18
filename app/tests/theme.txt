@@ -1,0 +1,24 @@
+# The intro music, played from notes by its own small synth (app/eo_theme.h; EO_THEME_SYNTH 1): it starts with the montage (about
+# 1.77 s after power-on), plays once and stops by itself at 8.50 s of music (after a fade from 8.20 s), as loud as the recording it
+# replaced and without clipping. theme.wav (app/build/host/) is the music as the simulator plays it: tools/theme_tune.py can score it.
+master 4096
+wav theme.wav
+wait 1700
+expect state 9
+expect smp 0
+expect peak_db_max -100
+wait 200
+expect smp 1
+peakreset
+# from 0.13 s to 8.13 s of music: loud, and never over -2 dBFS
+wait 8000
+expect smp 1
+expect peak_db_min -6
+expect peak_db_max -2
+# 8.33 s, in the fade: still playing; 8.63 s: over by itself, the movie still on
+wait 200
+expect smp 1
+wait 300
+expect smp 0
+expect state 9
+wavstop
