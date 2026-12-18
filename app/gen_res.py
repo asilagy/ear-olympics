@@ -31,7 +31,6 @@ ALIGN = 4                                        # every array starts on a 4-byt
 ITEMS = [
     ("CAST_PAL", "eo_cast.h", "EO_CAST_PAL", "u16"),
     ("CAST", "eo_cast.h", "EO_CAST", "u8"),
-    ("INTRO", "eo_intro.h", "EO_INTRO", "u8"),
     ("PRES_PAL", "eo_title.h", "EO_PRES_PAL", "u16"),
     ("PRES_ROW", "eo_title.h", "EO_PRES_ROW", "u16"),
     ("PRES_RLE", "eo_title.h", "EO_PRES_RLE", "u8"),

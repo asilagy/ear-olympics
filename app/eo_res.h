@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
-/* The resource region: the read-only art and sound (the cast, the title and presents pictures, Dogtor, the intro music) live in
+/* The resource region: the read-only art (the cast, the title and presents pictures, Dogtor) live in
  * the FM-1's flash outside the app's image, in the region fm1-base's device/res.c manages (app.h APP_RES_BASE; fm1.toml
  * resources). app/gen_res.py packs them from app/res/eo_*.h and writes eo_res_map.h (where each array starts). The base tells us where
  * the region is (plat_res) and whether it holds THIS build's file; the arrays below then read from it in place.
  *
- * The old names (EO_INTRO, EO_PRES_RLE ...) still work, so the drawing and sound code is unchanged: each is now a pointer
+ * The old names (EO_PRES_RLE ...) still work, so the drawing and sound code is unchanged: each is now a pointer
  * into the region instead of an array in the image. When the region is missing (an install that did not write it, a torn
  * write, another build's file) eo_res_base is 0, and eo_res_ok() says no: every drawing helper skips its art, the music
  * does not start, and the power-on movie is skipped.
@@ -34,7 +34,6 @@ static void eo_res_refresh(void)
 #define EO_RES_AT(off) (eo_res_base + (off))     /* (only after eo_res_ok(); every offset is a multiple of 4) */
 
 #define EO_CAST_PAL ((const uint16_t(*)[16])EO_RES_AT(EO_RES_OFF_CAST_PAL))
-#define EO_INTRO EO_RES_AT(EO_RES_OFF_INTRO)
 #define EO_PRES_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_PRES_PAL))
 #define EO_PRES_ROW ((const uint16_t *)EO_RES_AT(EO_RES_OFF_PRES_ROW))
 #define EO_PRES_RLE EO_RES_AT(EO_RES_OFF_PRES_RLE)

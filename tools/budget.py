@@ -90,7 +90,6 @@ def total(path):
 CATS = [
     ("Fonts (6 sizes, ASCII)", ["app/build/gen/felucca_font.h"], 80_000, "slot"),
     ("Cast sprites (11 characters x 2 poses, 96x72, 4-bit, each picture packed)", ["CAST_PAL", "CAST"], 160_000, "res"),
-    ("Intro music (the movie's sample)", ["INTRO"], 90_000, "res"),
     ("Title and presents art", ["PRES_PAL", "PRES_ROW", "PRES_RLE", "TITLE_PAL", "TITLE_ROW", "TITLE_RLE"], 50_000, "res"),
     ("Dogtor sprites (7 poses, rows of letters, each picture packed)", ["DOG"], 30_000, "res"),
     ("Cat head", ["app/eo_cat.h"], 5_000, "slot"),
@@ -105,7 +104,7 @@ PLANNED = [
     ("Every character: 4 more poses each (11 x 4)", 11 * 4 * POSE, "res"),
     ("One custom font per character at body size, trimmed (6 x ~6 KB)", 6 * 6_000, "slot"),
     ("One custom font at body size, full ASCII (~9 KB)", 9_000, "slot"),
-    ("A second music sample as long as the intro's", 71_279, "res"),
+    ("A music sample as long as the old intro recording (8 kHz mu-law)", 71_279, "res"),
     ("Cutscene stills, 240x240 at 4-bit RLE (each, ~9 KB like the presents card)", 9_196, "res"),
 ]
 

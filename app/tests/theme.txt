@@ -1,4 +1,4 @@
-# The intro music, played from notes by its own small synth (app/eo_theme.h; EO_THEME_SYNTH 1): it starts with the montage (about
+# The intro music, played from notes by its own small synth (app/eo_theme.h): it starts with the montage (about
 # 1.77 s after power-on), plays once and stops by itself at 8.50 s of music (after a fade from 8.20 s), as loud as the recording it
 # replaced and without clipping. theme.wav (app/build/host/) is the music as the simulator plays it: tools/theme_tune.py can score it.
 master 4096

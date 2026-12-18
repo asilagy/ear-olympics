@@ -20,12 +20,9 @@
 #include "eo_cat.h"
 #include "eo_dogtor.h"
 #include "eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
-#ifndef EO_THEME_SYNTH
-#define EO_THEME_SYNTH 1                 /* the intro music: 1 played from notes (app/eo_theme.h), 0 the 4-bit recording (app/res/eo_intro.h) */
-#endif
-#include "eo_adpcm.h"               /* the old intro music, 4-bit ADPCM (EO_THEME_SYNTH 0) */
-#include "eo_theme.h"               /* the intro music played from notes by its own small synth (EO_THEME_SYNTH 1) */
-#include "eo_res.h"                 /* the cast, the title art, Dogtor and the intro music: in the resource region (app/res/eo_*.h) */
+#include "eo_theme.h"               /* the intro music, played from notes by its own small synth (the 4-bit recording it replaced is
+                                       gone since 0.55.272: in git before that, with its ADPCM player and app/gen_intro.py) */
+#include "eo_res.h"                 /* the cast, the title art and Dogtor: in the resource region (app/res/eo_*.h) */
 
 enum { GAME_SIMON, GAME_COPYCAT, GAME_DOGTOR, GAMES };
 static const char *const eo_game_name[GAMES] = {"SIMONE SAYS", "COPYCAT", "CHORD DOGTOR"};
@@ -2675,12 +2672,10 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     static float pad_w[3] = {0.5f, 0.5f, 0.5f};
     static PLAT_POOL uint32_t pad_cnt;
     static PLAT_POOL uint8_t stopping, rising;
-    static PLAT_POOL float smp_pos, smp_g, smp_a0, smp_a1;   /* (the two neighbours of smp_pos, as floats) */
-    static PLAT_POOL uint8_t smp_run, smp_stop, smp_ok;      /* (smp_ok: the decoder has been started on this play) */
-    static PLAT_POOL eo_adpcm_t smp_d;
-    static PLAT_POOL eo_theme_t th_st;   /* the intro theme's synth (EO_THEME_SYNTH 1) */
+    static PLAT_POOL float smp_g;        /* the intro music's level (it fades out over a few ms when stopped) */
+    static PLAT_POOL uint8_t smp_run, smp_stop;
+    static PLAT_POOL eo_theme_t th_st;   /* the intro theme's synth */
     static PLAT_POOL float th_send;      /* what it sends into the reverb, a sample late */
-    const uint8_t *rb = eo_res_base, *intro = rb ? rb + EO_RES_OFF_INTRO : 0;   /* (one look per block: the region could be gone the next moment) */
     static PLAT_POOL float beep_ph;
     static float beep_age = 1.0f;
     float cinc[CHORD_VOICES], ctgt[CHORD_VOICES];
@@ -2734,32 +2729,22 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         ms_seen = eo_step_trig;
         ms_age = 0.0f;
     }
-    if (smp_seen != eo_smp_trig) {       /* the intro music starts from its first sample */
+    if (smp_seen != eo_smp_trig) {       /* the intro music starts from the top */
         smp_seen = eo_smp_trig;
-        smp_pos = 0.0f;
         smp_g = 1.0f;
-        smp_ok = 0;
         smp_run = 1;
         smp_stop = 0;
         th_send = 0.0f;
-#if EO_THEME_SYNTH
         eo_theme_start(&th_st);          /* every play starts clean: its notes, levels and bends from the top */
-#endif
     }
-#if EO_THEME_SYNTH
     if (eo_smp_kill) {                   /* silence now (app_panic); the theme needs nothing from the resource region */
-#else
-    if (eo_smp_kill || !eo_res_ok()) {   /* silence now (app_panic), or the resource region is not there to read */
-#endif
         eo_smp_kill = 0;
         smp_run = 0;
     }
     if (smp_hseen != eo_smp_halt) {      /* and stops, fading out over a few ms */
         smp_hseen = eo_smp_halt;
         smp_stop = 1;
-#if EO_THEME_SYNTH
         eo_theme_halt(&th_st);           /* its notes go into their releases and the bends go back to the middle */
-#endif
     }
     if (go_seen != eo_rec_go) {          /* the record is whole again */
         go_seen = eo_rec_go;
@@ -4597,13 +4582,6 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
         }
         if (part == 2u)
             continue;
-#if EO_THEME_SYNTH
-        (void)intro;                     /* (the recording's player, unused here) */
-        (void)smp_d;
-        (void)smp_a0;
-        (void)smp_a1;
-        (void)smp_ok;
-        (void)smp_pos;
         if (smp_run) {                   /* the intro music, played from notes at the engine's own rate (app/eo_theme.h) */
             float ts;
             v += eo_theme_next(&th_st, &ts) * SMP_GAIN * smp_g;
@@ -4616,32 +4594,6 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     smp_run = 0;
             }
         }
-#else
-        if (smp_run) {                   /* 8 kHz to 44.1 kHz: a straight line between two neighbours */
-            uint32_t k = (uint32_t)smp_pos;
-            if (!intro || k + 1u >= EO_INTRO_N) {
-                smp_run = 0;
-            } else {
-                if (!smp_ok) {           /* a new play: the decoder starts at the first sample */
-                    eo_adpcm_start(&smp_d, intro);
-                    smp_a0 = (float)smp_d.pred / 32768.0f;
-                    smp_a1 = (float)eo_adpcm_next(&smp_d, intro) / 32768.0f;
-                    smp_ok = 1;
-                }
-                while (smp_d.k <= k) {   /* forward only: smp_a0 is sample k, smp_a1 sample k + 1 */
-                    smp_a0 = smp_a1;
-                    smp_a1 = (float)eo_adpcm_next(&smp_d, intro) / 32768.0f;
-                }
-                v += (smp_a0 + (smp_a1 - smp_a0) * (smp_pos - (float)k)) * SMP_GAIN * smp_g;
-                smp_pos += EO_INTRO_RATE / 44100.0f;
-                if (smp_stop) {
-                    smp_g -= 0.002f;
-                    if (smp_g <= 0.0f)
-                        smp_run = 0;
-                }
-            }
-        }
-#endif
         s = (v + eo_lookup(eo_wt_soft, eo_drone_phase) * eo_drone_level * bend) * gain_now * (eo_ppmode ? 1.5f * eo_ad_gain : 1.0f);   /* Pitch Please's music peaked near -19 dBFS in the simulator (the other games peak near -3): +3.5 dB, still far from clipping */
         rn_pre[i] = s;
         rn_gfs[i] = gain_now * (eo_ppmode ? 1.5f * eo_ad_gain : 1.0f);
@@ -4777,7 +4729,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
     voice_note = -1;
     eo_drone_note = -1;
     eo_water = 0;
-    eo_smp_kill = 1;                     /* the intro music reads the resource region: stop it before an update writes the flash */
+    eo_smp_kill = 1;                     /* silence the intro music at once (it no longer reads the resource region, but a panic is quiet) */
     voice_level = 0.0f;
     eo_drone_level = 0.0f;
     { uint32_t j; for (j = 0; j < CHORD_VOICES; j++) { eo_chord_note[j] = -1; eo_clev[j] = 0.0f; } }

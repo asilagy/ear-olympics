@@ -5,8 +5,7 @@ The long version of how Copycat, the controls and the power-on movie work. The s
 ## Power-on movie and game select
 
 Power on plays a short movie: ASilagy presents, the title (sound effects only: a whoosh, a boom, a chord, sparkles, with
-fireworks, rainbow notes and flying instruments), then the intro music (played from notes since 0.55.263: docs/THEME.md; before that 8 kHz 4-bit ADPCM, `app/res/eo_intro.h`, kept in the resource region: docs/RESOURCE-REGION.md, from
-Ear_olympics.wav) over a montage of the cast cut to the music's hits, and the title again with PRESS PLAY. Any key
+fireworks, rainbow notes and flying instruments), then the intro music (played from notes by its own synth: docs/THEME.md; the 8 kHz recording it replaced was removed in 0.55.272) over a montage of the cast cut to the music's hits, and the title again with PRESS PLAY. Any key
 skips it. Most of the cast are still placeholder blobs, waiting for their portraits.
 
 Then the game select: PRESETS move the cursor, PLAY starts the game (Copycat introduces itself once per power-on).

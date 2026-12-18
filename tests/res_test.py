@@ -62,11 +62,12 @@ check("app/build/gen/eo_res.bin is what the packer builds now", built.exists() a
 mapfile = ROOT / "app/build/gen/eo_res_map.h"
 check("eo_res_map.h is what the packer writes now", mapfile.exists() and mapfile.read_text() == gen_res.map_header(a),
       "run ./build.sh --host")
-check("the sizes (unpacked) are what the cast, music, title and dog should be",
-      (a["raw_sizes"]["CAST"], a["raw_sizes"]["INTRO"], a["raw_sizes"]["PRES_RLE"], a["raw_sizes"]["TITLE_RLE"], a["raw_sizes"]["DOG"]) ==
-      (76032, 35642, 9196, 25042, 21952), str(a["raw_sizes"]))
+check("the sizes (unpacked) are what the cast, title and dog should be",
+      (a["raw_sizes"]["CAST"], a["raw_sizes"]["PRES_RLE"], a["raw_sizes"]["TITLE_RLE"], a["raw_sizes"]["DOG"]) ==
+      (76032, 9196, 25042, 21952), str(a["raw_sizes"]))
+check("the intro recording is gone (the theme is played from notes since 0.55.272)", "INTRO" not in a["raw_sizes"])
 check("the sprites are stored compressed: each item is a directory and its streams, and smaller than the pictures",
-      all(a["sizes"][n] < a["raw_sizes"][n] for n in gen_res.ZITEMS) and a["sizes"]["INTRO"] == a["raw_sizes"]["INTRO"],
+      all(a["sizes"][n] < a["raw_sizes"][n] for n in gen_res.ZITEMS),
       str({n: (a["raw_sizes"][n], a["sizes"][n]) for n in gen_res.ZITEMS}))
 import struct, zlib                               # noqa: E402,E401
 for n, pics in (("CAST", 22), ("VAN", 7), ("MEOWX", 4), ("DOG", 7)):
@@ -118,7 +119,7 @@ with tempfile.TemporaryDirectory() as d:
         gen_res.RES = real
 
 # 5. the source headers stay out of the image
-for h in ("eo_cast.h", "eo_intro.h", "eo_title.h", "eo_dog.h", "eo_van.h"):
+for h in ("eo_cast.h", "eo_title.h", "eo_dog.h", "eo_van.h"):
     check(f"app.c does not include {h} (it lives in app/res/ now)", f'"{h}"' not in appc and not (ROOT / "app" / h).exists())
 
 print("RES SET-UP FAILED" if fails else "the resource region's set-up checks out (the flash itself: only on the device)")

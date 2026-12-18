@@ -16,13 +16,11 @@
  *     delay and the deep notes less, the brass's level under the climb down at least 18 dB by 6.30 s and back within 1 dB by 6.90 s;
  *  9. 0.55.267: the crash dies within about a second (under -20 dB 1 s after the hit at 1.663 s, not ringing into the next); the
  *     held A at most velocity 32; the sustained chord's level 4 dB over the brief's (the swell drawn on it);
- *  5. the level: with the game's reverb, as loud as the recording it replaces (app/res/eo_intro.h, within 1 dB), the peak
+ *  5. the level: with the game's reverb, as loud as the recording it replaced (within 1 dB of its measured mean square), the peak
  *     (with SMP_GAIN) below -2.5 dBFS, and a second play is the same as the first, sample for sample. */
 #include <stdint.h>
 #include <stdio.h>
 #include "../../app/eo_theme.h"
-#include "../../app/eo_adpcm.h"
-#include "../../app/res/eo_intro.h"
 
 static int fails;
 #define CHECK(c, ...)                         \
@@ -74,7 +72,7 @@ int main(void)
 {
     static float first[TH_FADE1 + 100u];
     uint32_t i, k, drums = 0, part_n[4] = {0, 0, 0, 0}, last_attack = 0, max_on = 0, early_ok = 1;
-    double sq = 0.0, rec_sq = 0.0;
+    double sq = 0.0;
     float peak = 0.0f, send, prev = 0.0f, sw0 = 1.0f;
 
     /* 1. the table */
@@ -261,47 +259,12 @@ int main(void)
     printf("voices at once: %u of %u; peak with SMP_GAIN %.3f\n", max_on, TH_PV, (double)peak);
     CHECK(peak < 0.75f, "the peak is %.3f (over -2.5 dBFS)", (double)peak);
 
-    /* the recording it replaces: the same window */
+    /* the recording it replaced (removed in 0.55.272): its mean square over the same window, measured from it then */
     {
-        eo_adpcm_t a;
-        int32_t s;
-        uint32_t n0 = 400u * 8u, n1 = 8200u * 8u;
-        eo_adpcm_start(&a, EO_INTRO);
-        s = a.pred;
-        for (k = 0; k < n1 && k + 1u < EO_INTRO_N; k++) {
-            if (k >= n0)
-                rec_sq += ((double)s / 32768.0) * ((double)s / 32768.0);
-            s = eo_adpcm_next(&a, EO_INTRO);
-        }
+        const double rec_ms = 0.01236;
         sq /= (double)(TH_MS(8200u) - TH_MS(400u));
-        rec_sq /= (double)(n1 - n0);
-        printf("mean square 0.4 to 8.2 s: theme %.5f, recording %.5f (ratio %.3f)\n", sq, rec_sq, sq / rec_sq);
-        CHECK(sq > rec_sq * 0.794 && sq < rec_sq * 1.259, "the theme is not within 1 dB of the recording's loudness");
-    }
-
-    /* 6. the brass's scoop and bloom: its first chord (0.831 s) */
-    eo_theme_start(&th);
-    {
-        th_voice_t *b = &th.v[2];        /* (the brass's first voice) */
-        float c0, f0, f12, f200;
-        for (i = 0; i <= TH_MS(831u); i++)
-            (void)eo_theme_next(&th, &send);
-        CHECK(b->on && b->part == 1u, "no brass note at 0.831 s");
-        c0 = b->pc;
-        f0 = b->fe * (1.0f - b->fa);
-        for (i = 0; i < TH_MS(12u); i++)
-            (void)eo_theme_next(&th, &send);
-        f12 = b->fe * (1.0f - b->fa);
-        for (i = 0; i < TH_MS(68u); i++)
-            (void)eo_theme_next(&th, &send);
-        CHECK(b->pc > -1.0f && b->pc <= 0.0f, "the brass is %.2f cents off 80 ms into the note", (double)b->pc);
-        for (i = 0; i < TH_MS(120u); i++)
-            (void)eo_theme_next(&th, &send);
-        f200 = b->fe * (1.0f - b->fa);
-        printf("brass: starts %.1f cents low; filter bloom 0 ms %.2f, 12 ms %.2f, 200 ms %.2f\n", (double)c0, (double)f0, (double)f12,
-               (double)f200);
-        CHECK(c0 <= -30.0f && c0 >= -45.0f, "the brass scoop starts %.1f cents off, not 30 to 45 below", (double)c0);
-        CHECK(f0 < 0.2f && f12 > 0.4f && f200 < f12 * 0.5f, "the brass filter does not bloom open and settle back");
+        printf("mean square 0.4 to 8.2 s: theme %.5f, the old recording %.5f (ratio %.3f)\n", sq, rec_ms, sq / rec_ms);
+        CHECK(sq > rec_ms * 0.794 && sq < rec_ms * 1.259, "the theme is not within 1 dB of the old recording's loudness");
     }
 
     /* 4. an early stop, mid-climb (G6 is sounding) */

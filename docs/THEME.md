@@ -3,7 +3,8 @@
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
 same timing, the same loudness as the recording, and the full 44.1 kHz instead of 8 kHz (the recording had nothing above 4 kHz).
-`EO_THEME_SYNTH` at the top of `app/app.c` picks: 1 the notes (the default), 0 the recording (still in the resource region).
+Since 0.55.272 the recording is gone from the resource region (35,642 B freed), with its 4-bit player (`app/eo_adpcm.h`), its
+generator (`app/gen_intro.py`) and the `EO_THEME_SYNTH` switch; all of them are in git at 0.55.271 if a recorded sample is ever needed.
 
 ## What plays
 
@@ -136,9 +137,9 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 
 | | |
 |---|---|
-| Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
-| App slot | the notes 2.2 KB plus the synth, about 7.6 KB together (x86 -Os; the device build's size is not measured) |
-| Big-buffer pool | 12,804 B (the synth's state; 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's; 1,676 B at 0.55.264) |
+| Resource region | 35,642 B freed (the recording removed in 0.55.272): the payload is 108,084 B of 282,592 B, and tools/budget.py's whole plan now fits (270,184 B) |
+| App slot | about 12 KB: the synth's code about 8.8 KB, the notes 2.2 KB, its settings and small tables about 0.9 KB (x86 -Os, measured with the theme playing; the device build prints the real size. The 7.6 KB given before was low: the tables had been left out) |
+| Big-buffer pool | 12,876 B, set aside for good (not only while it plays): 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's |
 | CPU | counted in instructions (x86): the busiest second 63 M (0.55.270; 97 M at 0.55.269, 51 M at 0.55.263); on the FM-1 not measured: 0.55.269 overloaded it |
 
 ## Changing it
@@ -162,8 +163,6 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 
 ## Still the owner's
 
-- Keep the recording in the resource region as a fallback until the theme is heard on the device, or drop it (35,642 B back:
-  `tools/budget.py`'s plan would then fit, by about 12 KB).
 - Sound character the numbers cannot settle: brightness, how hard the drums hit, the bass's resonance, the fade at the end.
 - The brass scoop: up from below (now) or a fall down from above (`brass.pe=30`); its depth and speed.
 - The bass: where the layer creeps up, the delay's time and amount (`bfx.dtime`, `bfx.dmix`), how hard the duck pumps

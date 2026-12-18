@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../../app/res/eo_cast.h"
-#include "../../app/res/eo_intro.h"
 #include "../../app/res/eo_title.h"
 #include "../../app/res/eo_dog.h"
 #include "../../app/res/eo_van.h"

@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../../app/res/eo_cast.h"
-#include "../../app/res/eo_intro.h"
 #include "../../app/res/eo_title.h"
 #include "../../app/res/eo_dog.h"
 #include "../../app/res/eo_van.h"
@@ -126,7 +125,6 @@ int main(int argc, char **argv)
     }
     check("CAST_PAL", EO_RES_OFF_CAST_PAL, EO_CAST_PAL, sizeof EO_CAST_PAL);
     check_z("CAST", EO_RES_OFF_CAST, EO_CAST, sizeof EO_CAST, EO_POSE_BYTES);
-    check("INTRO", EO_RES_OFF_INTRO, EO_INTRO, sizeof EO_INTRO);
     check("PRES_PAL", EO_RES_OFF_PRES_PAL, EO_PRES_PAL, sizeof EO_PRES_PAL);
     check("PRES_ROW", EO_RES_OFF_PRES_ROW, EO_PRES_ROW, sizeof EO_PRES_ROW);
     check("PRES_RLE", EO_RES_OFF_PRES_RLE, EO_PRES_RLE, sizeof EO_PRES_RLE);
