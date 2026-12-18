@@ -59,8 +59,33 @@ def thin(pts):
     return out
 
 
+# Changes from the brief, asked for by the owner (0.55.264):
+#  - the opening slide (the lead's G#5 bent down two semitones at 0.411 s) is a synth tom instead: one hit, key 45, a long decay
+#    and an FM pitch drop (app/eo_theme.h plays it);
+#  - the final chord's pitch drop (80 bends on the three pitched parts from 7.946 s) is gone: the theme ends firmly on G.
+GLISS_US = 411332        # the slide's note-on
+GLISS_END_US = 800000    # its bends, and the reset after it, end before this
+TOM_KEY, TOM_VEL = 45, 108
+FIRM_END_US = 7900000    # no bends from here on
+
+
+def edit(ev):
+    out = []
+    for us, s, a, b in ev:
+        k, ch = s >> 4, s & 15
+        if ch == 0 and k == 14 and us < GLISS_END_US:
+            continue                                     # the slide's bends
+        if ch == 0 and k in (8, 9) and a == 80 and GLISS_US <= us < GLISS_END_US:
+            continue                                     # the slide's note
+        if k == 14 and us >= FIRM_END_US:
+            continue                                     # the last chord's fall
+        out.append([us, s, a, b])
+    out.append([GLISS_US, 0x93, TOM_KEY, TOM_VEL])           # the tom, where the slide started (the notes are sorted by time later)
+    return out
+
+
 def build(cue):
-    ev = cue["events"]
+    ev = edit(cue["events"])
     on = {}
     notes = []
     bend = {0: [(0, 0.0)], 1: [(0, 0.0)], 2: [(0, 0.0)]}

@@ -37,26 +37,28 @@ static float reverb(float in)            /* app.c: the ostinato's reverb, as the
 
 #define F(s, f) {#s "." #f, &s.f}
 static th_part_t *const L = &th_part[0], *const B = &th_part[1], *const S = &th_part[2];
-static struct { const char *n; float *p; } P[96];
+static struct { const char *n; float *p; } P[128];
 static int np;
 static void add(const char *n, float *p) { P[np].n = n; P[np].p = p; np++; }
 static void table(void)
 {
     static const char *pn[3] = {"lead", "brass", "bass"};
-    static const char *fn[14] = {"att", "sus", "dec", "rel", "fc", "fenv", "fdec", "q", "gain", "sq", "det", "track", "send", "hp"};
-    static char names[3][14][24];
+    static const char *fn[23] = {"att", "sus", "dec", "rel", "fc", "fenv", "fdec", "q", "gain", "sq", "det", "track", "send", "hp",
+                                 "pw", "pwm", "pwr", "detl", "fatt", "fvel", "pe", "ped", "pvel"};
+    static char names[3][23][24];
     int p, f;
     for (p = 0; p < 3; p++)
-        for (f = 0; f < 14; f++) {
+        for (f = 0; f < 23; f++) {
             snprintf(names[p][f], 24, "%s.%s", pn[p], fn[f]);
             add(names[p][f], &((float *)&th_part[p])[f]);
         }
     {
-        static const char *kn[22] = {"kf0", "kf1", "kfd", "kdec", "kclick", "kgain", "sf", "sdec_t", "stone", "snf", "snq", "sdec_n", "sgain",
-                                     "hf", "hdec", "hgain", "odec", "ogain", "cf", "cdec", "cgain", "send"};
-        static char names2[22][24];
+        static const char *kn[30] = {"kf0", "kf1", "kfd", "kdec", "kclick", "kgain", "sf", "sdec_t", "stone", "snf", "snq", "sdec_n", "sgain",
+                                     "hf", "hdec", "hgain", "odec", "ogain", "cf", "cdec", "cgain", "send",
+                                     "tf0", "tf1", "tfd", "tdec", "tratio", "tindex", "tidec", "tgain"};
+        static char names2[30][24];
         int k;
-        for (k = 0; k < 22; k++) {
+        for (k = 0; k < 30; k++) {
             snprintf(names2[k], 24, "kit.%s", kn[k]);
             add(names2[k], &((float *)&th_kit)[k]);
         }

@@ -31,6 +31,12 @@ typedef struct {
     float gain, sq, det, track;      /* level; square mixed in; a second saw this many cents up (0: none); cutoff follows the key */
     float send;                      /* into the reverb */
     float hp;                        /* a gentle high-pass on the part (Hz; 0: none): less fundamental, more of the harmonics */
+    float pw, pwm, pwr;              /* the pulse (sq): its width (0.5 square), how far a slow LFO moves it, the LFO's rate (Hz) */
+    float detl;                      /* the second saw's level (the first saw is 1: one oscillator leads, the other colours) */
+    float fatt, fvel;                /* the filter's bloom: how long it takes to open (s; 0: open at once), and how much velocity
+                                        scales how far it opens (0: not at all, 1: fully) */
+    float pe, ped, pvel;             /* the pitch settling: each note starts this many cents off (- below: a scoop up; + above: a fall
+                                        down), settles with this time constant (s); how much velocity scales it (harder, wider) */
 } th_part_t;
 
 typedef struct {
@@ -39,8 +45,12 @@ typedef struct {
     float hf, hdec, hgain, odec, ogain;              /* hats: high-pass Hz, closed decay and level, open decay and level */
     float cf, cdec, cgain;                           /* crash: high-pass Hz, decay, level */
     float send;
+    float tf0, tf1, tfd, tdec, tratio, tindex, tidec, tgain;   /* tom (key 45): a sine falling from tf0 to tf1 Hz (tfd per s),
+                                        decay per s, phase-modulated by a sine at tratio x its pitch, index tindex fading at tidec per s, level */
 } th_kit_t;
 
+#define BRASS_GAIN 0.34f                 /* (set against the brief's balance table: docs/THEME.md) */
+#define TOM_GAIN 1.0f
 #ifdef EO_THEME_TUNE
 #define TH_CONST                         /* tools/theme_render.c sets them from the command line */
 #else
@@ -49,16 +59,26 @@ typedef struct {
 
 /* tuned against the V3 preview with tools/theme_tune.py (spectral match 3.26 dB, part balance 0.68 dB: docs/THEME.md) */
 static TH_CONST th_part_t th_part[3] = {
-    /*         att, sus, dec, rel, fc, fenv, fdec, q, gain, sq, det, track, send, hp */
-    /* lead  */ {0.003f, 1.334f, 0.37f, 0.03f, 6750.0f, 0.675f, 0.189f, 0.8392f, 0.6962f, 0.0f, 0.0f, 0.0f, 0.03496f, 0.0f},
-    /* brass */ {0.004f, 0.9646f, 0.1296f, 0.04f, 12276.8f, 3.78f, 0.12f, 1.101f, 0.4541f, 0.25f, 6.0f, -0.15f, 0.2832f, 148.9f},
-    /* bass  */ {0.003f, 1.038f, 0.1215f, 0.03f, 1637.0f, 2.222f, 0.2381f, 3.337f, 0.6641f, 0.0f, 0.0f, 0.07425f, 0.028f, 117.9f},
+    /*         att, sus, dec, rel, fc, fenv, fdec, q, gain, sq, det, track, send, hp, pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel */
+    /* lead  */ {0.003f, 1.334f, 0.37f, 0.03f, 6750.0f, 0.675f, 0.189f, 0.8392f, 0.6962f, 0.0f, 0.0f, 0.0f, 0.03496f, 0.0f,
+                 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.02f, 0.0f},
+    /* brass (0.55.264, by ear from the sound brief, not by the tuner): a saw leads, a pulse under it gives the fundamental and
+       moves slowly (each voice at its own point of the LFO), a second saw 7 cents up at a third of the level; the filter starts at
+       1.8 kHz, blooms to about 5 times that in 12 ms (more on a harder hit), and settles back over 150 ms; 10 ms attack, sustain
+       75%, 60 ms release; each note scoops up 30 cents (up to 45 when hit hard) and lands in about 60 ms. Cutoff tracking is
+       half the key, so high chords stay round */
+    /* brass */ {0.010f, 0.75f, 0.18f, 0.06f, 1800.0f, 4.0f, 0.15f, 1.3f, BRASS_GAIN, 0.6f, 7.0f, 0.5f, 0.2832f, 100.0f,
+                 0.5f, 0.2f, 1.7f, 0.35f, 0.012f, 0.6f, -30.0f, 0.02f, 0.5f},
+    /* bass  */ {0.003f, 1.038f, 0.1215f, 0.03f, 1637.0f, 2.222f, 0.2381f, 3.337f, 0.6641f, 0.0f, 0.0f, 0.07425f, 0.028f, 117.9f,
+                 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.02f, 0.0f},
 };
 static TH_CONST th_kit_t th_kit = {230.0f, 80.84f, 70.53f, 10.7f, 0.15f, 0.8554f,
                                    295.2f, 17.01f, 0.5792f, 2030.0f, 0.705f, 6.614f, 1.581f,
                                    7000.0f, 25.54f, 0.1587f, 5.663f, 0.09699f,
-                                   1091.0f, 0.4959f, 0.1708f, 0.1049f};
-static TH_CONST float th_out = 0.4295f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
+                                   1091.0f, 0.4959f, 0.1708f, 0.1049f,
+                                   /* tom: D4 falling to G2, a 0.35 s decay, an FM bite that fades in about 80 ms */
+                                   294.0f, 98.0f, 6.0f, 2.9f, 1.5f, 2.5f, 12.0f, TOM_GAIN};
+static TH_CONST float th_out = 0.4451f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
 static TH_CONST float th_lim = 0.55f;    /* a peak limiter: no sample above this (-5.2 dBFS; it lets go over about 80 ms). When the hits
                                             land together (a stab, the snare, the kick and the bass) the peaks would reach -1.7 dBFS */
 
@@ -68,6 +88,9 @@ typedef struct {
     float fe, mfe, fcn;                  /* the filter envelope (and its step per TH_CTL samples), this note's cutoff */
     float ic1, ic2, a1, a2, a3, k;       /* the low-pass (a two-pole state-variable filter) */
     float lev;                           /* velocity x the part's level */
+    float fa, mfa, vf;                   /* the filter's bloom (1 falling to 0: the filter opens as it falls), its step, the velocity's share */
+    float pc, mpe, pm;                   /* the pitch settling: cents off now, the step it shrinks by, as a frequency ratio */
+    float pwv;                           /* the pulse's width now */
     uint32_t left;                       /* samples until the release starts */
     uint8_t on, part;
 } th_voice_t;
@@ -75,11 +98,12 @@ typedef struct {
 typedef struct {                         /* one kit sound: its envelope and its filter */
     float e, m, v, e2, m2, ph, f, mf;
     float ic1, ic2, a1, a2, a3, k;
+    float ph2;                           /* (the tom's modulator) */
 } th_drum_t;
 
 typedef struct {
     th_voice_t v[TH_PV];
-    th_drum_t kick, snare, hat, ohat, crash;
+    th_drum_t kick, snare, hat, ohat, crash, tom;
     float bm[3], vol[4];                 /* bend (as a frequency ratio) and level of each part, this TH_CTL block */
     float hpa[3], hpx[3], hpy[3];        /* each part's high-pass: its coefficient, last input and output */
     float lg;                            /* the limiter's gain */
@@ -199,6 +223,12 @@ static void eo_theme_halt(eo_theme_t *th)   /* an early stop: every note goes in
         th->bm[i] = 1.0f;
 }
 
+static float th_cents(float c)           /* a few cents as a frequency ratio: 2^(c/1200), to 0.01 cent for |c| under 60 */
+{
+    float x = c * (0.6931472f / 1200.0f);
+    return 1.0f + x * (1.0f + 0.5f * x);
+}
+
 static void th_note(eo_theme_t *th, uint32_t part, uint32_t key, uint32_t vel, uint32_t len)
 {
     static const uint8_t lo[3] = {0, 2, 8}, hi[3] = {2, 8, 10};
@@ -235,9 +265,16 @@ static void th_note(eo_theme_t *th, uint32_t part, uint32_t key, uint32_t vel, u
     v->rr = 1.0f / (P->rel * TH_SR);
     v->fe = 1.0f;
     v->mfe = th_mul((float)TH_CTL / P->fdec);
+    v->fa = P->fatt > 0.0f ? 1.0f : 0.0f;    /* (no bloom: the filter starts wide open, as before) */
+    v->mfa = P->fatt > 0.0f ? th_mul((float)TH_CTL / P->fatt) : 1.0f;
+    v->vf = 1.0f - P->fvel + P->fvel * (float)vel / 127.0f;
     v->fcn = P->fc * th_exp2(((float)key - 60.0f) / 12.0f * P->track);
     v->ic1 = v->ic2 = 0.0f;
-    th_svf_set(v->fcn * (1.0f + P->fenv), P->q, &v->a1, &v->a2, &v->a3, &v->k);
+    th_svf_set(v->fcn * (1.0f + P->fenv * v->vf * (1.0f - v->fa)), P->q, &v->a1, &v->a2, &v->a3, &v->k);
+    v->pc = P->pe * (1.0f + P->pvel * (float)vel / 127.0f);   /* every note, chord or not, gets its own scoop */
+    v->mpe = th_mul((float)TH_CTL / P->ped);
+    v->pm = th_cents(v->pc);
+    v->pwv = P->pw;
     v->lev = (float)vel / 127.0f * P->gain;
     v->left = TH_MS(len);
     v->on = 1;
@@ -280,6 +317,17 @@ static void th_drum(eo_theme_t *th, uint32_t key, uint32_t vel)
         d->e = 1.0f;
         d->m = th_mul(K->odec);
         th_svf_set(K->hf, 0.707f, &d->a1, &d->a2, &d->a3, &d->k);
+    } else if (key == 45u) {             /* the tom: the opening, where the slide was */
+        d = &th->tom;
+        d->v = g * K->tgain;
+        d->e = 1.0f;
+        d->m = th_mul(K->tdec);
+        d->e2 = K->tindex * (1.0f / 6.2831853f);   /* the index in cycles */
+        d->m2 = th_mul(K->tidec);
+        d->f = 1.0f;
+        d->mf = th_mul(K->tfd);
+        d->ph = 0.0f;
+        d->ph2 = 0.0f;
     } else if (key == 49u) {
         d = &th->crash;
         d->v = g * K->cgain;
@@ -317,8 +365,21 @@ static void th_control(eo_theme_t *th)   /* every TH_CTL samples: the curves, th
         th_voice_t *v = &th->v[i];
         if (v->on) {
             const th_part_t *P = &th_part[v->part];
-            th_svf_set(v->fcn * (1.0f + P->fenv * v->fe), P->q, &v->a1, &v->a2, &v->a3, &v->k);
-            v->fe *= v->mfe;
+            th_svf_set(v->fcn * (1.0f + P->fenv * v->vf * v->fe * (1.0f - v->fa)), P->q, &v->a1, &v->a2, &v->a3, &v->k);
+            v->fe *= v->mfe;             /* (the bloom: fa falls from 1, opening the filter, while fe slowly closes it again) */
+            v->fa *= v->mfa;
+            if (v->pc != 0.0f) {         /* the pitch settling onto the note */
+                v->pc *= v->mpe;
+                if (v->pc < 0.05f && v->pc > -0.05f)
+                    v->pc = 0.0f;
+                v->pm = th_cents(v->pc);
+            }
+            if (P->pwm > 0.0f) {         /* the pulse's width: one slow LFO for the part, each voice at its own point of it,
+                                            so the stabs never sound quite the same twice */
+                float lp = tms * 0.001f * P->pwr + 0.29f * (float)i;
+                lp -= (float)(int32_t)lp;
+                v->pwv = P->pw + P->pwm * th_sin(lp);
+            }
         }
     }
 }
@@ -353,23 +414,23 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         if (!v->on)
             continue;
         P = &th_part[v->part];
-        dt = v->inc * th->bm[v->part];
+        dt = v->inc * th->bm[v->part] * v->pm;
         v->ph += dt;
         if (v->ph >= 1.0f)
             v->ph -= 1.0f;
         x = 2.0f * v->ph - 1.0f - th_blep(v->ph, dt);
-        if (P->sq > 0.0f) {              /* a square: a saw minus the same saw half a cycle on */
-            float h = v->ph + 0.5f;
+        if (P->sq > 0.0f) {              /* a pulse: a saw minus the same saw part of a cycle on */
+            float h = v->ph + v->pwv;      /* (width pwv: a square at 0.5) */
             if (h >= 1.0f)
                 h -= 1.0f;
             x += P->sq * (x - (2.0f * h - 1.0f - th_blep(h, dt)));
         }
         if (P->det > 0.0f) {             /* the second saw, a few cents up */
-            float dt2 = v->inc2 * th->bm[v->part];
+            float dt2 = v->inc2 * th->bm[v->part] * v->pm;
             v->ph2 += dt2;
             if (v->ph2 >= 1.0f)
                 v->ph2 -= 1.0f;
-            x += 2.0f * v->ph2 - 1.0f - th_blep(v->ph2, dt2);
+            x += P->detl * (2.0f * v->ph2 - 1.0f - th_blep(v->ph2, dt2));
         }
         x = th_svf(x, &v->ic1, &v->ic2, v->a1, v->a2, v->a3, v->k, 0u);
         if (v->a < 1.0f) {
@@ -423,6 +484,24 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         if (d->e > 0.0001f) {
             dr += th_svf(th_noise(th), &d->ic1, &d->ic2, d->a1, d->a2, d->a3, d->k, 2u) * d->e * d->v;
             d->e *= d->m;
+        }
+        d = &th->tom;
+        if (d->e > 0.0001f) {            /* the tom: two sines, the second bending the first's phase (FM), both falling in pitch */
+            float f = K->tf1 + (K->tf0 - K->tf1) * d->f, y;
+            d->f *= d->mf;
+            d->ph2 += f * K->tratio / TH_SR;
+            if (d->ph2 >= 1.0f)
+                d->ph2 -= 1.0f;
+            d->ph += f / TH_SR;
+            if (d->ph >= 1.0f)
+                d->ph -= 1.0f;
+            y = d->ph + d->e2 * th_sin(d->ph2);
+            y -= (float)(int32_t)y;
+            if (y < 0.0f)
+                y += 1.0f;
+            dr += th_sin(y) * d->e * d->v;
+            d->e *= d->m;
+            d->e2 *= d->m2;
         }
         d = &th->crash;
         if (d->e > 0.0001f) {

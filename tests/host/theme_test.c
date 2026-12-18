@@ -7,6 +7,9 @@
  *  3. the end: every note released by the cue's end (8.301 s), every voice silent soon after, the bends back in the middle,
  *     the music over at 8.50 s exactly (after the fade from 8.20 s) and silent from then on;
  *  4. an early stop (mid-climb): no new notes, the bends centred at once, every voice silent within its release;
+ *  6. the owner's changes (0.55.264): the opening slide is a tom (key 45 at 0.411 s, no lead note or bend there), the last chord
+ *     has no pitch drop (no bend from 7.90 s, the lead's G5 in tune to the end), each brass note scoops up 30 to 45 cents and is
+ *     within 1 cent of its pitch by 80 ms, and its filter blooms open and settles back;
  *  5. the level: with the game's reverb, as loud as the recording it replaces (app/res/eo_intro.h, within 1 dB), the peak
  *     (with SMP_GAIN) below -2.5 dBFS, and a second play is the same as the first, sample for sample. */
 #include <stdint.h>
@@ -78,15 +81,37 @@ int main(void)
         CHECK(p == 3u || eo_th_len[i] > 0u, "pitched note %u has no length", i);
         CHECK((eo_th_vel[i] & 127u) > 0u, "note %u has no velocity", i);
         if (p == 3u)
-            CHECK((eo_th_key[i] & 127u) == 36u || (eo_th_key[i] & 127u) == 38u || (eo_th_key[i] & 127u) == 42u ||
+            CHECK((eo_th_key[i] & 127u) == 36u || (eo_th_key[i] & 127u) == 45u || (eo_th_key[i] & 127u) == 38u || (eo_th_key[i] & 127u) == 42u ||
                   (eo_th_key[i] & 127u) == 46u || (eo_th_key[i] & 127u) == 49u, "drum note %u is not a kit sound", i);
     }
-    CHECK(drums == 89u, "%u drum hits, the brief has 89", drums);
+    CHECK(drums == 90u, "%u drum hits: the brief's 89 and the tom", drums);
     printf("parts: lead %u, brass %u, bass %u, drums %u\n", part_n[0], part_n[1], part_n[2], part_n[3]);
     CHECK(part_n[2] == 24u, "%u bass notes, the brief has 24", part_n[2]);
     CHECK(EO_TH_END_MS == 8301u, "the cue ends at %u ms, not 8301", EO_TH_END_MS);
     for (k = 0; k < 3u; k++)
         CHECK(th_bv[k][th_bn[k] - 1u] == 0, "part %u's last bend is %d cents, not the middle", k, th_bv[k][th_bn[k] - 1u]);
+
+    /* 6. the opening tom and the firm ending, in the table */
+    {
+        uint32_t tom = 0, slide = 0;
+        for (i = 0; i < EO_TH_NOTES; i++) {
+            uint32_t p = ((uint32_t)(eo_th_key[i] >> 7) << 1) | (uint32_t)(eo_th_vel[i] >> 7);
+            if (p == 3u && (eo_th_key[i] & 127u) == 45u)
+                tom += eo_th_t[i] == 411u;
+            if (p == 0u && eo_th_t[i] < 800u)
+                slide++;
+        }
+        CHECK(tom == 1u, "no tom at 411 ms (%u)", tom);
+        CHECK(slide == 0u, "%u lead notes in the opening (the slide is gone)", slide);
+        for (k = 0; k < 3u; k++) {
+            for (i = 0; i < th_bn[k]; i++) {
+                CHECK(th_bt[k][i] < 7900u || th_bv[k][i] == 0, "part %u bends %d cents at %u ms (the ending must stay on G)", k,
+                      th_bv[k][i], th_bt[k][i]);
+                CHECK(k != 0u || th_bt[k][i] >= 800u || th_bv[k][i] == 0, "the lead bends %d cents at %u ms (the slide is gone)",
+                      th_bv[k][i], th_bt[k][i]);
+            }
+        }
+    }
 
     /* 2. the climb and the last chords */
     {
@@ -172,6 +197,31 @@ int main(void)
         rec_sq /= (double)(n1 - n0);
         printf("mean square 0.4 to 8.2 s: theme %.5f, recording %.5f (ratio %.3f)\n", sq, rec_sq, sq / rec_sq);
         CHECK(sq > rec_sq * 0.794 && sq < rec_sq * 1.259, "the theme is not within 1 dB of the recording's loudness");
+    }
+
+    /* 6. the brass's scoop and bloom: its first chord (0.831 s) */
+    eo_theme_start(&th);
+    {
+        th_voice_t *b = &th.v[2];        /* (the brass's first voice) */
+        float c0, f0, f12, f200;
+        for (i = 0; i <= TH_MS(831u); i++)
+            (void)eo_theme_next(&th, &send);
+        CHECK(b->on && b->part == 1u, "no brass note at 0.831 s");
+        c0 = b->pc;
+        f0 = b->fe * (1.0f - b->fa);
+        for (i = 0; i < TH_MS(12u); i++)
+            (void)eo_theme_next(&th, &send);
+        f12 = b->fe * (1.0f - b->fa);
+        for (i = 0; i < TH_MS(68u); i++)
+            (void)eo_theme_next(&th, &send);
+        CHECK(b->pc > -1.0f && b->pc <= 0.0f, "the brass is %.2f cents off 80 ms into the note", (double)b->pc);
+        for (i = 0; i < TH_MS(120u); i++)
+            (void)eo_theme_next(&th, &send);
+        f200 = b->fe * (1.0f - b->fa);
+        printf("brass: starts %.1f cents low; filter bloom 0 ms %.2f, 12 ms %.2f, 200 ms %.2f\n", (double)c0, (double)f0, (double)f12,
+               (double)f200);
+        CHECK(c0 <= -30.0f && c0 >= -45.0f, "the brass scoop starts %.1f cents off, not 30 to 45 below", (double)c0);
+        CHECK(f0 < 0.2f && f12 > 0.4f && f200 < f12 * 0.5f, "the brass filter does not bloom open and settle back");
     }
 
     /* 4. an early stop, mid-climb (G6 is sounding) */

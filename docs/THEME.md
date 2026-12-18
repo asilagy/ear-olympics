@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -13,12 +13,19 @@ of the three pitched parts (thinned to 100 points; a smooth glide where the orig
 Not kept: the pan on the lead (the speaker is mono) and the lead's two brightness moves (CC74, for the Felucca synth). Like the V3
 preview, the music fades from 8.20 s to 8.50 s; the last chord attacks are at 7.472 s and 7.782 s.
 
+Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
+- **The opening slide is a tom.** The lead's G#5 bent down two semitones at 0.411 s did not sound right; it is now one synth tom
+  hit (key 45) with a long decay and an FM pitch drop, under the snare and crash that were already there.
+- **The ending is firm on G.** The brief's last chord fell up to two semitones on all three pitched parts from 7.946 s, which
+  muddied the resolution. Those 80 bends are gone: the lead's G5 now holds within 1 cent to the end (it was 181 cents flat by
+  8.03 s).
+
 | Part | Sound |
 |---|---|
 | Lead (one note at a time) | a band-limited saw through a two-pole low-pass that starts a little brighter and settles |
-| Brass (chords up to 3 notes, 6 voices) | a saw and a second saw 6 cents up (a detuned pair), a quarter square, a filter that opens wide on each stab and closes fast, a gentle high-pass at 150 Hz |
+| Brass (chords up to 3 notes, 6 voices) | a saw leads; a pulse under it (0.6) whose width a slow LFO moves; a second saw 7 cents up at a third of the level; a filter that blooms open on each stab and settles warm; a scoop up into each note. See "The brass" below |
 | Bass | a saw through a resonant low-pass, a gentle high-pass at 118 Hz (less 50 Hz rumble, more of the second harmonic, as the brief asks) |
-| Kit | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one) |
+| Kit | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one); tom (the opening): a sine falling from D4 to G2, decaying over about 0.35 s, phase-modulated by a second sine at 1.5 times its pitch whose depth fades in about 80 ms (a bright "thwack" that turns round) |
 
 Each part sends into the game's own small reverb (the three combs the ostinato uses), so the theme needs no second reverb in RAM.
 A peak limiter at -5.2 dBFS keeps the moments when a stab, the snare, the kick and the bass land together from reaching -1.7 dBFS:
@@ -31,7 +38,8 @@ Scored against the original V3 preview (`Ear_olympics.wav`) by `tools/theme_tune
 | | Spectral match (mean dB, 13 bands over time) | Part balance (Astra's table, mean dB) |
 |---|---|---|
 | The first test render (Python, untuned) | 5.59 | not measured |
-| This version | 3.26 | 0.68 |
+| 0.55.263 (all settings by the tuner) | 3.26 | 0.68 |
+| 0.55.264 (the brass by ear, its level by the table) | 3.47 | 0.66 |
 
 The spectral match: both set to the same loudness, cut into 13 frequency bands every 10.7 ms from 0.4 s to 8.2 s, the mean
 difference in dB (0 would be the same balance over time, not the same sounds). The part balance: each part rendered alone, its
@@ -43,13 +51,45 @@ reverb) scores the same 3.26.
 The original was made with a General MIDI sound set (FluidSynth, TimGM6mb). This matches its spectrum, balance and loudness, not
 its exact sounds. A spectrum match is a measure, not a taste: the owner's ears decide.
 
+## The brass (0.55.264), against the owner's sound brief
+
+The game does not run Felucca: the theme is played by its own synth in `app/eo_theme.h`, so the brief's ideas were mapped onto
+that. What it had at 0.55.263, and its biggest problems:
+- **The filter never moved.** The tuner had set the cutoff to 12.3 kHz, above the filter's ceiling (10.6 kHz), so the "bright
+  attack that settles warm" did not happen: every stab was a static buzz.
+- **Two saws at the same level**, 6 cents apart: the brief's warning (no oscillator leads, the beating comes and goes).
+- **An organ envelope**: 4 ms attack, 96% sustain, so short and long notes sounded alike.
+- **No pitch life**: every note landed exactly in tune, at once.
+
+| Brief | Before | Now | Cost |
+|---|---|---|---|
+| 1. Fundamental and harmonics | two saws, a little square; high-pass 150 Hz | a saw leads (1.0), a pulse under it (0.6) puts weight on the fundamental and the odd harmonics; high-pass down to 100 Hz | none (the pulse was already computed) |
+| 2. One oscillator leads; subtle detune | equal saws | the second saw at 0.35, 7 cents up | none |
+| 3. Movement (PWM, LFO) | none | the pulse's width moves 0.3 to 0.7 with a 1.7 Hz LFO; each voice sits at its own point of it, so no two stabs are identical | a few operations per voice every 16 samples |
+| 4. Envelopes | filter wide open; 4 ms / 96% | filter at 1.8 kHz blooms to about 5 times that in 12 ms, settles over 150 ms; 10 ms attack, 75% sustain, 60 ms release | a few operations per voice every 16 samples |
+| 5. Brightness across the keys | cutoff tracking -0.15 (but the filter was open) | tracking 0.5: higher chords open the filter less than their pitch rises, so they stay round | none |
+| 6. Expression, velocity | none | velocity sets how far the filter blooms (60% of it) and how wide the scoop is | none |
+| 10. Pitch settling | none | each note starts 30 cents low (up to 45 on the hardest hits) and lands in about 60 ms (time constant 20 ms): a per-voice pitch envelope, new in this synth, separate from the bends and from glide | a few operations per voice every 16 samples |
+| 7. Short against long notes | alike | the attack bloom and the decay to 75% make the short stabs punchy and the held ones settle | none |
+
+Not done, and why:
+- **Vibrato**: the brass notes are short stabs (most under 200 ms); a delayed vibrato would only ever reach two or three notes.
+- **Glide/portamento**: the brass plays chords, not lines; the scoop gives the "performed" onset instead.
+- **Saturation or chorus**: the detuned second saw already chorusing; a saturator would need re-balancing on the device, where
+  the small speaker decides. Easy to add later if the device sound is too clean.
+- **Legato behaviour**: no brass notes in the cue overlap at the same pitch, so every note re-triggers (scoop and bloom).
+
+The sound settings were chosen by ear from the brief, not by the tuner (it had opened the filter fully to match the General MIDI
+brass's spectrum); only the brass's level was set by the balance table. Changing them: `brass.*` on `tools/theme_render.c`'s
+command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the row in `th_part`.
+
 ## Cost
 
 | | |
 |---|---|
 | Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
-| App slot | the notes 2.0 KB plus the synth, about 3.5 KB together (x86 -Os; the device build's size is not measured) |
-| Big-buffer pool | 1,320 B (the synth's state) |
+| App slot | the notes 1.9 KB plus the synth, about 4.2 KB together (x86 -Os; the device build's size is not measured) |
+| Big-buffer pool | 1,676 B (the synth's state; 1,320 B at 0.55.263) |
 | CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
 
 ## Changing it
@@ -66,7 +106,7 @@ its exact sounds. A spectrum match is a measure, not a taste: the owner's ears d
 
 | What | Where |
 |---|---|
-| 258 notes (89 drum hits, 24 bass notes), each starting on its own sample; the climb A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5 from 5.919 s, G6 at 6.641 s, A6 at 6.745 s; the last attacks at 7.472 s and 7.782 s; every note released by 8.301 s, the bends back in the middle, silent at 8.50 s; no note cuts another short; an early stop releases everything and centres the bends; within 1 dB of the recording's loudness; the peak under -2.5 dBFS; a second play the same as the first | tests/host/theme_test.c (native) |
+| The tom at 0.411 s and no slide; no bends from 7.90 s; each brass note scoops 30 to 45 cents up and is within 1 cent by 80 ms; the brass filter blooms and settles; 258 notes (90 drum hits with the tom, 24 bass notes), each starting on its own sample; the climb A4 G4 A4 D5 G5 A5 D6 G6 A6 A5 G5 from 5.919 s, G6 at 6.641 s, A6 at 6.745 s; the last attacks at 7.472 s and 7.782 s; every note released by 8.301 s, the bends back in the middle, silent at 8.50 s; no note cuts another short; an early stop releases everything and centres the bends; within 1 dB of the recording's loudness; the peak under -2.5 dBFS; a second play the same as the first | tests/host/theme_test.c (native) |
 | The music starts with the montage, plays once, stops by itself at 8.5 s, peaks between -6 and -2 dBFS | app/tests/theme.txt (simulator) |
 | Any key during the music skips to the select and the music stops | app/tests/theme_stop.txt (simulator) |
 | **How it sounds through the FM-1's speaker; the CPU it takes on the chip (the REC button shows the audio load); the image size** | **only on the FM-1** |
@@ -76,3 +116,4 @@ its exact sounds. A spectrum match is a measure, not a taste: the owner's ears d
 - Keep the recording in the resource region as a fallback until the theme is heard on the device, or drop it (35,642 B back:
   `tools/budget.py`'s plan would then fit, by about 12 KB).
 - Sound character the numbers cannot settle: brightness, how hard the drums hit, the bass's resonance, the fade at the end.
+- The brass scoop: up from below (now) or a fall down from above (`brass.pe=30`); its depth and speed.
