@@ -240,6 +240,10 @@ int main(void)
             CHECK(th.vs[1] > sw0 * 0.89f, "the brass has not swelled back (within 1 dB) by 6.90 s");
         if (i == TH_MS(1020u))
             CHECK(th.dk < 0.15f, "the bass is still ducked 190 ms after the kick (%.2f)", (double)th.dk);
+        if (i == 1u) {                   /* 0.55.269: the lead's hollow detuned pair, its colour and its 100 ms delay */
+            CHECK(th_part[0].sq > 0.5f && th_part[0].det > 5.0f && th_lfx.nfm > 0.0f && th_lfx.crunch > 0.0f, "the lead is not the chosen sound");
+            CHECK(th.ln == 1470u, "the lead's delay is %u kept samples, not 100 ms (1470)", th.ln);
+        }
         if (i == 1u)
             CHECK(th.dn == 2289u, "the bass delay is %u kept samples, not a dotted eighth (2289)", th.dn);
         if (i == TH_MS(8400u))

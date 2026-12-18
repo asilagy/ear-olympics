@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268, the lead in 0.55.269)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -40,6 +40,14 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   six-saw unison and a three-tap ensemble with a 6 Hz shimmer (both settings are in the code, off); they were left out for the
   chip's sake (up to 30 more oscillators) until the audio load is seen on the FM-1. The speaker is mono, so the chorus gives
   movement and thickness, not the Juno's stereo width.
+- **The lead (0.55.269).** Compared with the original: our lead was a textbook saw (harmonics 2, 3, 4 at -6, -9, -12 dB against
+  the fundamental), still (its level wavered 0.5 dB on a held note) and dry. The original's is hollower (-17, -11.5, -20 dB: weak
+  even harmonics, between a saw and a square), beats like two detuned oscillators (1.7 dB) and sits in more space; its brightness
+  is the same. The owner picked "M3" of seven versions: a square under the saw (weak evens), a second saw 9 cents up at 0.8 (the
+  beating), noise FM (about 7 cents rms of smoothed noise on the pitch: breath and grit), a soft clip driven 4x (crunch; symmetric,
+  so it stays hollow) and a 100 ms delay (feedback 0.3, repeats at 0.35; kept at one sample in three, 3.2 KB). The 16ths are
+  104 ms apart, so the repeats land just before each next note: they thicken the line. The lead's own vibrato is also in the code
+  (off).
 
 | Part | Sound |
 |---|---|
@@ -115,7 +123,7 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 |---|---|
 | Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
 | App slot | the notes 2.1 KB plus the synth, about 4.9 KB together (x86 -Os; the device build's size is not measured) |
-| Big-buffer pool | 9,480 B (the synth's state; 4,800 B of it is the bass delay's line, 2,048 B the brass chorus's; 1,676 B at 0.55.264) |
+| Big-buffer pool | 12,804 B (the synth's state; 4,800 B the bass delay's line, 3,200 B the lead delay's, 2,048 B the brass chorus's; 1,676 B at 0.55.264) |
 | CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
 
 ## Changing it

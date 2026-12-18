@@ -25,6 +25,8 @@
 #define TH_SS 4u                                 /* a supersaw: up to 4 more saws around the first */
 #define TH_DDEC 6u                               /* the bass delay keeps one sample in 6 (7,350 a second): its repeats are dark anyway */
 #define TH_DN 2400u                              /* its longest time: 2,400 of those, 0.327 s (4.8 KB) */
+#define TH_LDEC 3u                               /* the lead's delay keeps one sample in 3 (14,700 a second) */
+#define TH_LDN 1600u                             /* its longest time: 0.109 s (3.2 KB) */
 #define TH_MS(ms) ((uint32_t)(ms) * 441u / 10u)  /* ms to samples */
 #define TH_FADE0 TH_MS(8200u)
 #define TH_FADE1 TH_MS(8500u)
@@ -42,6 +44,7 @@ typedef struct {
     float pe, ped, pvel;             /* the pitch settling: each note starts this many cents off (- below: a scoop up; + above: a fall
                                         down), settles with this time constant (s); how much velocity scales it (harder, wider) */
     float ssn, ssd, ssl;             /* a supersaw: how many more saws (0 to 4), spread out to this many cents, at this level each */
+    float vib, vrate, vdel;          /* vibrato: depth (cents, 0: none), rate (Hz), and how long a note waits before it fades in (s) */
 } th_part_t;
 
 typedef struct {                     /* the bass's own effects: a delay and a sidechain duck */
@@ -49,6 +52,13 @@ typedef struct {                     /* the bass's own effects: a delay and a si
     float sck, scb, satt, srel;      /* how far a kick and a brass stab duck the bass (0..1), how fast it ducks and comes back (s) */
     float dlo, dhi;                  /* how much of a bass note goes into the delay: below G3, and from G3 up (the octave leaps) */
 } th_bfx_t;
+
+typedef struct {                     /* the lead's own colour and echo */
+    float nfm, nlp;                  /* noise FM: how far filtered noise moves its pitch (a fraction: 0.003 is about 5 cents), how
+                                        smooth that noise is (0..1, per sample) */
+    float drive, crunch;             /* a soft clip: how hard it is driven, how much of it is mixed in (0: none) */
+    float ltime, lfb, lmix, llp;     /* its delay: time (s), feedback, level of the repeats (0: off), their darkening */
+} th_lfx_t;
 
 typedef struct {                     /* the brass's chorus, after the Juno-60's: two short delays swept by one slow triangle in opposite
                                         directions (its left and right, summed here: the speaker is mono), darkened like its bucket brigade */
@@ -81,20 +91,22 @@ typedef struct {
 /* tuned against the V3 preview with tools/theme_tune.py (spectral match 3.26 dB, part balance 0.68 dB: docs/THEME.md) */
 static TH_CONST th_part_t th_part[3] = {
     /*         att, sus, dec, rel, fc, fenv, fdec, q, gain, sq, det, track, send, hp, pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel */
-    /* lead  */ {0.003f, 1.334f, 0.37f, 0.03f, 6750.0f, 0.675f, 0.189f, 0.8392f, 0.6962f, 0.0f, 0.0f, 0.0f, 0.03496f, 0.0f,
-                 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.02f, 0.0f, 0.0f, 0.0f, 0.0f},
+    /* lead (0.55.269, the owner's pick, "M3"): the saw with a square under it (hollow: weak even harmonics, as the original's),
+       a second saw 9 cents up at 0.8 (the original's slow beating), then noise FM, crunch and a 100 ms delay (th_lfx below) */
+    /* lead  */ {0.003f, 1.334f, 0.37f, 0.03f, 6750.0f, 0.675f, 0.189f, 0.8392f, 0.4955f, 1.0f, 9.0f, 0.0f, 0.03496f, 0.0f,
+                 0.5f, 0.0f, 0.0f, 0.8f, 0.0f, 0.0f, 0.0f, 0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     /* brass (0.55.264, by ear from the sound brief, not by the tuner): a saw leads, a pulse under it gives the fundamental and
        moves slowly (each voice at its own point of the LFO), a second saw 7 cents up at a third of the level; the filter starts at
        1.8 kHz, blooms to about 5 times that in 12 ms (more on a harder hit), and settles back over 150 ms; 10 ms attack, sustain
        75%, 60 ms release; each note scoops up 30 cents (up to 45 when hit hard) and lands in about 60 ms. Cutoff tracking is
        half the key, so high chords stay round */
     /* brass */ {0.010f, 0.75f, 0.18f, 0.06f, 1800.0f, 4.0f, 0.15f, 1.3f, BRASS_GAIN, 0.6f, 7.0f, 0.5f, 0.2832f, 100.0f,
-                 0.5f, 0.2f, 1.7f, 0.35f, 0.012f, 0.6f, -30.0f, 0.02f, 0.5f, 0.0f, 0.0f, 0.0f},
+                 0.5f, 0.2f, 1.7f, 0.35f, 0.012f, 0.6f, -30.0f, 0.02f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     /* bass (0.55.265, by ear from the owner's description of the original): a short, punchy supersaw, five saws spread over 24
        cents; a pluck: the filter starts near 4.2 kHz and closes to 600 Hz in about 60 ms (tracking half the key), the level drops
        to 55% as fast; 2 ms attack, 25 ms release. Velocity (the accents) opens the filter further. Through its own delay and duck */
     /* bass  */ {0.002f, 0.55f, 0.06f, 0.025f, 600.0f, 6.0f, 0.06f, 1.6f, BASS_GAIN, 0.0f, 0.0f, 0.5f, 0.028f, 60.0f,
-                 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.7f, 0.0f, 0.02f, 0.0f, 4.0f, 24.0f, 0.6f},
+                 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.7f, 0.0f, 0.02f, 0.0f, 4.0f, 24.0f, 0.6f, 0.0f, 0.0f, 0.0f},
 };
 static TH_CONST th_kit_t th_kit = {230.0f, 80.84f, 70.53f, 10.7f, 0.15f, 0.8554f,
                                    295.2f, 17.01f, 0.5792f, 2030.0f, 0.705f, 6.614f, 1.581f,
@@ -113,7 +125,10 @@ static TH_CONST th_bfx_t th_bfx = {0.31142f, 0.30f, 0.55f, 0.35f, 0.50f, 0.30f, 
    each way, the swept copies louder than the dry. (The owner also liked a six-saw unison and a three-tap ensemble on top of it:
    brass.ssn=4 ssd=28 ssl=0.6, cho.taps=3 rate2=6 dms2=0.35; left out for now because they cost up to 30 more oscillators) */
 static TH_CONST th_cho_t th_cho = {0.86f, 4.5f, 2.8f, 1.4f, 0.55f, 2.0f, 0.0f, 0.0f};
-static TH_CONST float th_out = 0.4869f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
+/* the lead's colour (0.55.269): noise FM moving its pitch about 7 cents rms, smoothed to about 1 kHz (breath and grit); a soft
+   clip driven 4x, 80% of it mixed in (crunch); a 100 ms delay, feedback 0.3, its repeats at 0.35 */
+static TH_CONST th_lfx_t th_lfx = {0.025f, 0.15f, 4.0f, 0.8f, 0.1f, 0.3f, 0.35f, 0.5f};
+static TH_CONST float th_out = 0.5139f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
 static TH_CONST float th_lim = 0.55f;    /* a peak limiter: no sample above this (-5.2 dBFS; it lets go over about 80 ms). When the hits
                                             land together (a stab, the snare, the kick and the bass) the peaks would reach -1.7 dBFS */
 
@@ -128,6 +143,8 @@ typedef struct {
     float pwv;                           /* the pulse's width now */
     float sph[TH_SS], sr[TH_SS];         /* the supersaw's other saws: phases, and pitch against the first */
     float ds;                            /* how much of it goes into the bass delay */
+    float va;                            /* its age (s), for the vibrato */
+    float nz;                            /* the lead's noise FM, smoothed */
     uint32_t left;                       /* samples until the release starts */
     uint8_t on, part;
 } th_voice_t;
@@ -151,6 +168,9 @@ typedef struct {
     uint32_t di, dn, dc;                 /* where in it, its length now, samples gathered for the next kept one */
     float dacc, dy0, dy1, dlpy;          /* their sum, the last two repeats read (to join them smoothly), the darkened feedback */
     float dk, dkt;                       /* the duck: how far down the bass is now, and where it is heading */
+    int16_t lbuf[TH_LDN];                /* the lead's delay line (x 8192), one sample in TH_LDEC */
+    uint32_t li, ln, lc;
+    float lacc, ly0, ly1, llpy;
     float mph[6];                        /* the crash's metallic squares */
     float cbuf[512], cph, cph2, clp;     /* the chorus: its line (11.6 ms), the LFOs' phases, the darkened copies */
     uint32_t ci;
@@ -257,6 +277,11 @@ static void eo_theme_start(eo_theme_t *th)
         th->dn = 1u;
     if (th->dn > TH_DN)
         th->dn = TH_DN;
+    th->ln = (uint32_t)(th_lfx.ltime * (TH_SR / (float)TH_LDEC) + 0.5f);
+    if (th->ln < 1u)
+        th->ln = 1u;
+    if (th->ln > TH_LDN)
+        th->ln = TH_LDN;
     for (i = 0; i < 3u; i++) {
         th->bm[i] = 1.0f;
         th->hpa[i] = 1.0f / (1.0f + 6.2831853f * th_part[i].hp / TH_SR);
@@ -326,6 +351,7 @@ static void th_note(eo_theme_t *th, uint32_t part, uint32_t key, uint32_t vel, u
     v->mpe = th_mul((float)TH_CTL / P->ped);
     v->pm = th_cents(v->pc);
     v->pwv = P->pw;
+    v->va = 0.0f;
     v->ds = part == 2u ? (key >= 55u ? th_bfx.dhi : th_bfx.dlo) : 0.0f;
     {   /* the supersaw's other saws: two further out, two closer in, not quite symmetric (so they never beat in step) */
         static const float off[TH_SS] = {-1.0f, 1.0f, -0.45f, 0.55f}, ph0[TH_SS] = {0.13f, 0.61f, 0.37f, 0.89f};
@@ -439,11 +465,18 @@ static void th_control(eo_theme_t *th)   /* every TH_CTL samples: the curves, th
             th_svf_set(v->fcn * (1.0f + P->fenv * v->vf * v->fe * (1.0f - v->fa)), P->q, &v->a1, &v->a2, &v->a3, &v->k);
             v->fe *= v->mfe;             /* (the bloom: fa falls from 1, opening the filter, while fe slowly closes it again) */
             v->fa *= v->mfa;
-            if (v->pc != 0.0f) {         /* the pitch settling onto the note */
+            v->va += (float)TH_CTL / TH_SR;
+            if (v->pc != 0.0f || P->vib > 0.0f) {   /* the pitch settling onto the note, and the vibrato */
+                float c = 0.0f;
                 v->pc *= v->mpe;
                 if (v->pc < 0.05f && v->pc > -0.05f)
                     v->pc = 0.0f;
-                v->pm = th_cents(v->pc);
+                if (P->vib > 0.0f && v->va > P->vdel) {
+                    float g = (v->va - P->vdel) * (1.0f / 0.15f), ph = v->va * P->vrate;   /* (fades in over 0.15 s) */
+                    ph -= (float)(int32_t)ph;
+                    c = P->vib * (g > 1.0f ? 1.0f : g) * th_sin(ph);
+                }
+                v->pm = th_cents(v->pc + c);
             }
             if (P->pwm > 0.0f) {         /* the pulse's width: one slow LFO for the part, each voice at its own point of it,
                                             so the stabs never sound quite the same twice */
@@ -481,11 +514,17 @@ static float eo_theme_next(eo_theme_t *th, float *send)
     for (i = 0; i < TH_PV; i++) {
         th_voice_t *v = &th->v[i];
         const th_part_t *P;
-        float dt, x, env;
+        float dt, x, env, jf;
         if (!v->on)
             continue;
         P = &th_part[v->part];
-        dt = v->inc * th->bm[v->part] * v->pm;
+        if (v->part == 0u && th_lfx.nfm > 0.0f) {   /* the lead's noise FM: a little smoothed noise on its pitch */
+            v->nz += th_lfx.nlp * (th_noise(th) - v->nz);
+            jf = 1.0f + th_lfx.nfm * v->nz;
+        } else {
+            jf = 1.0f;
+        }
+        dt = v->inc * th->bm[v->part] * v->pm * jf;
         v->ph += dt;
         if (v->ph >= 1.0f)
             v->ph -= 1.0f;
@@ -497,7 +536,7 @@ static float eo_theme_next(eo_theme_t *th, float *send)
             x += P->sq * (x - (2.0f * h - 1.0f - th_blep(h, dt)));
         }
         if (P->det > 0.0f) {             /* the second saw, a few cents up */
-            float dt2 = v->inc2 * th->bm[v->part] * v->pm;
+            float dt2 = v->inc2 * th->bm[v->part] * v->pm * jf;
             v->ph2 += dt2;
             if (v->ph2 >= 1.0f)
                 v->ph2 -= 1.0f;
@@ -616,6 +655,29 @@ static float eo_theme_next(eo_theme_t *th, float *send)
             th->hpy[i] = y;
             part[i] = y;
         }
+    }
+    if (th_lfx.crunch > 0.0f) {          /* the lead's crunch: a soft clip (symmetric: it adds odd harmonics only, so it stays hollow) */
+        float c = part[0] * th_lfx.drive;
+        part[0] += th_lfx.crunch * (c / (1.0f + (c < 0.0f ? -c : c)) / th_lfx.drive - part[0]);
+    }
+    if (th_lfx.lmix > 0.0f) {            /* the lead's delay */
+        const th_lfx_t *L = &th_lfx;
+        float y;
+        th->lacc += part[0];
+        if (++th->lc >= TH_LDEC) {
+            float in = th->lacc * (1.0f / (float)TH_LDEC), w;
+            th->lacc = 0.0f;
+            th->lc = 0;
+            th->ly0 = th->ly1;
+            th->ly1 = (float)th->lbuf[th->li] * (1.0f / 8192.0f);
+            th->llpy += L->llp * (th->ly1 - th->llpy);
+            w = (in + L->lfb * th->llpy) * 8192.0f;
+            th->lbuf[th->li] = (int16_t)(w > 32767.0f ? 32767.0f : w < -32768.0f ? -32768.0f : w);
+            if (++th->li >= th->ln)
+                th->li = 0;
+        }
+        y = th->ly0 + (th->ly1 - th->ly0) * (float)th->lc * (1.0f / (float)TH_LDEC);
+        part[0] += L->lmix * y;
     }
     if (th_cho.mix > 0.0f) {             /* the brass's chorus */
         const th_cho_t *C = &th_cho;

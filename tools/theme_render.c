@@ -43,12 +43,12 @@ static void add(const char *n, float *p) { P[np].n = n; P[np].p = p; np++; }
 static void table(void)
 {
     static const char *pn[3] = {"lead", "brass", "bass"};
-    static const char *fn[26] = {"att", "sus", "dec", "rel", "fc", "fenv", "fdec", "q", "gain", "sq", "det", "track", "send", "hp",
-                                 "pw", "pwm", "pwr", "detl", "fatt", "fvel", "pe", "ped", "pvel", "ssn", "ssd", "ssl"};
-    static char names[3][26][24];
+    static const char *fn[29] = {"att", "sus", "dec", "rel", "fc", "fenv", "fdec", "q", "gain", "sq", "det", "track", "send", "hp",
+                                 "pw", "pwm", "pwr", "detl", "fatt", "fvel", "pe", "ped", "pvel", "ssn", "ssd", "ssl", "vib", "vrate", "vdel"};
+    static char names[3][29][24];
     int p, f;
     for (p = 0; p < 3; p++)
-        for (f = 0; f < 26; f++) {
+        for (f = 0; f < 29; f++) {
             snprintf(names[p][f], 24, "%s.%s", pn[p], fn[f]);
             add(names[p][f], &((float *)&th_part[p])[f]);
         }
@@ -79,6 +79,15 @@ static void table(void)
         for (k = 0; k < 8; k++) {
             snprintf(names4[k], 24, "cho.%s", cn[k]);
             add(names4[k], &((float *)&th_cho)[k]);
+        }
+    }
+    {
+        static const char *ln[8] = {"nfm", "nlp", "drive", "crunch", "ltime", "lfb", "lmix", "llp"};
+        static char names5[8][24];
+        int k;
+        for (k = 0; k < 8; k++) {
+            snprintf(names5[k], 24, "lfx.%s", ln[k]);
+            add(names5[k], &((float *)&th_lfx)[k]);
         }
     }
     add("out", &th_out);
