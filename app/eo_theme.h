@@ -58,6 +58,8 @@ typedef struct {
     float send;
     float tf0, tf1, tfd, tdec, tratio, tindex, tidec, tgain;   /* tom (key 45): a sine falling from tf0 to tf1 Hz (tfd per s),
                                         decay per s, phase-modulated by a sine at tratio x its pitch, index tindex fading at tidec per s, level */
+    float clp0, clp1, clpd, cmet;    /* crash: a low-pass that closes as it rings, from clp0 to clp1 Hz at clpd per s (clpd 0: none);
+                                        and a metallic tone under the noise (six detuned squares, the drum machines' cymbal), at this level */
 } th_kit_t;
 
 #define BRASS_GAIN 0.34f                 /* (set against the brief's balance table: docs/THEME.md) */
@@ -90,14 +92,17 @@ static TH_CONST th_part_t th_part[3] = {
 static TH_CONST th_kit_t th_kit = {230.0f, 80.84f, 70.53f, 10.7f, 0.15f, 0.8554f,
                                    295.2f, 17.01f, 0.5792f, 2030.0f, 0.705f, 6.614f, 1.581f,
                                    7000.0f, 25.54f, 0.1587f, 5.663f, 0.09699f,
-                                   1091.0f, 0.4959f, 0.1708f, 0.1049f,
+                                   5000.0f, 2.3f, 0.422f, 0.1049f,
                                    /* tom: D4 falling to G2, a 0.35 s decay, an FM bite that fades in about 80 ms */
-                                   294.0f, 98.0f, 6.0f, 2.9f, 1.5f, 2.5f, 12.0f, TOM_GAIN};
+                                   294.0f, 98.0f, 6.0f, 2.9f, 1.5f, 2.5f, 12.0f, TOM_GAIN,
+                                   /* crash (0.55.267, the owner's pick of three): a 1 s tail, from 5 kHz up, a metallic tone under the
+                                      noise, and a low-pass closing from 12 to 2.5 kHz as it rings (its decay, high-pass and level above) */
+                                   12000.0f, 2500.0f, 4.0f, 1.0f};
 /* the bass's delay: a dotted eighth (3 sixteenths, 0.3114 s), three or four repeats, each darker; the octave leaps (G3 and up) go
    in fully and echo clearly, the deep notes only 40% (0.55.266); the duck: a kick takes the bass
    down by half (-6 dB), a brass stab by 30%, in 4 ms, and it swells back over about 120 ms: the bass breathes around the hits */
 static TH_CONST th_bfx_t th_bfx = {0.31142f, 0.30f, 0.55f, 0.35f, 0.50f, 0.30f, 0.004f, 0.12f, 0.4f, 1.0f};
-static TH_CONST float th_out = 0.4473f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
+static TH_CONST float th_out = 0.4402f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
 static TH_CONST float th_lim = 0.55f;    /* a peak limiter: no sample above this (-5.2 dBFS; it lets go over about 80 ms). When the hits
                                             land together (a stab, the snare, the kick and the bass) the peaks would reach -1.7 dBFS */
 
@@ -120,6 +125,7 @@ typedef struct {                         /* one kit sound: its envelope and its 
     float e, m, v, e2, m2, ph, f, mf;
     float ic1, ic2, a1, a2, a3, k;
     float ph2;                           /* (the tom's modulator) */
+    float lf, mlf, jc1, jc2, b1, b2, b3, bk;   /* (the crash's closing low-pass: its envelope, step, state and coefficients) */
 } th_drum_t;
 
 typedef struct {
@@ -134,6 +140,7 @@ typedef struct {
     uint32_t di, dn, dc;                 /* where in it, its length now, samples gathered for the next kept one */
     float dacc, dy0, dy1, dlpy;          /* their sum, the last two repeats read (to join them smoothly), the darkened feedback */
     float dk, dkt;                       /* the duck: how far down the bass is now, and where it is heading */
+    float mph[6];                        /* the crash's metallic squares */
     float vs[4];                         /* each part's level, glided (about 8 ms), so the drawn swells move without steps */
     uint8_t run, halt;
 } eo_theme_t;
@@ -377,6 +384,9 @@ static void th_drum(eo_theme_t *th, uint32_t key, uint32_t vel)
         d->e = 1.0f;
         d->m = th_mul(K->cdec);
         th_svf_set(K->cf, 0.707f, &d->a1, &d->a2, &d->a3, &d->k);
+        d->lf = 1.0f;
+        d->mlf = th_mul((float)TH_CTL * K->clpd);
+        th_svf_set(K->clp0, 0.707f, &d->b1, &d->b2, &d->b3, &d->bk);
     }
 }
 
@@ -403,6 +413,11 @@ static void th_control(eo_theme_t *th)   /* every TH_CTL samples: the curves, th
         if (j + 1u < th_bn[p] && t[j + 1u] > t[j])
             c += (float)(b[j + 1u] - b[j]) * (tms - (float)t[j]) / (float)(t[j + 1u] - t[j]);
         th->bm[p] = th_exp2(c / 1200.0f);
+    }
+    if (th->crash.e > 0.0001f && th_kit.clpd > 0.0f) {   /* the crash's low-pass closes as it rings */
+        th_drum_t *d = &th->crash;
+        th_svf_set(th_kit.clp1 + (th_kit.clp0 - th_kit.clp1) * d->lf, 0.707f, &d->b1, &d->b2, &d->b3, &d->bk);
+        d->lf *= d->mlf;
     }
     for (i = 0; i < TH_PV; i++) {
         th_voice_t *v = &th->v[i];
@@ -560,7 +575,23 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         }
         d = &th->crash;
         if (d->e > 0.0001f) {
-            dr += th_svf(th_noise(th), &d->ic1, &d->ic2, d->a1, d->a2, d->a3, d->k, 2u) * d->e * d->v;
+            float c = th_noise(th);
+            if (K->cmet > 0.0f) {        /* six squares at a cymbal's odd ratios (the 808's), summed under the noise */
+                static const float mf[6] = {205.3f / TH_SR, 304.4f / TH_SR, 369.6f / TH_SR, 522.7f / TH_SR, 540.0f / TH_SR, 800.0f / TH_SR};
+                float m = 0.0f;
+                uint32_t q;
+                for (q = 0; q < 6u; q++) {
+                    th->mph[q] += mf[q];
+                    if (th->mph[q] >= 1.0f)
+                        th->mph[q] -= 1.0f;
+                    m += th->mph[q] < 0.5f ? 1.0f : -1.0f;
+                }
+                c += K->cmet * m * (1.0f / 6.0f);
+            }
+            c = th_svf(c, &d->ic1, &d->ic2, d->a1, d->a2, d->a3, d->k, 2u);
+            if (K->clpd > 0.0f)
+                c = th_svf(c, &d->jc1, &d->jc2, d->b1, d->b2, d->b3, d->bk, 0u);
+            dr += c * d->e * d->v;
             d->e *= d->m;
         }
         part[3] = dr;

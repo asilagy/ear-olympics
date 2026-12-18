@@ -103,6 +103,10 @@ LAST_SCALE = 10 ** (-2.5 / 20)
 # 6.30 s and swells back to full by 6.90 s, so the D5 rises into its release. Points every 20 ms.
 SWELL = [(5823, 0.0), (6300, -22.0), (6900, 0.0)]
 SWELL_STEP = 20
+# 0.55.267: the sustained chord under the climb (the keys' E4 and D5 over the bass's A, 5.609 to 6.905 s) brought forward: the
+# brass's level there 4 dB up (the swell drawn on top of it), the held A 4 dB down
+SUS_FROM, SUS_TO, SUS_DB = 5609, 6920, 4.0
+A_DB = -4.0
 
 
 def bass_pattern(notes):
@@ -122,7 +126,7 @@ def bass_pattern(notes):
     out.append([F_FROM, F_TO - F_FROM, f[0][2], int(round(max(n[3] for n in f) * HELD_SCALE)), 2])
     for n in keep:
         if n[4] == 2:                                              # the held A, and the two last Gs
-            n[3] = int(round(n[3] * (HELD_SCALE if n[1] > 1000 else LAST_SCALE)))
+            n[3] = int(round(n[3] * (HELD_SCALE * 10 ** (A_DB / 20) if n[1] > 1000 else LAST_SCALE)))
     return keep + out
 
 
@@ -130,17 +134,17 @@ def swell(vol):
     """the brass's level curve with the swell under the climb drawn in (the brief's own points there dropped)"""
     import math
     t0, t1 = SWELL[0][0], SWELL[-1][0]
-    out = [p for p in vol if p[0] < t0]
+    base = 87 * 10 ** (SUS_DB / 40.0)
+    out = [p for p in vol if p[0] < SUS_FROM] + [(SUS_FROM, int(round(base)))]
     for t in range(t0, t1 + 1, SWELL_STEP):
         for (a, da), (b, db) in zip(SWELL, SWELL[1:]):
             if a <= t <= b:
                 x = (t - a) / (b - a)
                 d = da + (db - da) * (0.5 - 0.5 * math.cos(math.pi * x))     # eased, so it never lurches
                 break
-        out.append((t, max(1, min(127, int(round(87 * 10 ** (d / 40.0)))))))   # (the level is the square of the value)
-    out += [p for p in vol if p[0] > t1 and p[0] > 7100]
-    if out[-1][1] != 87 and not any(p[0] > t1 for p in out[-3:]):
-        out.append((t1 + SWELL_STEP, 87))
+        out.append((t, max(1, min(127, int(round(base * 10 ** (d / 40.0)))))))   # (the level is the square of the value)
+    out.append((SUS_TO, 87))                                     # the chord is over: back to the brief's level
+    out += [p for p in vol if p[0] > 7100]
     return out
 
 

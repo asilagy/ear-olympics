@@ -53,12 +53,12 @@ static void table(void)
             add(names[p][f], &((float *)&th_part[p])[f]);
         }
     {
-        static const char *kn[30] = {"kf0", "kf1", "kfd", "kdec", "kclick", "kgain", "sf", "sdec_t", "stone", "snf", "snq", "sdec_n", "sgain",
+        static const char *kn[34] = {"kf0", "kf1", "kfd", "kdec", "kclick", "kgain", "sf", "sdec_t", "stone", "snf", "snq", "sdec_n", "sgain",
                                      "hf", "hdec", "hgain", "odec", "ogain", "cf", "cdec", "cgain", "send",
-                                     "tf0", "tf1", "tfd", "tdec", "tratio", "tindex", "tidec", "tgain"};
-        static char names2[30][24];
+                                     "tf0", "tf1", "tfd", "tdec", "tratio", "tindex", "tidec", "tgain", "clp0", "clp1", "clpd", "cmet"};
+        static char names2[34][24];
         int k;
-        for (k = 0; k < 30; k++) {
+        for (k = 0; k < 34; k++) {
             snprintf(names2[k], 24, "kit.%s", kn[k]);
             add(names2[k], &((float *)&th_kit)[k]);
         }

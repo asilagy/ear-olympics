@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -30,13 +30,18 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   the climb is exaggerated: the brief steps it down 9 dB (5.82 to 6.64 s) and back up at 6.98 s, after its held E4 and D5 have
   ended, so the swell was never heard; now it eases down 22 dB by 6.30 s and back to full by 6.90 s, the D5 rising into its
   release. Every part's level now glides over about 8 ms, so the drawn swell has no steps.
+- **The crash and the sustained chord (0.55.267).** The crash had become a hiss under the whole theme (the tuner gave it a 2 s
+  ring and a 1.1 kHz high-pass to fill the original's top end). The owner picked the third of three versions: a tail of about a
+  second, from 5 kHz up, a metallic tone under the noise (six detuned squares at the 808's cymbal ratios) and a low-pass closing
+  from 12 to 2.5 kHz as it rings. Under the climb the sustained chord (the keys' E4 and D5 over the bass's A) is brought forward:
+  the brass's level there 4 dB up, the swell drawn on top, and the held A 4 dB down (about 19 dB under the chord now).
 
 | Part | Sound |
 |---|---|
 | Lead (one note at a time) | a band-limited saw through a two-pole low-pass that starts a little brighter and settles |
 | Brass (chords up to 3 notes, 6 voices) | a saw leads; a pulse under it (0.6) whose width a slow LFO moves; a second saw 7 cents up at a third of the level; a filter that blooms open on each stab and settles warm; a scoop up into each note. See "The brass" below |
 | Bass (4 voices) | a supersaw: five saws spread over 24 cents; a pluck (the filter from about 4.2 kHz down to 600 Hz and the level to 55% in about 60 ms; the accents open it further); a 60 Hz high-pass; then its own delay (a dotted eighth, 0.311 s, three or four darker repeats) and a sidechain duck (a kick takes it down 6 dB, a brass stab 3 dB, in 4 ms, back over about 120 ms) |
-| Kit | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one); tom (the opening): a sine falling from D4 to G2, decaying over about 0.35 s, phase-modulated by a second sine at 1.5 times its pitch whose depth fades in about 80 ms (a bright "thwack" that turns round) |
+| Kit (crash since 0.55.267: metallic, closing filter, about 1 s) | kick: a sine falling from 230 to 81 Hz with a click; snare: a 295 Hz tone and band-passed noise; hats and crash: high-passed noise (a closed hat chokes the open one); tom (the opening): a sine falling from D4 to G2, decaying over about 0.35 s, phase-modulated by a second sine at 1.5 times its pitch whose depth fades in about 80 ms (a bright "thwack" that turns round) |
 
 Each part sends into the game's own small reverb (the three combs the ostinato uses), so the theme needs no second reverb in RAM.
 A peak limiter at -5.2 dBFS keeps the moments when a stab, the snare, the kick and the bass land together from reaching -1.7 dBFS:

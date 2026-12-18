@@ -14,6 +14,8 @@
  *     then two); one F held from 3.948 to 5.348 s; its delay is a dotted eighth; a kick ducks it at once and it comes back;
  *  8. 0.55.266: the held F and A at least 5 dB under the pulse's accents (velocity), the octave leaps (G3 up) sent fully into the
  *     delay and the deep notes less, the brass's level under the climb down at least 18 dB by 6.30 s and back within 1 dB by 6.90 s;
+ *  9. 0.55.267: the crash dies within about a second (under -20 dB 1 s after the hit at 1.663 s, not ringing into the next); the
+ *     held A at most velocity 32; the sustained chord's level 4 dB over the brief's (the swell drawn on it);
  *  5. the level: with the game's reverb, as loud as the recording it replaces (app/res/eo_intro.h, within 1 dB), the peak
  *     (with SMP_GAIN) below -2.5 dBFS, and a second play is the same as the first, sample for sample. */
 #include <stdint.h>
@@ -125,6 +127,9 @@ int main(void)
             }
         }
         CHECK(f == 1u, "%u bass notes in the F section, not one", f);
+        for (i = 0; i < EO_TH_NOTES; i++)
+            if (((eo_th_key[i] >> 7) << 1 | (eo_th_vel[i] >> 7)) == 2u && eo_th_t[i] == 5609u)
+                CHECK((eo_th_vel[i] & 127u) <= 32u, "the held A is velocity %u, not softer than 32", eo_th_vel[i] & 127u);
     }
     CHECK(EO_TH_END_MS == 8301u, "the cue ends at %u ms, not 8301", EO_TH_END_MS);
     for (k = 0; k < 3u; k++)
@@ -216,8 +221,12 @@ int main(void)
                 }
             CHECK(hi == 1u && lo == 1u, "at 1.56 s the leap is not sent fully into the delay and the deep note partly (%u, %u)", hi, lo);
         }
-        if (i == TH_MS(5700u))
+        if (i == TH_MS(5700u)) {
             sw0 = th.vs[1];
+            CHECK(th.vs[1] > 0.469f * 1.45f, "the sustained chord is not brought up (%.3f)", (double)th.vs[1]);   /* (87/127 squared = 0.469; +4 dB = x1.58) */
+        }
+        if (i == TH_MS(2663u))
+            CHECK(th.crash.e < 0.1f, "the crash still rings a second after its hit (%.3f)", (double)th.crash.e);
         if (i == TH_MS(6300u))
             CHECK(th.vs[1] < sw0 * 0.126f, "the brass under the climb is at %.3f of its level at 6.30 s, not under 0.126 (-18 dB)",
                   (double)(th.vs[1] / sw0));   /* (vs is an amplitude gain) */
