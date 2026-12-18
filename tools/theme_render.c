@@ -37,7 +37,7 @@ static float reverb(float in)            /* app.c: the ostinato's reverb, as the
 
 #define F(s, f) {#s "." #f, &s.f}
 static th_part_t *const L = &th_part[0], *const B = &th_part[1], *const S = &th_part[2];
-static struct { const char *n; float *p; } P[128];
+static struct { const char *n; float *p; } P[192];
 static int np;
 static void add(const char *n, float *p) { P[np].n = n; P[np].p = p; np++; }
 static void table(void)
@@ -70,6 +70,15 @@ static void table(void)
         for (k = 0; k < 10; k++) {
             snprintf(names3[k], 24, "bfx.%s", bn[k]);
             add(names3[k], &((float *)&th_bfx)[k]);
+        }
+    }
+    {
+        static const char *cn[8] = {"rate", "cms", "dms", "mix", "lp", "taps", "rate2", "dms2"};
+        static char names4[8][24];
+        int k;
+        for (k = 0; k < 8; k++) {
+            snprintf(names4[k], 24, "cho.%s", cn[k]);
+            add(names4[k], &((float *)&th_cho)[k]);
         }
     }
     add("out", &th_out);

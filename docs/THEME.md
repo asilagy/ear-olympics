@@ -1,4 +1,4 @@
-# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267)
+# The intro theme, played from notes (0.55.263; the brass, the opening and the ending reworked in 0.55.264; the bass in 0.55.265, balanced in 0.55.266, the crash and the sustained chord in 0.55.267, a chorus on the brass in 0.55.268)
 
 The power-on movie's music used to be a recording: 8.9 s of 4-bit ADPCM at 8 kHz, 35,642 B in the resource region. It is now
 played from notes by a small synth of its own, `app/eo_theme.h`, from a 2 KB table of notes, `app/eo_theme_data.h`. Same notes,
@@ -35,6 +35,11 @@ Changed from the brief by the owner (0.55.264, in `app/gen_theme.py`):
   second, from 5 kHz up, a metallic tone under the noise (six detuned squares at the 808's cymbal ratios) and a low-pass closing
   from 12 to 2.5 kHz as it rings. Under the climb the sustained chord (the keys' E4 and D5 over the bass's A) is brought forward:
   the brass's level there 4 dB up, the swell drawn on top, and the held A 4 dB down (about 19 dB under the chord now).
+- **A chorus on the brass (0.55.268).** To fatten it: a Juno-60-style chorus pushed wide (two short delays, 1.7 to 7.3 ms, swept
+  against each other by a 0.86 Hz triangle, darkened, louder than the dry), then the brass 3 dB down. The owner also liked a
+  six-saw unison and a three-tap ensemble with a 6 Hz shimmer (both settings are in the code, off); they were left out for the
+  chip's sake (up to 30 more oscillators) until the audio load is seen on the FM-1. The speaker is mono, so the chorus gives
+  movement and thickness, not the Juno's stereo width.
 
 | Part | Sound |
 |---|---|
@@ -110,7 +115,7 @@ command line (pw, pwm, pwr, detl, fatt, fvel, pe, ped, pvel are new), then the r
 |---|---|
 | Resource region | nothing new; dropping the recording would free 35,642 B (not done yet: see below) |
 | App slot | the notes 2.1 KB plus the synth, about 4.9 KB together (x86 -Os; the device build's size is not measured) |
-| Big-buffer pool | 7,136 B (the synth's state; 4,800 B of it is the bass delay's line, kept at one sample in six as 16-bit; 1,676 B at 0.55.264) |
+| Big-buffer pool | 9,480 B (the synth's state; 4,800 B of it is the bass delay's line, 2,048 B the brass chorus's; 1,676 B at 0.55.264) |
 | CPU | in the simulator the whole app went from 0.2% to 0.65% of a host core during the movie; on the FM-1 not measured |
 
 ## Changing it

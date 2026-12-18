@@ -225,6 +225,12 @@ int main(void)
             sw0 = th.vs[1];
             CHECK(th.vs[1] > 0.469f * 1.45f, "the sustained chord is not brought up (%.3f)", (double)th.vs[1]);   /* (87/127 squared = 0.469; +4 dB = x1.58) */
         }
+        if (i == TH_MS(900u)) {          /* 0.55.268: the brass's chorus is running under the first chord */
+            uint32_t q, nz = 0;
+            for (q = 0; q < 512u; q++)
+                nz += th.cbuf[q] != 0.0f;
+            CHECK(th_cho.mix > 0.0f && nz > 400u, "the brass chorus is not running (%u of 512 filled)", nz);
+        }
         if (i == TH_MS(2663u))
             CHECK(th.crash.e < 0.1f, "the crash still rings a second after its hit (%.3f)", (double)th.crash.e);
         if (i == TH_MS(6300u))

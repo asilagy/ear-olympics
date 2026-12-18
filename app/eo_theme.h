@@ -50,6 +50,13 @@ typedef struct {                     /* the bass's own effects: a delay and a si
     float dlo, dhi;                  /* how much of a bass note goes into the delay: below G3, and from G3 up (the octave leaps) */
 } th_bfx_t;
 
+typedef struct {                     /* the brass's chorus, after the Juno-60's: two short delays swept by one slow triangle in opposite
+                                        directions (its left and right, summed here: the speaker is mono), darkened like its bucket brigade */
+    float rate, cms, dms, mix, lp;   /* LFO (Hz), centre delay and sweep (ms), level of the swept copies (0: off), their low-pass (0..1) */
+    float taps, rate2, dms2;         /* how many taps (2: the Juno; 3: an ensemble, spread a third of the LFO apart), and a faster
+                                        shimmer on top: its rate (Hz) and sweep (ms) */
+} th_cho_t;
+
 typedef struct {
     float kf0, kf1, kfd, kdec, kclick, kgain;        /* kick: pitch from kf0 to kf1 Hz (at kfd per s), decay per s, click, level */
     float sf, sdec_t, stone, snf, snq, sdec_n, sgain; /* snare: tone Hz and decay, tone level, noise band centre and Q, its decay, level */
@@ -62,7 +69,7 @@ typedef struct {
                                         and a metallic tone under the noise (six detuned squares, the drum machines' cymbal), at this level */
 } th_kit_t;
 
-#define BRASS_GAIN 0.34f                 /* (set against the brief's balance table: docs/THEME.md) */
+#define BRASS_GAIN 0.182f                /* (0.55.268: the chorus's level matched, then 3 dB down, as the owner asked) */
 #define TOM_GAIN 1.0f
 #define BASS_GAIN 0.76f                  /* (0.55.266: 2.5 dB up for the pulse; the held notes are turned down in the table) */
 #ifdef EO_THEME_TUNE
@@ -102,7 +109,11 @@ static TH_CONST th_kit_t th_kit = {230.0f, 80.84f, 70.53f, 10.7f, 0.15f, 0.8554f
    in fully and echo clearly, the deep notes only 40% (0.55.266); the duck: a kick takes the bass
    down by half (-6 dB), a brass stab by 30%, in 4 ms, and it swells back over about 120 ms: the bass breathes around the hits */
 static TH_CONST th_bfx_t th_bfx = {0.31142f, 0.30f, 0.55f, 0.35f, 0.50f, 0.30f, 0.004f, 0.12f, 0.4f, 1.0f};
-static TH_CONST float th_out = 0.4402f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
+/* the brass's chorus (0.55.268, the owner's pick): the Juno's, pushed wide: chorus II's rate (0.86 Hz), centre 4.5 ms, swept 2.8 ms
+   each way, the swept copies louder than the dry. (The owner also liked a six-saw unison and a three-tap ensemble on top of it:
+   brass.ssn=4 ssd=28 ssl=0.6, cho.taps=3 rate2=6 dms2=0.35; left out for now because they cost up to 30 more oscillators) */
+static TH_CONST th_cho_t th_cho = {0.86f, 4.5f, 2.8f, 1.4f, 0.55f, 2.0f, 0.0f, 0.0f};
+static TH_CONST float th_out = 0.4869f;     /* the whole theme's level: the recording's loudness (SMP_GAIN is applied on top, as before) */
 static TH_CONST float th_lim = 0.55f;    /* a peak limiter: no sample above this (-5.2 dBFS; it lets go over about 80 ms). When the hits
                                             land together (a stab, the snare, the kick and the bass) the peaks would reach -1.7 dBFS */
 
@@ -141,6 +152,8 @@ typedef struct {
     float dacc, dy0, dy1, dlpy;          /* their sum, the last two repeats read (to join them smoothly), the darkened feedback */
     float dk, dkt;                       /* the duck: how far down the bass is now, and where it is heading */
     float mph[6];                        /* the crash's metallic squares */
+    float cbuf[512], cph, cph2, clp;     /* the chorus: its line (11.6 ms), the LFOs' phases, the darkened copies */
+    uint32_t ci;
     float vs[4];                         /* each part's level, glided (about 8 ms), so the drawn swells move without steps */
     uint8_t run, halt;
 } eo_theme_t;
@@ -603,6 +616,34 @@ static float eo_theme_next(eo_theme_t *th, float *send)
             th->hpy[i] = y;
             part[i] = y;
         }
+    }
+    if (th_cho.mix > 0.0f) {             /* the brass's chorus */
+        const th_cho_t *C = &th_cho;
+        float w = 0.0f;
+        uint32_t k, nt = C->taps > 2.5f ? 3u : 2u;
+        th->cbuf[th->ci] = part[1];
+        th->cph += C->rate / TH_SR;
+        if (th->cph >= 1.0f)
+            th->cph -= 1.0f;
+        th->cph2 += C->rate2 / TH_SR;
+        if (th->cph2 >= 1.0f)
+            th->cph2 -= 1.0f;
+        for (k = 0; k < nt; k++) {       /* the taps, each at its own point of the LFOs (2: opposite, as the Juno's left and right) */
+            float o = (float)k / (float)nt, p = th->cph + o, p2 = th->cph2 + o, d, f;
+            int32_t j;
+            if (p >= 1.0f)
+                p -= 1.0f;
+            if (p2 >= 1.0f)
+                p2 -= 1.0f;
+            d = (C->cms + (4.0f * (p < 0.5f ? p : 1.0f - p) - 1.0f) * C->dms + th_sin(p2) * C->dms2) * (TH_SR / 1000.0f);
+            j = (int32_t)d;
+            f = d - (float)j;
+            j = (int32_t)th->ci - j;
+            w += th->cbuf[(uint32_t)j & 511u] * (1.0f - f) + th->cbuf[(uint32_t)(j - 1) & 511u] * f;
+        }
+        th->ci = (th->ci + 1u) & 511u;
+        th->clp += C->lp * (w / (float)nt - th->clp);
+        part[1] += C->mix * th->clp;
     }
     {   /* the bass's delay, then the duck over both */
         const th_bfx_t *X = &th_bfx;
