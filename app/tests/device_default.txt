@@ -1,0 +1,59 @@
+# The simulator plays like the device: with nothing asked for, her tricks are on (chance and debuts). Run WITHOUT EO_SIM_FX (tests/run_tests.sh does). Level 1 round 3 is the flashy one.
+# pre-roll, which she says is a distraction. It does not change the answer.
+wait 600
+tap HOME
+wait 50
+tap PLAY
+wait 50
+tap HOME
+wait 50
+turn PRESET -1
+wait 30
+expect game 0
+expect fxforce 0
+tap PLAY
+wait 100
+expect state 1
+expect pre 0
+wait 1500
+expect state 2
+key 11 down
+wait 30
+key 11 up
+wait 60
+wait 4400
+expect state 1
+expect len 2
+expect pre 0
+wait 2600
+expect state 2
+key 11 down
+wait 30
+key 11 up
+wait 60
+key 14 down
+wait 30
+key 14 up
+wait 60
+wait 4500
+expect state 1
+expect len 3
+expect pre 1
+expect seen 2
+shot debut_preroll.png
+wait 7500
+expect state 2
+key 11 down
+wait 30
+key 11 up
+wait 60
+key 14 down
+wait 30
+key 14 up
+wait 60
+key 7 down
+wait 30
+key 7 up
+wait 60
+wait 300
+expect state 3

@@ -18,6 +18,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.environ["EO_SIM_FX"] = "6"   # her tricks off: the recorded scripts stay exact (the simulator otherwise plays like the device)
 SIM = os.path.join(ROOT, "app", "build", "host", "earolympics_host")
 OUT = os.path.join(ROOT, "app", "tests")
 ROUNDS = 8           # level 1 of Copycat graduates after 8 melodies right; Simone Says after a sequence of 5

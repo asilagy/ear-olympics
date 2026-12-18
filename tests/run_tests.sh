@@ -11,6 +11,7 @@
 set -u
 cd "$(dirname "$0")/.."
 FAIL=0
+export EO_SIM_FX=6      # her tricks off in the scripted tests (the simulator otherwise plays like the device)
 mkdir -p app/build/host
 for c in tests/host/*.c; do
     name=$(basename "$c" .c)
@@ -26,7 +27,8 @@ done
 ./build.sh --host > app/build.log 2>&1 || { echo "  FAIL build (see app/build.log)"; tail -15 app/build.log; exit 1; }
 for t in app/tests/*.txt; do
     name=$(basename "$t" .txt)
-    if app/build/host/earolympics_host "$t" app/build/host > "app/build/host/$name.log" 2>&1; then
+    case "$name" in device_*) run="env -u EO_SIM_FX" ;; *) run="" ;; esac   # (device_*: the simulator as the device plays it)
+    if $run app/build/host/earolympics_host "$t" app/build/host > "app/build/host/$name.log" 2>&1; then
         echo "  ok   $name"
     else
         echo "  FAIL $name (see app/build/host/$name.log)"

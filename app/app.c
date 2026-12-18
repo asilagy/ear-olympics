@@ -5468,7 +5468,7 @@ static uint8_t sim_alert;                /* her line right now is one that matte
 static uint32_t sim_fx_rng = 0x2545F491u;
 #define SIM_NOFX 6u
 #ifdef PLAT_HOST
-static uint8_t sim_fx_force = SIM_NOFX;             /* tests: 1 crystal ball, 2 goes on, 3 starts over, 4 stalls (every round that can), 5 only the pre-roll, 6 none (the default here), 7 none but Meow drops in at every pause, 0 chance and debuts */
+static uint8_t sim_fx_force = 0;                    /* the simulator plays like the device: 0 chance and debuts. Tests: 1 crystal ball, 2 goes on, 3 starts over, 4 stalls (every round that can), 5 only the pre-roll, 6 none (the test runners ask for this with EO_SIM_FX=6), 7 none but Meow drops in at every pause */
 #define SIM_FORCE sim_fx_force
 static uint8_t sim_read_on;                         /* tests: the reading times (the long announcements and pauses) are off, unless a test says read1 */
 #define SIM_READ sim_read_on
@@ -6474,6 +6474,11 @@ void app_init(void)                      /* boot: the settings, and a quiet star
     eo_levelup = 0;
 #ifdef PLAT_HOST
     eo_seed = 0x2545F491u;               /* the simulator's rounds are the same every run: its tests know them */
+    {   /* the test runners set EO_SIM_FX=6 (her tricks off, so the recorded scripts stay exact); played by hand, it is the device's game */
+        extern char *getenv(const char *);
+        const char *e = getenv("EO_SIM_FX");
+        sim_fx_force = e ? (uint8_t)atoi(e) : 0u;
+    }
 #else
     eo_seed = 0;
 #endif
@@ -15762,6 +15767,8 @@ int app_expect(const char *what, int *got)
         sim_read_on = (uint8_t)atoi(what + 4);
         *got = sim_read_on;
     }
+    else if (!strcmp(what, "fxforce"))       /* the effect forced now (0: chance and debuts, as on the device) */
+        *got = sim_fx_force;
     else if (!strncmp(what, "fx", 2)) {      /* a test hook: fxN forces her effect N from now on (0: leave it to chance) */
         sim_fx_force = (uint8_t)atoi(what + 2);
         *got = sim_fx_force;
