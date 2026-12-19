@@ -1,4 +1,4 @@
-# Pitch Please, Level 17 (the medley): reggae in F, funk in D, bossa in G, disco in B flat, joined by a held V7 of each new key (slowing), ending on a held B flat. Renders level17.wav.
+# Pitch Please, Level 17 (the medley): reggae in F, funk in D, bossa in G, disco in B flat, each song playing the next key's V7 with a drum fill, speeding up into the next; it ends on B flat. Renders level17.wav.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
@@ -54,10 +54,10 @@ expect ppband 3
 expect ppkey 5
 expect ppmhold 0
 expect pppern 385
-# the first join (bar 12, about 34 s): A7 out of nowhere, held and slowing, the band resting; the key is already D
+# the first join (bar 12, about 34 s): the reggae keeps playing, on A7 (G7 in the new key, D), with a fill, speeding up into the funk
 wait 30000
 expect ppmhold 1
-expect ppband 16
+expect ppband 3
 expect ppkey 2
 # the funk in D, at 100 bpm
 wait 6000
@@ -65,27 +65,30 @@ expect ppband 2
 expect ppkey 2
 expect ppmhold 0
 expect pppern 300
-# the second join: D7 (D, the funk's home, becomes the door), into G
-wait 15000
+# the second join: the funk plays D7 (its home becomes the door) with a fill, into G
+wait 13500
 expect ppmhold 1
+expect ppband 2
 expect ppkey -5
 # the bossa in G, 115 bpm
-wait 6000
+wait 7500
 expect ppband 8
 expect ppkey -5
 expect pppern 260
-# the third join: F7 (borrowed from G minor), into B flat
-wait 11000
+# the third join: the bossa plays F7 (borrowed from G minor) with a fill, into B flat
+wait 9500
 expect ppmhold 1
+expect ppband 8
 expect ppkey -2
 # the disco in B flat, 125 bpm
-wait 7000
+wait 8500
 expect ppband 7
 expect ppkey -2
 expect pppern 240
-# the end: G7 then a held B flat, slowing
-wait 11000
+# the end: G7, then the disco lands on B flat and broadens
+wait 9000
 expect ppmhold 2
-wait 4000
+expect ppband 7
+wait 6000
 expect ppmjoin 4
 expect ppkeyn >3

@@ -680,8 +680,6 @@ static volatile float eo_st_ride_v;
 static volatile uint8_t eo_st_rain;          /* 1 while it rains (all through Level 7), louder in the bridge (2) */
 static volatile int32_t eo_dr_sol[3] = {-1, -1, -1};   /* Level 6's bridge: a Solina string ensemble holds the chord */
 static volatile float eo_dr_sol_vol;
-static volatile int32_t eo_md_n[5] = {-1, -1, -1, -1, -1};   /* the medley's join chord (four notes and a bass), -1 off */
-static volatile uint8_t eo_md_on;             /* 1 in the medley (its join voice runs) */
 static volatile uint8_t eo_ppchk;            /* 1 during the sound check: its own plain sound (a soft organ pad on the chords), whatever level you are on */
 static volatile uint32_t eo_rk_gt_trig, eo_rk_tap_trig, eo_rk_cr_trig;   /* Level 5 (rock): a guitar pluck (its notes, palm-muted or open, how hard), a tapped run (its chord, its speed), a crash */
 static volatile int32_t eo_rk_gt[3] = {-1, -1, -1}, eo_rk_tap[3];
@@ -2491,34 +2489,6 @@ static void __attribute__((noinline)) pp_voice_check(float *o_fkm, float bend)  
       fkm += x * (1.0f + 0.08f * fm_sinf(6.2831853f * ck_rot)) * 0.06f;
     *o_fkm += fkm;
 }
-static void __attribute__((noinline)) pp_voice_md(float *o_fkm, float bend)   /* one sample of the medley's join chord: a warm, plain electric piano held through the join, and its bass */
-{
-    static int32_t md_n[5] = {-1, -1, -1, -1, -1};
-    static PLAT_POOL float md_inc[5], md_ph[5], md_lev[5], md_env[5];
-    uint32_t k;
-    float x = 0.0f;
-    for (k = 0; k < 5u; k++) {
-        int32_t nt = eo_md_n[k];
-        if (nt >= 0 && nt != md_n[k]) {      /* a new chord: struck */
-            md_n[k] = nt;
-            md_inc[k] = eo_note_inc(nt);
-            md_env[k] = 1.0f;
-        }
-        md_lev[k] += ((nt >= 0 ? 1.0f : 0.0f) - md_lev[k]) * (nt >= 0 ? 0.004f : 0.0004f);   /* (a soft start, a long release) */
-        if (md_lev[k] > 0.0005f) {
-            float p = md_ph[k] + md_inc[k] * bend, q2;
-            p -= (float)(int32_t)p;
-            md_ph[k] = p;
-            q2 = p * 2.0f;
-            q2 -= (float)(int32_t)q2;
-            md_env[k] += (0.55f - md_env[k]) * 0.00003f;   /* (the strike fades to a held tone over about a second) */
-            x += (eo_lookup(eo_wt_sn, p) + (0.18f + 0.3f * md_env[k]) * eo_lookup(eo_wt_sn, q2)) * md_lev[k] * md_env[k] * (k == 4u ? 1.3f : 1.0f);
-        } else if (nt < 0) {
-            md_n[k] = -1;
-        }
-    }
-    *o_fkm += x * 0.055f;
-}
 static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t part)
 {
     static int32_t last_note = -1;
@@ -3473,8 +3443,6 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 }
                 if (chk)                             /* the sound check's organ pad */
                     pp_voice_check(&fkm, bend);
-                if (eo_md_on)                        /* the medley's join chord */
-                    pp_voice_md(&fkm, bend);
                 if (rk) {                            /* rock: the rhythm guitar (three plucked strings), the tapping, the crash, all through a guitar cabinet */
                     uint32_t k;
                     float gs = 0.0f, g;
@@ -8202,8 +8170,8 @@ static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the 
 /* the sound check: step 1 she plays a test tone, C, for a bar, and you match it; step 2 she plays a C major chord for two bars and you play the same C on it (the root: home). Four beats of count-in first. */
 static const int8_t PP_SC[2][2] = {{0, -1}, {0, 0}};
 static const uint8_t PP_SCN[2] = {1, 2};
-static const uint8_t PP_CH[13][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}, {11, 3, 6}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb, B (Level 16: the door to E minor) (pitch classes) */
-#define PP_NCH 13u                            /* how many chords there are; a chord index this big or more is none (9) */
+static const uint8_t PP_CH[14][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}, {11, 3, 6}, {7, 11, 5}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb, B (Level 16: the door to E minor) (pitch classes) */
+#define PP_NCH 14u                            /* how many chords there are; a chord index this big or more is none (9) */
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
 static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}, {1, 4, 3, 0}, {0, 4, 3, 0}, {1, 6, 1, 1}, {9, 10, 11, 9}, {0, 1, 0, 1}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
@@ -8241,7 +8209,7 @@ static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a ba
         if (l == 8u)
             return 0u;
         if (l == 7u)
-            return 3u;
+            return 13u;
         return pp_chord_for(PP_MBAND[m], 2u * PP_CYC[PP_MBAND[m]] + 8u + l);
     }
     if (lvl == 9u) {                         /* Level 10 (baroque): eight chords, a new root every bar (C G Am Em F C F G); the bridge Am Em F G; it ends on a held C */
@@ -8387,15 +8355,14 @@ static volatile float pp_gate = 1.0f;        /* and how loud it is of its usual:
 static volatile uint8_t pp_gon;              /* the groove is sounding now (only late in a phrase, with the music's lift on)  */
 static volatile uint8_t pp_groove;           /* 0..255: how far your held root has turned into a bass groove */
 static volatile uint32_t pp_md_join_n;        /* the medley's joins and last chord so far (the tests count them) */
-static void pp_med_bar(uint32_t b)           /* the medley starts a bar: which song (or a join), its key, its chord, its tempo */
+static volatile uint16_t pp_mper_to;         /* the medley: the tempo a join speeds up to (the next song's eighth, ms) */
+static void pp_med_bar(uint32_t b)           /* the medley starts a bar: which song, its key, its chord, its tempo. A join is the song's own last bar: its band plays the next key's V7 with a fill, speeding up into the next song */
 {
-    static const int8_t V7[5] = {65, 71, 74, 79, 43}, I[5] = {67, 72, 76, 84, 48};   /* (G7: F B D G over G; C: G C E C over C; above the player, F3 to E4 stays clear) */
-    uint32_t l, m = pp_med_where(b, &l), j, hold = b >= 4u && (l == 8u || (l == 7u && m < 3u)) ? (l == 8u ? 2u : 1u) : 0u, nx;
+    uint32_t l, m = pp_med_where(b, &l), hold = b >= 4u && (l == 8u || (l == 7u && m < 3u)) ? (l == 8u ? 2u : 1u) : 0u, nx;
     int32_t ks = hold == 1u ? PP_MKEY[m + 1u] : PP_MKEY[m];
-    eo_md_on = 1u;
     pp_mhold = (uint8_t)hold;
-    pp_band = (uint8_t)(hold ? PP_MED : PP_MBAND[m]);
-    pp_btbar = (uint8_t)(b < 4u || hold ? b : 2u * PP_CYC[PP_MBAND[m]] + 8u + l);
+    pp_band = PP_MBAND[m];
+    pp_btbar = (uint8_t)(b < 4u ? b : 2u * PP_CYC[PP_MBAND[m]] + 8u + (l > 7u ? 7u : l));
     pp_ch_now = (uint8_t)pp_chord_for(PP_MED, b);
     nx = b + 1u < 4u + PP_NB ? b + 1u : b;
     pp_ch_next = (uint8_t)(b >= 4u && l == 6u && m < 3u ? PP_MJOIN[m] : pp_chord_for(PP_MED, nx));   /* (before a join: its root, in the key we are still in) */
@@ -8403,16 +8370,14 @@ static void pp_med_bar(uint32_t b)           /* the medley starts a bar: which s
     pp_sec = (uint8_t)(b < 4u ? 0u : 1u);
     pp_final = 0u;
     eo_ppglide = 0u;
-    pp_build = 0u;
-    pp_fill = (uint8_t)(b >= 4u && !hold && (l == 3u || l == 6u || (m == 3u && l == 7u)));
-    if (!hold) {
+    pp_build = (uint8_t)(hold == 1u ? 2u : 0u);   /* (a join: the fill builds through the whole second half) */
+    pp_fill = (uint8_t)(b >= 4u && hold != 2u && (l == 3u || l == 7u));
+    eo_pplvl = PP_MBAND[m];
+    if (hold == 0u)
         pp_beat_per = PP_PER[PP_MBAND[m]];
-        eo_pplvl = PP_MBAND[m];
-    } else {
+    pp_mper_to = hold == 1u ? PP_PER[PP_MBAND[m + 1u]] : pp_beat_per;
+    if (hold)
         pp_md_join_n++;
-    }
-    for (j = 0; j < 5u; j++)
-        eo_md_n[j] = hold == 1u ? V7[j] : hold == 2u ? I[j] : -1;
     if (ks != pp_keysemi) {
         pp_keysemi = ks;
         eo_keymul = ks ? fm_exp2f((float)ks / 12.0f) : 1.0f;
@@ -8427,7 +8392,6 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
             pp_med_bar(b);
         return;
     }
-    eo_md_on = 0u;
     pp_mhold = 0u;
     pp_band = pp_lvl;
     pp_btbar = (uint8_t)b;
@@ -8474,7 +8438,7 @@ static uint32_t pp_hash(uint32_t x)          /* a fixed scramble of a step numbe
     x *= 2246822519u;
     return x ^ (x >> 13);
 }
-static const uint8_t PP_EXT[13][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}, {2, 6, 2}, {9, 9, 9}, {0, 4, 0}, {10, 2, 10}, {7, 10, 7}, {9, 0, 9}, {4, 4, 4}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
+static const uint8_t PP_EXT[14][3] = {{11, 2, 9}, {7, 11, 2}, {4, 7, 2}, {5, 9, 4}, {0, 4, 7}, {2, 9, 2}, {2, 6, 2}, {9, 9, 9}, {0, 4, 0}, {10, 2, 10}, {7, 10, 7}, {9, 0, 9}, {4, 4, 4}, {2, 9, 2}};   /* the 7th, the 9th and a colour tone (13th, or the 11th for the minor chords) of C, Am, F, G, Dm */
 static void pp_lofi_ext(uint32_t emb, uint32_t bm)   /* the jazz notes over the stab: a 7th first, then the 9th, then the colour tone, as the arrangement grows. They sit above the triad, never under the root. */
 {
     uint32_t ch = pp_ch_now, r, j;
@@ -8844,7 +8808,7 @@ static void pp_bossa_pos(uint32_t pos)       /* one sixteenth of Level 9 (bossa)
         static const int8_t VR[5][4] = {{64, 67, 71, 74}, {64, 67, 72, 76}, {64, 67, 69, 72}, {65, 69, 71, 76}, {65, 69, 72, 76}};   /* richer: Cmaj9 E G B D, Fmaj9 E G A C, G13 F A B E, Dm9 F A C E */
         uint32_t rich = (uint32_t)(pp_btbar >= lis && pp_emb >= 2u && !pp_thin_on);   /* (like Level 1: the colours come in as you play well) */
         for (k = 0; k < 4u; k++)
-            eo_bn_gt[k] = rich ? VR[ch][k] : VB[ch][k];
+            eo_bn_gt[k] = rich ? VR[ch == 13u ? 3u : ch][k] : VB[ch == 13u ? 3u : ch][k];
         if (pp_d7) {                         /* D7 (plain F# A C; rich D9: F# A C E) */
             eo_bn_gt[0] = 66;
             eo_bn_gt[1] = 69;
@@ -10190,8 +10154,6 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_rg_throw = eo_rg_dub = eo_rg_horn = 0;
     if (pp_band != 1u || !pp_beat_on)
         eo_pop_oct = 0;
-    if (pp_band != PP_MED || !pp_beat_on)    /* (the medley's join chord: only in a join) */
-        eo_md_n[0] = eo_md_n[1] = eo_md_n[2] = eo_md_n[3] = eo_md_n[4] = -1;
     if (!pp_beat_on) {
         seen = pp_beat_sig;
         return;
@@ -10220,8 +10182,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         pn = (uint32_t)((float)pp_beat_per * f);
         pn = step % 6u < 2u ? pn - 42u : step % 6u >= 4u ? pn + 42u : pn;   /* (draft 3: a broader lilt, beat two about 85 ms early) */
     }   /* this eighth's length (Level 1 swings a little: the bar is as long as ever) */
-    if (pp_lvl == PP_MED && pp_mhold)        /* the medley's joins slow down into the new song (a ritardando: the bar's last eighth is a third longer); the last chord slows more */
-        pn = pp_beat_per * (100u + step * (pp_mhold == 2u ? 9u : 5u)) / 100u;
+    if (pp_lvl == PP_MED && pp_mhold == 1u)  /* a medley join: the band speeds up through the bar into the next song's tempo (an accelerando, eighth by eighth) */
+        pn = (uint32_t)((int32_t)pp_beat_per + ((int32_t)pp_mper_to - (int32_t)pp_beat_per) * (int32_t)(step + 1u) / 8);
+    else if (pp_lvl == PP_MED && pp_mhold == 2u)   /* the last bar broadens a little */
+        pn = pp_beat_per * (100u + step * 4u) / 100u;
     if (pp_rew) {                            /* the pause is over: the first beat of the bar the music stopped in (that bar is set up again, not counted again) */
         pp_rew = 0;
         seen = pp_beat_sig;
@@ -10303,7 +10267,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_gospel_pos(step * 2u);
         return;
     }
-    if (!fire || pp_btbar >= 2u * PP_CYC[pp_band] + PP_NB || pp_band == PP_MED)   /* (a medley join: the band rests under the held chord) */
+    if (!fire || pp_btbar >= 2u * PP_CYC[pp_band] + PP_NB)
         return;
     {
         static uint32_t stab_age = 99u;
