@@ -149,6 +149,8 @@ expect ppkey -5
 wait 4500
 
 expect ppbossp >85
+expect ppbossq <1
+expect ppbossus <2000000
 wait 6000
 shot pitch_finale_end1.png
 wait 4600

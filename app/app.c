@@ -13360,42 +13360,84 @@ static uint32_t bx_h(uint32_t v)             /* a small hash: the same number fo
     v ^= v >> 16;
     return v;
 }
-static void bx_mix(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, uint32_t add)   /* one pixel of the stage: add (glow) or lay (smoke) a colour on it, a is 0 to 256 */
+static const uint8_t BX_QS[65] = {0, 3, 6, 9, 12, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46, 49, 51, 54, 57, 60, 63, 65, 68, 71, 73, 76, 78, 81, 83, 85, 88, 90, 92, 94, 96, 98, 100, 102, 104, 106, 107, 109, 111, 112, 113, 115, 116, 117, 118, 120, 121, 122, 122, 123, 124, 125, 125, 126, 126, 126, 127, 127, 127, 127};   /* a quarter of a sine wave, 0 to 127 */
+static const uint8_t BX_SQ[101] = {0, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16};   /* the pupil's distance from its middle, 0 to 16, by squared distance (0 to 100) */
+static int32_t bx_y0, bx_y1;                 /* the rows of this band that are on the stage: everything below paints only these */
+static uint8_t bx_q;                         /* how much fire the chip can afford: 0 all of it, up to 3 the bare minimum. It steps down on its own when a frame takes too long */
+static uint32_t bx_qt;
+static int32_t bx_sin(int32_t ph)            /* sine from a table, no float: the phase is in 256ths of a turn (any whole number), the answer is -127 to 127 */
 {
-    int32_t yy = y - mv_oy, cr, cg, cb;
-    uint16_t *px, v;
-    if (x < 108 || x >= 240 || y < 40 || yy < 0 || yy >= (int32_t)cv_h || a <= 0)
+    int32_t q = ph & 255, i = q & 63;
+    int32_t v = (q & 64) ? BX_QS[64 - i] : BX_QS[i];
+    return (q & 128) ? -v : v;
+}
+static int32_t bx_in(int32_t a, int32_t b)   /* does the stretch of rows a to b touch this band */
+{
+    return b >= bx_y0 && a < bx_y1;
+}
+static void bx_row(int32_t y, int32_t x0, int32_t x1, int32_t r, int32_t g, int32_t b, int32_t a, uint32_t add)   /* a run of one row of the stage: add (glow) or lay (smoke, fire) a colour on it, a is 0 to 256 */
+{
+    uint16_t *px;
+    int32_t x;
+    if (y < bx_y0 || y >= bx_y1 || a <= 0)
         return;
-    px = &cv_px[(uint32_t)yy * cv_w + (uint32_t)x];
-    v = swap16(*px);
-    cr = (v >> 11) << 3;
-    cg = ((v >> 5) & 63) << 2;
-    cb = (v & 31) << 3;
-    if (add) {
-        cr += r * a >> 8;
-        cg += g * a >> 8;
-        cb += b * a >> 8;
-    } else {
-        cr += (r - cr) * a >> 8;
-        cg += (g - cg) * a >> 8;
-        cb += (b - cb) * a >> 8;
+    if (x0 < 108)
+        x0 = 108;
+    if (x1 > 239)
+        x1 = 239;
+    if (x0 > x1)
+        return;
+    px = &cv_px[(uint32_t)(y - mv_oy) * cv_w];
+    if (a >= 256 && !add) {
+        uint16_t c = swap16(EO_RGB(r, g, b));
+        for (x = x0; x <= x1; x++)
+            px[x] = c;
+        return;
     }
-    *px = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
+    for (x = x0; x <= x1; x++) {
+        uint16_t v = swap16(px[x]);
+        int32_t cr = (v >> 11) << 3, cg = ((v >> 5) & 63) << 2, cb = (v & 31) << 3;
+        if (add) {
+            cr += r * a >> 8;
+            cg += g * a >> 8;
+            cb += b * a >> 8;
+        } else {
+            cr += (r - cr) * a >> 8;
+            cg += (g - cg) * a >> 8;
+            cb += (b - cb) * a >> 8;
+        }
+        px[x] = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
+    }
+}
+static void bx_mix(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, uint32_t add)   /* one pixel of the stage */
+{
+    bx_row(y, x, x, r, g, b, a, add);
 }
 static void bx_flame(int32_t bx, int32_t by, int32_t h, int32_t w, uint32_t seed, uint32_t now, uint32_t gold)   /* one tongue of fire from (bx, by) up h pixels, w wide at the base: three layers (red outside, orange, a yellow core), swaying and licking, thinning to nothing */
 {
-    int32_t k, L;
-    float ph = (float)(now % 100000u) * 0.012f + (float)(seed & 255u) * 0.37f;
-    for (L = 0; L < 3; L++) {
-        int32_t lh = h * (10 - 2 * L) / 10, r = gold ? 255 : 255, g = gold ? (L == 0 ? 190 : L == 1 ? 225 : 250) : (L == 0 ? 50 : L == 1 ? 130 : 215), b = gold ? (L == 0 ? 30 : L == 1 ? 80 : 190) : (L == 0 ? 10 : L == 1 ? 15 : 70);
-        float lw = (float)w * (1.0f - 0.3f * (float)L);
-        for (k = 0; k < lh; k++) {
-            float t = (float)k / (float)lh, hw = lw * 0.5f * (1.0f - t * t) * (0.8f + 0.2f * fm_sinf(ph * 2.1f + t * 7.0f + (float)L));
-            int32_t sw = (int32_t)(fm_sinf(ph + t * 4.0f + (float)L * 0.5f) * (1.0f + 5.0f * t * t)), x0 = bx + sw - (int32_t)hw, x1 = bx + sw + (int32_t)hw, x, a = (int32_t)(200.0f * (1.0f - t * t * 0.8f));
-            for (x = x0; x <= x1; x++) {
-                int32_t edge = x - x0 < 1 || x1 - x < 1;
-                bx_mix(x, by - k, r, g, b, edge ? a / 2 : a, 0u);
+    int32_t L, k, ph = (int32_t)((now % 100000u) >> 1) + (int32_t)(seed & 255u) * 15;
+    if (!bx_in(by - h, by) || h < 2)
+        return;
+    for (L = bx_q ? 1 : 0; L < 3; L++) {
+        int32_t lh = h * (10 - 2 * L) / 10, r = 255, g = gold ? (L == 0 ? 190 : L == 1 ? 225 : 250) : (L == 0 ? 50 : L == 1 ? 130 : 215), b = gold ? (L == 0 ? 30 : L == 1 ? 80 : 190) : (L == 0 ? 10 : L == 1 ? 15 : 70);
+        int32_t lw = w * (10 - 3 * L) / 10, k0 = by - bx_y1 + 1, k1 = by - bx_y0, inv;
+        if (lh < 2)
+            continue;
+        if (k0 < 0)
+            k0 = 0;
+        if (k1 > lh - 1)
+            k1 = lh - 1;
+        inv = 65536 / lh;
+        for (k = k0; k <= k1; k++) {
+            int32_t t = k * inv >> 8, tt = t * t >> 8, hw = (lw * (256 - tt) >> 9) * (204 + (51 * bx_sin(ph * 2 + t + L * 41) >> 7)) >> 8;
+            int32_t sw = bx_sin(ph + (t * 5 >> 3) + L * 20) * (256 + 5 * tt) >> 15, x0 = bx + sw - hw, x1 = bx + sw + hw, a = (200 * (256 - (tt * 4 / 5))) >> 8, y = by - k;
+            if (x1 - x0 < 3) {
+                bx_row(y, x0, x1, r, g, b, a / 2, 0u);
+                continue;
             }
+            bx_row(y, x0, x0, r, g, b, a / 2, 0u);
+            bx_row(y, x0 + 1, x1 - 1, r, g, b, a, 0u);
+            bx_row(y, x1, x1, r, g, b, a / 2, 0u);
         }
     }
 }
@@ -13406,40 +13448,30 @@ static void bx_pt(int32_t bxp, int32_t byp, int32_t *sx, int32_t *sy, int32_t ox
     *sy = spr_ry + (ry * spr_rc + rx * spr_rs) / 256;
     spr_warp_pt(sx, *sy);
 }
-static int32_t rw_chat(int32_t y, float tf)   /* the firelight's flicker on one row, 0 to 60 */
-{
-    return (int32_t)(30.0f + 30.0f * fm_sinf((float)y * 0.13f - tf * 0.0125f));
-}
-static void bx_mix_chat(int32_t x, int32_t y, int32_t a, uint32_t gold)   /* a faint orange on the chat's edge */
-{
-    int32_t yy = y - mv_oy, cr, cg, cb;
-    uint16_t *px, v;
-    if (yy < 0 || yy >= (int32_t)cv_h || a <= 0)
-        return;
-    px = &cv_px[(uint32_t)yy * cv_w + (uint32_t)x];
-    v = swap16(*px);
-    if ((v & 0xE79Cu) == 0xE79Cu && 0)
-        return;
-    cr = (v >> 11) << 3;
-    cg = ((v >> 5) & 63) << 2;
-    cb = (v & 31) << 3;
-    cr += 255 * a >> 9;
-    cg += (gold ? 200 : 110) * a >> 9;
-    cb += (gold ? 60 : 10) * a >> 9;
-    *px = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
-}
 static float bx_ramp(float p, float a, float b)   /* 0 before a, 1 after b, a straight climb between */
 {
     return p <= a ? 0.0f : p >= b ? 1.0f : (p - a) / (b - a);
 }
-static volatile uint32_t pp_boss_n, pp_boss_pc;   /* the finale: frames drawn, and how hot she is (percent): the tests read them */
-static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: she is heating up. It starts as a glow in her eyes and works its way up through the whole level: angry brows, fire in her pupils, her speaker grille heating like metal, firelight on the room, smoke, the air wavering, then walls of fire, embers, lightning, and gold at the end */
+static volatile uint32_t pp_boss_n, pp_boss_pc, pp_boss_us;   /* the finale: frames drawn, and how hot she is (percent): the tests read them */
+static void bx_adapt(uint32_t us)            /* the finale, after each frame: if drawing took too long, fire is taken away a step; if there is room again, given back. Twice a second at most */
+{
+    uint32_t t = pp_ms();
+    if (t - bx_qt < 500u)
+        return;
+    bx_qt = t;
+    if (us > 55000u && bx_q < 3u)
+        bx_q++;
+    else if (us < 34000u && bx_q > 0u)
+        bx_q--;
+}
+static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: she is heating up. It starts as a glow in her eyes and works its way up through the whole level: angry brows, fire in her pupils, her speaker grille heating like metal, firelight on the room, smoke, the air wavering, then walls of fire, embers, lightning, and gold at the end. Integer maths and band clipping throughout: the chip has no time to spare */
 {
     static float ps = 0.0f;
     uint32_t lis = 2u * PP_CYC[17], nb = PP_NB, gold;
-    float p = pp_btbar <= lis ? 0.0f : (float)(pp_btbar - lis) / (float)nb, fl = 0.5f + 0.5f * fm_sinf((float)(now % 100000u) * 0.021f), tf = (float)(now % 100000u);
+    int32_t tt = (int32_t)(now % 100000u);
+    float p = pp_btbar <= lis ? 0.0f : (float)(pp_btbar - lis) / (float)nb;
     float rEye, rPup, rGr, rHeat, rSm, rHz, rFl, rAu, rHd, rEm, rLt;
-    int32_t y, x, ex[2], ey[2], gx, gy, k, ee;
+    int32_t y, x, ex[2], ey[2], gx, gy, k, ee, fl256 = 128 + (bx_sin(tt * 7 / 8) >> 0);   /* (the flicker, 1 to 255) */
     if (p > 1.0f)
         p = 1.0f;
     if (p < ps - 0.3f)
@@ -13448,6 +13480,10 @@ static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: 
     p = ps;
     pp_boss_n++;
     pp_boss_pc = (uint32_t)(p * 100.0f);
+    bx_y0 = mv_oy < 40 ? 40 : mv_oy;
+    bx_y1 = mv_oy + (int32_t)cv_h > 240 ? 240 : mv_oy + (int32_t)cv_h;
+    if (bx_y0 >= bx_y1)
+        return;                              /* (this band is not on the stage) */
     spr_warp_on = (uint8_t)(pp_fx_mode() != 0u);   /* (what is drawn on her follows her dance) */
     gold = (uint32_t)(p > 0.88f);
     rEye = 0.65f + 0.35f * bx_ramp(p, 0.0f, 0.4f);      /* the order of things, by how far through the level: */
@@ -13461,168 +13497,217 @@ static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: 
     rHd = bx_ramp(p, 0.68f, 1.0f);                    /*   fire over her head */
     rEm = bx_ramp(p, 0.35f, 0.9f);                    /*   embers */
     rLt = bx_ramp(p, 0.80f, 0.90f);                   /*   lightning */
-    if (p > 0.04f) {   /* the face's own little brows are painted out in the skin tone read from her forehead, so only the angry ones show */
-        int32_t sx, sy, yy2;
+    if (p > 0.04f) {   /* the face's own little brows are painted out in the skin tone read from her forehead, so only the angry ones show; then the angry ones go on before the light and the fire, so the heat colours them and flames cross over them */
+        int32_t sx, sy, yy2, skr, skg, skb;
         uint16_t sk;
         bx_pt(47, 27, &sx, &sy, ox, oy);
         yy2 = sy - mv_oy;
-        sk = (yy2 >= 0 && yy2 < (int32_t)cv_h) ? swap16(cv_px[(uint32_t)yy2 * cv_w + (uint32_t)sx]) : 0u;
+        sk = (yy2 >= 0 && yy2 < (int32_t)cv_h && sx >= 0 && sx < (int32_t)cv_w) ? swap16(cv_px[(uint32_t)yy2 * cv_w + (uint32_t)sx]) : 0u;
+        skr = (sk >> 11) << 3;
+        skg = ((sk >> 5) & 63) << 2;
+        skb = (sk & 31) << 3;
         for (ee = 0; ee < 2; ee++) {
             int32_t x0, y0, x1, y1, st;
             bx_pt(ee ? 56 : 14, 20, &x0, &y0, ox, oy);
             bx_pt(ee ? 80 : 38, 20, &x1, &y1, ox, oy);
+            if (!bx_in((y0 < y1 ? y0 : y1) - 5, (y0 > y1 ? y0 : y1) + 5))
+                continue;
             for (st = 0; st <= 60; st++) {
-                int32_t lx = x0 + (x1 - x0) * st / 60, ly = y0 + (y1 - y0) * st / 60, d;
-                for (d = -4; d <= 4; d++)
-                    bx_mix(lx, ly + d, (sk >> 11) << 3, ((sk >> 5) & 63) << 2, (sk & 31) << 3, 256, 0u);
+                int32_t lx = x0 + (x1 - x0) * st / 60, ly = y0 + (y1 - y0) * st / 60;
+                bx_row(ly - 4, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly - 3, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly - 2, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly - 1, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly + 1, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly + 2, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly + 3, lx, lx, skr, skg, skb, 256, 0u);
+                bx_row(ly + 4, lx, lx, skr, skg, skb, 256, 0u);
+            }
+        }
+        for (ee = 0; ee < 2; ee++) {         /* the brows: a thick dark slant, the inner end low, over the top of each eye */
+            int32_t x0, y0, x1, y1, st, ox0 = ee ? 76 : 18, oy0 = 23, ix0 = ee ? 50 : 44, iy0 = 32;
+            bx_pt(ox0, oy0, &x0, &y0, ox, oy);
+            bx_pt(ix0, iy0, &x1, &y1, ox, oy);
+            if (!bx_in((y0 < y1 ? y0 : y1) - 4, (y0 > y1 ? y0 : y1) + 4))
+                continue;
+            for (st = 0; st <= 72; st++) {
+                int32_t lx = x0 + (x1 - x0) * st / 72, ly = y0 + (y1 - y0) * st / 72, tw = 3 - (st > 54 ? 1 : 0), d;
+                for (d = -tw; d <= tw; d++)
+                    bx_row(ly + d, lx, lx, 34, 8, 12, 256, 0u);
             }
         }
     }
-    if (p > 0.04f)         /* (the brows go on before the light and the fire, so the heat colours them and flames cross over them) */
-        for (ee = 0; ee < 2; ee++) {         /* the brows: a thick dark slant, the inner end low, over the top of each eye */
-                int32_t x0, y0, x1, y1, st, ox0 = ee ? 76 : 18, oy0 = 23, ix0 = ee ? 50 : 44, iy0 = 32;
-                bx_pt(ox0, oy0, &x0, &y0, ox, oy);
-                bx_pt(ix0, iy0, &x1, &y1, ox, oy);
-                for (st = 0; st <= 72; st++) {
-                    int32_t lx = x0 + (x1 - x0) * st / 72, ly = y0 + (y1 - y0) * st / 72, tw = 3 - (st > 54 ? 1 : 0), d;
-                    for (d = -tw; d <= tw; d++)
-                        bx_mix(lx, ly + d, 34, 8, 12, 256, 0u);
+    if (rHeat > 0.0f && bx_q < 3u) {   /* the firelight: red, orange and yellow light, flickering and rolling upward, on the whole stage (wall, table, her). A row term and a column term, no per-pixel maths, two pixels at a time */
+        int32_t cl[33], a = (int32_t)((0.10f + 0.90f * rHeat) * rHeat * 256.0f * 0.85f);
+        for (x = 0; x < 33; x++)
+            cl[x] = 128 + (127 * (154 * bx_sin(x * 18 + tt * 289 / 1000) + 102 * bx_sin(x * 44 - tt * 46 / 100)) >> 15);
+        for (y = bx_y0; y < bx_y1; y++) {
+            int32_t rw, ya = a * (100 + (y - 40) * 80 / 200) >> 8;
+            uint16_t *px = &cv_px[(uint32_t)(y - mv_oy) * cv_w + 108u];
+            rw = 128 + (127 * (154 * bx_sin(y * 5 - tt * 509 / 1000) + 102 * bx_sin(y * 13 - tt * 774 / 1000)) >> 15);
+            for (x = 0; x < 33; x++) {   /* (four pixels share one tint: the flicker is smooth enough) */
+                int32_t fk = (rw * 5 + cl[x] * 3 + (rw * cl[x] >> 7)) >> 3, ta = ya * (96 + fk) >> 8, gl = ta * fk >> 8, ar = 256 + (gold ? ta : ta * 3 / 2), ag = 256 - ta * (gold ? 1 : 3) / 5, ab = 256 - ta * (gold ? 2 : 3) / 3, gr = gl * 3 >> 2, gg = gl * (gold ? 5 : 2) >> 3, gb = gold ? gl >> 3 : 0, q;
+                uint16_t *pp = &px[4 * x];
+                for (q = 0; q < 4; q++) {
+                    uint16_t v = swap16(pp[q]);
+                    int32_t cr = (((v >> 11) << 3) * ar >> 8) + gr, cg = ((((v >> 5) & 63) << 2) * ag >> 8) + gg, cb = (((v & 31) << 3) * ab >> 8) + gb;
+                    pp[q] = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
                 }
             }
-    if (rHeat > 0.0f) {   /* the firelight: red, orange and yellow light, flickering and rolling upward, on the whole stage (wall, table, her). A row term and a column term, no per-pixel maths */
-        int32_t cl[132], a = (int32_t)((0.10f + 0.90f * rHeat) * rHeat * 256.0f * 0.85f);
-        for (x = 0; x < 132; x++)
-            cl[x] = (int32_t)(128.0f + 127.0f * (0.6f * fm_sinf((float)x * 0.11f + tf * 0.0071f) + 0.4f * fm_sinf((float)x * 0.27f - tf * 0.0113f)));
-        for (y = 40; y < 240; y++) {
-            int32_t yy = y - mv_oy, rw, ya = a * (100 + (y - 40) * 80 / 200) >> 8;
-            uint16_t *px;
-            if (yy < 0 || yy >= (int32_t)cv_h)
-                continue;
-            rw = (int32_t)(128.0f + 127.0f * (0.6f * fm_sinf((float)y * 0.13f - tf * 0.0125f) + 0.4f * fm_sinf((float)y * 0.31f - tf * 0.019f)));
-            px = &cv_px[(uint32_t)yy * cv_w + 108u];
-            for (x = 0; x < 132; x++) {
-                uint16_t v = swap16(px[x]);
-                int32_t fk = (rw * 5 + cl[x] * 3 + (rw * cl[x] >> 7)) >> 3, ta = ya * (96 + fk) >> 8, gl = ta * fk >> 8, ar = 256 + (gold ? ta : ta * 3 / 2), ag = 256 - ta * (gold ? 1 : 3) / 5, ab = 256 - ta * (gold ? 2 : 3) / 3;
-                int32_t cr = ((v >> 11) << 3) * ar >> 8, cg = (((v >> 5) & 63) << 2) * ag >> 8, cb = ((v & 31) << 3) * ab >> 8;
-                cr += gl * 3 >> 2;
-                cg += gl * (gold ? 5 : 2) >> 3;
-                cb += gl * (gold ? 2 : 0) >> 4;
-                px[x] = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
+        }
+        for (y = bx_y0; y < bx_y1; y++) {    /* (and onto the chat's edge) */
+            int32_t rwc = 30 + (30 * bx_sin(y * 5 - tt * 509 / 1000) >> 7), x2, ra = (int32_t)(rHeat * 256.0f);
+            uint16_t *px = &cv_px[(uint32_t)(y - mv_oy) * cv_w];
+            for (x2 = 86; x2 < 106; x2++) {
+                uint16_t v = swap16(px[x2]);
+                int32_t aa = ((106 - x2) * rwc / 20) * ra >> 8, cr = ((v >> 11) << 3) + (255 * aa >> 9), cg = (((v >> 5) & 63) << 2) + ((gold ? 200 : 110) * aa >> 9), cb = ((v & 31) << 3) + ((gold ? 60 : 10) * aa >> 9);
+                px[x2] = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
             }
         }
-        for (y = 40; y < 240; y++)           /* (and onto the chat's edge) */
-            for (x = 76; x < 106; x++)
-                bx_mix_chat(x, y, (int32_t)((float)((106 - x) * rw_chat(y, tf) / 30) * rHeat), gold);
     }
     bx_pt(47, 71, &gx, &gy, ox, oy);
-    if (rGr > 0.0f) {   /* the speaker grille heats like metal: dull red, then orange, then yellow, then white at the end; hottest in the middle, with a halo round it */
-        int32_t R = 29, RY = 23, dy, dx, hr, hg, hb, a;
+    if (rGr > 0.0f && bx_in(gy - 35, gy + 35)) {   /* the speaker grille heats like metal: dull red, then orange, then yellow, then white at the end; hottest in the middle, with a halo round it */
+        int32_t R = 29, RY = 23, dy, dx, hr, hg, hb, a, fa, ex2[83];
         hr = 255;
         hg = rGr < 0.33f ? 10 + (int32_t)(rGr * 150.0f) : rGr < 0.7f ? 60 + (int32_t)((rGr - 0.33f) * 330.0f) : 180 + (int32_t)((rGr - 0.7f) * 250.0f);
         hb = rGr < 0.7f ? 0 : (int32_t)((rGr - 0.7f) * 520.0f);
         a = (int32_t)(40.0f + 170.0f * rGr);
-        for (dy = -RY - 12; dy <= RY + 12; dy++)
+        fa = a * (225 + (31 * fl256 >> 8)) >> 8;
+        for (dx = -R - 12; dx <= R + 12; dx++)
+            ex2[dx + R + 12] = dx * dx * 256 / (R * R);
+        for (dy = -RY - 12; dy <= RY + 12; dy++) {
+            int32_t y2 = gy + dy, ey2 = dy * dy * 256 / (RY * RY);
+            uint16_t *px;
+            if (y2 < bx_y0 || y2 >= bx_y1)
+                continue;
+            px = &cv_px[(uint32_t)(y2 - mv_oy) * cv_w];
             for (dx = -R - 12; dx <= R + 12; dx++) {
-                float e = (float)(dx * dx) / (float)(R * R) + (float)(dy * dy) / (float)(RY * RY);
-                int32_t al;
-                if (e < 1.0f)
-                    al = (int32_t)((float)a * (0.55f + 0.45f * (1.0f - e)) * (0.88f + 0.12f * fl));
-                else if (e < 2.1f)
-                    al = (int32_t)((float)a * 0.5f * (2.1f - e) / 1.1f);
-                else
+                int32_t e = ex2[dx + R + 12] + ey2, al, xx = gx + dx;
+                uint16_t v;
+                int32_t cr, cg, cb;
+                if (e >= 538 || xx < 108 || xx > 239)
                     continue;
-                bx_mix(gx + dx, gy + dy, hr, hg, hb, al, 1u);
+                al = e < 256 ? fa * (141 + (115 * (256 - e) >> 8)) >> 8 : a * (538 - e) / 564;
+                v = swap16(px[xx]);
+                cr = ((v >> 11) << 3) + (hr * al >> 8);
+                cg = (((v >> 5) & 63) << 2) + (hg * al >> 8);
+                cb = ((v & 31) << 3) + (hb * al >> 8);
+                px[xx] = swap16(EO_RGB(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb));
             }
+        }
     }
-    {   /* bursts out of the speaker grille: on every beat a puff of smoke and a spray of sparks shoots out of it, bigger as she heats, and the first beat of each bar is a blast */
+    if (bx_in(gy - 70, gy + 70)) {   /* bursts out of the speaker grille: on every beat a puff of smoke and a spray of sparks shoots out of it, bigger as she heats, and the first beat of each bar is a blast */
         uint32_t beat = 2u * pp_beat_per, dt = now - pp_bar_t, bi = beat ? dt / beat : 0u, bt = beat ? dt % beat : 0u;
-        float rB = 0.25f + 0.75f * bx_ramp(p, 0.05f, 0.8f), u = (float)bt / (float)(beat > 0u ? beat : 1u), v = 1.0f - (1.0f - u) * (1.0f - u);
-        int32_t n = 5 + (int32_t)(rB * 16.0f) * (bi == 0u ? 2 : 1);
+        float rB = 0.25f + 0.75f * bx_ramp(p, 0.05f, 0.8f);
+        int32_t u = (int32_t)(bt * 256u / (beat > 0u ? beat : 1u)), v = 256 - ((256 - u) * (256 - u) >> 8);
+        int32_t n = (5 + (int32_t)(rB * 16.0f) * (bi == 0u ? 2 : 1)) >> (bx_q >= 2u ? 1 : 0);
         if (beat && dt < 8u * beat)
             for (k = 0; k < n; k++) {
                 uint32_t sd = bx_h(bi * 131u + (uint32_t)k * 7u + 3u);
-                float ang = (float)(sd % 628u) * 0.01f, sp = (26.0f + (float)((sd >> 10) % 50u)) * (0.5f + rB) * (bi == 0u ? 1.4f : 1.0f);
-                int32_t cx = gx + (int32_t)(fm_cosf(ang) * sp * v), cy = gy + (int32_t)(fm_sinf(ang) * sp * v * 0.8f) - (int32_t)(14.0f * u), al = (int32_t)((1.0f - u) * 256.0f);
+                int32_t ang = (int32_t)(sd & 255u), sp = (int32_t)((26.0f + (float)((sd >> 10) % 50u)) * (0.5f + rB) * (bi == 0u ? 1.4f : 1.0f)), co = bx_sin(ang + 64), si = bx_sin(ang);
+                int32_t cx = gx + (co * sp >> 7) * v / 256, cy = gy + (si * sp >> 7) * v * 4 / 1280 - 14 * u / 256, al = 256 - u;
                 if (k & 1) {                 /* a spark, with a short tail */
                     int32_t t;
                     for (t = 0; t < 4; t++)
-                        bx_mix(cx - (int32_t)(fm_cosf(ang) * (float)t * 2.0f), cy - (int32_t)(fm_sinf(ang) * (float)t * 1.6f), 255, gold ? 240 : 190, gold ? 150 : 40, al * (4 - t) / 4, 1u);
+                        bx_mix(cx - (co * t >> 6), cy - (si * t * 4 / 5 >> 6), 255, gold ? 240 : 190, gold ? 150 : 40, al * (4 - t) / 4, 1u);
                     bx_mix(cx + 1, cy, 255, 240, 160, al, 1u);
                     bx_mix(cx, cy + 1, 255, 240, 160, al, 1u);
                 } else {                     /* a puff of smoke */
-                    int32_t rr = 3 + (int32_t)(u * (6.0f + 8.0f * rB)), dy, dx;
-                    for (dy = -rr; dy <= rr; dy++)
-                        for (dx = -rr; dx <= rr; dx++)
-                            if (dx * dx + dy * dy <= rr * rr)
-                                bx_mix(cx + dx, cy + dy, 105, 95, 90, al * (rr * rr - (dx * dx + dy * dy) + rr) / (rr * rr + rr) * 3 / 5, 0u);
+                    int32_t rr = 3 + (u * (6 + (int32_t)(8.0f * rB)) >> 8), dy;
+                    if (!bx_in(cy - rr, cy + rr))
+                        continue;
+                    for (dy = -rr; dy <= rr; dy++) {
+                        int32_t dx = (int32_t)BX_QS[0] + 0, w2 = rr * rr - dy * dy;
+                        while ((dx + 1) * (dx + 1) <= w2)
+                            dx++;
+                        bx_row(cy + dy, cx - dx, cx + dx, 105, 95, 90, al * (w2 + rr) / (rr * rr + rr) * 3 / 5, 0u);
+                    }
                 }
             }
     }
-    if (rFl > 0.0f)                          /* fire along the floor */
-        for (k = 0; k < 9; k++)
-            bx_flame(112 + k * 15 + (int32_t)(bx_h((uint32_t)k + 5u) % 6u), 239, (int32_t)((26.0f + 40.0f * rFl) * rFl) + (int32_t)(bx_h((uint32_t)k + 8u) % 10u) * (int32_t)(rFl * 2.0f), 20, (uint32_t)k * 57u, now + 200u, gold);
-    if (rAu > 0.0f) {   /* a wall of fire up both sides of her */
-        int32_t n = 4 + (int32_t)(rAu * 5.0f);
+    if (rFl > 0.0f && bx_q < 3u)             /* fire along the floor */
+        for (k = 0; k < (bx_q >= 2u ? 5 : 7); k++)
+            bx_flame(112 + k * 20 + (int32_t)(bx_h((uint32_t)k + 5u) % 6u), 239, (int32_t)((26.0f + 40.0f * rFl) * rFl) + (int32_t)(bx_h((uint32_t)k + 8u) % 10u) * (int32_t)(rFl * 2.0f), 20, (uint32_t)k * 57u, now + 200u, gold);
+    if (rAu > 0.0f && bx_q < 3u) {   /* a wall of fire up both sides of her */
+        int32_t n = 3 + (int32_t)(rAu * 3.0f);
+        if (bx_q >= 2u)
+            n = 3;
         for (k = 0; k < n; k++) {
             uint32_t sd = bx_h((uint32_t)k * 7919u + 11u);
-            int32_t hgt = (int32_t)((30.0f + 80.0f * rAu) * rAu) + (int32_t)(sd % 14u), by = 190 - (int32_t)((uint32_t)k * 150u / (uint32_t)n) - (int32_t)(sd % 9u), wd = 14 + (int32_t)(rAu * 16.0f);
+            int32_t hgt = (int32_t)((30.0f + 80.0f * rAu) * rAu) + (int32_t)(sd % 14u), by = 190 - (int32_t)((uint32_t)k * 150u / (uint32_t)n) - (int32_t)(sd % 9u), wd = 12 + (int32_t)(rAu * 12.0f);
             bx_flame(118 + (int32_t)(sd % 6u), by, hgt, wd, sd, now, gold);
             bx_flame(230 - (int32_t)((sd >> 5) % 6u), by + 5 - (int32_t)((sd >> 9) % 12u), hgt - 4, wd, sd >> 3, now + 400u, gold);
         }
     }
-    if (rHd > 0.0f)                          /* over her head */
-        for (k = 0; k < 6; k++)
-            bx_flame(124 + k * 20 + (int32_t)(bx_h((uint32_t)k + 91u) % 7u), 56, (int32_t)((30.0f + 50.0f * rHd) * rHd), 18, (uint32_t)k * 33u, now, gold);
-    for (k = 0; k < (int32_t)(rSm * 28.0f); k++) {   /* smoke out of the speaker: a thick dark plume that spreads and climbs past her face */
-        uint32_t sd = bx_h((uint32_t)k * 2654435u + 5u), life = 3200u + sd % 1200u, age = (now + sd % life) % life;
-        float u = (float)age / (float)life;
-        int32_t cx = gx + (int32_t)(fm_sinf(u * 4.0f + (float)(sd & 15u)) * (14.0f + 56.0f * u)) + (int32_t)(sd % 15u) - 7, cy = gy - 6 - (int32_t)(u * (110.0f + 60.0f * rSm)), rr = 7 + (int32_t)(u * 26.0f), dy;
-        int32_t al = (int32_t)((1.0f - u * u) * (150.0f + 100.0f * rSm)), grey = 58 + (int32_t)(sd % 40u) + (int32_t)(u * 70.0f);
-        for (dy = -rr; dy <= rr; dy++) {
-            int32_t dx = (int32_t)fm_sqrtf((float)(rr * rr - dy * dy)), xx;
-            for (xx = -dx; xx <= dx; xx++)
-                bx_mix(cx + xx, cy + dy, grey + 25, grey, grey - 12, al * (rr * rr - (xx * xx + dy * dy) + rr) / (rr * rr + rr), 0u);
+    if (rHd > 0.0f && bx_q < 2u)             /* over her head */
+        for (k = 0; k < 5; k++)
+            bx_flame(124 + k * 24 + (int32_t)(bx_h((uint32_t)k + 91u) % 7u), 56, (int32_t)((30.0f + 50.0f * rHd) * rHd), 18, (uint32_t)k * 33u, now, gold);
+    if (bx_q < 2u)
+        for (k = 0; k < (int32_t)(rSm * (bx_q ? 8.0f : 14.0f)); k++) {   /* smoke out of the speaker: a thick dark plume that spreads and climbs past her face */
+            uint32_t sd = bx_h((uint32_t)k * 2654435u + 5u), life = 3200u + sd % 1200u, age = (now + sd % life) % life;
+            int32_t u = (int32_t)(age * 256u / life), dy;
+            int32_t cx = gx + (bx_sin(u * 4 * 41 / 256 + (int32_t)(sd & 15u) * 41) * (14 + 56 * u / 256) >> 7) + (int32_t)(sd % 15u) - 7, cy = gy - 6 - (u * (110 + (int32_t)(60.0f * rSm)) >> 8), rr = 7 + (u * 26 >> 8);
+            int32_t al = ((256 - (u * u >> 8)) * (150 + (int32_t)(100.0f * rSm))) >> 8, grey = 58 + (int32_t)(sd % 40u) + (u * 70 >> 8);
+            if (!bx_in(cy - rr, cy + rr))
+                continue;
+            for (dy = -rr; dy <= rr; dy++) {
+                int32_t w2 = rr * rr - dy * dy, dx = 0;
+                while ((dx + 1) * (dx + 1) <= w2)
+                    dx++;
+                bx_row(cy + dy, cx - dx, cx + dx, grey + 25, grey, grey - 12, al * (w2 + rr) / (rr * rr + rr), 0u);
+            }
         }
-    }
     {   /* her eyes: the glow comes first, then the black of the pupil is swallowed by fire and a flame licks up off it; the angry brows come down over them */
         bx_pt(31, 35, &ex[0], &ey[0], ox, oy);
         bx_pt(64, 34, &ex[1], &ey[1], ox, oy);
         for (ee = 0; ee < 2; ee++) {
-            int32_t R = 10, dy2, dx2, Rh = 8 + (int32_t)(rEye * 14.0f + rPup * 10.0f), tt2 = (int32_t)(now % 100000u);
-            for (dy2 = -Rh; dy2 <= Rh; dy2++)                    /* the halo: the eye lights the face round it */
+            int32_t R = 10, dy2, dx2, Rh = 8 + (int32_t)(rEye * 14.0f + rPup * 10.0f), fk2 = 50 + (30 * fl256 >> 8), rE = (int32_t)(rEye * 2.6f * 256.0f), inv = 65536 / (Rh * Rh);
+            if (!bx_in(ey[ee] - Rh - 2, ey[ee] + Rh + 2) && !bx_in(ey[ee] - 40, ey[ee]))
+                continue;
+            for (dy2 = -Rh; dy2 <= Rh; dy2 += (bx_q >= 2u ? 2 : 1)) {                   /* the halo: the eye lights the face round it */
+                int32_t yy3 = ey[ee] + dy2;
+                if (yy3 < bx_y0 || yy3 >= bx_y1)
+                    continue;
                 for (dx2 = -Rh; dx2 <= Rh; dx2++) {
                     int32_t d2 = dx2 * dx2 + dy2 * dy2;
                     if (d2 < Rh * Rh && d2 >= R * R / 2)
-                        bx_mix(ex[ee] + dx2, ey[ee] + dy2, 255, gold ? 220 : 120, gold ? 100 : 20, (int32_t)((float)((Rh * Rh - d2) * (50 + (int32_t)(fl * 30.0f)) / (Rh * Rh)) * rEye * 2.6f), 1u);
+                        bx_row(yy3, ex[ee] + dx2, ex[ee] + dx2, 255, gold ? 220 : 120, gold ? 100 : 20, ((Rh * Rh - d2) * fk2 * inv >> 16) * rE >> 8, 1u);
                 }
-            for (dy2 = -R; dy2 <= R; dy2++)                      /* the pupil: a small ember at first, white-hot in the middle, yellow, orange, red at the rim, rolling */
+            }
+            for (dy2 = -R; dy2 <= R; dy2++) {                     /* the pupil: a small ember at first, white-hot in the middle, yellow, orange, red at the rim, rolling */
+                int32_t yy3 = ey[ee] + dy2, al = (int32_t)((0.20f + 0.80f * rPup) * 256.0f), lim = (int32_t)(16.0f * (0.45f + 0.55f * rPup));
+                if (yy3 < bx_y0 || yy3 >= bx_y1)
+                    continue;
                 for (dx2 = -R; dx2 <= R; dx2++) {
-                    int32_t d2 = dx2 * dx2 + dy2 * dy2, u, ang, al = (int32_t)((0.20f + 0.80f * rPup) * 256.0f);
+                    int32_t d2 = dx2 * dx2 + dy2 * dy2, u, ang;
                     if (d2 > R * R)
                         continue;
-                    u = (int32_t)fm_sqrtf((float)d2 * 256.0f / (float)(R * R));          /* 0 to 16 */
-                    ang = (int32_t)(fm_sinf((float)dx2 * 0.9f + (float)tt2 * 0.017f + (float)ee * 2.0f) * 3.0f + fm_sinf((float)dy2 * 1.1f - (float)tt2 * 0.026f) * 3.0f);
+                    u = BX_SQ[d2];
+                    ang = (3 * (bx_sin(dx2 * 37 / 1 + tt * 693 / 1000 + ee * 81) + bx_sin(dy2 * 45 - tt * 1059 / 1000))) >> 7;
                     u += ang;
-                    if (u > (int32_t)(16.0f * (0.45f + 0.55f * rPup)))
+                    if (u > lim)
                         continue;                                  /* (it starts as a small core in the pupil and spreads to the rim) */
                     if (gold)
-                        bx_mix(ex[ee] + dx2, ey[ee] + dy2, 255, u < 5 ? 255 : u < 10 ? 235 : u < 14 ? 190 : 120, u < 5 ? 230 : u < 10 ? 120 : u < 14 ? 40 : 10, al, 0u);
+                        bx_row(yy3, ex[ee] + dx2, ex[ee] + dx2, 255, u < 5 ? 255 : u < 10 ? 235 : u < 14 ? 190 : 120, u < 5 ? 230 : u < 10 ? 120 : u < 14 ? 40 : 10, al, 0u);
                     else
-                        bx_mix(ex[ee] + dx2, ey[ee] + dy2, 255, u < 5 ? 245 : u < 9 ? 200 : u < 13 ? 105 : 40, u < 5 ? 160 : u < 9 ? 40 : u < 13 ? 10 : 5, al, 0u);
+                        bx_row(yy3, ex[ee] + dx2, ex[ee] + dx2, 255, u < 5 ? 245 : u < 9 ? 200 : u < 13 ? 105 : 40, u < 5 ? 160 : u < 9 ? 40 : u < 13 ? 10 : 5, al, 0u);
                 }
+            }
             if (rPup > 0.25f)
                 bx_flame(ex[ee], ey[ee] - 2, (int32_t)((8.0f + 28.0f * rPup) * rPup), 16, (uint32_t)ee * 17u + 3u, now, gold);
         }
     }
-    for (k = 0; k < (int32_t)(rEm * 70.0f); k++) {   /* embers rising through the whole stage */
+    for (k = 0; k < (int32_t)(rEm * (bx_q >= 2u ? 20.0f : 50.0f)); k++) {   /* embers rising through the whole stage */
         uint32_t sd = bx_h((uint32_t)k * 40503u + 77u), life = 1800u + sd % 1500u, age = (now + sd % life) % life;
-        float u = (float)age / (float)life;
-        int32_t cx = 110 + (int32_t)(sd % 126u) + (int32_t)(fm_sinf(u * 8.0f + (float)k) * 4.0f), cy = 238 - (int32_t)(u * 190.0f);
-        bx_mix(cx, cy, 255, gold ? 230 : 140, gold ? 120 : 20, (int32_t)((1.0f - u) * 230.0f), 1u);
-        bx_mix(cx + 1, cy, 255, gold ? 230 : 140, gold ? 120 : 20, (int32_t)((1.0f - u) * 160.0f), 1u);
-        bx_mix(cx, cy + 1, 255, gold ? 230 : 140, gold ? 120 : 20, (int32_t)((1.0f - u) * 160.0f), 1u);
+        int32_t u = (int32_t)(age * 256u / life), cx = 110 + (int32_t)(sd % 126u) + (bx_sin(u * 8 * 41 / 256 + k * 41) >> 5), cy = 238 - (u * 190 >> 8), al = 256 - u;
+        if (cy < bx_y0 - 1 || cy >= bx_y1)
+            continue;
+        bx_row(cy, cx, cx, 255, gold ? 230 : 140, gold ? 120 : 20, al * 230 >> 8, 1u);
+        bx_row(cy, cx + 1, cx + 1, 255, gold ? 230 : 140, gold ? 120 : 20, al * 160 >> 8, 1u);
+        bx_row(cy + 1, cx, cx, 255, gold ? 230 : 140, gold ? 120 : 20, al * 160 >> 8, 1u);
     }
-    if (rLt > 0.0f) {                        /* bolts of lightning crack off her, a new set every little while */
+    if (rLt > 0.0f && bx_q < 3u) {                        /* bolts of lightning crack off her, a new set every little while */
         uint32_t slot = now / 110u;
         for (k = 0; k < 4; k++) {
             uint32_t sd = bx_h(slot * 3u + (uint32_t)k * 101u);
@@ -13631,14 +13716,16 @@ static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: 
                 continue;
             sx1 = sx0 + ((sd & 1u) ? -1 : 1) * (14 + (int32_t)((sd >> 4) % 14u));
             sy1 = sy0 - 20 - (int32_t)((sd >> 12) % 30u);
+            if (!bx_in(sy1 - 2, sy0 + 2))
+                continue;
             for (st = 0; st < 10; st++) {
                 int32_t x0 = sx0 + (sx1 - sx0) * st / 10 + (int32_t)(bx_h(sd + (uint32_t)st) % 7u) - 3, y0 = sy0 + (sy1 - sy0) * st / 10, sub;
                 int32_t x1 = sx0 + (sx1 - sx0) * (st + 1) / 10 + (int32_t)(bx_h(sd + (uint32_t)st + 1u) % 7u) - 3, y1 = sy0 + (sy1 - sy0) * (st + 1) / 10;
                 for (sub = 0; sub < 6; sub++) {
                     int32_t lx = x0 + (x1 - x0) * sub / 6, ly = y0 + (y1 - y0) * sub / 6;
-                    bx_mix(lx, ly, 255, 245, 190, 256, 1u);
-                    bx_mix(lx + 1, ly, 255, 220, 90, 150, 1u);
-                    bx_mix(lx - 1, ly, 255, 220, 90, 150, 1u);
+                    bx_row(ly, lx - 1, lx - 1, 255, 220, 90, 150, 1u);
+                    bx_row(ly, lx, lx, 255, 245, 190, 256, 1u);
+                    bx_row(ly, lx + 1, lx + 1, 255, 220, 90, 150, 1u);
                 }
             }
         }
@@ -13648,38 +13735,46 @@ static void pp_boss_draw(uint32_t now, int32_t ox, int32_t oy)   /* the finale: 
         for (k = 0; k < 3; k++) {
             uint32_t at = lis + (k == 2 ? (nb * 3u) / 4u : k == 1 ? nb / 2u : nb / 4u);
             if (bar == at && since < 900u) {
-                int32_t R = (int32_t)(since * 190u / 900u), a = (int32_t)(256u - since * 256u / 900u), rx, ry;
-                for (ry = -R - 3; ry <= R + 3; ry++)
+                int32_t R = (int32_t)(since * 190u / 900u), a = (int32_t)(256u - since * 256u / 900u), ry, lo = (R - 2) * (R - 2), hi = (R + 2) * (R + 2);
+                for (ry = -R - 3; ry <= R + 3; ry++) {
+                    int32_t yy3 = 118 + ry, rx;
+                    if (yy3 < bx_y0 || yy3 >= bx_y1)
+                        continue;
                     for (rx = -R - 3; rx <= R + 3; rx++) {
-                        int32_t d = (int32_t)fm_sqrtf((float)(rx * rx + ry * ry)) - R;
-                        if (d >= -2 && d <= 2)
-                            bx_mix(172 + rx, 118 + ry, 255, k == 2 ? 245 : 180, k == 2 ? 200 : 60, a * (3 - (d < 0 ? -d : d)) / 3, 1u);
+                        int32_t d2 = rx * rx + ry * ry, d;
+                        if (d2 < lo || d2 > hi)
+                            continue;
+                        d = (d2 - R * R) / (2 * (R > 0 ? R : 1));
+                        if (d < 0)
+                            d = -d;
+                        bx_row(yy3, 172 + rx, 172 + rx, 255, k == 2 ? 245 : 180, k == 2 ? 200 : 60, a * (3 - (d > 2 ? 2 : d)) / 3, 1u);
                     }
+                }
                 if (since < 160u)
-                    for (y = 40; y < 240; y += 1)
-                        for (x = 108; x < 240; x += 2)
-                            bx_mix(x, y, 255, 200, 120, (int32_t)(160u - since), 1u);
+                    for (y = bx_y0; y < bx_y1; y += 2)
+                        bx_row(y, 108, 239, 255, 200, 120, (int32_t)(160u - since) >> 1, 1u);
             }
         }
     }
-    if (rHz > 0.0f) {   /* the heat haze: the whole stage (the room, her, the fire) undulates, row by row, like air over a fire: a slow sideways ripple that gets stronger as it heats */
-        static uint16_t rowb[132];
-        float amp = 0.6f + 1.9f * rHz;
-        for (y = 40; y < 240; y++) {
-            int32_t yy = y - mv_oy, sh, xs;
+    if (rHz > 0.0f && bx_q < 2u) {   /* the heat haze: the whole stage (the room, her, the fire) undulates, row by row, like air over a fire: a slow sideways ripple that gets stronger as it heats */
+        int32_t ampq = (int32_t)((0.6f + 1.9f * rHz) * 16.0f);
+        for (y = bx_y0; y < bx_y1; y++) {
+            int32_t sh = (ampq * (166 * bx_sin(y * 17 / 2 + tt * 257 / 1000) + 90 * bx_sin(y * 19 - tt * 452 / 1000))) >> 19;
             uint16_t *px;
-            if (yy < 0 || yy >= (int32_t)cv_h)
-                continue;
-            sh = (int32_t)(amp * (0.65f * fm_sinf((float)y * 0.21f + tf * 0.0063f) + 0.35f * fm_sinf((float)y * 0.47f - tf * 0.0111f)));
             if (!sh)
                 continue;
-            px = &cv_px[(uint32_t)yy * cv_w + 108u];
-            for (x = 0; x < 132; x++) {
-                xs = x + sh;
-                rowb[x] = px[xs < 0 ? 0 : xs > 131 ? 131 : xs];
+            px = &cv_px[(uint32_t)(y - mv_oy) * cv_w + 108u];
+            if (sh > 0) {
+                for (x = 0; x < 132 - sh; x++)
+                    px[x] = px[x + sh];
+                for (; x < 132; x++)
+                    px[x] = px[131];
+            } else {
+                for (x = 131; x >= -sh; x--)
+                    px[x] = px[x + sh];
+                for (; x >= 0; x--)
+                    px[x] = px[0];
             }
-            for (x = 0; x < 132; x++)
-                px[x] = rowb[x];
         }
     }
     spr_warp_on = 0;
@@ -13891,8 +13986,11 @@ static void look_scene(uint32_t now)
             pp_wash_draw(now);               /* the room takes the colour: everything on the stage, her too (not in the finale: the fire is the colour) */
         if (pp_won && pp_lvl != 17u)
             pp_wash_lights();                /* except her lights: they stay their own colour */
-        if (pp_lvl == 17u)
+        if (pp_lvl == 17u) {
+            uint32_t t0b = plat_ticks24();
             pp_boss_draw(now, ox, oy);       /* the finale: she is on fire, and it grows */
+            pp_boss_us += (plat_ticks24() - t0b) / PLAT_TICKS_PER_US;
+        }
     }
     /* the chat: a dark box with its purple edge, and a bar that names her face */
     mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
@@ -15550,6 +15648,8 @@ void app_frame(void)
         draw();
         us = (plat_ticks24() - t0) / PLAT_TICKS_PER_US;
         pp_perf_dus = (pp_perf_dus * 7u + us) / 8u;
+        if (pp_on && pp_lvl == 17u && pp_ph == PP_PLAY)
+            bx_adapt(pp_perf_dus);          /* the finale: if drawing the fire is too slow, there is less of it */
         if (us > pp_perf_dmax || now / 2000u != pp_perf_t2)
             pp_perf_dmax = us;
         pp_perf_t2 = now / 2000u;
@@ -16751,6 +16851,10 @@ int app_expect(const char *what, int *got)
         *got = (int)(eo_ppbvol * 10.0f + 0.5f);
     else if (!strcmp(what, "pptwfig"))       /* Level 18: the figure this bar plays */
         *got = (int)eo_tw_fig;
+    else if (!strcmp(what, "ppbossq"))       /* the finale: how much of the fire the chip is being given (0 all of it, 3 the bare minimum) */
+        *got = (int)bx_q;
+    else if (!strcmp(what, "ppbossus"))      /* the finale: microseconds spent drawing fire (all bands, so far) */
+        *got = (int)pp_boss_us;
     else if (!strcmp(what, "ppbossn"))       /* the finale: frames of fire drawn so far */
         *got = (int)pp_boss_n;
     else if (!strcmp(what, "ppbossp"))       /* the finale: how hot she is, percent */
