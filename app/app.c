@@ -8120,7 +8120,7 @@ static void look_enter(void)
 #define PP_PASS 60000
 #define PP_TOP set.van_hx[0]                 /* the saved progress: how many levels have been passed (0 to 6), in the settings record's spare byte */
 #define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
-#define PP_NB (PP_BARS + (pp_lvl == 16u ? 9u : pp_lvl == 7u ? 8u : pp_lvl >= 9u && pp_lvl <= 15u ? 5u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
+#define PP_NB (PP_BARS + (pp_lvl == 16u ? 25u : pp_lvl == 7u ? 8u : pp_lvl >= 9u && pp_lvl <= 15u ? 5u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
 #define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
@@ -8179,21 +8179,23 @@ static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {2, 2, 0, 3
 static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2, 4, 2, 2, 4, 2};   /* bars in one go round of the chords */
 static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 300u, 200u, 238u, 238u, 326u, 375u, 288u, 385u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
 
-#define PP_MED 16u                           /* Level 17, the medley: four earlier songs in a row, each in its own key, joined the way a theory teacher would (a cadence into each new key) */
-static const uint8_t PP_MBAND[4] = {3u, 2u, 8u, 7u};   /* its songs: reggae, funk, bossa, disco (they get faster: 78, 100, 115, 125 bpm) */
-static const int8_t PP_MKEY[4] = {5, 2, -5, -2};      /* and their keys: F, D, G, B flat */
-static const uint8_t PP_MJOIN[3] = {6u, 0u, 11u};      /* each join's V7 root in the key it leaves: A in F (E's place; not in F at all), D in D (the same note: home becomes the door), F in G (B flat's place: borrowed from G minor) */
-static uint32_t pp_med_where(uint32_t b, uint32_t *l)  /* which song a medley bar belongs to (0..3) and its bar in that song: 0..6 the song, 7 the join (the disco: 7 its V, 8 the held last chord) */
+#define PP_MED 16u                           /* Level 17, the medley: six earlier songs in a row, each in its own key; each song's last bar moves to the next key's V7 with a fill and speeds up into the next song */
+#define PP_MN 6u                             /* its songs */
+static const uint8_t PP_MBAND[PP_MN] = {3u, 1u, 2u, 6u, 8u, 7u};   /* reggae, pop, funk, moody jazz, bossa, disco (they get faster: 78, 90, 100, 104, 115, 125 bpm) */
+static const int8_t PP_MKEY[PP_MN] = {5, 0, 2, 0, -5, -2};          /* and their keys: F, C, D, D minor (the jazz's own Dm to G, so D Dorian), G, B flat */
+static const int8_t PP_MJK[PP_MN - 1u] = {0, 2, 2, -5, -2};          /* each join's V7 (chord 13, G7) is played this many half steps up: G7 into C; A7 into D; A7 again, into D minor (the same door, the light goes out); D7 into G (the jazz's home becomes the door); F7 into B flat (borrowed from G minor) */
+static const uint8_t PP_MJOIN[PP_MN - 1u] = {8u, 1u, 3u, 8u, 11u};   /* each join's root in the key it leaves (for the bass to walk to): G in F (D's place: ii made major), A in C (vi made major), A in D (its own V), D in D Dorian (home), F in G (B flat's place) */
+static uint32_t pp_med_where(uint32_t b, uint32_t *l)  /* which song a medley bar belongs to and its bar in that song: 0..6 the song, 7 the join (the last song: 7 its V7, 8 the last bar, home) */
 {
     uint32_t sc;
-    if (b < 4u) {                            /* (while you listen: the reggae's own introduction) */
+    if (b < 4u) {                            /* (while you listen: the reggae, already full) */
         *l = b;
         return 0u;
     }
     sc = b - 4u;
-    if (sc >= 32u) {
+    if (sc >= 8u * PP_MN) {
         *l = 8u;
-        return 3u;
+        return PP_MN - 1u;
     }
     *l = sc & 7u;
     return sc >> 3;
@@ -8204,7 +8206,7 @@ static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a ba
     if (lvl == PP_MED) {                     /* the medley: each song's own chords (in its own key); a join is the next key's V7 (chord 3 there); the disco ends G then a held C (in B flat) */
         uint32_t l, m;
         if (bar < 4u)
-            return pp_chord_for(PP_MBAND[0], bar);
+            return pp_chord_for(PP_MBAND[0], 2u * PP_CYC[PP_MBAND[0]] + 8u + bar);
         m = pp_med_where(bar, &l);
         if (l == 8u)
             return 0u;
@@ -8358,16 +8360,16 @@ static volatile uint32_t pp_md_join_n;        /* the medley's joins and last cho
 static volatile uint16_t pp_mper_to;         /* the medley: the tempo a join speeds up to (the next song's eighth, ms) */
 static void pp_med_bar(uint32_t b)           /* the medley starts a bar: which song, its key, its chord, its tempo. A join is the song's own last bar: its band plays the next key's V7 with a fill, speeding up into the next song */
 {
-    uint32_t l, m = pp_med_where(b, &l), hold = b >= 4u && (l == 8u || (l == 7u && m < 3u)) ? (l == 8u ? 2u : 1u) : 0u, nx;
-    int32_t ks = hold == 1u ? PP_MKEY[m + 1u] : PP_MKEY[m];
+    uint32_t l, m = pp_med_where(b, &l), last = m + 1u >= PP_MN, hold = b >= 4u && (l == 8u || (l == 7u && !last)) ? (l == 8u ? 2u : 1u) : 0u, nx;
+    int32_t ks = hold == 1u ? PP_MJK[m] : PP_MKEY[m];
     pp_mhold = (uint8_t)hold;
     pp_band = PP_MBAND[m];
-    pp_btbar = (uint8_t)(b < 4u ? b : 2u * PP_CYC[PP_MBAND[m]] + 8u + (l > 7u ? 7u : l));
+    pp_btbar = (uint8_t)(2u * PP_CYC[PP_MBAND[m]] + 8u + (b < 4u ? b : l > 7u ? 7u : l));   /* (each song plays as in its own repeat: the full band, from the first bar) */
     pp_ch_now = (uint8_t)pp_chord_for(PP_MED, b);
     nx = b + 1u < 4u + PP_NB ? b + 1u : b;
-    pp_ch_next = (uint8_t)(b >= 4u && l == 6u && m < 3u ? PP_MJOIN[m] : pp_chord_for(PP_MED, nx));   /* (before a join: its root, in the key we are still in) */
+    pp_ch_next = (uint8_t)(b >= 4u && l == 6u && !last ? PP_MJOIN[m] : pp_chord_for(PP_MED, nx));   /* (before a join: its root, in the key we are still in) */
     pp_phr = (uint8_t)(l & 3u);
-    pp_sec = (uint8_t)(b < 4u ? 0u : 1u);
+    pp_sec = 1u;
     pp_final = 0u;
     eo_ppglide = 0u;
     pp_build = (uint8_t)(hold == 1u ? 2u : 0u);   /* (a join: the fill builds through the whole second half) */
@@ -8388,8 +8390,12 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
 {
     uint32_t lis = 2u * PP_CYC[pp_lvl], b = pp_tbar, sc = b >= lis ? b - lis : 0u;
     if (pp_lvl == PP_MED) {
-        if (b < lis + PP_NB)
+        if (b < lis + PP_NB) {
             pp_med_bar(b);
+        } else {                             /* the end: the band stops on the downbeat after the last bar */
+            pp_btbar = 255u;
+            pp_ch_now = PP_NCH;
+        }
         return;
     }
     pp_mhold = 0u;
@@ -10184,8 +10190,6 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     }   /* this eighth's length (Level 1 swings a little: the bar is as long as ever) */
     if (pp_lvl == PP_MED && pp_mhold == 1u)  /* a medley join: the band speeds up through the bar into the next song's tempo (an accelerando, eighth by eighth) */
         pn = (uint32_t)((int32_t)pp_beat_per + ((int32_t)pp_mper_to - (int32_t)pp_beat_per) * (int32_t)(step + 1u) / 8);
-    else if (pp_lvl == PP_MED && pp_mhold == 2u)   /* the last bar broadens a little */
-        pn = pp_beat_per * (100u + step * 4u) / 100u;
     if (pp_rew) {                            /* the pause is over: the first beat of the bar the music stopped in (that bar is set up again, not counted again) */
         pp_rew = 0;
         seen = pp_beat_sig;
@@ -11649,12 +11653,12 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 /* the lift follows how you are doing, one step a bar, and only falls gently when you are far off: it is never taken away at once */
                 target = pp_score >= 78000 ? 3u : pp_score >= 66000 ? 2u : pp_score >= 54000 ? 1u : 0u;
                 if (bar < lis)
-                    pp_emb = 0;
+                    pp_emb = pp_lvl == PP_MED ? 2u : 0u;   /* (the medley is a megamix: the band is full from the start, and the lift only adds its top) */
                 else if (target > pp_emb) {
                     pp_emb++;
                     pc_say(0u, SH_LIFT[pp_emb - 1]);          /* the music grows: she notices, and lights up for a moment */
                     pc_exc_t = now + 1200u;
-                } else if (pp_score < 40000 && pp_emb > 0u)
+                } else if (pp_score < 40000 && pp_emb > (pp_lvl == PP_MED ? 2u : 0u))
                     pp_emb--;
                 pc_bar(bar, lis, cix);
                 if (bar >= lis)

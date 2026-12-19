@@ -80,7 +80,7 @@ expect pplvl 16
 wait 3000
 shot pp_lvl8r_listen.png
 wait 9000
-expect ppmel 0
+expect ppmel >0
 shot pp_lvl8r_scored.png
 expect ppmsg >2
 # a replay of level 8: no story beat, a callback instead ("remember when this stream had like 3 people")

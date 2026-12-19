@@ -1,4 +1,4 @@
-# Pitch Please, Level 17 (the medley): reggae in F, funk in D, bossa in G, disco in B flat, each song playing the next key's V7 with a drum fill, speeding up into the next; it ends on B flat. Renders level17.wav.
+# Pitch Please, Level 17 (the medley): reggae in F, pop in C, funk in D, moody jazz in D minor, bossa in G, disco in B flat, each song playing the next key's V7 with a drum fill, speeding up into the next; it ends on B flat. Renders level17.wav.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
@@ -49,46 +49,70 @@ wait 700
 # (the level starts about now)
 expect pplvl 16
 expect ppauto 1
+# the reggae in F, full from the first bar (the melody too)
 wait 5000
 expect ppband 3
 expect ppkey 5
 expect ppmhold 0
 expect pppern 385
-# the first join (bar 12, about 34 s): the reggae keeps playing, on A7 (G7 in the new key, D), with a fill, speeding up into the funk
-wait 30000
+wait 5000
+expect ppmel >0
+# join 1 (about 34 s): the reggae's last bar is G7 in C, with a fill, speeding up
+wait 25000
 expect ppmhold 1
 expect ppband 3
+expect ppkey 0
+# the pop in C, 90 bpm
+wait 5000
+expect ppband 1
+expect ppkey 0
+expect ppmhold 0
+expect pppern 333
+# join 2: the pop plays A7 (vi made major) into D
+wait 16500
+expect ppmhold 1
+expect ppband 1
 expect ppkey 2
-# the funk in D, at 100 bpm
-wait 6000
+# the funk in D, 100 bpm
+wait 5500
 expect ppband 2
 expect ppkey 2
-expect ppmhold 0
 expect pppern 300
-# the second join: the funk plays D7 (its home becomes the door) with a fill, into G
-wait 13500
+# join 3: the funk plays its own A7, and lands in D minor
+wait 14000
 expect ppmhold 1
 expect ppband 2
+expect ppkey 2
+# the moody jazz in D Dorian, 104 bpm
+wait 6000
+expect ppband 6
+expect ppkey 0
+expect pppern 288
+# join 4: the jazz plays D7 (its home becomes the door) into G
+wait 12500
+expect ppmhold 1
+expect ppband 6
 expect ppkey -5
 # the bossa in G, 115 bpm
-wait 7500
+wait 5500
 expect ppband 8
 expect ppkey -5
 expect pppern 260
-# the third join: the bossa plays F7 (borrowed from G minor) with a fill, into B flat
-wait 9500
+# join 5: the bossa plays F7 (borrowed from G minor) into B flat
+wait 11000
 expect ppmhold 1
 expect ppband 8
 expect ppkey -2
 # the disco in B flat, 125 bpm
-wait 8500
+wait 7000
 expect ppband 7
 expect ppkey -2
 expect pppern 240
-# the end: G7, then the disco lands on B flat and broadens
-wait 9000
+# the last bar: home, at tempo
+wait 10300
 expect ppmhold 2
 expect ppband 7
-wait 6000
-expect ppmjoin 4
-expect ppkeyn >3
+expect pppern 240
+wait 4700
+expect ppmjoin 6
+expect ppkeyn >5
