@@ -1,4 +1,4 @@
-# Pitch Please, Level 17 (the medley): reggae in F, pop in C, funk in D, moody jazz in D minor, bossa in G, disco in B flat, each song playing the next key's V7 with a drum fill, speeding up into the next; it ends on B flat. Renders level17.wav.
+# Pitch Please, Level 17 (the medley): nine songs, reggae F, pop C, funk D, moody jazz B Dorian, bossa A, music box F sharp minor, disco A, rock F, baroque D; each join is a song's last bar with a fill (V7s, the vi as the next home, the diminished door, the relative major, the deceptive cadence, the tritone sub); a held, broadening home to finish. Renders level17.wav.
 # Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
 # Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
 wait 600
@@ -79,42 +79,74 @@ wait 5500
 expect ppband 2
 expect ppkey 2
 expect pppern 300
-# join 3: the funk plays its own A7, and lands in D minor
+# join 3: the funk lands on its vi, B minor (the key stays D for that bar)
 wait 14000
 expect ppmhold 1
 expect ppband 2
 expect ppkey 2
-# the moody jazz in D Dorian, 104 bpm
+# the moody jazz: B minor is home now (B Dorian), 104 bpm
 wait 6000
 expect ppband 6
-expect ppkey 0
+expect ppkey -3
 expect pppern 288
-# join 4: the jazz plays D7 (its home becomes the door) into G
+# join 4: the diminished door, G sharp diminished, into A
 wait 12500
 expect ppmhold 1
 expect ppband 6
-expect ppkey -5
-# the bossa in G, 115 bpm
+expect ppkey -3
+# the bossa in A, 115 bpm
 wait 5500
 expect ppband 8
-expect ppkey -5
+expect ppkey -3
 expect pppern 260
-# join 5: the bossa plays F7 (borrowed from G minor) into B flat
+# join 5: the bossa lands on its vi, F sharp minor, slowing
 wait 11000
 expect ppmhold 1
 expect ppband 8
-expect ppkey -2
-# the disco in B flat, 125 bpm
+expect ppkey -3
+# the music box in F sharp minor, 80 bpm
+wait 9000
+expect ppband 14
+expect ppkey -3
+expect pppern 375
+# join 6: the music box turns to its relative major, E7 to A, speeding up
+wait 15000
+expect ppmhold 1
+expect ppband 14
+expect ppkey -3
+# the disco in A, 125 bpm
 wait 7000
 expect ppband 7
-expect ppkey -2
+expect ppkey -3
 expect pppern 240
-# the last bar: home, at tempo
-wait 10300
-expect ppmhold 2
+# join 7: the deceptive cadence, E7 (A is coming)...
+wait 8500
+expect ppmhold 1
 expect ppband 7
-expect pppern 240
-wait 4700
-expect ppmjoin 6
-expect ppkeyn >5
+expect ppkey -3
+# ...and the rock lands in F, the flat six, 120 bpm
+wait 3000
+expect ppband 4
+expect ppkey 5
+expect pppern 250
+# join 8: the tritone sub, E flat 7, slides down into D
+wait 13500
+expect ppmhold 1
+expect ppband 4
+expect ppkey -4
+# the finale: the baroque orchestra in D, its last verse
+wait 4500
+expect ppband 9
+expect ppkey 2
+expect pppern 300
+# its last V broadens...
+wait 15500
+expect ppmhold 3
+# ...into the held home chord, D
+wait 3500
+expect ppmhold 2
+expect ppband 9
+wait 5000
+expect ppmjoin 9
+expect ppkeyn >4
 wavstop
