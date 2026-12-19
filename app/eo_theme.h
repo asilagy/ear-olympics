@@ -191,6 +191,7 @@ typedef struct {
     uint32_t ci;
     float vs[4];                         /* each part's level, glided (about 8 ms), so the drawn swells move without steps */
     uint8_t run, halt;
+    uint8_t fr;                          /* free: played by hand for a level (no note table, no curves, no end): the caller starts notes and sets vol[] */
 } eo_theme_t;
 
 static const uint16_t *const th_bt[3] = {eo_th_bt0, eo_th_bt1, eo_th_bt2};
@@ -350,6 +351,17 @@ static void eo_theme_start(eo_theme_t *th)
     th->run = 1;
 }
 
+static void __attribute__((unused)) eo_theme_start_free(eo_theme_t *th)   /* Pitch Please's theme level: the same synth, played by hand (th_note, th_drum, vol[]) with no end */
+{
+    uint32_t i;
+    eo_theme_start(th);
+    th->nxh = 0;
+    th->fr = 1;
+    th->vol[0] = th->vol[1] = th->vol[2] = th->vol[3] = 0.5f;
+    for (i = 0; i < 4u; i++)
+        th->vs[i] = 0.0f;
+}
+
 static void eo_theme_halt(eo_theme_t *th)   /* an early stop: every note goes into its release, the bends go back to the middle */
 {
     uint32_t i;
@@ -494,14 +506,14 @@ static void th_control(eo_theme_t *th)   /* every TH_CTL samples: the curves, th
 {
     float tms = (float)th->n * (1.0f / 44.1f);
     uint32_t p, i;
-    for (p = 0; p < 4u; p++) {           /* the levels: a step curve, squared like a mixer's fader */
+    for (p = 0; p < 4u && !th->fr; p++) {   /* the levels: a step curve, squared like a mixer's fader */
         float x;
         while (th->vi[p] + 1u < th_vn[p] && (float)th_vt[p][th->vi[p] + 1u] <= tms)
             th->vi[p]++;
         x = (float)th_vv[p][th->vi[p]] / 127.0f;
         th->vol[p] = x * x;
     }
-    for (p = 0; p < 3u && !th->halt; p++) {   /* the bends: a straight line between points (after a halt they stay in the middle) */
+    for (p = 0; p < 3u && !th->halt && !th->fr; p++) {   /* the bends: a straight line between points (after a halt they stay in the middle) */
         const uint16_t *t = th_bt[p];
         const int16_t *b = th_bv[p];
         uint32_t j;
@@ -567,7 +579,7 @@ static float eo_theme_next(eo_theme_t *th, float *send)
     *send = 0.0f;
     if (!th->run)
         return 0.0f;
-    if (th->n >= TH_FADE1) {
+    if (!th->fr && th->n >= TH_FADE1) {
         th->run = 0;
         return 0.0f;
     }
@@ -793,7 +805,7 @@ static float eo_theme_next(eo_theme_t *th, float *send)
         out += s;
         rs += s * (i < 3u ? th_part[i].send : K->send);
     }
-    if (th->n >= TH_FADE0)
+    if (!th->fr && th->n >= TH_FADE0)
         fade = 1.0f - (float)(th->n - TH_FADE0) / (float)(TH_FADE1 - TH_FADE0);
     th->n++;
     out *= th_out;

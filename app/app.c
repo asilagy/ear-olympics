@@ -22,6 +22,7 @@
 #include "eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
 #include "eo_theme.h"               /* the intro music, played from notes by its own small synth (the 4-bit recording it replaced is
                                        gone since 0.55.272: in git before that, with its ADPCM player and app/gen_intro.py) */
+#include "eo_thlevel_data.h"        /* the figures of the Ear Olympics theme level, cut from the intro's own notes (tools/gen_thlevel.py) */
 #include "eo_res.h"                 /* the cast, the title art and Dogtor: in the resource region (app/res/eo_*.h) */
 
 enum { GAME_SIMON, GAME_COPYCAT, GAME_DOGTOR, GAMES };
@@ -104,7 +105,7 @@ static volatile uint32_t eo_mtrig;           /* Pitch Please: counts the melody'
  * chord stabs: wave (0 saw, 1 square, 2 triangle, 3 soft sine), filter, level, reverb send, drive; melody: wave, filter, level, how fast a note dies (1 = it sustains), reverb send, echo send, steel drum, drive;
  * bass: length, filter start and slope, saw and square mix, the filter's level, sine under it, drive; brush: length and level */
 typedef struct { uint8_t st_wt, mel_wt, st_drv, mel_drv, steel; float st_lp, st_g, st_snd, mel_lp, mel_g, mel_dec, mel_snd, mel_dly, b_len, b_k0, b_ks, b_saw, b_sq, b_mg, b_sin, b_drv, brs_len, brs_g, lofi; } pp_gen_t;
-#define PP_NLVL 17u                          /* Pitch Please's levels (the sound check uses the row after the last) */
+#define PP_NLVL 18u                          /* Pitch Please's levels (the sound check uses the row after the last) */
 static const pp_gen_t PPG[PP_NLVL + 1u] = {
     /* 0 lo-fi: an electric piano (triangle) and a soft plucked top, a round sine-heavy bass */
     {2, 2, 0, 0, 0, 0.10f, 0.60f, 0.25f, 0.15f, 0.40f, 0.99985f, 0.33f, 0.0f, 0.35f, 0.10f, 0.25f, 0.5f, 0.0f, 0.9f, 0.8f, 0.0f, 0.16f, 0.8f, 1},
@@ -140,7 +141,9 @@ static const pp_gen_t PPG[PP_NLVL + 1u] = {
     {0, 1, 0, 0, 0, 0.30f, 0.40f, 0.35f, 0.18f, 0.0f, 0.9998f, 0.30f, 0.30f, 0.50f, 0.12f, 0.35f, 0.45f, 0.0f, 0.0f, 0.8f, 0.0f, 0.10f, 0.0f, 0},
     /* 16 medley: each song brings its own instruments (eo_pplvl is the song that plays); this row is never heard on its own (a copy of reggae's) */
     {1, 2, 0, 0, 0, 0.09f, 0.35f, 0.25f, 0.24f, 0.26f, 1.0f, 0.22f, 0.10f, 0.45f, 0.08f, 0.10f, 0.2f, 0.0f, 0.9f, 1.0f, 0.0f, 0.10f, 0.9f, 0},
-    /* 17 everything else (and the sound check): as it always was */
+    /* 17 the Ear Olympics theme: its own band (the intro theme's synth, played from figures); the generic voices are silent (a copy of synthwave's) */
+    {0, 1, 0, 0, 0, 0.30f, 0.40f, 0.35f, 0.18f, 0.0f, 0.9998f, 0.30f, 0.30f, 0.50f, 0.12f, 0.35f, 0.45f, 0.0f, 0.0f, 0.8f, 0.0f, 0.10f, 0.0f, 0},
+    /* 18 everything else (and the sound check): as it always was */
     {0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.30f, 0.30f, 1.6f, 1.0f, 0.0f, 0.9f, 0.55f, 0.0f, 0.16f, 1.0f, 0}};
 static const float *pp_wtsel(uint32_t k)     /* a wave table by number */
 {
@@ -656,6 +659,13 @@ static const int8_t *volatile eo_sw_fig;     /* Level 16: this bar's figure for 
 static volatile uint32_t eo_sw_fig_trig;
 static volatile float eo_sw_bar_smp = 100000.0f;   /* a bar, in samples */
 static volatile float eo_sw_dyn = 0.5f, eo_sw_ar_v = 1.0f, eo_sw_hh_v = 0.5f, eo_sw_sn_v = 1.0f, eo_sw_br = 0.3f, eo_sw_rs_len = 2.0f;   /* the dynamics; an arpeggio note's strength; a hat's; a snare's; the brightness (dark in minor, the sun up in major); how long a riser sweeps */
+static volatile uint32_t eo_tw_bar_trig, eo_tw_dr_trig, eo_tw_bs_trig, eo_tw_rs_trig;   /* Level 18 (the Ear Olympics theme): a new bar, a sixteenth's drums, a bass note, a fresh start */
+static volatile uint32_t eo_tw_fig, eo_tw_dr;   /* this bar's figure (the lead's and the brass's notes), this sixteenth's drum hits (1 kick, 2 snare, 4 hat, 8 open hat, 16 crash, 32 tom) */
+static volatile int32_t eo_tw_tr;            /* the half steps this bar's figure is moved from the intro's G */
+static volatile int32_t eo_tw_bs[2] = {-1, -1};   /* a bass note (the pulse) and its octave layer, -1 none */
+static volatile float eo_tw_bsv[2], eo_tw_bl, eo_tw_hv = 0.5f, eo_tw_bar_smp = 100000.0f;   /* their strengths, their length (ms), a hat's strength, a bar in samples */
+static volatile float eo_tw_vol[4] = {0.6f, 0.5f, 0.4f, 0.5f};   /* each part's level (lead, brass, bass, drums) */
+static volatile uint8_t eo_tw_mute, eo_tw_swell;   /* the help ladder's thin bar (no lead or brass); the brass swell under the climb */
 static volatile float eo_mb_flt = 0.3f, eo_mb_chop = 1.0f;   /* Level 15, after DJ Shadow: the DJ filter on the "sampled" loop (0 muffled, 1 open), and the chop gate (0 cuts the sample off) */
 static volatile float eo_mb_dyn = 0.4f, eo_mb_bx_v = 1.0f, eo_mb_hh_v, eo_mb_sn_v, eo_mb_wind = 1.0f, eo_mb_crk = 0.3f;   /* the dynamics; a tine's strength; a hat's, a snare's; the music box's speed (it winds down in the bridge); the vinyl crackle's level */
 static volatile float eo_vg_dyn = 0.5f, eo_vg_tm_v = 1.0f, eo_vg_gg_len = 2.0f, eo_vg_ar_v = 1.0f, eo_vg_ar_dk = 0.99985f;   /* (and an arpeggio note's strength and how long it rings: the low note of each figure rings longest) */   /* the dynamics; the timpani stroke's strength; how long the gong swells before it strikes (s) */
@@ -2152,6 +2162,112 @@ static void __attribute__((noinline)) pp_voice_wave(float *o_fkm, float *o_rs)  
     *o_fkm += fkm;
     *o_rs += rs;
 }
+#define TW_GAIN 1.15f                        /* (the theme's level, against the other levels' voices: set by ear and the meter) */
+#define TW_FOLD(k) ((k) >= 53 && (k) <= 64 ? (k) + 12 : (k))   /* (the player's notes, F3 to E4, stay clear: anything of the band's that lands there goes up an octave) */
+static volatile uint32_t pp_tw_note_n, pp_tw_run_n;   /* Level 18's voice: notes started, and samples run (the tests count them) */
+static void __attribute__((noinline)) pp_voice_theme(eo_theme_t *th, float *o_fkm, float *o_rs)   /* one sample of Level 18's band: the intro theme's own synth (lead, brass, bass, drums), played by hand from the figures */
+{
+    static PLAT_POOL uint32_t rs_seen, bar_seen, dr_seen, bs_seen, lo, le, bo, be, bj[3], bn[3], bcc;
+    static PLAT_POOL float bar_t, unit;
+    static PLAT_POOL int32_t tr;
+    float out, send, ph, m = 1.0f;
+    uint32_t k;
+    if (rs_seen != eo_tw_rs_trig) {
+        rs_seen = eo_tw_rs_trig;
+        bar_seen = eo_tw_bar_trig - 1u;     /* (so the first bar's figure loads: the first draft lost its first notes here) */
+        eo_theme_start_free(th);
+        lo = le = bo = be = 0u;
+        bar_t = 0.0f;
+        unit = 1000.0f;
+    }
+    if (bar_seen != eo_tw_bar_trig) {
+        uint32_t f = eo_tw_fig;
+        bar_seen = eo_tw_bar_trig;
+        bar_t = 0.0f;
+        unit = eo_tw_bar_smp / 64.0f;
+        tr = eo_tw_tr;
+        if (f >= TWF_N)
+            f = 0u;
+        lo = eo_twl_off[f];
+        le = eo_twl_off[f + 1u];
+        bo = eo_twb_off[f];
+        be = eo_twb_off[f + 1u];
+        for (k = 0; k < 3u; k++) {
+            bj[k] = eo_twbo[f * 3u + k];
+            bn[k] = eo_twbo[f * 3u + k + 1u];
+        }
+    }
+    while (lo < le && (float)eo_twl[lo] * unit <= bar_t) {         /* the lead's next note */
+        if (!eo_tw_mute) {
+            int32_t key = (int32_t)eo_twl[lo + 2u] + tr;
+            th_note(th, 0u, (uint32_t)TW_FOLD(key), eo_twl[lo + 3u], (uint32_t)eo_twl[lo + 1u] * 10u);
+            pp_tw_note_n++;
+        }
+        lo += 4u;
+    }
+    while (bo < be && (float)eo_twb[bo] * unit <= bar_t) {         /* the brass's next stab */
+        if (!eo_tw_mute)
+            for (k = 0; k < 3u; k++)
+                if (eo_twb[bo + 3u + k]) {
+                    int32_t key = (int32_t)eo_twb[bo + 3u + k] + tr;
+                    th_note(th, 1u, (uint32_t)TW_FOLD(key), eo_twb[bo + 2u], (uint32_t)eo_twb[bo + 1u] * 10u);
+                }
+        bo += 6u;
+    }
+    if (dr_seen != eo_tw_dr_trig) {                                 /* this sixteenth's drums */
+        uint32_t d = eo_tw_dr;
+        dr_seen = eo_tw_dr_trig;
+        if (d & 1u)
+            th_drum(th, 36u, 108u);
+        if (d & 2u)
+            th_drum(th, 38u, 100u);
+        if (d & 4u)
+            th_drum(th, 42u, (uint32_t)(eo_tw_hv * 127.0f));
+        if (d & 8u)
+            th_drum(th, 46u, 85u);
+        if (d & 16u)
+            th_drum(th, 49u, 100u);
+        if (d & 32u)
+            th_drum(th, 45u, 110u);
+    }
+    if (bs_seen != eo_tw_bs_trig) {                                 /* the bass: the pulse and its octave layer */
+        bs_seen = eo_tw_bs_trig;
+        for (k = 0; k < 2u; k++)
+            if (eo_tw_bs[k] >= 0)
+                th_note(th, 2u, (uint32_t)TW_FOLD(eo_tw_bs[k]), (uint32_t)(eo_tw_bsv[k] * 127.0f), (uint32_t)eo_tw_bl);
+    }
+    ph = bar_t / (unit * 64.0f);
+    if ((bcc++ & 31u) == 0u) {                                      /* the pitch bends of the intro (the lead's scoops and wobble, the brass's fall, the bass's dive) and the new ones: a straight line between points */
+        float x = ph * 256.0f;
+        for (k = 0; k < 3u; k++) {
+            float c = 0.0f;
+            if (bn[k] > bj[k]) {
+                while (bj[k] + 1u < bn[k] && (float)eo_twbt[bj[k] + 1u] <= x)
+                    bj[k]++;
+                if (x >= (float)eo_twbt[bj[k]]) {
+                    c = (float)eo_twbc[bj[k]];
+                    if (bj[k] + 1u < bn[k] && eo_twbt[bj[k] + 1u] > eo_twbt[bj[k]])
+                        c += (float)(eo_twbc[bj[k] + 1u] - eo_twbc[bj[k]]) * (x - (float)eo_twbt[bj[k]]) / (float)(eo_twbt[bj[k] + 1u] - eo_twbt[bj[k]]);
+                }
+            }
+            th->bm[k] = th_exp2(c * (1.0f / 1200.0f));
+        }
+    }
+    if (eo_tw_swell) {                                              /* the brass under the climb: down to almost nothing and back (the intro's own curve, 5.84 to 6.92 s) */
+        float cc = ph < 0.014f ? 87.0f + 23.0f * ph / 0.014f : ph < 0.266f ? 110.0f - 79.0f * (ph - 0.014f) / 0.252f : ph < 0.327f ? 31.0f + 1.0f * (ph - 0.266f) / 0.061f : ph < 0.64f ? 32.0f + 77.0f * (ph - 0.327f) / 0.313f : 109.0f - 22.0f * (ph - 0.64f) / 0.36f;
+        m = cc * (1.0f / 110.0f);
+        m *= m;
+    }
+    th->vol[0] = eo_tw_vol[0];
+    th->vol[1] = eo_tw_vol[1] * m;
+    th->vol[2] = eo_tw_vol[2];
+    th->vol[3] = eo_tw_vol[3];
+    bar_t += 1.0f;
+    pp_tw_run_n++;
+    out = eo_theme_next(th, &send);
+    *o_fkm += out * TW_GAIN;
+    *o_rs += send * TW_GAIN;
+}
 static void __attribute__((noinline)) pp_voice_disco(float *o_fkm, float *o_rs, float *o_ds)   /* one sample of disco's own voices (its own function: the render had grown too long for the FM-1's compiler) */
 {
     float fkm = 0.0f, rg_rs = 0.0f, rg_ds = 0.0f;
@@ -2563,6 +2679,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     const uint8_t bq = (uint8_t)(eo_ppmode && !ad && (eo_pplvl == 9u || eo_pplvl == 10u || eo_pplvl == 12u));   /* (and Level 13, vivace) */
     const uint8_t vg = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 13u);
     const uint8_t mb = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 14u);   /* Level 15 (music box) */
+    const uint8_t thm = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 17u);   /* Level 18 (the Ear Olympics theme) */
     const uint8_t sw = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 15u);   /* Level 16 (synthwave) */   /* Level 14 (prelude, in a Vangelis sound) */   /* Levels 10 (baroque) and 11 (waltz): the synth orchestra */
     const uint8_t bn = (uint8_t)(eo_ppmode && !ad && eo_pplvl == 8u);   /* Level 9 (bossa) */   /* Level 5 (rock) */
     static PLAT_POOL uint32_t beep_seen, smp_seen, smp_hseen, stop_seen, go_seen, up_seen, blub_seen, bass_seen;
@@ -3640,6 +3757,8 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     pp_voice_box(&fkm, &rg_rs);
                 if (sw)
                     pp_voice_wave(&fkm, &rg_rs);
+                if (thm)
+                    pp_voice_theme(&th_st, &fkm, &rg_rs);
                 if (ds)
                     pp_voice_disco(&fkm, &rg_rs, &rg_ds);
                 if (st)
@@ -4787,7 +4906,7 @@ static uint32_t pp_poff;                     /* the ms the stream has spent paus
 static uint32_t pp_ms(void) { return plat_ms() - pp_poff; }
 static void pp_exit(void);
 static void pp_knob(int32_t e);
-static const char *const PP_LVNAME[PP_NLVL] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "MOODY JAZZ", "DISCO", "BOSSA", "BAROQUE", "WALTZ", "GOSPEL", "VIVACE", "PRELUDE", "MUSIC BOX", "SYNTHWAVE", "MEDLEY"};   /* each level's name (the bar under the chat, the waiting room) */
+static const char *const PP_LVNAME[PP_NLVL] = {"LO-FI", "POP", "FUNK", "REGGAE", "ROCK", "DREAMY", "MOODY JAZZ", "DISCO", "BOSSA", "BAROQUE", "WALTZ", "GOSPEL", "VIVACE", "PRELUDE", "MUSIC BOX", "SYNTHWAVE", "MEDLEY", "ANTHEM"};   /* each level's name (the bar under the chat, the waiting room) */
 static void pp_knob_bass(int32_t e);
 static void pp_knob_key(int32_t e);
 static uint8_t look_face, look_glow, look_cnt;   /* the hidden look test: her expression (0..5), the glow step, her size step */
@@ -8132,8 +8251,8 @@ static void look_enter(void)
 #define PP_PASS 60000
 #define PP_TOP set.van_hx[0]                 /* the saved progress: how many levels have been passed (0 to 6), in the settings record's spare byte */
 #define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
-#define PP_NBB (PP_BARS + (pp_band == 7u ? 8u : pp_band >= 9u && pp_band <= 15u ? 5u : 0u))   /* (the same, for the band that plays: in the medley a song keeps its own length and ending) */
-#define PP_NB (PP_BARS + (pp_lvl == 16u ? 49u : pp_lvl == 7u ? 8u : pp_lvl >= 9u && pp_lvl <= 15u ? 5u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
+#define PP_NBB (PP_BARS + (pp_band == 7u ? 8u : (pp_band >= 9u && pp_band <= 15u) ? 5u : pp_band == 17u ? 17u : 0u))   /* (the same, for the band that plays: in the medley a song keeps its own length and ending) */
+#define PP_NB (PP_BARS + (pp_lvl == 16u ? 49u : pp_lvl == 7u ? 8u : (pp_lvl >= 9u && pp_lvl <= 15u) ? 5u : pp_lvl == 17u ? 17u : 0u))   /* (Level 10, baroque: its last verse is the whole eight chords and a held C) */   /* this level's scored bars: Level 8 (disco) plays its last verse three times as long (12 bars), so its key change has time to settle */
 #define PP_GRACE 667u                        /* ms after a chord changes in which the old note is not punished (one beat; a listening-test reference) */
 #define PP_OCT 48                            /* the octave of the chords (C3): her notes and yours sound here */
 enum { PP_CHECK, PP_RES, PP_PLAY, PP_END, PP_AD };           /* the sound check (a count-in, then notes together), its result, a level, the end of a level */
@@ -8186,11 +8305,11 @@ static const uint8_t PP_SCN[2] = {1, 2};
 static const uint8_t PP_CH[14][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}, {11, 3, 6}, {7, 11, 5}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb, B (Level 16: the door to E minor) (pitch classes) */
 #define PP_NCH 14u                            /* how many chords there are; a chord index this big or more is none (9) */
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
-static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}, {1, 4, 3, 0}, {0, 4, 3, 0}, {1, 6, 1, 1}, {9, 10, 11, 9}, {0, 1, 0, 1}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
+static const uint8_t PP_SEQ[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {0, 3, 0, 3}, {0, 1, 0, 1}, {0, 2, 3, 0}, {0, 1, 2, 3}, {4, 3, 4, 3}, {0, 1, 0, 1}, {0, 4, 4, 3}, {0, 1, 2, 3}, {0, 2, 0, 3}, {0, 2, 0, 2}, {1, 4, 3, 0}, {0, 4, 3, 0}, {1, 6, 1, 1}, {9, 10, 11, 9}, {0, 1, 0, 1}, {0, 0, 11, 8}};   /* (Level 9: C, D7, Dm, G: the second bar's D is major, a II7, see pp_d7) */
 /* the B section's four bars, per level. DRAFT: a first guess to be judged by ear. Levels 1-3 keep their two chords and change the groove only; later levels change the harmony too */
-static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {2, 2, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}, {4, 6, 1, 6}, {2, 0, 3, 3}, {2, 0, 4, 6}, {10, 11, 10, 3}, {0, 1, 0, 1}};
-static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2, 4, 2, 2, 4, 2};   /* bars in one go round of the chords */
-static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 300u, 200u, 238u, 238u, 326u, 375u, 288u, 385u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
+static const uint8_t PP_B[PP_NLVL][4] = {{0, 4, 0, 4}, {0, 2, 0, 2}, {2, 2, 0, 3}, {1, 1, 0, 0}, {2, 2, 3, 3}, {2, 3, 1, 1}, {2, 2, 3, 3}, {0, 1, 0, 1}, {2, 3, 0, 0}, {2, 2, 3, 3}, {2, 2, 0, 3}, {0, 0, 2, 2}, {4, 6, 1, 6}, {2, 0, 3, 3}, {2, 0, 4, 6}, {10, 11, 10, 3}, {0, 1, 0, 1}, {0, 0, 0, 0}};
+static const uint8_t PP_CYC[PP_NLVL] = {2, 2, 2, 2, 4, 4, 2, 2, 4, 4, 4, 2, 4, 2, 2, 4, 2, 6};   /* bars in one go round of the chords */
+static const uint16_t PP_PER[PP_NLVL] = {375u, 333u, 300u, 385u, 250u, 333u, 288u, 240u, 260u, 300u, 200u, 238u, 238u, 326u, 375u, 288u, 385u, 208u};   /* an eighth in ms: 90 bpm, but Level 1 (lo-fi) is 80 bpm and swings */
 
 #define PP_MED 16u                           /* Level 17, the medley: nine earlier songs in a row, each in its own key; each song's last bar moves to the next key's V7 with a fill and speeds up into the next song */
 #define PP_MN 9u                             /* its songs */
@@ -8228,9 +8347,78 @@ static uint32_t pp_med_where(uint32_t b, uint32_t *l)  /* which song a medley ba
     *l = sc & 7u;
     return sc >> 3;
 }
+static uint32_t pp_th_chord(uint32_t b, int32_t *ks, uint32_t *fig, int32_t *tr, uint32_t *m)   /* Level 18 (the Ear Olympics theme), a bar: its chord, its key in half steps from C, which figure the lead and brass play, how far that figure moves from G, and what kind of bar it is (m: 0 to 3 the theme's four bars, 4 to 7 the climb, 8 the end, 9 B, 12 the montage, 11 the vamp, 14 the theme with the brass punching) */
+{
+    static const uint8_t LP[4] = {0, 0, 11, 8};      /* the theme: I, I, bVII, II (G G F A in G) */
+    static const uint8_t TC[4] = {1, 5, 2, 3};       /* the turnaround: Em Bm C D (the D leads home) */
+    static const uint8_t BCH[8] = {1, 2, 0, 3, 1, 2, 4, 3};   /* B: Em C G D, Em C Am D */
+    static const uint8_t MC[4] = {4, 11, 2, 0};      /* the montage: Am F C G */
+    static const uint8_t BC[4] = {0, 7, 8, 8};       /* the climb: C, C sharp diminished, D (sus), D7: the V7 that brings the theme home */
+    static const int8_t BK[4] = {0, 2, 0, 0};
+    uint32_t lis = 2u * PP_CYC[17], sc, l;
+    *tr = 0;
+    *ks = -5;
+    if (b < 4u) {                                    /* the vamp: G F G F, the bass and the drums (a pad the second time) */
+        *fig = 22u + b;
+        *m = 11u;
+        return (b & 1u) ? 11u : 0u;
+    }
+    if (b < lis) {                                   /* while you listen: the theme, then its turnaround */
+        l = b - 4u;
+        *fig = l < 4u ? l : 26u + l;
+        *m = l < 4u ? l : 0u;
+        return l < 4u ? LP[l] : TC[l - 4u];
+    }
+    sc = b - lis;
+    if (sc < 8u) {                                   /* the theme again: the lead drops out and the lead keeps the tune and the brass hits short punchy stabs in its gaps; then the turnaround, the lead back */
+        l = sc & 3u;
+        *fig = sc < 4u ? 26u + l : 30u + l;
+        *m = sc < 4u ? l : 0u;
+        return sc < 4u ? LP[l] : TC[l];
+    }
+    if (sc < 16u) {                                  /* B: a new tune, lighter, then the same higher and fuller */
+        l = sc - 8u;
+        *fig = 9u + l;
+        *m = 9u;
+        return BCH[l];
+    }
+    if (sc < 24u) {                                  /* the montage: a ladder of notes climbing over Am F C G, twice, the second time in sixteenths */
+        l = (sc - 16u) & 3u;
+        *fig = (sc < 20u ? 17u : 34u) + l;
+        *m = 12u;
+        return MC[l];
+    }
+    if (sc < 28u) {                                  /* the climb: the bass rises, a diminished chord on the in-between notes, a suspended D, then D7 held */
+        l = sc - 24u;
+        *ks = BK[l];
+        *fig = 5u + l;
+        *m = 4u + l;
+        return BC[l];
+    }
+    if (sc < 36u) {                                  /* the return: the theme at home in G with everything, then its turnaround */
+        l = sc - 28u;
+        *fig = l < 4u ? l : 26u + l;
+        *m = l < 4u ? l : 0u;
+        return l < 4u ? LP[l] : TC[l - 4u];
+    }
+    if (sc < 40u) {                                  /* the last time: the brass punches it again, the lead comes back for the climb, which has a fill */
+        l = sc - 36u;
+        *fig = l == 3u ? 21u : 26u + l;
+        *m = l;
+        return LP[l];
+    }
+    *fig = 4u;                                       /* and one firm last chord on the downbeat, left to ring */
+    *m = 8u;
+    return 0u;
+}
 static uint32_t pp_chord_for(uint32_t lvl, uint32_t bar)    /* the chord of a bar of the round: the loop while you listen, then A, A', B, A'' and a last C */
 {
     uint32_t lis = 2u * PP_CYC[lvl], sc;
+    if (lvl == 17u) {                        /* Level 18 (the Ear Olympics theme): see pp_th_chord */
+        int32_t ks, tr;
+        uint32_t fg, m;
+        return pp_th_chord(bar, &ks, &fg, &tr, &m);
+    }
     if (lvl == PP_MED) {                     /* the medley: each song's own chords (in its own key); a join is the chord in PP_MJCH; the last song plays its own ending */
         uint32_t l, m;
         if (bar < 4u)
@@ -8338,17 +8526,17 @@ static void pp_chord(uint32_t ix)            /* the chord of this bar (the riff 
 }
 /* THE SIX LEVELS' MUSIC (all DRAFT, to be judged by ear). Eight eighth-note steps a bar; bit n of a mask is step n (0 is beat 1, 2 beat 2, 4 beat 3, 6 beat 4).
  * 1 lo-fi, 2 pop, 3 funk, 4 offbeat (reggae), 5 rock, 6 dreamy. Each has its own kick, brush, stab, bass line and a melody. */
-static const uint8_t PP_KICK[PP_NLVL] = {0x21, 0x55, 0x00, 0x10, 0x19, 0x11, 0x51, 0x55, 0x11, 0x00, 0x11, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00};    /* kick: lo-fi 1 and the and of 3; pop four on the floor; funk 1, and of 2, and of 3; offbeat on 3 only; rock 1, and of 2, 3; dreamy 1 and 3 */
-static const uint8_t PP_SNR[PP_NLVL] = {0x44, 0x44, 0x00, 0x10, 0x44, 0x00, 0x44, 0x44, 0x00, 0x00, 0x44, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00};   /* the snare (steps of the bar): the backbeat on 2 and 4; reggae the one drop on 3; dreamy none */
-static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60, 35, 0, 85, 75, 0, 0, 0, 0, 0};            /* and how hard, in hundredths */
-static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA, 0x00, 0x00, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};     /* the loud brush (a backbeat) */
-static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 18, 25, 25, 0, 25, 15, 0, 0, 0, 0, 0};                 /* the quiet brush, in hundredths */
-static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x55, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00};   /* the chord stabs */
-static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 7, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0};                       /* 0: a short stab; else it rings for this many eighths */
+static const uint8_t PP_KICK[PP_NLVL] = {0x21, 0x55, 0x00, 0x10, 0x19, 0x11, 0x51, 0x55, 0x11, 0x00, 0x11, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};    /* kick: lo-fi 1 and the and of 3; pop four on the floor; funk 1, and of 2, and of 3; offbeat on 3 only; rock 1, and of 2, 3; dreamy 1 and 3 */
+static const uint8_t PP_SNR[PP_NLVL] = {0x44, 0x44, 0x00, 0x10, 0x44, 0x00, 0x44, 0x44, 0x00, 0x00, 0x44, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* the snare (steps of the bar): the backbeat on 2 and 4; reggae the one drop on 3; dreamy none */
+static const uint8_t PP_SNV[PP_NLVL] = {45, 75, 80, 70, 90, 0, 70, 60, 35, 0, 85, 75, 0, 0, 0, 0, 0, 0};            /* and how hard, in hundredths */
+static const uint8_t PP_ACC[PP_NLVL] = {0x44, 0x44, 0x44, 0x10, 0x44, 0x10, 0x44, 0xAA, 0x00, 0x00, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};     /* the loud brush (a backbeat) */
+static const uint8_t PP_BRV[PP_NLVL] = {15, 30, 30, 20, 40, 10, 18, 25, 25, 0, 25, 15, 0, 0, 0, 0, 0, 0};                 /* the quiet brush, in hundredths */
+static const uint8_t PP_STABM[PP_NLVL] = {0x08, 0x55, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* the chord stabs */
+static const uint8_t PP_LONG[PP_NLVL] = {6, 0, 0, 0, 3, 7, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0};                       /* 0: a short stab; else it rings for this many eighths */
 /* the bass line per step: 0 none, 1 the root, 2 its octave, 3 the fifth, 4 the third, 5 and 6 the two steps that lead to the next root */
-static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
+static const uint8_t PP_GHOST[PP_NLVL] = {0x20, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};   /* where a bassist adds a quiet ghost note in a gap of the level's line, once your groove is on (steps of the bar; the busy levels have none) */
 static volatile uint32_t pp_pluck_n;         /* the groove's bass notes struck so far (the tests count them) */
-static const uint8_t PP_BASS[PP_NLVL][8] = {{1, 0, 0, 0, 3, 0, 5, 6}, {1, 2, 1, 2, 1, 2, 5, 6}, {1, 0, 2, 1, 0, 3, 5, 6}, {0, 1, 0, 1, 3, 0, 4, 6}, {1, 1, 1, 1, 1, 1, 5, 6}, {1, 0, 0, 0, 0, 0, 5, 6}, {1, 1, 1, 1, 1, 1, 5, 6}, {1, 2, 1, 2, 2, 1, 5, 6}, {1, 0, 0, 1, 3, 0, 0, 3}, {1, 0, 2, 0, 3, 0, 5, 6}, {1, 0, 4, 0, 3, 0, 5, 6}, {1, 0, 0, 1, 0, 3, 5, 6}, {1, 1, 1, 1, 1, 1, 1, 1}, {1, 0, 0, 0, 1, 0, 0, 0}, {1, 0, 0, 0, 1, 0, 0, 0}, {1, 1, 1, 1, 1, 1, 1, 1}, {1, 0, 0, 0, 1, 0, 0, 0}};
+static const uint8_t PP_BASS[PP_NLVL][8] = {{1, 0, 0, 0, 3, 0, 5, 6}, {1, 2, 1, 2, 1, 2, 5, 6}, {1, 0, 2, 1, 0, 3, 5, 6}, {0, 1, 0, 1, 3, 0, 4, 6}, {1, 1, 1, 1, 1, 1, 5, 6}, {1, 0, 0, 0, 0, 0, 5, 6}, {1, 1, 1, 1, 1, 1, 5, 6}, {1, 2, 1, 2, 2, 1, 5, 6}, {1, 0, 0, 1, 3, 0, 0, 3}, {1, 0, 2, 0, 3, 0, 5, 6}, {1, 0, 4, 0, 3, 0, 5, 6}, {1, 0, 0, 1, 0, 3, 5, 6}, {1, 1, 1, 1, 1, 1, 1, 1}, {1, 0, 0, 0, 1, 0, 0, 0}, {1, 0, 0, 0, 1, 0, 0, 0}, {1, 1, 1, 1, 1, 1, 1, 1}, {1, 0, 0, 0, 1, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0}};
 /* the melody, two bars that alternate: a scale step from the chord's root (1 root, 3 third, 5 fifth, 8 the octave, 2 4 6 7 9 passing), 0 keep the note going, 15 a rest. It always has a chord tone on beat 1 */
 #define R_ 15
 static const uint8_t PP_MEL[PP_NLVL][2][8] = {
@@ -8368,7 +8556,7 @@ static const uint8_t PP_MEL[PP_NLVL][2][8] = {
     {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}},   /* (13: unused; Level 14 has its own tune) */
     {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}},   /* (14: unused; Level 15 has its own music box) */
     {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}},   /* (15: unused; Level 16 has its own lead) */
-    {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}}};   /* (16: unused; the medley's songs bring their own) */
+    {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}}, {{R_, R_, R_, R_, R_, R_, R_, R_}, {R_, R_, R_, R_, R_, R_, R_, R_}}};   /* (16: unused; the medley's songs bring their own) */
 static const uint8_t PP_SCALE[14] = {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23};   /* C major over two octaves: the song stays in C, so every melody note is in the key */
 static uint32_t pp_sidx(uint32_t pc)         /* where a pitch class sits in the scale (every chord root of the game is in C major) */
 {
@@ -8444,6 +8632,37 @@ static void pp_tick_bar(void)                /* the beat has started a bar: set 
         } else {                             /* the end: the band stops on the downbeat after the last bar */
             pp_btbar = 255u;
             pp_ch_now = PP_NCH;
+        }
+        return;
+    }
+    if (pp_lvl == 17u) {                     /* Level 18: each bar names its own key (G, the climb, then a half step up) */
+        int32_t ks, nks, tr;
+        uint32_t fg, m, nx, nch;
+        pp_mhold = 0u;
+        eo_md_k = 1.0f;
+        pp_band = 17u;
+        pp_btbar = (uint8_t)b;
+        if (b >= lis + PP_NB)
+            return;
+        if (b == 0u) {
+            eo_tw_fig = 22u;                 /* (a figure with no notes, so nothing stale plays) */
+            eo_tw_rs_trig++;                 /* (the band's synth starts clean) */
+        }
+        pp_ch_now = (uint8_t)pp_th_chord(b, &ks, &fg, &tr, &m);
+        nx = b + 1u < lis + PP_NB ? b + 1u : b;
+        nch = pp_th_chord(nx, &nks, &fg, &tr, &m);
+        pp_ch_next = (uint8_t)pp_root_ix((int32_t)PP_CH[nch][0] + nks - ks, nch);   /* (the next bar's root, in the key we are in) */
+        pp_phr = (uint8_t)(b & 3u);
+        pp_sec = (uint8_t)(b < lis ? 0u : sc < 8u ? 0u : sc < 16u ? 1u : sc < 24u ? 2u : 3u);
+        pp_final = 0u;
+        eo_ppglide = 0u;
+        pp_build = 0u;
+        pp_fill = 0u;
+        eo_pplvl = 17u;
+        if (ks != pp_keysemi) {
+            pp_keysemi = ks;
+            eo_keymul = ks ? fm_exp2f((float)ks / 12.0f) : 1.0f;
+            pp_key_n++;
         }
         return;
     }
@@ -10091,6 +10310,92 @@ static void pp_reggae_pos(uint32_t pos)      /* one sixteenth of Level 4 (reggae
         pp_rg_og_n++;
     }
 }
+static volatile uint32_t pp_tw_bs_n, pp_tw_dr_n;   /* Level 18: bass notes and drum hits so far (the tests count them) */
+static void pp_theme_pos(uint32_t pos)       /* one sixteenth of Level 18 (the Ear Olympics theme): the bass's pulse, the drums, and at each bar the figure for the lead and the brass (the voice plays those at their own times) */
+{
+    uint32_t lis = 2u * PP_CYC[17], b = pp_btbar, sc = b >= lis ? b - lis : 0u, fig, m, ch, nch, mask, build;
+    int32_t ks, nks, tr, low, nlow;
+    float v;
+    if (b >= lis + PP_NBB || pp_ch_now >= PP_NCH) {
+        eo_tw_bs[0] = eo_tw_bs[1] = -1;
+        eo_tw_dr = 0u;
+        return;
+    }
+    ch = pp_th_chord(b, &ks, &fig, &tr, &m);
+    low = ((int32_t)PP_CH[ch][0] + ks + 120) % 12;
+    low += low < 4 ? 36 : 24;                        /* (the root, low: G1; C to E flat an octave up so they are not too deep to hear) */
+    build = (uint32_t)(m >= 4u && m <= 7u);
+    if (pos == 0u) {                                 /* a bar: its figure, its levels, how long it is */
+        float lift = (b >= lis && sc >= 28u && sc < 36u) ? 1.08f : (b >= lis && sc >= 36u && sc < 40u) ? 1.14f : 1.0f, bi = (float)(m - 4u);
+        uint8_t pun = (uint8_t)(fig >= 26u && fig <= 29u), sec = (uint8_t)(b >= lis);
+        eo_tw_fig = fig;
+        eo_tw_tr = tr;
+        eo_tw_bar_smp = 8.0f * (float)pp_beat_per * 44.1f;
+        eo_tw_mute = pp_thin_on;
+        eo_tw_swell = (uint8_t)(m == 3u);
+        eo_tw_vol[0] = (m == 1u || m == 3u ? 0.45f : m == 12u ? (sc < 20u ? 0.50f : 0.58f) : 0.62f) * lift;
+        eo_tw_vol[1] = (build ? 0.30f + 0.16f * bi : pun ? 0.72f : m == 3u ? 0.75f : m == 11u ? 0.45f : m == 12u ? (sc < 20u ? 0.34f : 0.50f) : m == 9u ? (sc < 12u ? 0.40f : 0.55f) : 0.47f) * lift;
+        eo_tw_vol[2] = (m == 12u ? 0.40f : 0.42f) * lift;
+        eo_tw_vol[3] = (m == 12u ? (sc < 20u ? 0.50f : 0.62f) : m == 11u ? 0.48f : m == 9u ? (sc < 12u ? 0.50f : 0.60f) : 0.57f) * lift;
+        (void)sec;
+        eo_tw_bar_trig++;
+    }
+    mask = eo_twd[fig][pos];
+    if (mask) {
+        eo_tw_dr = mask;
+        eo_tw_hv = (pos & 3u) == 0u ? 0.72f : 0.5f;
+        eo_tw_dr_trig++;
+        pp_tw_dr_n++;
+    }
+    eo_tw_bs[0] = eo_tw_bs[1] = -1;
+    if (m <= 1u || build || m == 11u || m == 14u) {  /* the pulse: a deep note on every sixteenth, accented on the beats, with a quieter octave layer that creeps up now and then */
+        int32_t up = low + 12;
+        v = (pos & 3u) == 0u ? 0.88f : 0.60f;
+        if (build)
+            v += 0.03f * (float)(m - 4u);
+        if (m == 1u && pos >= 14u)
+            v = 0.0f;                                /* (the F comes in held, two sixteenths early) */
+        else if (pos == 7u || (m == 1u ? (pos >= 11u && pos <= 13u) : pos == 15u))
+            up = low + 24;
+        if (v > 0.0f) {
+            eo_tw_bs[0] = low;
+            eo_tw_bsv[0] = v > 1.0f ? 1.0f : v;
+            eo_tw_bs[1] = up;
+            eo_tw_bsv[1] = (pos & 3u) == 0u ? 0.44f : 0.38f;
+            eo_tw_bl = 55.0f;
+            eo_tw_bs_trig++;
+            pp_tw_bs_n++;
+        }
+    }
+    if ((m == 1u || m == 2u) && pos == 14u) {        /* the next chord, anticipated: its root, held (the F, then the A under the climb) */
+        nch = pp_th_chord(b + 1u, &nks, &fig, &tr, &m);
+        nlow = ((int32_t)PP_CH[nch][0] + nks + 120) % 12;
+        nlow += nlow < 4 ? 36 : 24;
+        eo_tw_bs[0] = nlow;
+        eo_tw_bsv[0] = m == 2u ? 0.43f : 0.23f;
+        eo_tw_bl = 7.0f * (float)pp_beat_per;
+        eo_tw_bs_trig++;
+        pp_tw_bs_n++;
+    } else if (m == 9u && (pos == 0u || pos == 8u || (pos == 14u && sc >= 12u))) {   /* B: the root on the beat, a long note, no gallop */
+        eo_tw_bs[0] = low + 12;
+        eo_tw_bsv[0] = pos == 0u ? 0.70f : 0.55f;
+        eo_tw_bl = (pos == 0u ? 6.5f : pos == 8u ? 5.0f : 1.5f) * (float)pp_beat_per;
+        eo_tw_bs_trig++;
+        pp_tw_bs_n++;
+    } else if (m == 12u && (pos & 1u) == 0u) {      /* the montage: a driving eighth-note bass, the root, with the octave on the off-beats */
+        eo_tw_bs[0] = (pos & 3u) == 2u ? low + 12 : low;
+        eo_tw_bsv[0] = (pos & 3u) == 0u ? 0.80f : 0.58f;
+        eo_tw_bl = 0.95f * (float)pp_beat_per;
+        eo_tw_bs_trig++;
+        pp_tw_bs_n++;
+    } else if (m == 8u && pos == 0u) {               /* the end: one firm bass note under the chord, left to ring */
+        eo_tw_bs[0] = low;
+        eo_tw_bsv[0] = 0.62f;
+        eo_tw_bl = 1800.0f;
+        eo_tw_bs_trig++;
+        pp_tw_bs_n++;
+    }
+}
 static void pp_beat_tick(void)               /* every ms: a bass riff that walks to the next chord, short chord stabs, a kick and a brush (an eighth is pp_beat_per ms, 8 to a bar) */
 {
     static uint32_t seen, acc, step;
@@ -10172,6 +10477,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         eo_gs_org[0] = eo_gs_org[1] = eo_gs_org[2] = eo_gs_org[3] = -1;
         eo_gs_ld = eo_gs_bs = -1;
         eo_gs_ch[0] = eo_gs_ch[1] = eo_gs_ch[2] = -1;
+    }
+    if (pp_band != 17u || !pp_beat_on) {      /* (Level 18's band stops) */
+        eo_tw_bs[0] = eo_tw_bs[1] = -1;
+        eo_tw_dr = 0u;
+        eo_tw_swell = 0u;
     }
     if (pp_band != 15u || !pp_beat_on) {      /* (Level 16's players stop) */
         eo_sw_pad[0] = eo_sw_pad[1] = eo_sw_pad[2] = eo_sw_ld = -1;
@@ -10274,8 +10584,10 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
         } else if (pp_lvl == PP_MED) {
             pp_med_filter(step);
         }
-    } else if ((pp_band == 2u || pp_band == 3u || pp_band == 4u || pp_band == 6u || pp_band == 7u || pp_band == 8u || pp_band == 9u || pp_band == 11u || pp_band == 12u || pp_band == 13u || pp_band == 14u || pp_band == 15u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4, 5, 7, 8 and 9: the sixteenths between the eighths */
-        if (pp_band == 11u)
+    } else if ((pp_band == 2u || pp_band == 3u || pp_band == 4u || pp_band == 6u || pp_band == 7u || pp_band == 8u || pp_band == 9u || pp_band == 11u || pp_band == 12u || pp_band == 13u || pp_band == 14u || pp_band == 15u || pp_band == 17u) && acc == pn / 2u && pp_beat_on) {   /* Levels 3, 4, 5, 7, 8 and 9: the sixteenths between the eighths */
+        if (pp_band == 17u)
+            pp_theme_pos(step * 2u + 1u);
+        else if (pp_band == 11u)
             pp_gospel_pos(step * 2u + 1u);
         else if (pp_band == 12u)
             pp_vivace_pos(step * 2u + 1u);
@@ -10327,6 +10639,11 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     if (pp_band == 11u) {                     /* Level 12 (gospel) too: every half eighth (the piano's runs, the tambourine) */
         if (fire)
             pp_gospel_pos(step * 2u);
+        return;
+    }
+    if (pp_band == 17u) {                     /* Level 18 (the Ear Olympics theme) plays only its own band */
+        if (fire)
+            pp_theme_pos(step * 2u);
         return;
     }
     if (!fire || pp_btbar >= 2u * PP_CYC[pp_band] + PP_NBB)
@@ -10514,7 +10831,7 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
             pp_box_pos(step * 2u);
         else if (lv == 15u)
             pp_wave_pos(step * 2u);
-        if (step == 0u && pp_lvl != PP_MED) {   /* the key: Level 8 lifts a whole step for its last verse (out of the breakdown); everything else stays in C */
+        if (step == 0u && pp_lvl != PP_MED && pp_lvl != 17u) {   /* the key: Level 8 lifts a whole step for its last verse (out of the breakdown); everything else stays in C */
             int32_t ks = pp_basekey + ((lv == 7u && pp_btbar >= 2u * PP_CYC[7] + 20u && pp_btbar < 2u * PP_CYC[7] + PP_NBB) ? 2 : 0);
             if (ks != pp_keysemi) {
                 pp_keysemi = ks;
@@ -10661,16 +10978,16 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     }
 }
 /* ---- the stream's chat: her lines get bolder level by level (shy at first, at home by the end); the Helper only speaks after a long struggle; the Drive-by wanders in and out. All DRAFT copy, kept in the SpeakHer dialogue sheet. ---- */
-static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. lights low. this one is moody", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "house. it goes boots. i dont have boots", "gospel. i asked the choir. the choir is me", "dub. i turned the echo up. up. up", "ok this one is fast. like, italian fast", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "it is night in the song. hold on, we are going far", "ok so. i made a megamix. four songs. one stream. please clap"};
-static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont", "it gets moodier. stay with me", "mirror ball moment. be ready", "bridge. sip something", "drop incoming. maybe", "everybody now", "echo bridge. bridge. bridge", "its getting stormy in here", "that low G will not leave. ignore it", "chat the music box is winding down. stay with me", "neon. so much neon", "new song new key. follow the seven chord"};
-static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again", "why is it so dark in here. i like it", "wait is that a disco ball", "is this the jazz cafe", "who turned on the club", "wait is this church", "i can hear the reverb from here", "who put the violin on fast forward", "is this a lullaby or a test", "why is this so moody. i love it", "is this a driving game. it sounds like a driving game", "is this a mixtape"};
-static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher", "too moody for me. bye", "staying alive. bye", "ciao", "rave on. bye", "amen. bye", "bye. bye. bye", "too many notes. bye", "too pretty. need a nap. bye", "too sad to stay. jk. bye", "gotta drive into the sunset. bye", "too many keys. bye"};
+static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. lights low. this one is moody", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "house. it goes boots. i dont have boots", "gospel. i asked the choir. the choir is me", "dub. i turned the echo up. up. up", "ok this one is fast. like, italian fast", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "it is night in the song. hold on, we are going far", "ok so. i made a megamix. four songs. one stream. please clap", "ok so this is the theme. you know the theme. play along"};
+static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont", "it gets moodier. stay with me", "mirror ball moment. be ready", "bridge. sip something", "drop incoming. maybe", "everybody now", "echo bridge. bridge. bridge", "its getting stormy in here", "that low G will not leave. ignore it", "chat the music box is winding down. stay with me", "neon. so much neon", "new song new key. follow the seven chord", "hold on. it is going up. keep going up"};
+static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again", "why is it so dark in here. i like it", "wait is that a disco ball", "is this the jazz cafe", "who turned on the club", "wait is this church", "i can hear the reverb from here", "who put the violin on fast forward", "is this a lullaby or a test", "why is this so moody. i love it", "is this a driving game. it sounds like a driving game", "is this a mixtape", "wait is this the olympic song"};
+static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher", "too moody for me. bye", "staying alive. bye", "ciao", "rave on. bye", "amen. bye", "bye. bye. bye", "too many notes. bye", "too pretty. need a nap. bye", "too sad to stay. jk. bye", "gotta drive into the sunset. bye", "too many keys. bye", "that was dramatic. bye"};
 static const char *const PC_GOOD[4] = {"ok this is actually nice", "wait the bass is good", "ooh", "who is this player"};
 static const char *const PC_MEH[3] = {"hmm", "is it supposed to do that", "i like the drums"};
 static const char *const SH_LIFT[3] = {"wait is that a melody", "ok that fill was cool", "who added that bass??"};
 static const char *const SH_BASS = "oh the bass is you!";
-static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "home moved off C and you found it in the dark. smooth.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "the floor was full. i think. i cant see the floor.", "i got chills. speakers dont get chills. i got them.", "that echo is still going somewhere. thank you.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "the song drove off to E minor and you followed it. wow", "four songs, four keys, and you walked through every door. teacher would be proud."};
-static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "home is D this time. listen low. again?", "the ball spun without us. again?", "bossa is sneaky. the chords move early. again?", "the beat kept going without us. again?", "the choir lost its place. one more time?", "the echo ate us. again?", "those chords fell fast. one more go?", "that bass is a liar. listen past it. again?", "home is A this time, not C. one more go?", "the sun came up and we lost the road. again?", "the doors between the songs got us. listen for the seven chord. again?"};
+static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "home moved off C and you found it in the dark. smooth.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "the floor was full. i think. i cant see the floor.", "i got chills. speakers dont get chills. i got them.", "that echo is still going somewhere. thank you.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "the song drove off to E minor and you followed it. wow", "four songs, four keys, and you walked through every door. teacher would be proud.", "we did the whole theme. every note. i am a little emotional. thanks for being here."};
+static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "home is D this time. listen low. again?", "the ball spun without us. again?", "bossa is sneaky. the chords move early. again?", "the beat kept going without us. again?", "the choir lost its place. one more time?", "the echo ate us. again?", "those chords fell fast. one more go?", "that bass is a liar. listen past it. again?", "home is A this time, not C. one more go?", "the sun came up and we lost the road. again?", "the doors between the songs got us. listen for the seven chord. again?", "the key change got away from us. again? it is worth it."};
 /* THE ROSTER. 0 SpeakHer, 1 the Helper, 2 to 4 the Drive-by (by level), then the regulars: 5 a spammer, 6 a pedant, 7 a hype goblin, 8 a supporter, 9 a weirdo, 10 a lurker, 11 to 13 the pranksters (the only ones the mod kicks), 14 the mod. 15 and 16 are the system (the bot, and the mod's actions): drawn as a dim band with a stripe, not as a chatter. */
 #define PC_MOD 14u
 #define PC_VAN 15u                           /* Van, a viewer: he drops in now and then (a few lines a level), never a channel of his own here */
@@ -10877,12 +11194,12 @@ static const char *const PC_SUP[5] = {"you got this fr", "love this stream", "sp
 static const char *const PC_WEIRD[6] = {"my moth is here", "bro brought a goat", "is the drummer a fish", "rizz level: root note", "my cat is on the keys", "do the notes have feelings"};
 static const char *const PC_TROLL[3] = {"this stream is mid", "can you play freebird", "first!! (it is minute 3)"};
 static const char *const PC_MODSAY[3] = {"ok no pranks in the room please", "we do not do that here. warning", "friendly mod voice: knock it off"};
-static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "club rules: be kind. mods are at the door", "church rules: be kind. say amen if you want", "dub rules: be kind. be kind. be kind", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. sunglasses on. it is 1986 in here", "welcome. todays stream is four songs in a trench coat"};
+static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "club rules: be kind. mods are at the door", "church rules: be kind. say amen if you want", "dub rules: be kind. be kind. be kind", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. sunglasses on. it is 1986 in here", "welcome. todays stream is four songs in a trench coat", "welcome. todays stream is the anthem. no pressure"};
 static const char *const PC_GREET[4] = {"hi chat", "hello hello", "o/", "just got here. what did i miss"};
 static const char *const PC_LURK[2] = {"first message ever. hi", "i have been here for 3 streams. hi"};
-static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo", "espresso bpm. now available as an actual espresso", "espresso bpm. 128 for house. we checked", "espresso bpm. a tempo with faith in you", "espresso bpm. available in echo", "espresso bpm. now in allegro", "espresso bpm. well tempered, never bitter", "espresso bpm. for when your mood is minor", "espresso bpm. now with a neon grid", "espresso bpm. four shots, four keys"};
-static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the surf safe lighting kit. 6500K", "glowforge pro disco edition. affiliate link below", "code SPEAKHER15 also works on the mug", "glowforge pro club mode. affiliate link below", "streamaura 9000 sunday edition. link in bio", "keylight elite. because natural light is unpredictable", "", "", "", "", ""};
-static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality", "this cafe is lit by streamaura 9000", "ambientx: 16 million colors. one personality", "creatorglow studio kit. tell them speakher sent you", "tonights echo is sponsored by echo", "", "", "", "", ""};
+static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo", "espresso bpm. now available as an actual espresso", "espresso bpm. 128 for house. we checked", "espresso bpm. a tempo with faith in you", "espresso bpm. available in echo", "espresso bpm. now in allegro", "espresso bpm. well tempered, never bitter", "espresso bpm. for when your mood is minor", "espresso bpm. now with a neon grid", "espresso bpm. four shots, four keys", "espresso bpm. a half step of extra drama, free"};
+static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the surf safe lighting kit. 6500K", "glowforge pro disco edition. affiliate link below", "code SPEAKHER15 also works on the mug", "glowforge pro club mode. affiliate link below", "streamaura 9000 sunday edition. link in bio", "keylight elite. because natural light is unpredictable", "", "", "", "", "", ""};
+static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality", "this cafe is lit by streamaura 9000", "ambientx: 16 million colors. one personality", "creatorglow studio kit. tell them speakher sent you", "tonights echo is sponsored by echo", "", "", "", "", "", ""};
 typedef struct { uint8_t w[3]; const char *t[3]; } pc_conv_t;
 static const pc_conv_t *pc_cvp;                /* the exchange being said (a chatter conversation or a story beat) */
 static const pc_conv_t PC_CONV[14] = {
@@ -10915,8 +11232,8 @@ static const char *const PC_GREAT[3] = {"that last round was CLEAN", "back to ba
 static const char *const PC_LATE[4] = {"just got here. whats happening", "is this the pitch thing", "did i miss it", "wait is she live"};
 static uint8_t pc_ses_kick, pc_cb_done;        /* how many have been kicked since the game was switched on, and whether the callback has been said */
 
-static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "this song wears sunglasses at night", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song moved to a new key. no forwarding address", "four songs. is this a buffet"};
-static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "128 bpm. we are at 90. whatever", "faith in a tempo. i have faith in naps", "sponsored by echo. by echo. ok", "allegro. is that a snack", "well tempered. like a snack at room temperature", "a minor. is that a small snack", "a neon grid. can i eat it", "four shots. i will take the snack size"};
+static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "this song wears sunglasses at night", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song moved to a new key. no forwarding address", "four songs. is this a buffet", "the song goes up and then it goes up again. i like that"};
+static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "128 bpm. we are at 90. whatever", "faith in a tempo. i have faith in naps", "sponsored by echo. by echo. ok", "allegro. is that a snack", "well tempered. like a snack at room temperature", "a minor. is that a small snack", "a neon grid. can i eat it", "four shots. i will take the snack size", "half step. is that a snack size key"};
 static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
 static const char *const PC_VAN_BACK = "still here. chat got bigger. nice";
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
@@ -10938,7 +11255,7 @@ static const pc_conv_t PC_STORY[PP_NLVL] = {
     {{0, 8, 0}, {"my bass note has been lying to me this whole time", "the bass is not the boss", "putting that on a mug"}},   /* (Level 14: DRAFT) */
     {{0, 9, 0}, {"todays home is A minor. its a little sad in here", "sad is a home too", "ok that was beautiful gerald"}},   /* (Level 15: DRAFT) */
     {{0, 7, 0}, {"my song moved to E minor. i didnt even pack", "how far is E minor from here", "four half steps and a whole vibe"}},   /* (Level 16: DRAFT) */
-    {{0, 8, 0}, {"every song has a door. the door is a seven chord", "knock knock", "who is there. the new key"}}};   /* (Level 17: DRAFT) */
+    {{0, 8, 0}, {"every song has a door. the door is a seven chord", "knock knock", "who is there. the new key"}}, {{0, 8, 14}, {"this is the song i wanted to play on my very first stream", "the theme?? you had a theme?", "i had a theme. i didnt have a stream"}}};   /* (Level 17: DRAFT) */
 static const char *const PC_REPLAY[3] = {"rewatching the classics", "this is the one where it got good", "i was here for this one"};
 static uint32_t pc_h(uint32_t a, uint32_t b)       /* a small scramble so the same round always chats the same way (the tests rely on it) */
 {
@@ -11140,7 +11457,7 @@ static void pc_free(uint32_t now, uint32_t lv, uint32_t bar, uint32_t lis)   /* 
 }
 static void pp_counts(uint32_t dt)           /* the viewers follow how you are doing (up and down, a few at a time); the sound check has its three */
 {
-    static const uint16_t BASE[PP_NLVL] = {12, 30, 80, 200, 500, 1200, 3000, 8000, 15000, 25000, 40000, 60000, 65000, 65500, 65535, 65535, 65535};
+    static const uint16_t BASE[PP_NLVL] = {12, 30, 80, 200, 500, 1200, 3000, 8000, 15000, 25000, 40000, 60000, 65000, 65500, 65535, 65535, 65535, 65535};
     int32_t tv = 1, d, s;
     pp_vacc += dt;
     while (pp_vacc >= 200u) {
@@ -16081,6 +16398,16 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_keymode;
     else if (!strcmp(what, "ppbvol"))        /* knob 2: your bass volume, in tenths */
         *got = (int)(eo_ppbvol * 10.0f + 0.5f);
+    else if (!strcmp(what, "pptwfig"))       /* Level 18: the figure this bar plays */
+        *got = (int)eo_tw_fig;
+    else if (!strcmp(what, "ppeolvl"))
+        *got = (int)eo_pplvl;
+    else if (!strcmp(what, "pptwnotes"))
+        *got = (int)pp_tw_note_n;
+    else if (!strcmp(what, "pptwrun"))
+        *got = (int)(pp_tw_run_n / 1000u);
+    else if (!strcmp(what, "pptwbs"))        /* and its bass notes so far */
+        *got = (int)pp_tw_bs_n;
     else if (!strcmp(what, "ppkey"))         /* the band's key now, in half steps above C */
         *got = (int)pp_keysemi;
     else if (!strcmp(what, "ppband"))        /* the band that plays (the medley: each song's level; 16 in a join) */
