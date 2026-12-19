@@ -1,0 +1,91 @@
+# Pitch Please, Level 17 (the medley): reggae in F, funk in D, bossa in G, disco in B flat, joined by a held V7 of each new key (slowing), ending on a held B flat. Renders level17.wav.
+# Foundation: level 1 is a vamp, C to Dm (no notes in common), over a drum beat; later levels C Am F G; hold the chord's root to raise the score (>= 60 at the end passes), a chord tone or nothing lowers it, a wrong note lowers it most.
+# Keys are numbered from F3 = 0, so C4 = 7, A3 = 4, F3 = 0, G3 = 2, C5 = 19.
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset16 16
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 16
+expect ppauto 1
+wait 5000
+expect ppband 3
+expect ppkey 5
+expect ppmhold 0
+expect pppern 385
+# the first join (bar 12, about 34 s): A7 out of nowhere, held and slowing, the band resting; the key is already D
+wait 30000
+expect ppmhold 1
+expect ppband 16
+expect ppkey 2
+# the funk in D, at 100 bpm
+wait 6000
+expect ppband 2
+expect ppkey 2
+expect ppmhold 0
+expect pppern 300
+# the second join: D7 (D, the funk's home, becomes the door), into G
+wait 15000
+expect ppmhold 1
+expect ppkey -5
+# the bossa in G, 115 bpm
+wait 6000
+expect ppband 8
+expect ppkey -5
+expect pppern 260
+# the third join: F7 (borrowed from G minor), into B flat
+wait 11000
+expect ppmhold 1
+expect ppkey -2
+# the disco in B flat, 125 bpm
+wait 7000
+expect ppband 7
+expect ppkey -2
+expect pppern 240
+# the end: G7 then a held B flat, slowing
+wait 11000
+expect ppmhold 2
+wait 4000
+expect ppmjoin 4
+expect ppkeyn >3
