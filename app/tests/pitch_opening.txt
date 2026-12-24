@@ -41,10 +41,12 @@ wait 600
 expect ppping 1
 expect pptype >2
 shot pp_open_happy.png
+expect pplit 0
 wait 12500
 expect ppping 5
 expect pptype >15
 wait 1400
 shot pp_open_count.png
+expect pplit 128
 wait 2700
 shot pp_open_go.png
