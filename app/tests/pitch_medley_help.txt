@@ -1,0 +1,80 @@
+# Level 17 (the medley), 0.55.284: before each of the eight joins she warns, then names the new home, and the new song really lands on it (F C D B A F# A F D); the wig lands with the baroque
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset16 16
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 16
+expect ppauto 1
+wait 29000
+expect ppmswn 0
+expect ppwig 0
+wait 3500
+expect ppmswn 1
+wait 3000
+expect ppmswn 2
+shot medley_go.png
+wait 2000
+expect pprootpc 0
+wait 21500
+expect ppmswn 4
+expect pprootpc 2
+wait 19500
+expect pprootpc 11
+wait 18000
+expect pprootpc 9
+wait 17300
+expect pprootpc 6
+wait 23200
+expect pprootpc 9
+wait 15600
+expect pprootpc 5
+wait 13900
+expect ppmswn 16
+expect ppwig 0
+shot medley_last.png
+wait 2300
+expect pprootpc 2
+expect ppwig 1
+shot medley_wig.png

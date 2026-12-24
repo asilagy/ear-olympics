@@ -10978,16 +10978,16 @@ static void pp_beat_tick(void)               /* every ms: a bass riff that walks
     }
 }
 /* ---- the stream's chat: her lines get bolder level by level (shy at first, at home by the end); the Helper only speaks after a long struggle; the Drive-by wanders in and out. All DRAFT copy, kept in the SpeakHer dialogue sheet. ---- */
-static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. lights low. this one is moody", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "house. it goes boots. i dont have boots", "gospel. i asked the choir. the choir is me", "dub. i turned the echo up. up. up", "ok this one is fast. like, italian fast", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "it is night in the song. hold on, we are going far", "ok so. i made a megamix. nine songs. one stream. please clap", "ok so this is the theme. you know the theme. play along"};
-static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont", "it gets moodier. stay with me", "mirror ball moment. be ready", "bridge. sip something", "drop incoming. maybe", "everybody now", "echo bridge. bridge. bridge", "its getting stormy in here", "that low G will not leave. ignore it", "chat the music box is winding down. stay with me", "neon. so much neon", "new song. new key. find home again", "hold on. it is climbing. keep going up"};
-static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again", "why is it so dark in here. i like it", "wait is that a disco ball", "is this the jazz cafe", "who turned on the club", "wait is this church", "i can hear the reverb from here", "who put the violin on fast forward", "is this a lullaby or a test", "why is this so moody. i love it", "is this a driving game. it sounds like a driving game", "is this a mixtape", "wait is this the olympic song"};
-static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher", "too moody for me. bye", "staying alive. bye", "ciao", "rave on. bye", "amen. bye", "bye. bye. bye", "too many notes. bye", "too pretty. need a nap. bye", "too sad to stay. jk. bye", "gotta drive into the sunset. bye", "too many keys. bye", "that was dramatic. bye"};
+static const char *const SH_LISTEN[PP_NLVL] = {"ok um. this is a song i guess", "you came back?? ok. song two", "ok this one has a bounce", "this one is kind of reggae. sorta", "ok chat. loud one. be brave", "this one is just vibes. trust me", "ok chat. lights low. this one is moody", "disco. i was told to say disco", "bossa. i put on my smoothest voice", "this one is 300 years old. i am 4", "its a waltz. count to three. then do it again. forever", "gospel. i asked the choir. the choir is me", "ok this one is fast. I would be headbanging, but i have a stiff neck, chat. Sorry!", "listen to the bottom note. it is lying to you", "i found this music box in the drive through. its sad. i love it", "I'm cruising through a neon drenched night-scape. Rad.", "ok so. i made a megamix. nine songs. one stream. please clap", "ok so this is the theme. you know the theme. play along"};
+static const char *const SH_BRIDGE[PP_NLVL] = {"um is this the bridge. yes", "uh oh it changes", "hold on to something", "bridge! i planned this", "here comes the good part", "bridge. feel it. or dont", "it gets moodier. stay with me", "mirror ball moment. be ready", "bridge. sip something", "the violins are copying each other. its legal. its a canon", "everybody spin. i will stay here", "everybody now", "its getting stormy in here", "that low G will not leave. ignore it", "chat the music box is winding down. stay with me", "neon. so much neon", "new song. new key. find home again", "hold on. it is climbing. keep going up"};
+static const char *const DB_IN[PP_NLVL] = {"wait is this a music thing", "is the stream still going", "just checking this out", "oh its the speaker one", "ok i stayed", "back again", "why is it so dark in here. i like it", "wait is that a disco ball", "is this the jazz cafe", "wait is this a museum", "wait is this a ball", "wait is this church", "who put the violin on fast forward", "is this a lullaby or a test", "why is this so moody. i love it", "is this a driving game. it sounds like a driving game", "is this a mixtape", "wait is this the olympic song"};
+static const char *const DB_OUT[PP_NLVL] = {"ok bye", "cya", "gotta run", "same time next week?", "brb", "bye speakher", "too moody for me. bye", "staying alive. bye", "ciao", "my carriage is here. bye", "my feet hurt. bye", "amen. bye", "too many notes. bye", "too pretty. need a nap. bye", "too sad to stay. jk. bye", "gotta drive into the sunset. bye", "too many keys. bye", "that was dramatic. bye"};
 static const char *const PC_GOOD[4] = {"ok this is actually nice", "wait the bass is good", "ooh", "who is this player"};
 static const char *const PC_MEH[3] = {"hmm", "is it supposed to do that", "i like the drums"};
 static const char *const SH_LIFT[3] = {"wait is that a melody", "ok that fill was cool", "who added that bass??"};
 static const char *const SH_BASS = "oh the bass is you!";
-static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "home moved off C and you found it in the dark. smooth.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "the floor was full. i think. i cant see the floor.", "i got chills. speakers dont get chills. i got them.", "that echo is still going somewhere. thank you.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "the song drove off to E minor and you followed it. wow", "nine songs, eight doors, and you walked through every one. teacher would be proud.", "#1 STREAMER: SPEAKHER!!! we did it!!! every note!!! thank you!!!!!!"};
-static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "home is D this time. listen low. again?", "the ball spun without us. again?", "bossa is sneaky. the chords move early. again?", "the beat kept going without us. again?", "the choir lost its place. one more time?", "the echo ate us. again?", "those chords fell fast. one more go?", "that bass is a liar. listen past it. again?", "home is A this time, not C. one more go?", "the sun came up and we lost the road. again?", "the doors between songs got us. the chord before each door points the way. again?", "SO CLOSE!!! you can do it!!! one more try!!!"};
+static const char *const CARD_P[PP_NLVL] = {"i think that went ok? i was nervous. thanks for playing along.", "you came back and it went better. i might do this again.", "chat was kind of into it. i felt that one.", "i wasnt sure about that one. but it worked. huh.", "ok that went pretty well. i cant wait to stream again.", "i think we made something. i cant wait to stream again next week.", "home moved off C and you found it in the dark. smooth.", "we did a disco. i have no feet but i felt it.", "that was so smooth i forgot i was nervous.", "a new root every bar and you found them. very stately.", "you danced the whole thing. i watched. it was beautiful.", "i got chills. speakers dont get chills. i got them.", "the chords kept falling and you caught every one. vivace!", "the bass kept lying and you kept finding home. wow", "home was minor and you found it anyway. thats deep", "the song drove off to E minor and you followed it. wow", "nine songs, eight doors, and you walked through every one. teacher would be proud.", "#1 STREAMER: SPEAKHER!!! we did it!!! every note!!! thank you!!!!!!"};
+static const char *const CARD_F[PP_NLVL] = {"that was a lot of notes for a first stream. one more try?", "ok that one got away from us. again? i believe in you.", "the groove ran off without us. once more with feeling?", "reggae is hard. even for a speaker. again?", "loud is hard. we go again. chat is with us.", "i dont know what happened. the vibes were weird. again?", "home is D this time. listen low. again?", "the ball spun without us. again?", "bossa is sneaky. the chords move early. again?", "the chords change every bar in this one. again? the wig stays on.", "we stepped on some toes. one more dance?", "the choir lost its place. one more time?", "those chords fell fast. one more go?", "that bass is a liar. listen past it. again?", "home is A this time, not C. one more go?", "the sun came up and we lost the road. again?", "the doors between songs got us. the chord before each door points the way. again?", "SO CLOSE!!! you can do it!!! one more try!!!"};
 /* THE ROSTER. 0 SpeakHer, 1 the Helper, 2 to 4 the Drive-by (by level), then the regulars: 5 a spammer, 6 a pedant, 7 a hype goblin, 8 a supporter, 9 a weirdo, 10 a lurker, 11 to 13 the pranksters (the only ones the mod kicks), 14 the mod. 15 and 16 are the system (the bot, and the mod's actions): drawn as a dim band with a stripe, not as a chatter. */
 #define PC_MOD 14u
 #define PC_VAN 15u                           /* Van, a viewer: he drops in now and then (a few lines a level), never a channel of his own here */
@@ -11194,12 +11194,12 @@ static const char *const PC_SUP[5] = {"you got this fr", "love this stream", "sp
 static const char *const PC_WEIRD[6] = {"my moth is here", "bro brought a goat", "is the drummer a fish", "rizz level: root note", "my cat is on the keys", "do the notes have feelings"};
 static const char *const PC_TROLL[3] = {"this stream is mid", "can you play freebird", "first!! (it is minute 3)"};
 static const char *const PC_MODSAY[3] = {"ok no pranks in the room please", "we do not do that here. warning", "friendly mod voice: knock it off"};
-static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "club rules: be kind. mods are at the door", "church rules: be kind. say amen if you want", "dub rules: be kind. be kind. be kind", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. sunglasses on. it is 1986 in here", "welcome. todays stream is nine songs in a trench coat", "welcome. todays stream is the anthem. no pressure"};
+static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "court rules: be kind. powder your own wig", "ballroom rules: be kind. no stepping on the mods", "church rules: be kind. say amen if you want", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. sunglasses on. it is 1986 in here", "welcome. todays stream is nine songs in a trench coat", "welcome. todays stream is the anthem. no pressure"};
 static const char *const PC_GREET[4] = {"hi chat", "hello hello", "o/", "just got here. what did i miss"};
 static const char *const PC_LURK[2] = {"first message ever. hi", "i have been here for 3 streams. hi"};
-static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo", "espresso bpm. now available as an actual espresso", "espresso bpm. 128 for house. we checked", "espresso bpm. a tempo with faith in you", "espresso bpm. available in echo", "espresso bpm. now in allegro", "espresso bpm. well tempered, never bitter", "espresso bpm. for when your mood is minor", "espresso bpm. now with a neon grid", "espresso bpm. nine shots, nine songs", "espresso bpm. a pre-climb shot, free"};
-static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the surf safe lighting kit. 6500K", "glowforge pro disco edition. affiliate link below", "code SPEAKHER15 also works on the mug", "glowforge pro club mode. affiliate link below", "streamaura 9000 sunday edition. link in bio", "keylight elite. because natural light is unpredictable", "", "", "", "", "", ""};
-static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this wave is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality", "this cafe is lit by streamaura 9000", "ambientx: 16 million colors. one personality", "creatorglow studio kit. tell them speakher sent you", "tonights echo is sponsored by echo", "", "", "", "", "", ""};
+static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo", "espresso bpm. now available as an actual espresso", "This song is brought to you by our sponsor, snooty wigs.", "espresso bpm. now served in threes", "espresso bpm. a tempo with faith in you", "espresso bpm. now in allegro", "espresso bpm. well tempered, never bitter", "espresso bpm. for when your mood is minor", "espresso bpm. now with a neon grid", "espresso bpm. nine shots, nine songs", "espresso bpm. a pre-climb shot, free"};
+static const char *const PC_AFF[PP_NLVL] = {"", "", "", "you guys keep asking about my lighting. link in bio", "not sponsored. affiliate link below. code SPEAKHER15", "you NEED this lighting kit. 6500K. always 6500K", "link in bio for the mood lighting kit. its mostly off", "glowforge pro disco edition. affiliate link below", "code SPEAKHER15 also works on the mug", "", "streamaura 9000 chandelier edition. link in bio", "streamaura 9000 sunday edition. link in bio", "", "", "", "", "", ""};
+static const char *const PC_AFF2[PP_NLVL] = {"", "", "", "", "tonights stream is brought to you by glowforge pro", "this grille is lit by streamaura 9000. 16 million colors", "this mood is lit by streamaura 9000", "streamaura 9000. 16 million colors. one personality", "this cafe is lit by streamaura 9000", "ambientx: 16 million colors. one personality", "creatorglow studio kit. tell them speakher sent you", "tonights choir is lit by streamaura 9000", "", "", "", "", "", ""};
 typedef struct { uint8_t w[3]; const char *t[3]; } pc_conv_t;
 static const pc_conv_t *pc_cvp;                /* the exchange being said (a chatter conversation or a story beat) */
 static const pc_conv_t PC_CONV[14] = {
@@ -11232,8 +11232,8 @@ static const char *const PC_GREAT[3] = {"that last round was CLEAN", "back to ba
 static const char *const PC_LATE[4] = {"just got here. whats happening", "is this the pitch thing", "did i miss it", "wait is she live"};
 static uint8_t pc_ses_kick, pc_cb_done;        /* how many have been kicked since the game was switched on, and whether the callback has been said */
 
-static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "this song wears sunglasses at night", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "house. the kick never stops. relatable", "gospel. the iv chord is just home with a hat on", "dub. the bass is mostly silence. goals", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song moved to a new key. no forwarding address", "nine songs. is this a buffet", "the song goes up and then it goes up again. i like that"};
-static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "128 bpm. we are at 90. whatever", "faith in a tempo. i have faith in naps", "sponsored by echo. by echo. ok", "allegro. is that a snack", "well tempered. like a snack at room temperature", "a minor. is that a small snack", "a neon grid. can i eat it", "nine shots. i will take the snack size", "going up. is that a snack size mountain"};
+static const char *const PC_VAN_LV[PP_NLVL] = {"", "oh its the speaker one. any snacks in here", "the bass ends on the same note every time. just saying", "offbeat. the chord is late on purpose. i respect it", "loud one. my planet has no volume knob", "this one is just a chord i could live in", "this song wears sunglasses at night", "the ball keeps spinning and nobody stops it. respect", "bossa. the chords show up early. like me to snacks", "harpsichord. sounds like a drawer of forks. love it", "waltz. one two three. where does four go", "gospel. the iv chord is just home with a hat on", "why do the chords keep falling. is it gravity", "the low note says one thing and the chord says another. relatable", "this song is sad but the beat is chill. like me", "the song moved to a new key. no forwarding address", "nine songs. is this a buffet", "the song goes up and then it goes up again. i like that"};
+static const char *const PC_VAN_SP[PP_NLVL] = {"", "espresso bpm. is that a drink or a speed", "i would try the espresso. i dont have a pulse. hm", "link in bio. what is a bio", "affiliate. like a cousin but for money", "6500K is just a number. i like it", "streamaura. 16 million colors. i know 4", "glowforge pro. sounds like a pokemon", "a mug. nice. what goes in it", "snooty wigs. do they come in antenna", "three espressos. bold", "faith in a tempo. i have faith in naps", "allegro. is that a snack", "well tempered. like a snack at room temperature", "a minor. is that a small snack", "a neon grid. can i eat it", "nine shots. i will take the snack size", "going up. is that a snack size mountain"};
 static const char *const PC_VAN_MOD[3] = {"that guy was fine honestly", "mod is chill. i like her", "bye freebird guy. nice try"};
 static const char *const PC_VAN_BACK = "still here. chat got bigger. nice";
 static const char *const PC_WAVE[3] = {"W", "WWWWWWW", "ate. no crumbs"};
@@ -11279,6 +11279,13 @@ static void pc_kick_line(const char *verb, const char *name)   /* "mod_mallow ki
     pc_sbi++;
 }
 static const char *const PC_CHEER[14] = {"YOU CAN DO IT!!!", "You're on FIRE SPEAKHER!!!!!!", "KEEP GOING YOU'RE SO CLOSE", "THIS IS YOUR MOMENT", "NOBODY CAN STOP YOU NOW", "BELIEVE!!!", "LEGEND IN THE MAKING", "YOU WERE BORN FOR THIS", "THE BOSS IS YOU", "ONE MORE BAR!!! ONE MORE BAR!!!", "SPEAKHER TO THE MOON", "i am crying in the best way", "WE BELIEVE IN YOU", "NUMBER ONE STREAMER!!!"};   /* the finale's chat: nothing but cheering (DRAFT copy) */
+/* the medley's switches: the bar before a join she says something is coming; on the join she says, plainly, where home goes. DRAFT copy */
+static const char *const PC_MSW[PP_MN - 1u] = {"ok switching things up!", "new song incoming!", "ok plot twist!", "switching again! hold on", "ok new vibe. ready?", "change of plans, chat!", "next one is LOUD. get ready", "last switch! lets go"};
+static const char *const PC_MGO[PP_MN - 1u] = {"next bar, home is C. down a fourth from F", "next bar, home is D. up a whole step from C", "home is B now. down 3 half steps from D", "next bar, home is A. down a whole step from B", "home is F sharp now. down 3 half steps from A", "next bar, home is A. up 3 half steps from F sharp", "next bar, home is F. down 4 half steps from A", "next bar, home is D. down 3 half steps from F"};
+static const char *const PC_NEON[5] = {"The World is yours", "First you get the account", "Then you get the followers", "Then you get the power", "Then you get the affiliate links"};   /* Level 16: a line a bar */
+static volatile uint32_t pp_msw_n, pp_neon_n;   /* (the tests count them) */
+static volatile uint32_t pp_dude_ln;          /* Level 4: how many times Van has cheered the siren */
+static volatile uint32_t pp_solo_ln;          /* Level 5: how many times she has announced her solo (the tests count them) */
 static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the chat. Quiet at the start, busier and weirder as the levels go on. One thing a bar, a few more at the biggest moments */
 {
     uint32_t sc, h, lv = pp_lvl;
@@ -11294,6 +11301,10 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
             pc_say(0u, bar % 10u == 0u ? "I CAN FEEL IT. LETS GOOOOO" : "ok chat. THIS IS THE ONE");
         else
             pc_say((uint8_t)(hh & 1u ? 7u : 8u), PC_CHEER[hh % 14u]);
+        return;
+    }
+    if (bar == 5u && (lv == 9u || lv == 10u)) {          /* Levels 10 and 11: a second thing about the song while you listen (baroque: the wig lands on her as she says it) */
+        pc_put(0u, lv == 9u ? "baroque. i put a wig on the speaker. i am the speaker" : "waltz. i asked someone to dance. i am bolted down");
         return;
     }
     if (bar < lis) {
@@ -11331,6 +11342,35 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
     if (pc_cool)
         pc_cool--;
     h = pc_h(sc, lv);
+    if (lv == 9u && sc == 1u) {                          /* Level 10: and a third, about the harpsichord */
+        pc_say(0u, "harpsichord. it's like a piano, but snootier");
+        return;
+    }
+    if (lv == 9u && (sc == 7u || sc == 8u)) {            /* and the wig has a sponsor: two messages, so the address and the deal both fit */
+        pc_put(0u, sc == 7u ? "Support my channel, link is in the bio, www. snootywigs.com /speakher" : "for a 3% discount on all purchases.");
+        pc_fnext = pc_dnow + 2600u;
+        return;
+    }
+    if (lv == PP_MED && sc < 8u * (PP_MN - 1u) && (sc & 7u) >= 6u) {   /* the medley: on the bar line, a warning, then where home goes */
+        pc_put(0u, (sc & 7u) == 6u ? PC_MSW[sc >> 3] : PC_MGO[sc >> 3]);
+        pc_fnext = pc_dnow + 2600u;                      /* (the room holds its breath, so the help stays on the screen) */
+        pp_msw_n++;
+        return;
+    }
+    if (lv == 15u && sc >= 7u && sc < 12u) {             /* Level 16 (synthwave): how to make it, a line a bar */
+        pc_put(0u, PC_NEON[sc - 7u]);
+        pc_fnext = pc_dnow + 2600u;
+        pp_neon_n++;
+        return;
+    }
+    if (lv == 3u && sc == 17u) {                         /* Level 4 (reggae): the bridge's lead wails like a siren; Van loves it, right as it climbs */
+        pc_put((uint8_t)PC_VAN, "YEEEAAAAA DUUUUDE");
+        pp_dude_ln++;
+    }
+    if (lv == 4u && sc == 15u) {                         /* Level 5 (rock): the bar before her solo she calls it, right on the bar line (not a moment later, like the rest of the chat) */
+        pc_put(0u, "check out my solo!");
+        pp_solo_ln++;
+    }
     if (pc_trl == 1u) {                                  /* the mod answers a prank, in her own voice */
         pc_say((uint8_t)PC_MOD, pc_alt ? "nice try. same energy, new name" : PC_MODSAY[(pc_trw + lv) % 3u]);
         pc_trl = 2u;
@@ -11345,7 +11385,7 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
                 pc_ses_kick++;
         }
         pc_trl = 0u;
-    } else if (lv >= 3u && sc == 7u) {                   /* more sponsor each level: first the one read, then an affiliate link, then a second sponsor */
+    } else if (lv >= 3u && sc == 7u && PC_AFF[lv][0]) {                   /* more sponsor each level: first the one read, then an affiliate link, then a second sponsor */
         pc_say(0u, PC_AFF[lv]);
     } else if ((lv == 2u || lv == 4u || lv == 7u) && sc == 2u && eo_ppbvol <= 1.05f) {   /* busy songs: she points at the bass knob (DRAFT copy) */
         pc_say(0u, "cant hear your bass? knob 2 turns you up");
@@ -11354,15 +11394,15 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
     } else if (lv == 7u && (sc == 18u || sc == 19u || sc == 20u)) {   /* Level 8: she gets you ready for the key change, then calls it (DRAFT copy) */
         static const char *const KC[3] = {"ok chat. after this the whole song goes UP", "a whole step. new home. listen for it", "new key! find home again"};
         pc_say(0u, KC[sc - 18u]);
-    } else if (lv >= 4u && sc == 18u) {
+    } else if (lv >= 4u && sc == 18u && PC_AFF2[lv][0]) {
         pc_say(0u, PC_AFF2[lv]);
     } else if (lv >= 1u && sc == 5u) {                   /* the sponsor read: she is a creator now */
         pc_say(0u, PC_SPONSOR[lv]);
     } else if (sc == 16u) {
         pc_say(0u, SH_BRIDGE[lv]);
-    } else if (sc == 22u) {
+    } else if (sc == (lv == PP_MED ? 66u : 22u)) {
         pc_say(db, DB_OUT[lv]);
-    } else if (lv >= 1u && (sc == 9u || (sc == 13u && lv >= 3u) || (sc == 19u && lv >= 5u))) {
+    } else if (lv >= 1u && (sc == 9u || (sc == 13u && lv >= 3u && lv != PP_MED) || (sc == 19u && lv >= 5u))) {
         static const char *const ALT[3] = {"beep. i mean hi. i am new here", "new account. can you play freebird", "second!!"};
         pc_npr++;
         if (pc_npr == 3u) {                              /* the one kicked last comes back under a new name */
@@ -11392,7 +11432,7 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
     } else if (lv >= 1u && sc == 3u) {                   /* Van drops in: a treat, a few times a level, at set bars that nothing else uses */
         pc_say((uint8_t)PC_VAN, PC_VAN_LV[lv]);
         pc_nvan++;
-    } else if (lv >= 1u && sc == 6u) {
+    } else if (lv >= 1u && sc == (lv == PP_MED ? 8u : 6u)) {
         pc_say((uint8_t)PC_VAN, PC_VAN_SP[lv]);
         pc_nvan++;
     } else if (lv >= 1u && sc == 12u && pc_kicked) {
@@ -13304,6 +13344,8 @@ static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc)   /* a new bar: 
     pp_wk = (uint8_t)(pp_won ? (pp_wk + 1u) % 6u : lv % 6u);   /* each level starts on its own colour, then goes round: over the levels all six are seen */
     pp_won = 1u;
     pp_wt = now;
+    if ((lv == PP_MED && (sc & 7u) >= 6u) || (lv == 4u && sc == 15u) || (lv == 15u && sc >= 7u && sc < 12u))
+        return;                              /* (not over a line that matters: the medley's directions, the rock's solo, Level 16's five) */
     pc_say(0u, PP_WASH_LN[pp_wk]);
 }
 static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the room (the wall, the table, her, the mug) is multiplied by the colour and lifted a little, so a white is the colour and a dark stays dark. The chat is left alone */
@@ -13876,6 +13918,44 @@ static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC tu
         mtext(130, 12, &FONT_S, e, C_WHITE);
     }
 }
+static volatile uint8_t pp_wig;              /* 1 while she wears the wig (the tests read it) */
+static void pp_wig_draw(uint32_t now, int32_t ox, int32_t oy)   /* the classical songs (baroque, waltz, vivace, prelude, and the baroque that ends the medley): a powdered wig, drawn in code, no art. It drops onto her head and then moves with her */
+{
+    static const int8_t C[17][3] = {   /* the curls, on her body's own pixels: where, and how big. First the rolls down her sides, then the top, back to front */
+        {1, 62, 8}, {92, 62, 8}, {0, 47, 9}, {93, 47, 9}, {1, 31, 10}, {92, 31, 10}, {5, 15, 11}, {88, 15, 11},
+        {18, 3, 11}, {76, 3, 11}, {32, -2, 12}, {62, -2, 12}, {47, -4, 13}, {24, 10, 8}, {70, 10, 8}, {37, 8, 8}, {57, 8, 8}};
+    static uint32_t t0;
+    uint32_t lv = pp_lvl, on = (uint32_t)(pp_on && (pp_ph == PP_PLAY || pp_ph == PP_END) && (lv == 9u || lv == 10u || lv == 12u || lv == 13u || (lv == PP_MED && pp_ph == PP_PLAY && pp_mcur == PP_MN - 1u))), el, pass;
+    int32_t k, drop;
+    if (lv == 9u && pp_ph == PP_PLAY && (pp_bar < 5u || pp_bar == 255u))
+        on = 0u;                             /* (Level 10: it lands when she says so) */
+    if (!on) {
+        pp_wig = 0u;
+        return;
+    }
+    if (!pp_wig) {
+        pp_wig = 1u;
+        t0 = now;
+    }
+    el = now - t0;
+    drop = el < 350u ? 70 - (int32_t)(el * el * 70u / 122500u) : el < 500u ? -(int32_t)(el - 350u) / 40 : 0;   /* (it falls, sinks a little, settles) */
+    for (pass = 0; pass < 2u; pass++)        /* a dark edge round the whole wig, then the curls */
+        for (k = 0; k < 17; k++) {
+            int32_t x, y, rr = C[k][2] * 5 / 4;
+            bx_pt(C[k][0], C[k][1], &x, &y, ox, oy);
+            y -= drop;
+            if (!pass) {
+                mdisc(x, y, rr + 2, EO_RGB(22, 11, 34));
+                continue;
+            }
+            mdisc(x, y, rr, EO_RGB(178, 172, 200));                   /* the curl's shadow, its powder, and the roll's eye */
+            mdisc(x - 1, y - 1, rr - 2, EO_RGB(240, 236, 246));
+            if (k < 8) {
+                mdisc(x, y, rr / 2, EO_RGB(178, 172, 200));
+                mdisc(x - 1, y - 1, rr / 2 - 2, EO_RGB(240, 236, 246));
+            }
+        }
+}
 static void look_scene(uint32_t now)
 {
     if (pp_on && pp_pre) {
@@ -13949,6 +14029,7 @@ static void look_scene(uint32_t now)
                 spr_paint_rot(look_px_arc, EO_LOOK_ARC + (a ? EO_LOOK_ARC_OFF1 : EO_LOOK_ARC_OFF0), EO_LOOK_ARC_W, EO_LOOK_ARC_H,
                               ox + (a ? EO_LOOK_ARC_X1 : EO_LOOK_ARC_X0) * NUM / DEN, oy + EO_LOOK_ARC_Y * NUM / DEN, NUM, DEN);
         }
+        pp_wig_draw(now, ox, oy);                /* (under the indicator: it shines out of the wig like a jewel) */
         mdisc(icx, icy, r + 2, EO_RGB(22, 11, 34));
         mdisc(icx, icy, r, g ? g : EO_RGB(249, 151, 0));
         if (g)
@@ -14025,7 +14106,7 @@ static void look_scene(uint32_t now)
             for (k = 0; NM[pp_lvl][k] && n < 15u; k++)
                 lb[n++] = NM[pp_lvl][k];
             lb[n] = 0;
-            mtext(10, 218, &FONT_S, lb, EO_RGB(176, 138, 230));
+            mtext(text_w(&FONT_S, lb) > 90 ? 7 : 10, 218, &FONT_S, text_w(&FONT_S, lb) > 90 ? lb + 2 : lb, EO_RGB(176, 138, 230));   /* (a long name drops the "LV" so it stays in its box) */
         }
     } else
         mtext(10, 218, &FONT_S, FACES[look_face % EO_LOOK_FACE_N], EO_RGB(176, 138, 230));
@@ -16765,6 +16846,16 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_rk_tap_n;
     else if (!strcmp(what, "pprksy"))        /* Level 5: synth riff notes so far */
         *got = (int)pp_rk_sy_n;
+    else if (!strcmp(what, "ppwig"))         /* 1 while she wears the wig */
+        *got = (int)pp_wig;
+    else if (!strcmp(what, "ppmswn"))        /* the medley: switch lines said */
+        *got = (int)pp_msw_n;
+    else if (!strcmp(what, "ppneonn"))       /* Level 16: her five lines, how many said */
+        *got = (int)pp_neon_n;
+    else if (!strcmp(what, "ppdudeln"))      /* Level 4: times Van has cheered the siren */
+        *got = (int)pp_dude_ln;
+    else if (!strcmp(what, "ppsololn"))      /* Level 5: times she has announced her solo */
+        *got = (int)pp_solo_ln;
     else if (!strcmp(what, "pprkso"))        /* Level 5: solo notes so far */
         *got = (int)pp_rk_so_n;
     else if (!strcmp(what, "pprkcr"))        /* Level 5: crashes so far */
@@ -17034,6 +17125,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(pp_poff / 100u);
     else if (!strcmp(what, "pppzsame"))      /* 1 if the beat is in the bar it was in when the pause began */
         *got = pp_tbar == pp_pz_bar;
+    else if (!strcmp(what, "pprootpc"))      /* the root the band plays this bar, 0 C to 11 B, in the key it sounds in */
+        *got = pp_ch_now < PP_NCH ? (int)(((int32_t)PP_CH[pp_ch_now][0] + pp_keysemi + 24) % 12) : -1;
     else if (!strcmp(what, "pptbar"))        /* the bar the beat is in */
         *got = pp_tbar;
     else if (!strcmp(what, "ppbeat"))        /* 1 while the band plays */

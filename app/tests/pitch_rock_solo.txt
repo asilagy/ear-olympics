@@ -1,0 +1,61 @@
+# Level 5 (rock), 0.55.284: she says "check out my solo!" a bar before the solo starts, once
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset4 4
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 4
+expect ppauto 1
+wait 45000
+expect ppsololn 0
+expect pprkso 0
+wait 1600
+expect ppsololn 1
+expect pprkso 0
+shot rock_solo_line.png
+wait 2400
+expect pprkso >0
+shot rock_solo_on.png
+wait 6000
+expect ppsololn 1
