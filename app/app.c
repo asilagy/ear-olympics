@@ -17777,7 +17777,7 @@ int app_expect(const char *what, int *got)
         ts.prog = (uint8_t)(what[9] - '0');
         *got = (int)ts.prog;
     }
-    else if (!strcmp(what, "cdph"))          /* Chord Detective: the phase (0 title, 1 brief, 2 listen, 3 pin, 4 solved, 5 wrong, 6 teach, 7 memo, 8 level up, 9 done) */
+    else if (!strcmp(what, "cdph"))          /* Chord Detective: the phase (0 title, 1 brief, 2 listen, 3 lineup, 4 solved, 5 arrest, 6 teach, 7 memo, 8 level up, 9 done) */
         *got = (int)cd.ph;
     else if (!strcmp(what, "cdlvl"))
         *got = (int)cd.lvl;
@@ -17787,16 +17787,16 @@ int app_expect(const char *what, int *got)
         *got = (int)CD_TOP;
     else if (!strcmp(what, "cdlen"))
         *got = (int)cd.p.n;
-    else if (!strcmp(what, "cdslot"))        /* the slot to pin next */
-        *got = (int)cd.slot;
+    else if (!strcmp(what, "cdnopt"))        /* suspects in the lineup */
+        *got = (int)cd.p.nopt;
     else if (!strcmp(what, "cdcase"))
         *got = (int)cd.p.cs;
     else if (!strcmp(what, "cdhome"))        /* home, as semitones from C */
         *got = (int)cd.p.home;
-    else if (!strcmp(what, "cdfx"))          /* the effect on screen: 0 none, 1 the smash zoom, 2 the whip */
-        *got = (int)cd.fx;
     else if (!strcmp(what, "cdmoved"))       /* 1: home is not C */
         *got = cd.p.home != 0;
+    else if (!strcmp(what, "cdfx"))          /* the effect on screen: 0 none, 1 the smash zoom, 2 the whip */
+        *got = (int)cd.fx;
     else if (!strcmp(what, "cdsmash")) {     /* a test hook: he says the "slop" outburst now (it smashes in on his face) */
         cd.smash_t = plat_ms() - 10000u;
         cd_say(CD_L_ASIDE2[4], "", 0);
@@ -17811,9 +17811,38 @@ int app_expect(const char *what, int *got)
         *got = cd_fit_max() <= 72;
     else if (!strcmp(what, "cdchord"))       /* the chord voices sounding now: how many */
         *got = (eo_chord_note[0] >= 0) + (eo_chord_note[1] >= 0) + (eo_chord_note[2] >= 0);
-    else if (!strcmp(what, "cdrightkey"))    /* the key of the card to pin next */
-        *got = (int)cd_role_key(cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u]);
-    else if (!strcmp(what, "cdaside")) {     /* a test hook: the next right pin is an aside */
+    else if (!strcmp(what, "cdrev"))         /* how many slots show their numeral */
+        *got = (cd.rev[0] != 0xFFu) + (cd.rev[1] != 0xFFu) + (cd.rev[2] != 0xFFu) + (cd.rev[3] != 0xFFu) + (cd.rev[4] != 0xFFu);
+    else if (!strcmp(what, "cdrevall"))      /* 1: every slot shows its numeral */
+        *got = (cd.rev[0] != 0xFFu) + (cd.rev[1] != 0xFFu) + (cd.rev[2] != 0xFFu) + (cd.rev[3] != 0xFFu) + (cd.rev[4] != 0xFFu) == cd.p.n;
+    else if (!strcmp(what, "cdrightkey"))    /* the culprit's key */
+        *got = (int)CD_OPT_KEY[cd.p.ans];
+    else if (!strcmp(what, "cdkind"))        /* the case's kind: 0 you solve, 1 he accuses one first, 2 a planted light */
+        *got = (int)cd.kind;
+    else if (!strncmp(what, "cdkindset", 9)) {   /* "cdkindsetN": the next case is of kind N */
+        cd.force_kind = (uint8_t)(what[9] - '0');
+        *got = (int)cd.force_kind;
+    } else if (!strcmp(what, "cdtrickkey"))  /* the key of the suspect he accuses, or of the planted light */
+        *got = (int)CD_OPT_KEY[cd.trick];
+    else if (!strcmp(what, "cdtrickright"))  /* 1: his accused suspect is the culprit */
+        *got = cd.trick == cd.p.ans;
+    else if (!strcmp(what, "cdtrickwrong")) {   /* a test hook: make his accused suspect (or the planted one) an innocent one */
+        if (cd.trick == cd.p.ans)
+            cd.trick = (uint8_t)((cd.p.ans + 1u) % cd.p.nopt);
+        *got = 1;
+    } else if (!strcmp(what, "cdlit")) {     /* the keys lit bright now, as a bit per key */
+        uint32_t b2 = 0, m2 = 0, d2 = 0;
+        cd_key_levels(&b2, &m2, &d2);
+        *got = (int)b2;
+    } else if (!strcmp(what, "cdtricklit")) {   /* 1: the trick suspect's key is lit bright now (the planted light) */
+        uint32_t b2 = 0, m2 = 0, d2 = 0;
+        cd_key_levels(&b2, &m2, &d2);
+        *got = (b2 >> CD_OPT_KEY[cd.trick]) & 1u;
+    } else if (!strcmp(what, "cdmid")) {     /* the keys lit half now */
+        uint32_t b2 = 0, m2 = 0, d2 = 0;
+        cd_key_levels(&b2, &m2, &d2);
+        *got = (int)m2;
+    } else if (!strcmp(what, "cdaside")) {   /* a test hook: the next solved case gets an aside */
         cd_force_aside = 1;
         *got = 1;
     } else if (!strncmp(what, "cdtopset", 8)) {   /* "cdtopsetN": the levels passed are N */
@@ -17822,19 +17851,19 @@ int app_expect(const char *what, int *got)
     } else if (!strncmp(what, "cdprogset", 9)) {  /* "cdprogsetN": N cases already solved at this level */
         cd.prog = (uint8_t)(what[9] - '0');
         *got = (int)cd.prog;
-    } else if (!strcmp(what, "cdhitright")) {   /* test hooks, as a key pressed: the right card, a wrong one, the whole case right */
-        cd_press(1u << cd_role_key(cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u]), 0);
-        *got = 1;
+    } else if (!strcmp(what, "cdhitright")) {   /* test hooks, as a key pressed: the culprit; the trick one (his accused, or the planted); another innocent one */
+        cd_press(1u << CD_OPT_KEY[cd.p.ans], 0);
+        *got = (int)cd.ph;
+    } else if (!strcmp(what, "cdhittrick")) {
+        cd_press(1u << CD_OPT_KEY[cd.trick], 0);
+        *got = (int)cd.ph;
     } else if (!strcmp(what, "cdhitwrong")) {
-        const cd_level_t *lv = cd_level(cd.lvl);
-        uint32_t i, want = cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u];
-        for (i = 0; i < cd_ncards(lv) && lv->cards[i] == want; i++)
-            ;
-        cd_press(1u << cd_role_key(lv->cards[i]), 0);
-        *got = 1;
-    } else if (!strcmp(what, "cdsolve")) {
-        while (cd.ph == CD_PIN && cd.slot < cd.p.n)
-            cd_press(1u << cd_role_key(cd.p.r[cd.slot]), 0);
+        uint32_t w = (cd.p.ans + 1u) % cd.p.nopt;
+        if (w == cd.trick && cd.p.nopt > 2u)
+            w = (w + 1u) % cd.p.nopt;
+        if (w == cd.p.ans)
+            w = (w + 1u) % cd.p.nopt;
+        cd_press(1u << CD_OPT_KEY[w], 0);
         *got = (int)cd.ph;
     } else if (!strcmp(what, "ttph"))        /* Tuna Tuner: the phase (0 title, 1 tune, 2 right, 3 teach, 4 memo, 5 level up, 6 done) */
         *got = (int)tt.ph;

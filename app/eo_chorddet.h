@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
-/* Chord Detective: the raccoon's game. A progression of chords plays, and you pin each chord onto his red-string board
- * in order, on the key of its card. The chords are roles, not numbers: home is the alibi, the five is the motive (the
- * tension), the four is the getaway, minor chords are secrets. Each round is a case file that reskins the main roles
- * (in the orange juice case the five is the factory). From level 6 the home key moves, but the cards stay on their keys:
- * a role is a role in any key. The levels, the progressions, the cases, the voicings and the puzzle maker. Pure C
- * (tests/host/chorddet_test.c builds it natively). */
+/* Chord Detective: the raccoon's game. A case file plays: home, then a chord progression. A lineup of suspects stands on
+ * his board, each a progression named in Roman numerals (I vi IV V), each on its own key. Pick the one that played. The
+ * numerals are the lesson; the roles (home is the alibi, the five the motive, minor chords are secrets) are the flavour.
+ * Each round is a case file. From level 6 home moves, and the numerals stay the same: a progression is a progression in
+ * any key. The levels, the progressions, the cases, the voicings and the case maker. Pure C (tests/host/chorddet_test.c
+ * builds it natively). */
 #pragma once
 #include "eo_music.h"
 
@@ -17,26 +17,25 @@
 enum { CR_I, CR_ii, CR_IV, CR_V, CR_vi, CR_i, CR_iv, CR_bVI, CR_bVII, CR_II, CR_III, CR_N };
 enum { CQ_MAJ, CQ_MIN };
 enum { CF_HOME, CF_GETAWAY, CF_MOTIVE, CF_OTHER };       /* the three roles a case reskins (the major or the minor one) */
-typedef struct { uint8_t root, q, fn; const char *name; } cd_role_t;
+typedef struct { uint8_t root, q, fn; const char *name, *num; } cd_role_t;
 static const cd_role_t CD_ROLE[CR_N] = {
-    {0, CQ_MAJ, CF_HOME, "HOME"},            /* the alibi */
-    {2, CQ_MIN, CF_OTHER, "LOOKOUT"},        /* sets up the motive */
-    {5, CQ_MAJ, CF_GETAWAY, "GETAWAY"},
-    {7, CQ_MAJ, CF_MOTIVE, "MOTIVE"},        /* the tension */
-    {9, CQ_MIN, CF_OTHER, "SECRET"},         /* a minor chord: a secret */
-    {0, CQ_MIN, CF_HOME, "HIDEOUT"},         /* home, in a minor key */
-    {5, CQ_MIN, CF_GETAWAY, "COVER-UP"},
-    {8, CQ_MAJ, CF_OTHER, "STASH"},
-    {10, CQ_MAJ, CF_OTHER, "BACK DOOR"},
-    {2, CQ_MAJ, CF_OTHER, "SNITCH"},         /* the five of the five: it tips off the motive */
-    {4, CQ_MAJ, CF_OTHER, "MOLE"},           /* the five of the secret */
+    {0, CQ_MAJ, CF_HOME, "HOME", "I"},            /* the alibi */
+    {2, CQ_MIN, CF_OTHER, "LOOKOUT", "ii"},        /* sets up the motive */
+    {5, CQ_MAJ, CF_GETAWAY, "GETAWAY", "IV"},
+    {7, CQ_MAJ, CF_MOTIVE, "MOTIVE", "V"},        /* the tension */
+    {9, CQ_MIN, CF_OTHER, "SECRET", "vi"},         /* a minor chord: a secret */
+    {0, CQ_MIN, CF_HOME, "HIDEOUT", "i"},         /* home, in a minor key */
+    {5, CQ_MIN, CF_GETAWAY, "COVER-UP", "iv"},
+    {8, CQ_MAJ, CF_OTHER, "STASH", "bVI"},
+    {10, CQ_MAJ, CF_OTHER, "BACK DOOR", "bVII"},
+    {2, CQ_MAJ, CF_OTHER, "SNITCH", "II"},         /* the five of the five: it tips off the motive */
+    {4, CQ_MAJ, CF_OTHER, "MOLE", "III"},           /* the five of the secret */
 };
 static inline uint32_t cd_role_key(uint32_t r) { return CD_HOME_KEY + CD_ROLE[r].root; }
 
 typedef struct {
-    uint8_t cards[6];                    /* the roles you choose between (0xFF ends the list); no two share a key */
+    uint8_t nopt;                        /* suspects in the lineup (2 to 4) */
     uint8_t shift;                       /* home moves from round to round */
-    uint8_t reveal;                      /* the first chord is pinned for you */
     uint8_t rounds;                      /* cases solved first try to pass the level */
     uint8_t first, count;                /* the level's progressions: CD_PROG[first .. first + count - 1] */
 } cd_level_t;
@@ -64,64 +63,83 @@ static const uint8_t CD_PROG[][CD_MAX_LEN] = {
 #undef X
 #define CD_NPROG (sizeof CD_PROG / sizeof CD_PROG[0])
 
-/* Fields: cards, shift, reveal, rounds, first, count. One new thing per level. */
+/* Fields: nopt, shift, rounds, first, count. One new thing per level. */
 static const cd_level_t CD_LV[CD_LEVELS] = {
-    /*1*/ {{CR_I, CR_IV, CR_V, 0xFF}, 0, 1, 4, 0, 6},                            /* home, getaway, motive */
-    /*2*/ {{CR_I, CR_IV, CR_V, CR_vi, 0xFF}, 0, 1, 5, 6, 5},                     /* the secret (a minor chord) */
-    /*3*/ {{CR_I, CR_ii, CR_IV, CR_V, CR_vi, 0xFF}, 0, 0, 5, 11, 6},             /* the lookout; nothing pinned for you now */
-    /*4*/ {{CR_i, CR_iv, CR_V, CR_bVI, CR_bVII, 0xFF}, 0, 0, 5, 17, 6},          /* a minor key: the hideout */
-    /*5*/ {{CR_I, CR_II, CR_III, CR_IV, CR_V, CR_vi}, 0, 0, 5, 25, 6},           /* the tip-offs */
-    /*6*/ {{CR_I, CR_ii, CR_IV, CR_V, CR_vi, 0xFF}, 1, 0, 5, 6, 11},             /* home moves: levels 2 and 3 in any key */
-    /*7*/ {{CR_i, CR_iv, CR_V, CR_bVI, CR_bVII, 0xFF}, 1, 0, 5, 17, 8},          /* the minor key, in any key */
-    /*8*/ {{CR_I, CR_II, CR_III, CR_IV, CR_V, CR_vi}, 1, 0, 6, 25, 6},           /* the synthesizer case */
+    /*1*/ {2, 0, 4, 0, 6},                /* two suspects: the three main chords (I, IV, V) */
+    /*2*/ {3, 0, 5, 0, 11},               /* three suspects, and the minor six (vi): the pop progressions */
+    /*3*/ {3, 0, 5, 6, 11},               /* and the two (ii): the two-five-one family */
+    /*4*/ {3, 0, 5, 17, 8},               /* a minor key */
+    /*5*/ {3, 0, 5, 25, 6},               /* the tip-offs (secondary dominants: II, III) */
+    /*6*/ {4, 1, 5, 0, 17},               /* four suspects, and home moves */
+    /*7*/ {4, 1, 5, 17, 8},               /* the minor key, in any key */
+    /*8*/ {4, 1, 6, 6, 25},               /* everything: the synthesizer case */
 };
 static inline const cd_level_t *cd_level(uint32_t level)   /* 1-based, clamped */
 {
     return &CD_LV[level < 1u ? 0u : level > CD_LEVELS ? CD_LEVELS - 1u : level - 1u];
 }
-static inline uint32_t cd_ncards(const cd_level_t *lv)
+static inline uint32_t cd_prog_len(uint32_t pi)
 {
     uint32_t n = 0;
-    while (n < 6u && lv->cards[n] != 0xFFu)
+    while (n < CD_MAX_LEN && CD_PROG[pi][n] != 0xFFu)
         n++;
     return n;
 }
-static inline int cd_card_of_key(const cd_level_t *lv, uint32_t key)   /* the role whose card is on this key, or -1 */
+static inline uint32_t cd_numerals(uint32_t pi, char *out, uint32_t cap)   /* "I vi IV V" -> its length */
 {
-    uint32_t i, n = cd_ncards(lv);
-    for (i = 0; i < n; i++)
-        if (cd_role_key(lv->cards[i]) == key)
-            return lv->cards[i];
-    return -1;
+    uint32_t i, n = 0, len = cd_prog_len(pi);
+    for (i = 0; i < len; i++) {
+        const char *t = CD_ROLE[CD_PROG[pi][i]].num;
+        if (i && n + 1u < cap)
+            out[n++] = ' ';
+        while (*t && n + 1u < cap)
+            out[n++] = *t++;
+    }
+    out[n] = 0;
+    return n;
 }
-
-/* the cases: each reskins home, the getaway and the motive, and has its absurd photo (where a wrong string goes) */
-typedef struct { const char *title, *home, *getaway, *motive, *photo; } cd_case_t;
-#define CD_CASES 8u
-#define CD_CASE_SYNTH 7u                 /* the last one: the last level's case */
-static const cd_case_t CD_CASE[CD_CASES] = {
-    {"THE ORANGE JUICE CASE", "THE CARTON", "THE TRUCK", "THE FACTORY", "A JUICE BOX"},
-    {"THE RED LIGHT CASE", "THE CORNER", "THE ALLEY", "THE LIGHTS", "A PIGEON"},
-    {"THE ELEVATOR CASE", "THE LOBBY", "THE STAIRS", "FLOOR 13", "A BREATH MINT"},
-    {"THE SOCK CASE", "THE DRAWER", "THE DRYER", "THE LINT TRAP", "ONE SOCK"},
-    {"THE TWELVE NOTES CASE", "MONTH ONE", "THE CALENDAR", "THE COMMITTEE", "A WALL CLOCK"},
-    {"THE FM-2 CASE", "THE FM-1", "THE BOX", "THE FM-2", "THE MANUAL"},
-    {"THE BIG MAJOR CASE", "BIG MAJOR", "THE SMILE", "THE LABEL", "A SMILEY FACE"},
-    {"THE SYNTHESIZER CASE", "THE KEYS", "THE SPEAKER", "THE CODE", "A RACCOON"},
-};
-static inline const char *cd_card_name(uint32_t c, uint32_t role)   /* a role's card, as this case calls it */
+/* the famous ones get a nickname on their mugshot (0: none) */
+static inline const char *cd_nick(uint32_t pi)
 {
-    const cd_case_t *k = &CD_CASE[c < CD_CASES ? c : 0u];
-    switch (CD_ROLE[role].fn) {
-    case CF_HOME: return k->home;
-    case CF_GETAWAY: return k->getaway;
-    case CF_MOTIVE: return k->motive;
-    default: return CD_ROLE[role].name;
+    switch (pi) {
+    case 0: return "THE THREE-CHORD";
+    case 2: return "THE CLASSIC";
+    case 6: return "THE POP ANTHEM";
+    case 7: return "THE DOO-WOP";
+    case 9: return "THE SAD POP";
+    case 11: return "THE JAZZ ONE";
+    case 13: return "THE TURNAROUND";
+    case 18: return "THE EPIC";
+    case 19: return "THE FLAMENCO";
+    case 26: return "THE TEARJERKER";
+    default: return 0;
     }
 }
 
+/* the fun rounds */
+enum { CDK_NORMAL, CDK_HIS, CDK_PLANTED };   /* a case you solve; one he solves first (often wrong: you overrule him); a light planted to fool you */
+static inline uint32_t cd_kind(uint32_t level, uint32_t case_no, uint32_t *rng)   /* case_no counts this visit's cases from 0 */
+{
+    if (case_no % 3u == 2u)              /* every third case he jumps in with his own theory */
+        return CDK_HIS;
+    if (level >= 3u && eo_rng(rng) % 4u == 0u)
+        return CDK_PLANTED;
+    return CDK_NORMAL;
+}
+
+/* the cases: a title each (his opener and verdict are in eo_cd_game.h) */
+typedef struct { const char *title; } cd_case_t;
+#define CD_CASES 8u
+#define CD_CASE_SYNTH 7u                 /* the last one: the last level's case */
+static const cd_case_t CD_CASE[CD_CASES] = {
+    {"THE ORANGE JUICE CASE"}, {"THE RED LIGHT CASE"}, {"THE ELEVATOR CASE"}, {"THE SOCK CASE"},
+    {"THE TWELVE NOTES CASE"}, {"THE FM-2 CASE"}, {"THE BIG MAJOR CASE"}, {"THE SYNTHESIZER CASE"},
+};
+
+#define CD_MAX_OPT 4u
 typedef struct {
     uint8_t n;                           /* chords */
+    uint8_t opt[CD_MAX_OPT], nopt, ans;  /* the lineup: each suspect's progression (CD_PROG), how many, and which is the culprit */
     uint8_t r[CD_MAX_LEN];               /* each chord's role */
     uint8_t prog;                        /* which progression (CD_PROG) */
     uint8_t cs;                          /* which case */
@@ -185,9 +203,38 @@ static inline void cd_generate(uint32_t level, uint32_t *rng, uint32_t last_prog
         if (p->cs == last_case)
             p->cs = (uint8_t)((p->cs + 1u) % (CD_CASES - 1u));
     }
+    p->nopt = lv->nopt;                  /* the lineup: the culprit in a random place, the others from the level's own, all different */
+    p->ans = (uint8_t)(eo_rng(rng) % lv->nopt);
+    for (i = 0; i < lv->nopt; i++) {
+        uint32_t c, k, tries = 0;
+        if (i == p->ans) {
+            p->opt[i] = (uint8_t)pi;
+            continue;
+        }
+        for (;;) {
+            int dup = 0;
+            c = lv->first + eo_rng(rng) % lv->count;
+            for (k = 0; k < i; k++)
+                dup |= p->opt[k] == c && k != p->ans;
+            dup |= c == pi;
+            if (!dup && (cd_prog_len(c) == p->n || tries > 20u))
+                break;                   /* (the same length if it can: then length alone gives nothing away) */
+            tries++;
+        }
+        p->opt[i] = (uint8_t)c;
+    }
     p->home = 0;
     if (lv->shift) {                     /* home moves: F3 to F#4, never C two cases running */
         int32_t h = (int32_t)(eo_rng(rng) % 12u) - 5;
         p->home = (int8_t)(h == 0 ? 2 : h);
     }
+}
+
+/* the suspect he accuses (his theory: wrong two times in three) or the one a planted light points at (always wrong) */
+static inline uint32_t cd_trick(const cd_puzzle_t *p, uint32_t kind, uint32_t *rng)
+{
+    uint32_t w = (p->ans + 1u + eo_rng(rng) % (p->nopt - 1u)) % p->nopt;   /* a wrong one, at random */
+    if (kind == CDK_HIS && eo_rng(rng) % 3u == 0u)
+        return p->ans;                   /* (sometimes he is right, so you have to listen, not just disagree) */
+    return w;
 }

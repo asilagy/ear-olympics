@@ -1,0 +1,64 @@
+# Chord Detective, the fun rounds. His theory: he accuses a suspect first (a red string to it, its key half lit); overrule him
+# and you're right; agree when he's wrong and "we both got played". A planted light: a wrong suspect's key lights while
+# the case plays; falling for it gets its own line.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+expect sel 6
+tap PLAY
+wait 100
+expect cdkindset1 1
+tap PLAY
+wait 100
+tap PLAY
+wait 8000
+expect cdph 3
+expect cdkind 1
+expect cdtrickwrong 1
+shot cd_accuse.png
+expect cdhitright 4
+wait 1500
+shot cd_overruled.png
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect cdkindset1 1
+tap PLAY
+wait 100
+tap PLAY
+wait 8000
+expect cdph 3
+expect cdtrickwrong 1
+expect cdhittrick 5
+wait 300
+shot cd_both_played.png
+wait 15000
+expect cdph 6
+tap HOME
+wait 100
+expect cdtopset2 2
+tap PLAY
+wait 100
+expect cdlvl 3
+expect cdkindset2 2
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect cdkind 2
+wait 2400
+shot cd_planted.png
+expect cdtricklit 1
+wait 6000
+expect cdph 3
+expect cdhittrick 5
+wait 400
+shot cd_planted_got.png

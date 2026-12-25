@@ -1,10 +1,15 @@
-# Chord Detective: design draft (0.55.293)
+# Chord Detective: design draft (0.55.304)
 
-**Status: DRAFT.** Built on the branch `claude/chord-detective` and checked in the host simulator only. Nothing here has
-run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
+**Status: DRAFT.** Built on the branch `claude/chord-detective-fun` and checked in the host simulator only. Nothing here
+has run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
-Chord Detective is the raccoon's game: chord progressions. It sits in the Sol compilation (harmony) beside Chord Dogtor,
-Scale Racer and Tweet Sheet. The lines are on their own sheet: `docs/CHORD-DETECTIVE-LINES.md`.
+Chord Detective is the raccoon's game: chord progressions, learned as wholes and named in Roman numerals (I vi IV V). It
+sits in the Sol compilation (harmony) beside Chord Dogtor, Scale Racer and Tweet Sheet. The lines are on their own sheet:
+`docs/CHORD-DETECTIVE-LINES.md`.
+
+**What changed in 0.55.304 (the owner's notes after trying 0.55.293).** The game was about pinning chords one at a time,
+which was not the idea: it is about hearing a progression as a whole and knowing it by its numerals. And it should be fun
+and funny, not a quiz. So the round is now a lineup of suspects, and the jokes come from him being wrong, not you.
 
 ## The raccoon
 
@@ -39,90 +44,93 @@ Readability of the tiny size on the real 240 x 240 screen is the open question; 
 
 ## A round: a case file
 
-1. **The case opens.** A case title on tape across the top of the board and his opener (the orange juice case: "Every
-   carton tastes the same. EVERY ONE."). Any key, or a few seconds, and it plays.
-2. **Listen.** Home's note sounds alone, then the progression: 3 to 5 chords, a close voicing in the middle of the
-   keyboard with the root as a bass. Nothing lights: it is an ear game. The empty slots on the board light one by one as
-   each chord sounds, so you can count them.
-3. **Pin them, in order.** The cards you can pin sit under the board with their keys; each card has its own key, always
-   the same one. Press the key of the first chord's card, then the next. A right pin plays that chord, pins the card, runs
-   the red string to it, and he builds his theory out of it ("THE TRUCK. The getaway. Leaving the scene. quietly.").
-   PLAY hears the case again, as often as you like, with the cards pinned so far lighting as they play.
-4. **The theory clicks.** The last right pin starts the whip: the camera flies along the red string from pin to pin, the
-   board tilting like a mode-7 floor, while the whole case plays with every card lit, and he gives the verdict ("THE
-   FACTORY. It always comes back to the factory."). Then the next case starts by itself (any key sooner).
-5. **A wrong pin.** The string flies off to the case's absurd photo (a juice box, a pigeon, one sock), he reacts, then he
-   plays what you pinned ("You pinned this."), what it was ("It was this. HEAR IT?", its card showing in the slot), and the
-   whole case again with every card showing and lighting as it plays. Every mistake plays the right answer. That case does
-   not count; any key opens a new one.
+1. **The case opens.** A case title on tape and his opener ("Every carton tastes the same. EVERY ONE."). Any key, or a
+   few seconds, and it plays.
+2. **Listen.** Home's note alone, then the whole progression: 3 to 5 chords, a close voicing in the middle of the keyboard
+   with the root as a bass. The empty slots on the board light one by one as each chord sounds, so you can count them.
+   The lineup is already on the board while you listen.
+3. **The lineup.** Two to four suspects, each a mugshot with its Roman numerals (I V vi IV) and, for the famous ones, a
+   nickname (THE POP ANTHEM, THE DOO-WOP, THE JAZZ ONE). Each stands on its own key: F4, G4, A4, B4 (white keys, as Chord
+   Dogtor's answers). Press the one that played. PLAY hears the case again, as often as you like. Suspects have the same
+   number of chords where the level allows, so counting alone gives nothing away.
+4. **Right.** The camera whips along the red string (mode 7, the board tilting like a floor) while the case plays again
+   and its numerals fill into the slots, chord by chord, joined by string. That replay is the lesson: you hear the
+   progression and see its numerals at the same time. Then his verdict and the next case.
+5. **Wrong: he arrests the innocent suspect.** Bars come down over the mugshot you picked, a red ARRESTED stamp, and an
+   outburst on his face ("Case closed. I V I DID IT."). Then he plays your pick with its numerals filling in ("You picked
+   I V I. the innocent one."), then the culprit ("It was I IV V. HEAR IT?"). Getting it wrong is a joke you get to see,
+   and the side-by-side is the lesson. That case does not count; any key opens a new one.
 
-Only cases solved with no wrong pin count toward a level. There is no clock. HOME goes back to the select. On his title,
-K1 picks the level among the open ones (debug mode opens all).
+Only cases solved first try count toward a level. There is no clock. HOME goes back to the select. On his title, K1 picks
+the level among the open ones (debug mode opens all).
 
-## Roles, not numbers
+## The fun rounds (flip who's wrong)
 
-The cards are roles, never bare numerals. A card's key is its chord's root counted from home, as if home were C, so on the
-early levels the key you press is the chord's own root. From level 6 home moves to another key every case, but the cards
-stay on their keys: a role is a role in any key.
+- **His theory** (every third case, from level 1): as the lineup appears he jumps in and accuses one, with a red string to
+  it and its key half lit ("I already know. I V I. check if you want. you won't need to."). He is wrong two times in three.
+  Overrule him and you're right: "You overruled me. AND YOU'RE RIGHT. i hate that." Go along with him when he's wrong:
+  "We BOTH got played. by a chord progression." When he happens to be right, he is insufferable about it. Because he is
+  sometimes right, you have to listen, not just disagree.
+- **The planted light** (about one case in four from level 3): while the case plays, a wrong suspect's key lights up and
+  its mugshot glows, as if it were evidence. Ignore it and he is proud of you ("You ignored the light. GOOD. It was
+  planted."). Fall for it: "THEY GOT TO YOU. trust your ears. only your ears." It bucks the usual ear-training habit of
+  lighting the answer, and teaches beginners to trust their ears over the lights.
 
-| Role (default name) | Chord | Key | Picture |
-|---|---|---|---|
-| HOME, the alibi | major one | C4 | a house |
-| GETAWAY | major four | F4 | an arrow |
-| MOTIVE, the tension | major five | G4 | a lightning bolt |
-| SECRET | minor six | A4 | a question mark, dark corner (minor) |
-| LOOKOUT | minor two | D4 | question mark, dark corner |
-| HIDEOUT (home in a minor key) | minor one | C4 | a house, dark corner |
-| COVER-UP | minor four | F4 | an arrow, dark corner |
-| STASH | major flat six | G#4 | a question mark |
-| BACK DOOR | major flat seven | A#4 | a question mark |
-| SNITCH (tips off the motive) | major two (the five of the five) | D4 | a question mark |
-| MOLE (points at the secret) | major three (the five of the six) | E4 | a question mark |
+## Three sizes, two layouts
 
-No level uses two cards on one key (a test checks it). Each case reskins home, the getaway and the motive (in the orange
-juice case the motive is THE FACTORY; at the red light it is THE LIGHTS); the others keep their names.
+His captions mix three text sizes in one line (big for outbursts, normal, tiny and dim for muttering). Ordinary lines keep
+one baseline with the loud words white; manic asides (lines starting `~`) are a ransom note: words knocked up, down and
+sideways, the loud words yellow, popping up out of order every 60 ms. A line that starts with `!` smashes in on his face
+(going red, the screen shaking, the big words over it; never twice within 3 s). When most of a line is mutter, the camera
+pulls back (a dark edge round the board, he is small and twitching). Every line is checked to fit the words' box.
 
 ## The level ladder (default)
 
-| Level | Cards | What is new | Progressions (examples) | Cases to pass |
+| Level | Suspects | Progressions | Also | Cases to pass |
 |---|---|---|---|---|
-| 1 | home, getaway, motive | the first card is pinned for you | I-IV-V, I-V-I, I-IV-V-I | 4 |
-| 2 | + secret | a minor chord (first card still pinned) | I-V-vi-IV, I-vi-IV-V, vi-IV-I-V | 5 |
-| 3 | + lookout | the two-five-one family; nothing pinned for you now | ii-V-I, I-vi-ii-V | 5 |
-| 4 | hideout, cover-up, motive, stash, back door | a minor key (a memo first) | i-iv-V-i, i-bVI-bVII-i, i-bVII-bVI-V | 5 |
-| 5 | home, snitch, mole, getaway, motive, secret | secondary dominants (the tip-offs) | I-II-V-I, I-III-vi-IV | 5 |
-| 6 | as level 3 | home moves every case (a memo first) | levels 2 and 3, in any key | 5 |
-| 7 | as level 4 | the minor key, in any key; 5-chord cases | | 5 |
-| 8 | as level 5 | the synthesizer case, in any key | | 6 |
+| 1 | 2 | I, IV and V: I IV V, I V I, I IV V I, I V IV I, I IV I V, I V I IV | | 4 |
+| 2 | 3 | and the minor six: I V vi IV, I vi IV V, I IV vi V, vi IV I V, I vi V I | | 5 |
+| 3 | 3 | and the two: ii V I, I ii V I, I vi ii V, ii V I vi, I IV ii V, vi ii V I | planted lights start | 5 |
+| 4 | 3 | a minor key: i iv V i, i bVI bVII i, i bVII bVI V, i bVI iv V, and 4 more | a memo first | 5 |
+| 5 | 3 | secondary dominants: I II V I, I III vi IV, I vi II V, and 3 more | | 5 |
+| 6 | 4 | levels 1 to 3, in any key | home moves (a memo first) | 5 |
+| 7 | 4 | the minor key, in any key | | 5 |
+| 8 | 4 | levels 2 to 5 | the synthesizer case | 6 |
 
-Passing a level saves it and opens the next. 31 progressions in all (`CD_PROG` in `app/eo_chorddet.h`). The same
-progression never comes twice running, nor the same case.
+Lower case is minor (vi, ii, i, iv); b is flat (bVI, bVII). Passing a level saves it and opens the next. 31 progressions
+in all (`CD_PROG` in `app/eo_chorddet.h`). The same progression never comes twice running, nor the same case.
 
 ## Cases (default: seven, plus the last level's)
 
 The Orange Juice Case, The Red Light Case, The Elevator Case, The Sock Case, The Twelve Notes Case, The FM-2 Case, The Big
-Major Case, and The Synthesizer Case, kept for level 8. Each has an opener, a verdict, three card names and an absurd
-photo. A case is picked at random each round (not the one before).
+Major Case, and The Synthesizer Case, kept for level 8. Each has an opener and a verdict. A case is picked at random each round (not the one before).
 
-## Asides and the wall-breaks
+## Asides
 
-About one right pin in five (never two within four pins) he says an aside instead of the pin line, tiered by level:
-everyday plots on levels 1 to 3 (432 Hz, "sus", who decided the keys light up), the cast on 4 to 6 (the cat's perfect
-pitch, the alien's snack runs, the gap on his board where someone should be, the number in the corner, "WHO DESIGNED THIS
-SLOP?" answered warmly under his breath), and the synthesizer and "Not you. NEVER YOU." on 7 and 8. About one right pin in
-four that is not an aside is an outburst ("YES. YES. Pin it.").
+About one solved case in four (never two within three) gets an aside instead of the verdict, tiered by level: everyday
+plots on levels 1 to 3 (432 Hz, "sus", who decided the keys light up), the cast on 4 to 6 (the cat's perfect pitch, the
+alien's snack runs, the number in the corner, "WHO DESIGNED THIS SLOP?" answered warmly under his breath), and the
+synthesizer and "Not you. NEVER YOU." on 7 and 8. About one in three of the rest is an outburst ("I V vi IV. I KNEW IT.").
 
 ## Sound
 
-Chords use Chord Dogtor's four chord voices (three are used) and the drone as the bass. Home's note sounds alone first.
-A chord lasts about 1.15 s at normal speed (the speed setting changes it, kept between 0.6 and 2.2 s). Level up is a quick
-three-note rising stinger. No new samples.
+Chords use Chord Dogtor's chord voices (three of four) and the drone as the bass. A chord lasts about 1.15 s at normal
+speed (the speed setting changes it, kept between 0.6 and 2.2 s). No new samples.
+
+## Ideas not built yet
+
+- **Fake-out cases:** he swears it's THE POP ANTHEM, the first three chords match, and the last one swerves. Two suspects
+  that share an opening, so you have to hear the ending.
+- **Call-backs:** arrested suspects stay on his board as a wall of shame between cases, and he apologises to them later.
+- **The suspect talks:** each nicknamed progression gets a one-line alibi in its own little voice ("I was at the prom. All
+  night. Ask anyone.").
+- **Boss interrogation:** the Arcade's boss round (the design doc marks the game boss-capable): one long progression, and
+  he asks which chord was the lie.
+- **Sing-back:** after a solve, he hums the bass line and you play the roots back on the keys.
+- **The gap on his board:** in Act 2, a lineup with an empty mugshot slot where the hedgehog should be.
 
 ## Open questions for the owner
 
-- The three sizes: is the tiny mutter readable on the device? Is the smash zoom too often or too long?
-- The level ladder, the cases and the card names (all defaults).
-- Should the slots light as chords play while you listen (it helps counting but tells you how many there are)?
-- A boss round for the Arcade (the design doc marks the game boss-capable) is not built.
-- The raccoon's character art is reused from the cast (pose 0, and pose 1 for outbursts); the zoom reads his face from
-  the 96 x 72 cast picture scaled three times, so it is chunky on purpose.
+- The level ladder, the suspect counts and the nicknames (all defaults).
+- Is "lower case is minor" explained enough by the level 4 memo, or does level 2 need a memo for vi?
+- The tiny mutter's readability on the device, and how often the smash zoom fires.

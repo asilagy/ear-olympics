@@ -1,4 +1,4 @@
-# Chord Detective: dialogue sheet (0.55.293)
+# Chord Detective: dialogue sheet (0.55.304)
 
 **Status: DRAFT.** Every line here is a draft for the owner to keep, cut or rewrite. The lines live in `app/eo_cd_game.h`;
 this sheet was made from that file. Persona north star: a zanier, lighter take on an obsessive case-notes temperament
@@ -14,15 +14,15 @@ player.
 - A line that starts with `~` is a manic aside: a jumbled ransom-note layout, words popping up out of order, the loud words yellow.
   Every other line keeps one baseline, with the loud words white.
 - A line that starts with `!` smashes in: a zoom on his face going red, the screen shaking, the big words over it.
-- `#` is a card's name as this case calls it (THE FACTORY), `@` is the case's absurd photo (A JUICE BOX), `%` a number.
+- `#` is a suspect's Roman numerals (I vi IV V), `%` a number.
 
-Lines that came from the design talk (approved there, or the owner's own words): CD-005, CD-006, CD-007, CD-008, CD-009 (the twelve notes line), CD-010, CD-011, CD-012, CD-030 (Yes. YES. Pin it.), CD-052, CD-032, CD-033, CD-034, CD-035, CD-036, CD-037, CD-038, CD-039, CD-040, CD-041, CD-003, CD-042. The rest are new and need review.
+Lines that came from the design talk keep their wording from 0.55.293 (the openers, the asides, the verdicts). The lineup, accusation, overrule, arrest, planted-light and lesson lines are new in 0.55.304 and need review.
 
 | ID | When | Line |
 |---|---|---|
 | CD-001 | Title, first visit | You. Over here. _don't look around._ I've been expecting you. Question everything. |
 | CD-002 | Title, coming back (% = visit) | You came back. Good. _were you followed?_ |
-| CD-003 | Title, coming back (% = visit) | You're the only one I trust. Probably. _don't make me pin you._ |
+| CD-003 | Title, coming back (% = visit) | You're the only one I trust. Probably. _don't make me arrest you._ |
 | CD-004 | Title, coming back (% = visit) | Visit %. I'm keeping a file. _on everyone._ |
 | CD-005 | Case opener (one per case, in case order) | Every carton tastes the same. ^EVERY ONE.^ Oranges aren't that consistent. _someone is._ |
 | CD-006 | Case opener (one per case, in case order) | !Red. Every time I reach the corner. ^THEY KNOW I'M A RACCOON.^ |
@@ -32,71 +32,71 @@ Lines that came from the design talk (approved there, or the owner's own words):
 | CD-010 | Case opener (one per case, in case order) | The FM-2. Ever heard of it? ^EXACTLY.^ That's how you know it's real. |
 | CD-011 | Case opener (one per case, in case order) | You hear that chord? Major. Happy. ^THAT'S WHAT THEY WANT YOU TO FEEL.^ |
 | CD-012 | Case opener (one per case, in case order) | ~What if we're all inside a synthesizer? _...no. that's crazy._ Next case. |
-| CD-013 | Before the chords (% = how many) | Case file. % chords. Listen. |
-| CD-014 | Before the chords (% = how many) | Listen close. _they're always listening too._ |
-| CD-015 | Before the chords (% = how many) | Home first. Then the chords. Listen. |
-| CD-016 | Levels 1 and 2: the first card is pinned for you | First one's home. It's always home. _until it isn't._ |
-| CD-017 | Pin them | Pin them in order. ^ONE BY ONE.^ |
-| CD-018 | PLAY: hear it again | Again. _from the top._ |
-| CD-019 | A right pin, by role (# = the card, as the case calls it) | #. Back home. ^THE ALIBI.^ Convenient. |
-| CD-020 | A right pin, by role (# = the card, as the case calls it) | #. Minor. The lookout. _always there first._ |
-| CD-021 | A right pin, by role (# = the card, as the case calls it) | #. The getaway. Leaving the scene. _quietly._ |
-| CD-022 | A right pin, by role (# = the card, as the case calls it) | #. ^THE MOTIVE.^ Feel that tension? |
-| CD-023 | A right pin, by role (# = the card, as the case calls it) | #. Minor. A secret. _everyone has one._ |
-| CD-024 | A right pin, by role (# = the card, as the case calls it) | #. Home, but sad. _a hideout._ |
-| CD-025 | A right pin, by role (# = the card, as the case calls it) | #. The cover-up. Minor. ^OF COURSE^ it's minor. |
-| CD-026 | A right pin, by role (# = the card, as the case calls it) | #. The stash. Way off the map. |
-| CD-027 | A right pin, by role (# = the card, as the case calls it) | #. The back door. _nobody checks the back door._ |
-| CD-028 | A right pin, by role (# = the card, as the case calls it) | #. The snitch. Tips off the motive. _typical._ |
-| CD-029 | A right pin, by role (# = the card, as the case calls it) | #. The mole. Points straight at the secret. |
-| CD-030 | A right pin, outburst (1 in 4) | !#. YES. ^YES.^ Pin it. |
-| CD-031 | A right pin, outburst (1 in 4) | !#. ^I KNEW IT.^ Pin it. |
-| CD-032 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~432 hertz. The tuning they don't want you to hear. |
-| CD-033 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^ |
-| CD-034 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^ |
-| CD-035 | Aside, levels 4 to 6 | ~The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^ |
-| CD-036 | Aside, levels 4 to 6 | ~The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._ |
-| CD-037 | Aside, levels 4 to 6 | ~Every member of the cast is on my board. Every one. _...right?_ |
-| CD-038 | Aside, levels 4 to 6 | ~That number in the corner. What comes after it? _think about it._ |
-| CD-039 | Aside, levels 4 to 6 | !~^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._ |
-| CD-040 | Aside, levels 7 and 8 | ~What if we're all inside a synthesizer? _no. that's crazy._ Next chord. |
-| CD-041 | Aside, levels 7 and 8 | ~...Unless. _no._ Not you. ^NEVER YOU.^ |
-| CD-042 | Aside, levels 7 and 8 | ~You're the only one I trust. _probably._ |
-| CD-043 | Case solved: the verdict (one per case) | ^THE FACTORY.^ It always comes back to the factory. |
-| CD-044 | Case solved: the verdict (one per case) | Whoever controls the lights controls the ^CORNER.^ |
-| CD-045 | Case solved: the verdict (one per case) | There IS a floor thirteen. ^I KNEW IT.^ |
-| CD-046 | Case solved: the verdict (one per case) | The dryer. It was ^ALWAYS^ the dryer. _poor sock._ |
-| CD-047 | Case solved: the verdict (one per case) | Twelve notes. Twelve months. ^SAME COMMITTEE.^ |
-| CD-048 | Case solved: the verdict (one per case) | No FM-2 anywhere. _which is exactly what they'd do._ |
-| CD-049 | Case solved: the verdict (one per case) | Big Major is watching. _and it sounds so nice._ |
-| CD-050 | Case solved: the verdict (one per case) | Keys. Speaker. Code. We're inside a... ^NO.^ _that's crazy. next case._ |
-| CD-051 | A wrong pin (@ = the case's absurd photo) | !The string goes to... ^@?^ No. Listen. |
-| CD-052 | A wrong pin (@ = the case's absurd photo) | ~Wrong? Or is that what they WANT you to think. _...no. it was wrong._ |
-| CD-053 | A wrong pin (@ = the case's absurd photo) | @. That's not evidence. _that's just @._ |
-| CD-054 | A wrong pin (@ = the case's absurd photo) | That doesn't connect. _the string doesn't lie._ Listen. |
-| CD-055 | The lesson after a miss (said as each part plays) | You pinned this. |
-| CD-056 | The lesson after a miss (said as each part plays) | It was this. ^HEAR IT?^ |
-| CD-057 | The lesson after a miss (said as each part plays) | The whole case. _from the top._ |
-| CD-058 | Level up (% = the new level) | Case closed. Level %. _they're onto us._ |
-| CD-059 | Level up (% = the new level) | !A promotion. Or a trap. ^PROBABLY A TRAP.^ |
-| CD-060 | Level up (% = the new level) | Level %. The board's getting full. _good._ |
-| CD-061 | Memo before level 4 | A minor key. Home is a hideout now. _everything's a little darker._ |
-| CD-062 | Memo before level 6 | Home is moving now. Different key, same roles. ^A ROLE IS A ROLE.^ |
-| CD-063 | All eight levels done | Every case. Every string. They all go to one place. _you._ The one thing I'm sure of. |
+| CD-013 | Before the progression (% = chords) | Case file. % chords. Listen to the whole thing. |
+| CD-014 | Before the progression (% = chords) | Listen close. _they're always listening too._ |
+| CD-015 | Before the progression (% = chords) | Home first. Then the progression. Listen. |
+| CD-016 | The lineup appears | The lineup. Which one did it? ^PICK ONE.^ |
+| CD-017 | The lineup appears | One of these did it. _the others are just standing there._ |
+| CD-018 | The lineup appears | Look at their numerals. _look at their faces._ Which one? |
+| CD-019 | PLAY: hear it again | Again. _from the top._ |
+| CD-020 | His theory: he accuses one first (# = its numerals) | It's #. ^OBVIOUSLY.^ _...right?_ |
+| CD-021 | His theory: he accuses one first (# = its numerals) | #. Look at it. ^LOOK AT ITS FACE.^ |
+| CD-022 | His theory: he accuses one first (# = its numerals) | I already know. #. _check if you want. you won't need to._ |
+| CD-023 | His theory, and he was right | !Told you. ^#.^ _i'm never wrong. almost never._ |
+| CD-024 | You overruled him, and you were right (# = his pick) | !You overruled me. ^AND YOU'RE RIGHT.^ _i hate that._ |
+| CD-025 | You overruled him, and you were right (# = his pick) | !It wasn't #? ^IT WAS SO GUILTY.^ _good work. ugh._ |
+| CD-026 | Solved: the verdict (one per case) | ^THE FACTORY.^ It always comes back to the factory. |
+| CD-027 | Solved: the verdict (one per case) | Whoever controls the lights controls the ^CORNER.^ |
+| CD-028 | Solved: the verdict (one per case) | There IS a floor thirteen. ^I KNEW IT.^ |
+| CD-029 | Solved: the verdict (one per case) | The dryer. It was ^ALWAYS^ the dryer. _poor sock._ |
+| CD-030 | Solved: the verdict (one per case) | Twelve notes. Twelve months. ^SAME COMMITTEE.^ |
+| CD-031 | Solved: the verdict (one per case) | No FM-2 anywhere. _which is exactly what they'd do._ |
+| CD-032 | Solved: the verdict (one per case) | Big Major is watching. _and it sounds so nice._ |
+| CD-033 | Solved: the verdict (one per case) | Keys. Speaker. Code. We're inside a... ^NO.^ _that's crazy. next case._ |
+| CD-034 | Solved, outburst (1 in 3; # = the culprit) | !#. YES. ^YES.^ Book it. |
+| CD-035 | Solved, outburst (1 in 3; # = the culprit) | !#. ^I KNEW IT.^ It always looked guilty. |
+| CD-036 | Solved, an aside instead (about 1 in 4), levels 1 to 3 | ~432 hertz. The tuning they don't want you to hear. |
+| CD-037 | Solved, an aside instead (about 1 in 4), levels 1 to 3 | ~A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^ |
+| CD-038 | Solved, an aside instead (about 1 in 4), levels 1 to 3 | ~The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^ |
+| CD-039 | Aside, levels 4 to 6 | ~The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^ |
+| CD-040 | Aside, levels 4 to 6 | ~The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._ |
+| CD-041 | Aside, levels 4 to 6 | ~Every member of the cast is on my board. Every one. _...right?_ |
+| CD-042 | Aside, levels 4 to 6 | ~That number in the corner. What comes after it? _think about it._ |
+| CD-043 | Aside, levels 4 to 6 | !~^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._ |
+| CD-044 | Aside, levels 7 and 8 | ~What if we're all inside a synthesizer? _no. that's crazy._ Next case. |
+| CD-045 | Aside, levels 7 and 8 | ~...Unless. _no._ Not you. ^NEVER YOU.^ |
+| CD-046 | Aside, levels 7 and 8 | ~You're the only one I trust. _probably._ |
+| CD-047 | A wrong pick: he arrests the innocent suspect (# = your pick) | !I'm arresting #. ^IT LOOKED GUILTY.^ |
+| CD-048 | A wrong pick: he arrests the innocent suspect (# = your pick) | !Book it. #. ^LIFE.^ _no parole._ |
+| CD-049 | A wrong pick: he arrests the innocent suspect (# = your pick) | !Case closed. ^# DID IT.^ _no further questions._ |
+| CD-050 | His theory: you agreed with his wrong pick | !We ^BOTH^ got played. _by a chord progression._ |
+| CD-051 | A planted light: you ignored it | You ignored the light. ^GOOD.^ It was planted. _they'll try harder._ |
+| CD-052 | A planted light: you fell for it | !^THEY GOT TO YOU.^ That light was planted. _trust your ears. only your ears._ |
+| CD-053 | The lesson after a miss (as each progression plays) | You picked #. _the innocent one._ |
+| CD-054 | The lesson after a miss (as each progression plays) | It was #. ^HEAR IT?^ |
+| CD-055 | Level up (% = the new level) | Case closed. Level %. _they're onto us._ |
+| CD-056 | Level up (% = the new level) | !A promotion. Or a trap. ^PROBABLY A TRAP.^ |
+| CD-057 | Level up (% = the new level) | Level %. The board's getting full. _good._ |
+| CD-058 | Memo before level 4 | A minor key. Home is a hideout now. Small numerals: minor chords. _secrets._ |
+| CD-059 | Memo before level 6 | Home moves now. New key, same numerals. ^SAME CRIME.^ _different city._ |
+| CD-060 | All eight levels done | Every case. Every string. They all go to one place. _you._ The one thing I'm sure of. |
 
-## The cases (names on the cards)
+## The cases
 
-| Case | Home | Getaway | Motive | Absurd photo |
-|---|---|---|---|---|
-| The Orange Juice Case | The Carton | The Truck | The Factory | A Juice Box |
-| The Red Light Case | The Corner | The Alley | The Lights | A Pigeon |
-| The Elevator Case | The Lobby | The Stairs | Floor 13 | A Breath Mint |
-| The Sock Case | The Drawer | The Dryer | The Lint Trap | One Sock |
-| The Twelve Notes Case | Month One | The Calendar | The Committee | A Wall Clock |
-| The FM-2 Case | The FM-1 | The Box | The FM-2 | The Manual |
-| The Big Major Case | Big Major | The Smile | The Label | A Smiley Face |
-| The Synthesizer Case (level 8 only) | The Keys | The Speaker | The Code | A Raccoon |
+The Orange Juice Case, The Red Light Case, The Elevator Case, The Sock Case, The Twelve Notes Case, The FM-2 Case, The Big
+Major Case, and The Synthesizer Case (level 8 only). Each has an opener and a verdict.
 
-The other roles keep one name in every case: LOOKOUT (the minor two), SECRET (the minor six), HIDEOUT (home in a minor
-key), COVER-UP (the minor four), STASH (the flat six), BACK DOOR (the flat seven), SNITCH (the five of the five, which
-tips off the motive), MOLE (the five of the six).
+## Suspect nicknames (on the famous progressions' mugshots)
+
+| Numerals | Nickname |
+|---|---|
+| I IV V | THE THREE-CHORD |
+| I IV V I | THE CLASSIC |
+| I V vi IV | THE POP ANTHEM |
+| I vi IV V | THE DOO-WOP |
+| vi IV I V | THE SAD POP |
+| ii V I | THE JAZZ ONE |
+| I vi ii V | THE TURNAROUND |
+| i bVI bVII i | THE EPIC |
+| i bVII bVI V | THE FLAMENCO |
+| I III vi IV | THE TEARJERKER |
