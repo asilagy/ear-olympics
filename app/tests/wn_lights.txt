@@ -1,4 +1,4 @@
-# Wrong Note: no root first, the melody starts at once; each note lights its answer key (first note key 1, second key 2) as it sounds, in both plays.
+# Wrong Note: no root first; the melody starts on the beat; each note lights its answer key (first note key 1, second key 2) as it sounds, in both plays.
 wait 600
 tap HOME
 wait 50
@@ -14,16 +14,18 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
+expect wnontime 1
+wait 1000
 expect wnplay 1
 expect wnlitok 1
 expect mid 0
-wait 900
+wait 960
 expect wnplay 1
 expect wnlitok 1
-wait 3500
+wait 4800
 expect wnplay 2
 expect wnlitok 1
 expect mid 0
-wait 1000
+wait 960
 expect wnplay 2
 expect wnlitok 1

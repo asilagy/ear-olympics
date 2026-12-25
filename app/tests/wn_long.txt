@@ -15,6 +15,7 @@ expect wnlvl 8
 tap PLAY
 wait 100
 expect wnph 6
+wait 300
 shot wn_memo8.png
 key 7 down
 wait 30
@@ -49,6 +50,7 @@ expect wnlvl 9
 tap PLAY
 wait 100
 expect wnph 6
+wait 300
 shot wn_memo9.png
 key 7 down
 wait 30
@@ -70,7 +72,7 @@ shot wn_long_one.png
 expect wnhitwrong 1
 wait 50
 expect wnph 5
-wait 12500
+wait 16000
 shot wn_long_teach.png
 key 7 down
 wait 30

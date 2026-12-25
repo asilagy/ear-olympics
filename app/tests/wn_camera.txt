@@ -18,6 +18,7 @@ expect wnph 2
 wait 32000
 expect wnph 2
 shot wn_cam_creep.png
+expect wnprogset0 0
 expect wnshotset1 1
 expect wnhitright 1
 wait 50
@@ -25,13 +26,14 @@ expect wnph 4
 expect wnshot 1
 wait 2200
 shot wn_cam_full.png
-key 7 down
-wait 30
-key 7 up
+tap PLAY
+wait 100
+tap PLAY
 wait 100
 expect wnph 1
 wait 14000
 expect wnph 2
+expect wnprogset0 0
 expect wnshotset2 2
 expect wnhitright 1
 wait 50
@@ -39,13 +41,14 @@ expect wnph 4
 expect wnshot 2
 wait 2200
 shot wn_cam_wide.png
-key 7 down
-wait 30
-key 7 up
+tap PLAY
+wait 100
+tap PLAY
 wait 100
 expect wnph 1
 wait 14000
 expect wnph 2
+expect wnprogset0 0
 expect wnshotset3 3
 expect wnhitright 1
 wait 50
@@ -53,13 +56,14 @@ expect wnph 4
 expect wnshot 3
 wait 2200
 shot wn_cam_push.png
-key 7 down
-wait 30
-key 7 up
+tap PLAY
+wait 100
+tap PLAY
 wait 100
 expect wnph 1
 wait 14000
 expect wnph 2
+expect wnprogset0 0
 expect wnshotset4 4
 expect wnhitright 1
 wait 50
@@ -67,9 +71,9 @@ expect wnph 4
 expect wnshot 4
 wait 2200
 shot wn_cam_board.png
-key 7 down
-wait 30
-key 7 up
+tap PLAY
+wait 100
+tap PLAY
 wait 100
 expect wnph 1
 wait 14000
@@ -82,8 +86,8 @@ expect wnph 4
 expect wnshot 5
 wait 2200
 shot wn_cam_tilt.png
-key 7 down
-wait 30
-key 7 up
+tap PLAY
+wait 100
+tap PLAY
 wait 100
 expect wnph 1

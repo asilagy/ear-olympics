@@ -1,4 +1,4 @@
-# Wrong Note: he introduces himself, a key at a time (or by himself: the fifth card), then the first melody.
+# Wrong Note: he introduces himself and explains the game: two plays of four notes, the second with a wrong one, and you press it. The beat starts with the copier.
 wait 600
 tap HOME
 wait 50
@@ -11,63 +11,72 @@ wait 50
 tap PLAY
 wait 100
 expect wnph 0
+expect wnbeat 0
 tap PLAY
 wait 100
 expect wnmet 1
 expect wnph 6
 expect wntalk 0
-wait 1300
+wait 1200
 shot wn_intro_1.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 1
-wait 1300
+wait 1200
 shot wn_intro_2.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 2
-wait 1300
+wait 1200
 shot wn_intro_3.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 3
-wait 1300
+wait 1000
+expect wnplay 1
+expect wnlitok 1
 shot wn_intro_4.png
+wait 1000
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 4
-wait 1300
+wait 2000
+expect wnplay 2
+expect wnlitok 1
 shot wn_intro_5.png
-wait 5000
-expect wnph 6
+wait 8000
+# (by himself: your turn; it waits for the 3)
 expect wntalk 5
-wait 1300
 shot wn_intro_6.png
+wait 20000
+expect wntalk 5
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
+expect wntalk 5
+wait 1500
+expect wnplay 2
+shot wn_intro_try.png
+key 11 down
+wait 30
+key 11 up
+wait 100
 expect wntalk 6
-wait 1300
+wait 2000
 shot wn_intro_7.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 7
 wait 1300
 shot wn_intro_8.png
@@ -75,7 +84,6 @@ key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 6
 expect wntalk 8
 wait 1300
 shot wn_intro_9.png
@@ -83,5 +91,37 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+expect wntalk 9
+wait 1300
+shot wn_intro_10.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 10
+wait 1300
+shot wn_intro_11.png
+expect wnbeat 0
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 11
+expect wnbeat 1
+wait 1300
+shot wn_intro_12.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 12
+wait 1300
+shot wn_intro_13.png
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
 expect wnlvl 1
+expect wnbeat 1
+expect wnontime 1

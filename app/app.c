@@ -93,10 +93,10 @@ static uint8_t set_dirty;                /* changed since the last save: SAVE is
  * audio interrupt plays them. */
 #define WT_N 256u
 enum { V_MEOW, V_WARM, V_BELL, V_EPIANO, V_TRI, V_SQUARE, VOICES,   /* VOICES: the ones you can pick */
-       V_CATFX = VOICES, V_CATSAD, V_PURR, V_HOWL, V_PING, V_GONG, VOICES_ALL };            /* the cat's success meow, its sad yowl, its purr */
+       V_CATFX = VOICES, V_CATSAD, V_PURR, V_HOWL, V_PING, V_GONG, V_DESK, VOICES_ALL };            /* the cat's success meow, its sad yowl, its purr */
 static const char *const eo_voice_name[VOICES] = {"MEOW", "WARM", "BELL", "E-PIANO", "TRIANGLE", "SQUARE"};
 /* each voice's level before MASTER, to make them about equally loud (measured in the simulator) */
-static const float eo_voice_gain[VOICES_ALL] = {1.15f, 1.0f, 1.3f, 1.5f, 1.25f, 0.8f, 1.15f, 1.0f, 1.6f, 1.2f, 0.5f, 0.0f};   /* (V_GONG: silent; it only keeps the timing, the gong has its own generator) */
+static const float eo_voice_gain[VOICES_ALL] = {1.15f, 1.0f, 1.3f, 1.5f, 1.25f, 0.8f, 1.15f, 1.0f, 1.6f, 1.2f, 0.5f, 0.0f, 0.0f};   /* (V_GONG and V_DESK, Wrong Note's melody (eo_wn_sound.h): silent; they only keep the timing, both have their own generators) */
 /* one cycle each, normalised, first sample again at the end: warm (the old voice), the drone, triangle, square, and a
  * bright saw for the meow's resonances */
 static float eo_wt[WT_N + 1u], eo_wt_soft[WT_N + 1u], eo_wt_tri[WT_N + 1u], eo_wt_sq[WT_N + 1u], eo_wt_saw[WT_N + 1u];
@@ -317,6 +317,7 @@ static inline float eo_note_inc(int32_t note)    /* a note's phase step per fram
 {
     return eo_note_inc0(note) * eo_keymul;
 }
+#include "eo_wn_sound.h"                 /* Wrong Note's office beat and its electric piano */
 #include "eo_tt_voice.h"                 /* Tuna Tuner's strings: any pitch, a few cents off */
 
 /* The three sketch stations of the radio (1 ambient drift, 2 music-box waltz, 3 brush groove). The notes, timings and sounds are those of the generator
@@ -3940,7 +3941,10 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                 } else {
                     lf_scd = 1.0f;
                 }
-                float vo = v * voice_level * lf_scd * (eo_ppmode ? eo_ppbvol : 1.0f), rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + (smp_run ? th_send : 0.0f) + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
+                float wn_o = 0.0f, wn_s = 0.0f;
+                if ((part & 1u) && wns_on)       /* Wrong Note: the office beat and the melody */
+                    wn_o = wns_next(&wn_s);
+                float vo = v * voice_level * lf_scd * (eo_ppmode ? eo_ppbvol : 1.0f), rin = (eo_soft_env ? vo : 0.0f) + ((eo_jam_fx && vc == V_EPIANO) ? vo * 0.4f : 0.0f) + fb_prev * eo_fb_send + wn_s * (VOICE_GAIN * 2.0f) * eo_voice_trim + (smp_run ? th_send : 0.0f) + rd_prev * eo_radio_wash * 4.0f + rd_mel * rd_lev * 0.073f * 1.2f + (eo_ppmode && part == 3u ? pp_lp_b * pg->mel_snd + pp_lp_a * pg->st_snd + lf_plp * 0.6f + rg_rs : 0.0f), wet = 0.0f;   /* (the waltz's top line is sent into the reverb too) */
                 for (j = 0; (part & 1u) && j < 3u; j++) {
                     float y = eo_rv[j][eo_rv_i[j]];
                     eo_rv_lp[j] += 0.45f * (y - eo_rv_lp[j]);        /* each pass is a little darker */
@@ -4714,7 +4718,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
                     rn_bc[i] = cs;
                     rn_br[i] = bl + bs + wb * 0.45f + ey * 0.2f;
                 } else {
-                    v = vo * bend + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f + ey * 0.2f;
+                    v = vo * bend + wn_o * VOICE_GAIN * eo_voice_trim + cs * bend + bv + bl + bs + nz + rd + cr + dr + wet * 0.45f + ey * 0.2f;
                 }
             }
         }
@@ -4800,6 +4804,9 @@ static volatile uint8_t pp_pro_on, pp_pro_done, pp_pro_step;   /* the sound chec
 static volatile uint32_t pp_pro_sig, pp_pro_beat;
 static volatile int32_t pp_pro_deg = -1;              /* the note she is playing now (0 = C, 2 = D), -1 = none */
 static void pp_beat_tick(void);                      /* below, with the chord tables */
+static void wn_beat_tick(void);                      /* Wrong Note's office beat, and its melody's notes (eo_wn_game.h) */
+static void wn_mel_tick(int32_t i);
+static int32_t wn_mel_i = -1;                        /* the melody note it last started */
 static volatile uint8_t pp_ch_now, pp_ch_next;
 static uint32_t pp_mg_n;                     /* Level 3: the sustained synth lines so far */
 static uint32_t pp_chant_n;                  /* Level 2: the chants so far */
@@ -4817,8 +4824,11 @@ void app_tick(void)
     uint32_t i, p;
     int32_t act = -1;
     pp_beat_tick();
-    if (!seq_on)
+    wn_beat_tick();
+    if (!seq_on) {
+        wns_gate = 0;
         return;
+    }
     p = seq_pos++;
     if (seq_root_ms)
         eo_drone_vol = p < seq_root_ms ? 1.0f : 0.5f;
@@ -4835,6 +4845,7 @@ void app_tick(void)
     for (i = 0; i < seq_n; i++)
         if (p >= seq_at[i] && p < (uint32_t)seq_at[i] + seq_len[i])
             act = (int32_t)i;
+    wn_mel_tick(act);
     if (act >= 0) {
         voice_vel = 0.9f;
         voice_fx = seq_vo[act];
@@ -4863,6 +4874,7 @@ static void eo_seq_start(uint32_t root_ms, uint32_t show)  /* last, after the ar
     }
     voice_fx = 0xFFu;
     voice_note = -1;
+    wn_mel_i = -1;
     seq_fine = seq_fine_stage;           /* (only the sequence it was staged for) */
     seq_fine_stage = 0;
     eo_fine = 1.0f;
@@ -4883,6 +4895,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
 {
     seq_on = 0;
     seq_lit = 0;
+    wnb_on = 0;
     voice_fx = 0xFFu;
     voice_note = -1;
     eo_drone_note = -1;
@@ -17646,11 +17659,22 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "wnleft"))        /* how many wrong ones are still to find */
         *got = (int)wn_count(wn.p.bad & ~wn.found);
     else if (!strcmp(what, "wntalk"))        /* which of his cards before a melody (0-based) */
-        *got = (int)wn.q_i;
-    else if (!strcmp(what, "wnslip")) {      /* a test hook: the next right answer is one of his slips */
-        wn_force_slip = 1;
-        *got = 1;
-    } else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N, and he has introduced himself (a test starts on a later level) */
+        *got = (int)wn.card - (int)wn.run;
+    else if (!strcmp(what, "wnopen"))        /* Wrong Note: 1: you may answer now */
+        *got = (int)wn.open;
+    else if (!strcmp(what, "wnlive"))        /* 1: this round has not been heard to the end yet, nor replayed */
+        *got = (int)wn.live;
+    else if (!strcmp(what, "wnbeat"))        /* the office beat: 0 off, else how many parts (1 to 5) */
+        *got = wnb_on ? (int)wnb_lay : 0;
+    else if (!strcmp(what, "wnrest"))        /* 1: the beat has dropped out */
+        *got = wnb_rest != 0;
+    else if (!strcmp(what, "wnontime"))      /* 1: both plays start on one of the beat's half bars */
+        *got = seq_on && (wnb_pos + 80u * wnb_per + wn.one_at - seq_pos) % (4u * wnb_per) == 0u && (wn.two_at - wn.one_at) % (4u * wnb_per) == 0u;
+    else if (!strcmp(what, "wnbasskey"))     /* the root the bass is on, as a key */
+        *got = (int)wns_root - KEY_NOTE0;
+    else if (!strcmp(what, "wnrootnow"))     /* and the root of the play that is sounding */
+        *got = (int)(wnb_turn <= seq_pos ? wn.p.root2 : wn.p.root1);
+    else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N, and he has introduced himself (a test starts on a later level) */
         WN_SAVE = (uint8_t)((what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0') | WN_MET);
         *got = (int)WN_TOP;
     } else if (!strncmp(what, "wnoldsave", 9)) {   /* "wnoldsaveN": as saved before 0.55.298: N levels, no introduction */
@@ -17658,6 +17682,7 @@ int app_expect(const char *what, int *got)
         *got = (int)WN_TOP;
     } else if (!strncmp(what, "wnprogset", 9)) {   /* "wnprogsetN": N rounds already found at this level */
         wn.prog = (uint8_t)(what[9] - '0');
+        wn_layers();
         *got = (int)wn.prog;
     } else if (!strncmp(what, "wnclear", 7)) {   /* "wnclear1": this round has nothing wrong; "wnclear0": box 2 is wrong (only what the answer is, not the notes) */
         wn.p.bad = what[7] == '1' ? 0u : 2u;
@@ -17674,7 +17699,7 @@ int app_expect(const char *what, int *got)
         uint32_t k = 0, left = wn.p.bad & ~wn.found & 0xFFu;
         while (left && !(left >> k & 1u))
             k++;
-        if (wn.ph == WN_SPOT && left)
+        if ((wn.ph == WN_SPOT || wn.ph == WN_LISTEN) && left)
             wn_press(1u << WN_POS_KEY[k], 0);
         *got = 1;
     } else if (!strcmp(what, "wnhitwrong")) {

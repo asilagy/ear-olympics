@@ -1,0 +1,85 @@
+# Wrong Note: you may answer as soon as the second play starts, not before; a catch while it plays is marked; a replay may be answered at any time, and starts on the beat.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnph 1
+expect wnopen 0
+expect wnhitwrong 1
+wait 50
+expect wnph 1
+tap PLAY
+wait 50
+expect wnph 1
+wait 700
+expect wnplay 1
+expect wnhitright 1
+wait 50
+expect wnph 1
+wait 5300
+expect wnplay 2
+expect wnopen 1
+shot wn_live_open.png
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnlive 1
+expect wnprog 1
+expect wnplay 0
+shot wn_live_right.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnbeat 2
+wait 5500
+expect wnplay 2
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+expect wnrest 1
+wait 2500
+expect wnrest 0
+wait 16000
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 14000
+expect wnph 2
+expect wnlive 0
+tap PLAY
+wait 20
+expect wnph 1
+expect wnontime 1
+wait 1300
+expect wnplay 1
+expect wnopen 1
+tap PLAY
+wait 20
+expect wnontime 1
+expect wnplay 0
+wait 1300
+expect wnplay 1
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnprog 2
+expect wnlive 0
+tap HOME
+wait 100
+expect state 10
+expect wnbeat 0

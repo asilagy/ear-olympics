@@ -15,6 +15,7 @@ expect wnlvl 6
 tap PLAY
 wait 100
 expect wnph 6
+wait 300
 shot wn_memo6.png
 key 7 down
 wait 30
@@ -27,7 +28,7 @@ wait 30
 key 7 up
 wait 100
 expect wnph 1
-wait 17500
+wait 18500
 expect wnph 2
 shot wn_clear_spot.png
 expect wnclear1 1
@@ -40,6 +41,14 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+expect wnph 1
+wait 18500
+expect wnhitright 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
 wait 100
 expect wnph 6
 shot wn_chat1.png
@@ -54,29 +63,29 @@ wait 30
 key 7 up
 wait 100
 expect wnph 1
-wait 17500
+wait 18500
 expect wnph 2
 expect wnclear0 1
 expect wnhitclear 1
 wait 50
 expect wnph 5
 shot wn_clear_missed.png
-wait 6500
+wait 8000
 key 7 down
 wait 30
 key 7 up
 wait 100
 expect wnph 1
-wait 17500
+wait 18500
 expect wnclear1 1
 expect wnhitwrong 1
 wait 50
 expect wnph 5
 shot wn_clear_false.png
-wait 6500
+wait 8000
 key 7 down
 wait 30
 key 7 up
 wait 100
 expect wnph 1
-expect wnprog 1
+expect wnprog 2

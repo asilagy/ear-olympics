@@ -1,36 +1,21 @@
-# Wrong Note: one of his slips after a right answer (level 7), and the last level complete ("Sincerely," and no name).
+# Wrong Note: the last level: a different rule each round, said first; complete ("Sincerely," and no name), and the beat stops.
 wait 600
-expect wntopset6 6
-tap HOME
-wait 50
-turn PRESET 1
-turn PRESET 1
-turn PRESET 1
-turn PRESET 1
-turn PRESET 1
-wait 50
-tap PLAY
-wait 100
-expect wnlvl 7
-tap PLAY
-wait 100
-tap PLAY
-wait 16000
-expect wnph 2
-expect wnslip 1
-expect wnhitright 1
-wait 50
-expect wnph 4
-shot wn_slip.png
-tap HOME
-wait 100
 expect wntopset11 11
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
 tap PLAY
 wait 100
 expect wnlvl 12
 tap PLAY
 wait 100
 expect wnph 6
+wait 300
 shot wn_memo12.png
 key 7 down
 wait 30
@@ -46,7 +31,7 @@ expect wnph 1
 wait 1000
 shot wn_final_rule.png
 expect wnprogset7 7
-wait 34000
+wait 35000
 expect wnph 2
 expect wnhitright 1
 wait 50
@@ -59,4 +44,5 @@ key 7 up
 wait 100
 expect wnph 8
 expect wntop 12
+expect wnbeat 0
 shot wn_done.png

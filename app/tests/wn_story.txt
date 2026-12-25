@@ -1,4 +1,4 @@
-# Wrong Note: his stories. Level 1, the paperclips: a card after each round, two after the fourth, a question after the fifth (both answers start him over).
+# Wrong Note: his first story, all in one go after the second right answer: the paperclips, and the question right after them; then the melody.
 wait 600
 tap HOME
 wait 50
@@ -13,64 +13,50 @@ wait 100
 tap PLAY
 wait 100
 tap PLAY
-wait 16000
-expect wnph 2
+wait 100
+wait 14000
+expect wnprogset1 1
 expect wnhitright 1
 wait 50
-expect wncard 0
+expect wnhitlast 1
+wait 50
+expect wnph 4
+expect wnprog 2
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
 wait 1200
 shot wn_story_clip.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
-expect wncard 1
-wait 2100
+expect wntalk 1
+wait 1500
 shot wn_story_sizes.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
-expect wncard 2
-wait 1200
+expect wntalk 2
+wait 1500
 shot wn_story_phone.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
-expect wncard 3
-wait 2100
+expect wntalk 3
+wait 1500
 shot wn_story_drawer.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wncard 4
-expect wnph 4
-wait 1700
-shot wn_story_good.png
-key 7 down
-wait 30
-key 7 up
-wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
+expect wntalk 4
 expect wnph 9
-expect wncard 5
 wait 100
 shot wn_story_ask.png
 key 12 down
@@ -82,13 +68,12 @@ key 9 down
 wait 30
 key 9 up
 wait 100
-expect wnph 4
+expect wnph 6
 expect wnshot 8
-expect wncard 255
 shot wn_story_over.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 7
-expect wntop 1
+expect wnph 1
+expect wnbeat 3

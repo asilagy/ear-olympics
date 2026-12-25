@@ -32,7 +32,7 @@ wait 50
 expect wnph 4
 expect wnprog 1
 shot wn_right.png
-wait 6000
+wait 5000
 expect wnph 1
 tap HOME
 wait 100

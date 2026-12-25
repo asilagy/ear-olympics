@@ -1,4 +1,4 @@
-# Wrong Note: mild (level 2) and grey (level 3): lunch, his back, the quiz (grey or grey), and the light grey answer.
+# Wrong Note: mild (level 2) and grey (level 3): each told in one go; the quiz comes right after his favorite color (GREY, GREY, GREY (LIGHT)).
 wait 600
 expect wntopset1 1
 tap HOME
@@ -11,30 +11,40 @@ turn PRESET 1
 wait 50
 tap PLAY
 wait 100
-expect wnlvl 2
 tap PLAY
 wait 100
 tap PLAY
 wait 100
-wait 16000
-expect wnph 2
+wait 14000
+expect wnprogset1 1
 expect wnhitright 1
 wait 50
-expect wncard 6
-wait 300
-shot wn_story_mild.png
-expect wnprogset4 4
+expect wnhitlast 1
+wait 50
+expect wnph 4
+expect wnprog 2
 key 7 down
 wait 30
 key 7 up
 wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
-expect wncard 8
+expect wnph 6
+wait 300
+shot wn_story_mild.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
 wait 300
 shot wn_story_back.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
 tap HOME
 wait 100
 expect wntopset2 2
@@ -45,32 +55,41 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
-wait 16000
-expect wnph 2
+wait 14000
+expect wnprogset1 1
 expect wnhitright 1
 wait 50
-expect wnhitright 1
+expect wnhitlast 1
 wait 50
-expect wncard 9
-wait 1300
-shot wn_story_grey.png
-expect wnprogset4 4
+expect wnph 4
+expect wnprog 2
 key 7 down
 wait 30
 key 7 up
 wait 100
-wait 16000
-expect wnph 2
-expect wnhitright 1
-wait 50
-expect wnhitright 1
-wait 50
+expect wntalk 0
+wait 1300
+shot wn_story_grey.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 1
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 9
 shot wn_story_quiz.png
 key 11 down
 wait 30
 key 11 up
 wait 100
-expect wnph 4
+expect wnph 6
 wait 1000
 shot wn_story_light.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1

@@ -1,0 +1,74 @@
+# Wrong Note: the office beat gains a part with each right answer, stays in time at another speed, and is off on the title and at the end.
+wait 600
+expect wntopset1 1
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 2
+expect wnbeat 0
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnph 1
+expect wnbeat 1
+expect wnontime 1
+wait 14000
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnbeat 2
+tap PLAY
+wait 50
+expect wnph 1
+expect wnontime 1
+wait 14000
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnbeat 3
+tap PLAY
+wait 50
+expect wnph 6
+tap PLAY
+wait 50
+expect wnph 1
+expect wnontime 1
+wait 14000
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnbeat 4
+tap PLAY
+wait 50
+expect wnph 1
+expect wnontime 1
+wait 14000
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnbeat 5
+tap PLAY
+wait 50
+expect wnph 6
+tap PLAY
+wait 50
+expect wnph 1
+expect wnontime 1
+wait 14000
+expect wnhitright 1
+wait 50
+expect wnbeat 5
+tap HOME
+wait 100
+expect wnbeat 0
+tap PLAY
+wait 100
+expect wnbeat 0

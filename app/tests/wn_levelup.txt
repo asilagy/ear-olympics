@@ -1,4 +1,4 @@
-# Wrong Note: five rounds found first try at level 1 pass it (saved), with his three flat notes; PLAY goes to level 2, where he has news first.
+# Wrong Note: the last round of level 1 passes it (saved): a sticker, three flat notes in silence, then everything plays the melody the right way; PLAY goes to level 2, where he has news first.
 wait 600
 tap HOME
 wait 50
@@ -15,15 +15,10 @@ wait 100
 tap PLAY
 wait 100
 expect wnprogset4 4
-wait 16000
+wait 14000
 expect wnph 2
 expect wnhitright 1
 wait 50
-expect wnph 9
-key 7 down
-wait 30
-key 7 up
-wait 100
 expect wnph 4
 key 7 down
 wait 30
@@ -32,9 +27,14 @@ wait 100
 expect wnph 7
 expect wntop 1
 expect dirty 0
+expect wnrest 1
 shot wn_levelup.png
-wait 1000
+wait 6000
+expect wnplay 1
+expect wnbeat 5
+expect wnrest 0
 tap PLAY
 wait 100
 expect wnlvl 2
 expect wnph 6
+expect wnbeat 1

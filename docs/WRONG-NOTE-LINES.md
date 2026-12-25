@@ -1,213 +1,79 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.298)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.300)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
-for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec; lines marked *new* were written
-for the build (mostly instructions the game needs) and have not been reviewed. `#` is filled in with the position or the
-level. Where several lines share a slot, one is picked at random, never the same one twice running.
+for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
+the level. Where several lines share a slot, one is picked at random, never the same one twice running.
 
 Voice: a by-the-books accountant writing a stiff business email. Flat, polite, procedural, and not quite sure of himself
 (owner, 25 Dec): some people say he's boring, he says he's consistent. He is trying. His delivery and his face never change.
 
-## Title and visits
+**The setup and the punchline are always next to each other** (owner, 25 Dec, 0.55.300): anything longer than one line is a run
+of cards, one straight after another. No story is spread over several rounds any more, and what he says to an answer is
+always about that answer. A key goes to the next card, PLAY skips the run.
 
-| ID | When | Line | Status |
-|---|---|---|---|
-| WN-001 | First visit this power-on | Hello. I'll be inspecting today. Please hold all questions until the end of the melody. | approved |
-| WN-002 | Second visit | You came back. Noted. | approved |
-| WN-003 | Second visit (alternate) | Did you have a nice weekend. I reorganized my folders. | approved |
-| WN-004 | Third visit on | You came back. I wasn't keeping track. Visit #. | approved (was "Day 4": the FM-1 has no calendar, so visits are counted) |
+## He introduces himself and explains the game (level 1, and once for everybody)
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-110 | Introduction | Desk | Hello. I run this game. It's called Wrong Note. | owner's idea, wording draft |
+| WN-111 | then | Clipboard close-up | There's a right way and a wrong way to do things. I follow the steps I was given. In order. | owner's idea, wording draft |
+| WN-216 | then | Desk | Step one. I play a short melody two times. | draft, 0.55.300 |
+| WN-217 | then | Desk, four notes play | The first time, every note is right. Each note has a number. | draft, 0.55.300 |
+| WN-218 | then | Desk, the third is wrong | The second time, one note is wrong. Did you hear it? | draft, 0.55.300 |
+| WN-219 | then | Desk, waits for key 3 | It was number 3. Press 3. It's the lit key. | draft, 0.55.300 |
+| WN-220 | then | Full body | That's the whole job. You can press it while I'm still playing. I won't be offended. | draft, 0.55.300 |
+| WN-221 | then | Clipboard close-up | If you're not sure, press PLAY. I'll play both again. There's no limit. I looked. | draft, 0.55.300 |
+| WN-112 | then | Full body | Some people say I'm boring. | owner's line |
+| WN-113 | then | Slow push in, a blink | I say I'm consistent. | owner's line |
+| WN-114 | then | His eyes slide away | I practiced saying that in the mirror. The mirror also seemed tired. | draft |
+| WN-222 | then | Water cooler | That sound is the copier. It's been jammed since March. | draft, 0.55.300 |
+| WN-223 | then | Slow push in, a blink | I think it's getting better at it. | draft, 0.55.300 |
 
 ## A round
 
 | ID | When | Line | Status |
 |---|---|---|---|
+| WN-001 | First visit this power-on | Hello. I'll be inspecting today. Please hold all questions until the end of the melody. | approved |
+| WN-002 | Later visits | You came back. Noted. | approved |
+| WN-003 | Later visits | Did you have a nice weekend. I reorganized my folders. | approved |
+| WN-004 | Later visits | You came back. I wasn't keeping track. Visit #. | approved (was "Day 4": the FM-1 has no calendar, so visits are counted) |
 | WN-010 | A round starts | Hope this finds you well. Please see the attached melody. | approved |
 | WN-011 | A round starts | Per procedure, I will play it twice. This is the standard number. | approved |
-| WN-012 | A round with one wrong note starts | Gentle reminder: one note has been changed. | approved |
+| WN-012 | A round starts | Gentle reminder: one note has been changed. | approved |
 | WN-013 | PLAY replays it | Just circling back on the melody. | approved |
-| WN-014 | The plays are over: your turn | Which position has changed. Please press its number. | new |
-
-## Right answer
-
-| ID | Line | Status |
-|---|---|---|
-| WN-020 | Position #. Correct. I'll make a note of it. | approved |
-| WN-021 | That is accurate. Filed. | approved |
-| WN-022 | Good. That matches my records. | approved |
-| WN-023 | Thank you for your prompt response. Position # is correct. | approved |
-| WN-024 | Confirmed. I have updated the records accordingly. | approved |
-
-## Wrong answer (both versions play again)
-
-| ID | When | Line | Status |
-|---|---|---|---|
-| WN-030 | Wrong position | That is not the position. Here are both versions, for your reference. | approved |
-| WN-031 | Wrong position or note | Incorrect. It happens. I have it in a spreadsheet. | approved |
-| WN-032 | Wrong position | Per my last melody, that is not the position. | approved |
-| WN-033 | Wrong position | Please find both versions below for your reference. | approved |
-| WN-034 | Wrong position or note | Apologies for any confusion. Please advise. | approved |
-
-## Level passed
-
-| ID | Line | Status |
-|---|---|---|
-| WN-040 | You have advanced one level. Paperwork to follow. | approved |
-| WN-041 | Congratulations. There is no cake. Cake was not approved. | approved |
-| WN-042 | Pleased to inform you of your promotion to level #. | approved |
-| WN-043 | Please review the updated terms. Best regards. | approved |
-| WN-044 | All twelve levels are complete. Thank you for your time. *Then "Sincerely," and a blank line with a blinking cursor where his name should be.* | approved idea, new wording |
-
-## The slips (in place of a right-answer line, about one in five, never within three rounds of the last)
-
-Faint, levels 3 to 6 (breadcrumbs):
-
-| ID | Line | Status |
-|---|---|---|
-| WN-050 | Weather's been fine. I eat lunch at my desk. Next melody. | approved |
-| WN-051 | It's my birthday. Not relevant to the melody. Proceeding. | approved |
-| WN-052 | Thanks for stopping by. Most people don't. Kind regards. | approved |
-| WN-053 | I updated my name tag. In case anyone looks. They won't. Proceeding. | approved |
-
-More, levels 7 to 9 (needs):
-
-| ID | Line | Status |
-|---|---|---|
-| WN-060 | Nobody asked how my week was. Which is fine. It's not a meeting item. | approved |
-| WN-061 | I've been very busy lately. With my game. Only with my game. | approved |
-| WN-062 | The cat gets an audience. I get a clipboard. Both are acceptable. | approved |
-| WN-063 | Out of office: never. No one would notice. | approved |
-| WN-064 | Please don't hesitate to reach out. Anyone. At all. | approved |
-
-Most, levels 10 to 12 (the tell):
-
-| ID | Line | Status |
-|---|---|---|
-| WN-070 | Players reached my game 212 times this month. The cat's: 4,000. I'm not counting. I'm an inspector. | approved |
-| WN-071 | You can call me by my name. You don't know it. That's fine. Nobody does. | approved |
-| WN-072 | Correct. Nobody usually gets that far. Into my game, I mean. | approved, "Position #." dropped in 0.55.298 (it may be a bar, or two) |
-| WN-073 | Inspection complete. Inspection of the melody. Not of me. | approved |
-| WN-074 | It's fine. It's fine. It's a good game, I think. Next. | approved |
-| WN-075 | Did you notice the wrong note? Please confirm receipt. | approved (held for late Act 2: it doubles as a confession) |
-
-## The stories (0.55.292: after a right answer, in place of the usual line)
-
-| ID | When | Shot | Line | Status |
-|---|---|---|---|---|
-| WN-080 | Level 1, round 1 | Holding a paperclip | I have a paperclip collection. I don't tell everyone that. | owner's idea, wording draft |
-| WN-081 | Level 1, round 2 | Slow push in, a blink | There are two sizes. I'll let that sink in. | draft |
-| WN-082 | Level 1, round 3 | His eyes slide away | Could you kindly stop looking at your phone. I'm almost at the good part. | owner's line, trimmed |
-| WN-083 | Level 1, round 4 | Slow push in, a blink | So I open the drawer. And they're all there. | draft |
-| WN-084 | Right after WN-083 | Water cooler | That was the good part. | draft |
-| WN-085 | Level 1, round 5 | Desk, YES or NO | Should I start over? Were you listening? | owner's line, reordered |
-| WN-086 | YES | Holding a paperclip | Very good. I'll start over. I have a paperclip collection. | draft |
-| WN-087 | NO | Holding a paperclip | Understood. I'll start over. I have a paperclip collection. | draft |
-| WN-090 | Level 2, round 1 | Lunch | Whenever I eat out, I always go for mild level spice. | owner's line |
-| WN-091 | Level 2, round 3 | Full body | The waiter asked if I was sure. I was. | draft |
-| WN-092 | Level 2, round 5 | From behind | Once they brought me medium. I finished it. I don't discuss that evening. | draft |
-| WN-095 | Level 3, round 1 | Full body | My favorite color is grey. | owner's line |
-| WN-096 | Level 3, round 3 | His eyes slide away | Nobody has asked which grey. But I have an answer ready. | draft |
-| WN-097 | Level 3, round 5 | Desk, GREY, GREY or GREY (LIGHT) | A brief quiz. What is my favorite color? | draft |
-| WN-098 | GREY | Full body | You were listening. | draft |
-| WN-099 | GREY (LIGHT) | His eyes slide away | That's my second favorite. Close. | draft |
-| WN-100 | Level 4, round 2 | Water cooler | About the grey. It's the middle one. | draft |
-| WN-101 | Level 5, round 1 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
-| WN-102 | Level 5, round 2 | Slow push in, a blink | there were staples. | draft |
-| WN-103 | Level 5, round 4 | Clipboard close-up | I signed for one box. It was a confident signature. I've thought about it since. | draft |
-| WN-104 | Level 8, round 1 | Full body | I was in an elevator with someone once. They said, "Nice day." And I said, | draft |
-| WN-105 | Level 8, round 2 | Slow push in, a blink | "Yes." | draft |
-| WN-106 | Level 8, round 3 | From behind | I've come up with several better answers since. | draft |
-
-WN-101 and WN-104 stop mid-sentence. A melody plays, and he goes on as if nothing had happened.
-
-## The introduction (0.55.298: before the first melody ever, and whenever you start level 1)
-
-| ID | Shot | Line | Status |
-|---|---|---|---|
-| WN-110 | Desk | Hello. I run this game. It's called Wrong Note. | owner's idea, wording draft |
-| WN-111 | Clipboard close-up | There's a right way and a wrong way to do things. I follow the steps I was given. In order. | owner's idea, wording draft |
-| WN-112 | Full body | Some people say I'm boring. | owner's line |
-| WN-113 | Slow push in, a blink | I say I'm consistent. | owner's line |
-| WN-114 | His eyes slide away | I practiced saying that in the mirror. The mirror also seemed tired. | draft |
-| WN-115 | Clipboard close-up | The cat has a theme song. I have a clipboard. It's a good clipboard. | draft |
-| WN-116 | From behind | This is usually when people leave. I'll look at the wall so it isn't awkward. | draft |
-| WN-117 | His eyes slide away | You're still here. Okay. Good. I didn't plan this far. | draft |
-| WN-118 | Desk | I'll play a melody twice. The second time, one note is wrong. Tell me which one. | draft |
-
-## A new level's news (0.55.298: two cards before its first melody)
-
-| ID | Level | Shot | Line | Status |
-|---|---|---|---|---|
-| WN-120 | 2 | Desk | I wrote the next melodies myself. Please be honest. | draft |
-| WN-121 | 2 | His eyes slide away | Not completely honest. | draft |
-| WN-122 | 3 | Desk | There will be two wrong notes this time. Please find both. | draft |
-| WN-123 | 3 | Full body | I know it's a lot. I believe in you. Professionally. | draft |
-| WN-124 | 4 | Desk | Two notes have traded places. Please find both. | draft |
-| WN-125 | 4 | Water cooler | Nobody has ever asked to trade places with me. I did check. | draft |
-| WN-126 | 5 | Desk | This one is longer. It has four line items. Tell me which line item is wrong. | draft |
-| WN-127 | 5 | His eyes slide away | I was told people like long songs. I was told that by a long person. | draft |
-| WN-128 | 6 | Desk | Sometimes nothing will be wrong. If so, press ALL CLEAR. | draft |
-| WN-129 | 6 | Slow push in, a blink | I've always wanted to press it. | draft |
-| WN-130 | 7 | Desk | The notes will all be correct. But one will come early, or late. | draft |
-| WN-131 | 7 | Clipboard close-up | I've been late once. 2009. I still send them a card. | draft |
-| WN-132 | 8 | Desk | Eight line items. About thirty notes. One is wrong. | draft |
-| WN-133 | 8 | Thriller tilt | I had to get permission for this one. I gave it to myself. I was very firm. | draft |
-| WN-134 | 9 | Desk | Eight line items. Two are wrong. Please find both. | draft |
-| WN-135 | 9 | Water cooler | If it gets to be too much, I'm right here. I'm always right here. | draft |
-| WN-136 | 10 | Desk | Note: the root will move between the two plays. A note is only wrong relative to the root. | was WN-016 |
-| WN-137 | 10 | Slow push in, a blink | I think about that more than I should. | draft |
-| WN-138 | 11 | Desk | A longer melody, and the root will move. Tell me which line item is wrong. | draft |
-| WN-139 | 11 | From behind | Everything can move and still be right. I find that comforting. Or I'm trying to. | draft |
-| WN-140 | 12 | Desk | This is the final inspection. It has some of everything. I'll say which. | draft |
-| WN-141 | 12 | Full body | I'm not nervous. This is how I stand. | draft |
-
-## He talks before a melody (0.55.298: two cards, about every other melody, in this order)
-
-| ID | From level | Shot | Line | Status |
-|---|---|---|---|---|
-| WN-150 | 2 | Desk | I've been working on my confidence. | draft |
-| WN-151 | 2 | Slow push in, a blink | Is that okay? | draft |
-| WN-152 | 2 | Desk | I was told to open with a joke. | draft |
-| WN-153 | 2 | Clipboard close-up | I've submitted one for approval. | draft |
-| WN-154 | 2 | Full body | Someone waved at me this morning. | draft |
-| WN-155 | 2 | Water cooler | It was for the person behind me. I waved anyway. It felt good. | draft |
-| WN-156 | 2 | Desk | I made you a name tag. It says PLAYER. | draft |
-| WN-157 | 2 | His eyes slide away | I didn't want to assume we were close. | draft |
-| WN-158 | 2 | Full body | I was picked last for kickball. | draft |
-| WN-159 | 2 | Slow push in, a blink | There were two of us. | draft |
-| WN-160 | 3 | Desk | My mother says I have a calming voice. | draft |
-| WN-161 | 3 | Full body | She falls asleep when I call. So it's working. | draft |
-| WN-162 | 3 | Lunch | I brought a cake for the break room. Vanilla. | draft |
-| WN-163 | 3 | Water cooler | There's quite a lot left. If you'd like some. | draft |
-| WN-164 | 3 | Water cooler | I went to a party once. I stood by the coats. | draft |
-| WN-165 | 3 | Full body | I know a lot about coats now. | draft |
-| WN-166 | 3 | Clipboard close-up | I took a personality test. | draft |
-| WN-167 | 3 | His eyes slide away | It came back blank. They said that can happen. | draft |
-| WN-168 | 4 | Full body | People say I should loosen up. So I undid a button. | draft |
-| WN-169 | 4 | His eyes slide away | It's on the inside. | draft |
-| WN-170 | 4 | Desk | You're doing well. I'm very excited for you. | draft |
-| WN-171 | 4 | Slow push in, a blink | This is what that looks like. | draft |
-| WN-172 | 5 | Desk | I saved you a seat. | draft |
-| WN-173 | 5 | Water cooler | There's only ever been one seat. But I saved it. | draft |
-| WN-174 | 6 | Full body | The cat asked me my name yesterday. | draft |
-| WN-175 | 6 | From behind | I said it. The cat said, "Sorry, who?" | draft |
-| WN-176 | 7 | Desk | You could be playing any of the other games right now. | draft |
-| WN-177 | 7 | From behind | I'm not going to make it weird. Thank you. | draft |
-| WN-178 | 8 | Desk | I rehearsed this next part in the car. | draft |
-| WN-179 | 8 | Thriller tilt | "Here is the melody." That was the part. | draft |
-
-## Finding it (0.55.298)
-
-| ID | When | Line | Status |
-|---|---|---|---|
-| WN-190 | Your turn, level 3 | Two notes have changed. Please press both numbers. | draft |
-| WN-191 | Your turn, level 4 | Two notes traded places. Please press both numbers. | draft |
-| WN-192 | Your turn, level 7 | Which note came early or late. Please press its number. | draft |
-| WN-193 | Your turn, levels 5, 8, 11 | Which line item has the discrepancy. Please press its number. | draft |
-| WN-194 | Your turn, level 9 | Two line items have a discrepancy. Please press both numbers. | draft |
-| WN-195 | Your turn, level 6 | Please press the line item. Or ALL CLEAR, if everything is in order. | draft |
+| WN-256 | A round starts, by what there is to find | Two notes will be wrong. Please find both. | draft, 0.55.300 |
+| WN-257 | A round starts, by what there is to find | Two notes will trade places. Please find both. | draft, 0.55.300 |
+| WN-211 | A round starts, by what there is to find | One line item is wrong. Or none. | draft |
+| WN-212 | A round starts, by what there is to find | One note will come early, or late. | draft |
+| WN-258 | A round starts, by what there is to find | Two line items will be wrong. Please find both. | draft, 0.55.300 |
+| WN-214 | A round starts, by what there is to find | The root will move. One note will be wrong. | draft |
+| WN-215 | A round starts, by what there is to find | The root will move. One line item will be wrong. | draft |
+| WN-259 | The second play starts: one wrong note | One of these is wrong. Press its number when you hear it. | draft, 0.55.300 |
+| WN-260 | Two wrong notes | Two of these are wrong. Press both numbers. | draft, 0.55.300 |
+| WN-261 | Two traded places | Two of these traded places. Press both numbers. | draft, 0.55.300 |
+| WN-262 | Early or late | One of these is early or late. Press its number. | draft, 0.55.300 |
+| WN-263 | One wrong line item | One line item is wrong. Press its number when you hear it. | draft, 0.55.300 |
+| WN-264 | Two wrong line items | Two line items are wrong. Press both numbers. | draft, 0.55.300 |
+| WN-265 | One, or none | Press the line item that is wrong. Or ALL CLEAR, if everything is in order. | draft, 0.55.300 |
 | WN-196 | The first of two found | Correct. That is one. There is another. | draft |
-| WN-197 | Right, a bar | Confirmed. There is a discrepancy in line item #. | draft |
-| WN-198 | Right, a bar | Line item #. Correct. You read the whole thing. People skim. | draft |
+
+## Right answers
+
+| ID | When | Line | Status |
+|---|---|---|---|
+| WN-266 | Right, before the second play is over | Caught in the act. I hadn't even finished. | draft, 0.55.300 |
+| WN-267 | Right, before the second play is over | You interrupted me. That's allowed. I checked. | draft, 0.55.300 |
+| WN-268 | Right, before the second play is over | That was fast. I'm adding a column for that. | draft, 0.55.300 |
+| WN-020 | Right, a note | Position #. Correct. I'll make a note of it. | approved |
+| WN-021 | Right, a note | That is accurate. Filed. | approved |
+| WN-022 | Right, a note | Good. That matches my records. | approved |
+| WN-023 | Right, a note | Thank you for your prompt response. Position # is correct. | approved |
+| WN-024 | Right, a note | Confirmed. I have updated the records accordingly. | approved |
+| WN-269 | Right, a note | Correct. I did a small fist pump. It was under the desk. | draft, 0.55.300 |
+| WN-270 | Right, a note | Correct. I wrote down that you would get it. In pencil. But still. | draft, 0.55.300 |
+| WN-197 | Right, a line item | Confirmed. There is a discrepancy in line item #. | draft |
+| WN-021 | Right, a line item | That is accurate. Filed. | approved |
+| WN-198 | Right, a line item | Line item #. Correct. You read the whole thing. People skim. | draft |
 | WN-199 | Right, both found | Both correct. I'll make two notes of it. | draft |
 | WN-200 | Right, both found | Both of them. That matches my records. | draft |
 | WN-201 | Right, both found | Correct, twice. I only prepared one congratulations. | draft |
@@ -215,16 +81,191 @@ WN-101 and WN-104 stop mid-sentence. A melody plays, and he goes on as if nothin
 | WN-203 | Right, the timing | Correct. Note # was not on time. I've asked it for a reason. | draft |
 | WN-204 | Right, ALL CLEAR | Nothing was wrong. This is the best day I've had in some time. | draft |
 | WN-205 | Right, ALL CLEAR | All clear. I'm going to sit with that for a moment. | draft |
-| WN-206 | Wrong, a bar | That line item is in order. This is the one that isn't. | draft |
+
+## Wrong answers (both versions play again)
+
+| ID | When | Line | Status |
+|---|---|---|---|
+| WN-030 | Wrong, a note | That is not the position. Here are both versions, for your reference. | approved |
+| WN-031 | Wrong, a note | Incorrect. It happens. I have it in a spreadsheet. | approved |
+| WN-032 | Wrong, a note | Per my last melody, that is not the position. | approved |
+| WN-033 | Wrong, a note | Please find both versions below for your reference. | approved |
+| WN-034 | Wrong, a note | Apologies for any confusion. Please advise. | approved |
+| WN-206 | Wrong, a line item | That line item is in order. This is the one that isn't. | draft |
+| WN-031 | Wrong, a line item | Incorrect. It happens. I have it in a spreadsheet. | approved |
+| WN-034 | Wrong, a line item | Apologies for any confusion. Please advise. | approved |
 | WN-207 | Wrong: nothing had changed | Nothing was wrong there. Here it is twice. I also look for problems when it's going well. | draft |
 | WN-208 | Wrong: ALL CLEAR, but it was not | It was not all clear. It rarely is. | draft |
-| WN-209 | Level 12, while it plays | Two notes will be wrong. | draft |
-| WN-210 | Level 12, while it plays | Two notes will trade places. | draft |
-| WN-211 | Level 12, while it plays | One line item is wrong. Or none. | draft |
-| WN-212 | Level 12, while it plays | One note will come early, or late. | draft |
-| WN-213 | Level 12, while it plays | Two line items will be wrong. | draft |
-| WN-214 | Level 12, while it plays | The root will move. One note will be wrong. | draft |
-| WN-215 | Level 12, while it plays | The root will move. One line item will be wrong. | draft |
+| WN-271 | The explanation, a key that is not 3 | Not that one. It's the third note. Press 3. Take your time. | draft, 0.55.300 |
+
+## A level passed
+
+| ID | When | Line | Status |
+|---|---|---|---|
+| WN-272 | Level 1 passed | Congratulations. This is a sticker. I've had the pack since 2011. You're the first. | draft, 0.55.300 |
+| WN-040 | A later level passed | You have advanced one level. Paperwork to follow. | approved |
+| WN-041 | A later level passed | Congratulations. There is no cake. Cake was not approved. | approved |
+| WN-042 | A later level passed | Pleased to inform you of your promotion to level #. | approved |
+| WN-043 | A later level passed | Please review the updated terms. Best regards. | approved |
+| WN-044 | Level 12 passed. Then "Sincerely," and a blank with a blinking cursor | All twelve levels are complete. Thank you for your time. | draft, 0.55.300 |
+
+## A new level's news (before its first melody)
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-224 | Level 2 | The rule on his clipboard | I wrote the next melodies myself. One note will still be wrong. On purpose. | draft, 0.55.300 |
+| WN-225 | then | Desk | Please be honest about them. | draft, 0.55.300 |
+| WN-121 | then | His eyes slide away | Not completely honest. | draft |
+| WN-226 | Level 3 | The rule on his clipboard | New rule. Now there are two wrong notes in every melody. You need to find both. | draft, 0.55.300 |
+| WN-227 | then | Clipboard close-up | Press one number, then the other. I'll keep count for you. | draft, 0.55.300 |
+| WN-123 | then | Full body | I know it's a lot. I believe in you. Professionally. | draft |
+| WN-228 | Level 4 | The rule on his clipboard | Two notes have traded places. Please find both of them. | draft, 0.55.300 |
+| WN-125 | then | Water cooler | Nobody has ever asked to trade places with me. I did check. | draft |
+| WN-126 | Level 5 | The rule on his clipboard | This one is longer. It has four line items. Tell me which line item is wrong. | draft |
+| WN-127 | then | His eyes slide away | I was told people like long songs. I was told that by a long person. | draft |
+| WN-128 | Level 6 | The rule on his clipboard | Sometimes nothing will be wrong. If so, press ALL CLEAR. | draft |
+| WN-129 | then | Slow push in, a blink | I've always wanted to press it. | draft |
+| WN-130 | Level 7 | The rule on his clipboard | The notes will all be correct. But one will come early, or late. | draft |
+| WN-131 | then | Clipboard close-up | I've been late once. 2009. I still send them a card. | draft |
+| WN-229 | Level 8 | The rule on his clipboard | Eight line items. About thirty notes. One line item is wrong. | draft, 0.55.300 |
+| WN-133 | then | Thriller tilt | I had to get permission for this one. I gave it to myself. I was very firm. | draft |
+| WN-230 | Level 9 | The rule on his clipboard | Eight line items. Now two are wrong. You need to find both. | draft, 0.55.300 |
+| WN-135 | then | Water cooler | If it gets to be too much, I'm right here. I'm always right here. | draft |
+| WN-231 | Level 10 | The rule on his clipboard | The root will move between the two plays. A note is only wrong relative to the root. | draft, 0.55.300 |
+| WN-137 | then | Slow push in, a blink | I think about that more than I should. | draft |
+| WN-138 | Level 11 | The rule on his clipboard | A longer melody, and the root will move. Tell me which line item is wrong. | draft |
+| WN-139 | then | From behind | Everything can move and still be right. I find that comforting. Or I'm trying to. | draft |
+| WN-140 | Level 12 | The rule on his clipboard | This is the final inspection. It has some of everything. I'll say which. | draft |
+| WN-141 | then | Full body | I'm not nervous. This is how I stand. | draft |
+
+## The stories (each told in one go)
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-080 | Level 1, after right answer 2 | Holding a paperclip | I have a paperclip collection. I don't tell everyone that. | owner's idea, wording draft |
+| WN-081 | then | Slow push in, a blink | There are two sizes. I'll let that sink in. | draft |
+| WN-082 | then | His eyes slide away | Could you kindly stop looking at your phone. I'm almost at the good part. | owner's line, trimmed |
+| WN-083 | then | Slow push in, a blink | So I open the drawer. And they're all there. | draft |
+| WN-232 | then | Desk, YES or NO | That was the good part. Were you listening? | draft, 0.55.300 |
+| WN-233 | YES | Full body | Thank you. Nobody has ever made it to the drawer. | draft, 0.55.300 |
+| WN-087 | NO | Holding a paperclip | Understood. I'll start over. I have a paperclip collection. | draft |
+| WN-090 | Level 2, after right answer 2 | Lunch | Whenever I eat out, I always go for mild level spice. | owner's line |
+| WN-091 | then | Full body | The waiter asked if I was sure. I was. | draft |
+| WN-092 | then | From behind | Once they brought me medium. I finished it. I don't discuss that evening. | draft |
+| WN-095 | Level 3, after right answer 2 | Full body | My favorite color is grey. | owner's line |
+| WN-096 | then | His eyes slide away | Nobody has asked which grey. But I have an answer ready. | draft |
+| WN-097 | then | Desk: GREY, GREY, GREY (LIGHT) | A brief quiz. What is my favorite color? | draft |
+| WN-234 | GREY | Full body | Correct. You were listening. | draft, 0.55.300 |
+| WN-235 | the other GREY | Full body | Also correct. I put it in twice so you'd have a good chance. | draft, 0.55.300 |
+| WN-099 | GREY (LIGHT) | His eyes slide away | That's my second favorite. Close. | draft |
+| WN-236 | Level 4, after right answer 2 | Desk | Someone called about the noise. I told them it's a copier jam. | draft, 0.55.300 |
+| WN-237 | then | Slow push in, a blink | They said it was a good one. | draft, 0.55.300 |
+| WN-101 | Level 5, after right answer 2 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
+| WN-102 | then | Slow push in, a blink | there were staples. | draft |
+| WN-103 | then | Clipboard close-up | I signed for one box. It was a confident signature. I've thought about it since. | draft |
+| WN-104 | Level 8, after right answer 2 | Full body | I was in an elevator with someone once. They said, "Nice day." And I said, | draft |
+| WN-105 | then | Slow push in, a blink | "Yes." | draft |
+| WN-106 | then | From behind | I've come up with several better answers since. | draft |
+| WN-238 | Level 10, after right answer 2 | Clipboard close-up | 212 people played my game this month. The cat's game had 4,000. | draft, 0.55.300 |
+| WN-239 | then | His eyes slide away | I'm not counting. I'm an inspector. It's different. | draft, 0.55.300 |
+
+## The chats (about every other melody, in this order)
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-240 | From level 2 | Desk | You may notice my head is moving. | draft, 0.55.300 |
+| WN-241 | then | Desk | I'm not dancing. I'm agreeing with the copier. | draft, 0.55.300 |
+| WN-116 | From level 2 | From behind | This is usually when people leave. I'll look at the wall so it isn't awkward. | draft |
+| WN-117 | then | His eyes slide away | You're still here. Okay. Good. I didn't plan this far. | draft |
+| WN-150 | From level 2 | Desk | I've been working on my confidence. | draft |
+| WN-151 | then | Slow push in, a blink | Is that okay? | draft |
+| WN-152 | From level 2 | Desk | I was told to open with a joke. | draft |
+| WN-153 | then | Clipboard close-up | I've submitted one for approval. | draft |
+| WN-154 | From level 2 | Full body | Someone waved at me this morning. | draft |
+| WN-155 | then | Water cooler | It was for the person behind me. I waved anyway. It felt good. | draft |
+| WN-158 | From level 3 | Full body | I was picked last for kickball. | draft |
+| WN-159 | then | Slow push in, a blink | There were two of us. | draft |
+| WN-160 | From level 3 | Desk | My mother says I have a calming voice. | draft |
+| WN-161 | then | Full body | She falls asleep when I call. So it's working. | draft |
+| WN-156 | From level 3 | Desk | I made you a name tag. It says PLAYER. | draft |
+| WN-157 | then | His eyes slide away | I didn't want to assume we were close. | draft |
+| WN-162 | From level 3 | Lunch | I brought a cake for the break room. Vanilla. | draft |
+| WN-163 | then | Water cooler | There's quite a lot left. If you'd like some. | draft |
+| WN-242 | From level 4 | Desk | It's my birthday today. That's not relevant to the melody. | draft, 0.55.300 |
+| WN-243 | then | Clipboard close-up | I got myself a card. I signed it "Regards." | draft, 0.55.300 |
+| WN-164 | From level 4 | Water cooler | I went to a party once. I stood by the coats. | draft |
+| WN-165 | then | Full body | I know a lot about coats now. | draft |
+| WN-168 | From level 4 | Full body | People say I should loosen up. So I undid a button. | draft |
+| WN-169 | then | His eyes slide away | It's on the inside. | draft |
+| WN-170 | From level 4 | Desk | You're doing well. I'm very excited for you. | draft |
+| WN-171 | then | Slow push in, a blink | This is what that looks like. | draft |
+| WN-166 | From level 5 | Clipboard close-up | I took a personality test. | draft |
+| WN-167 | then | His eyes slide away | It came back blank. They said that can happen. | draft |
+| WN-172 | From level 5 | Desk | I saved you a seat. | draft |
+| WN-173 | then | Water cooler | There's only ever been one seat. But I saved it. | draft |
+| WN-174 | From level 6 | Full body | The cat asked me my name yesterday. | draft |
+| WN-175 | then | From behind | I said it. The cat said, "Sorry, who?" | draft |
+| WN-244 | From level 7 | Desk | Nobody asked how my week was. Which is fine. | draft, 0.55.300 |
+| WN-245 | then | His eyes slide away | It was good. I had a whole paragraph ready. | draft, 0.55.300 |
+| WN-176 | From level 7 | Desk | You could be playing any of the other games right now. | draft |
+| WN-177 | then | From behind | I'm not going to make it weird. Thank you. | draft |
+| WN-246 | From level 7 | Full body | The cat gets an audience. I get a clipboard. | draft, 0.55.300 |
+| WN-247 | then | Clipboard close-up | The clipboard has never left early. | draft, 0.55.300 |
+| WN-178 | From level 8 | Desk | I rehearsed this next part in the car. | draft |
+| WN-179 | then | Thriller tilt | "Here is the melody." That was the part. | draft |
+| WN-248 | From level 9 | Desk | I've never used my out of office message. | draft, 0.55.300 |
+| WN-249 | then | Slow push in, a blink | I've read it, though. It's very warm. | draft, 0.55.300 |
+| WN-250 | From level 10 | Desk | You can call me by my name. | draft, 0.55.300 |
+| WN-251 | then | From behind | You don't know it. That's fine. Nobody does. | draft, 0.55.300 |
+| WN-252 | From level 11 | Water cooler | Most people don't get this far. Into my game, I mean. | draft, 0.55.300 |
+| WN-253 | then | Full body | I haven't decorated past here. Sorry about the walls. | draft, 0.55.300 |
+| WN-254 | From level 11 | Desk | It's a good game, I think. | draft, 0.55.300 |
+| WN-255 | then | Slow push in, a blink | I think. It's fine. It's fine. | draft, 0.55.300 |
+
+## Taken out in 0.55.300
+
+One-liners with no setup, or lines whose joke moved into a run above. Kept here in case one is wanted back.
+
+| ID | Line | Was |
+|---|---|---|
+| WN-014 | Which position has changed. Please press its number. | new |
+| WN-050 | Weather's been fine. I eat lunch at my desk. Next melody. | approved |
+| WN-051 | It's my birthday. Not relevant to the melody. Proceeding. | approved |
+| WN-052 | Thanks for stopping by. Most people don't. Kind regards. | approved |
+| WN-053 | I updated my name tag. In case anyone looks. They won't. Proceeding. | approved |
+| WN-060 | Nobody asked how my week was. Which is fine. It's not a meeting item. | approved |
+| WN-061 | I've been very busy lately. With my game. Only with my game. | approved |
+| WN-062 | The cat gets an audience. I get a clipboard. Both are acceptable. | approved |
+| WN-063 | Out of office: never. No one would notice. | approved |
+| WN-064 | Please don't hesitate to reach out. Anyone. At all. | approved |
+| WN-070 | Players reached my game 212 times this month. The cat's: 4,000. I'm not counting. I'm an inspector. | approved |
+| WN-071 | You can call me by my name. You don't know it. That's fine. Nobody does. | approved |
+| WN-072 | Correct. Nobody usually gets that far. Into my game, I mean. | approved, "Position #." dropped in 0.55.298 (it may be a bar, or two) |
+| WN-073 | Inspection complete. Inspection of the melody. Not of me. | approved |
+| WN-074 | It's fine. It's fine. It's a good game, I think. Next. | approved |
+| WN-075 | Did you notice the wrong note? Please confirm receipt. | **still wanted**, approved (held for late Act 2: it doubles as a confession) |
+| WN-084 | That was the good part. | draft |
+| WN-085 | Should I start over? Were you listening? | owner's line, reordered |
+| WN-086 | Very good. I'll start over. I have a paperclip collection. | draft |
+| WN-098 | You were listening. | draft |
+| WN-100 | About the grey. It's the middle one. | draft |
+| WN-115 | The cat has a theme song. I have a clipboard. It's a good clipboard. | draft |
+| WN-118 | I'll play a melody twice. The second time, one note is wrong. Tell me which one. | draft |
+| WN-120 | I wrote the next melodies myself. Please be honest. | draft |
+| WN-122 | There will be two wrong notes this time. Please find both. | draft |
+| WN-124 | Two notes have traded places. Please find both. | draft |
+| WN-132 | Eight line items. About thirty notes. One is wrong. | draft |
+| WN-134 | Eight line items. Two are wrong. Please find both. | draft |
+| WN-136 | Note: the root will move between the two plays. A note is only wrong relative to the root. | was WN-016 |
+| WN-190 | Two notes have changed. Please press both numbers. | draft |
+| WN-191 | Two notes traded places. Please press both numbers. | draft |
+| WN-192 | Which note came early or late. Please press its number. | draft |
+| WN-193 | Which line item has the discrepancy. Please press its number. | draft |
+| WN-194 | Two line items have a discrepancy. Please press both numbers. | draft |
+| WN-195 | Please press the line item. Or ALL CLEAR, if everything is in order. | draft |
+| WN-209 | Two notes will be wrong. | draft |
+| WN-210 | Two notes will trade places. | draft |
+| WN-213 | Two line items will be wrong. | draft |
 
 ## Not used yet
 

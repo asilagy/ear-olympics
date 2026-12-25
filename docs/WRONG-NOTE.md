@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.298)
+# Wrong Note: design draft (0.55.300)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.298 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.300 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -13,7 +13,7 @@ least interesting person in the office. He speaks like a stiff business email ("
 attached melody."). That flatness is the joke.
 
 Underneath, he wants to be seen. It leaks out in rare slips: a personal detail nobody asked for, then filed away at once
-("It's my birthday. Not relevant to the melody. Proceeding."). The slips grow across the levels and follow the story's
+("It's my birthday today. That's not relevant to the melody." "I got myself a card. I signed it 'Regards.'"). The slips grow across the levels and follow the story's
 breadcrumb table:
 
 | Levels | Breadcrumb stage | What he does |
@@ -21,11 +21,11 @@ breadcrumb table:
 | 1 and 2 | Boring | He introduces himself: some people say he's boring, he says he's consistent. Unsure of himself, but nothing to find. |
 | 3 to 6 | Breadcrumbs | Faint slips: lunch at his desk, his birthday, the name tag. |
 | 7 to 9 | Needs | Nobody asks how his week was; he has been very busy "with my game"; the cat gets an audience. |
-| 10 to 12 | The tell | He counts how many players reach his game; "Did you notice the wrong note? Please confirm receipt." |
+| 10 to 12 | The tell | He counts how many people play his game; nobody knows his name; "It's a good game, I think." |
 | Game complete | (sets up the reveal) | "Thank you for your time. Sincerely," and a blank where his name should be. |
 
-A slip replaces a right-answer line about one time in five, never twice within three rounds. He stays nameless, which
-is part of the joke until he is seen in the finale.
+The slips are chats and stories before a melody (0.55.300: they used to take the place of a right-answer line, and seemed to
+answer something else). He stays nameless, which is part of the joke until he is seen in the finale.
 
 **The wink (owner, 25 Dec).** The flat lines alone read as bad writing, so he introduces himself first and says it out loud:
 "Some people say I'm boring. I say I'm consistent." He has a drop of self-doubt, which is what makes him endearing. He
@@ -33,18 +33,24 @@ tries, he checks whether that was okay, and his face never changes.
 
 ## A round
 
-1. **Sometimes he talks first.** Two cards, a setup and a second thought, before about every other melody (never on top of a
-   story card, and none on level 1). A key goes on, PLAY skips to the melody, and the cards also go on by themselves.
+1. **Sometimes he talks first**, a whole joke at a time: a run of two to five cards, before about every other melody. A key goes
+   on, PLAY skips to the melody, and the cards also go on by themselves.
 2. **Listen.** The melody plays (*play 1*), then again with something changed (*play 2*). No root sounds first (owner, 24
    Dec). The answer keys glow and light in order: on a short melody the first note is key 1, the second key 2; on a long one
-   the key is the bar's, and stays lit while its bar plays. The pitches are not lit (owner, 24 Dec).
-3. **Say where.** Press the number of what changed. Up to 8 numbers are the white keys C4 to C5. ALL CLEAR is the next white
-   key after the last number (G4 on level 6).
-4. **Two to find.** The first one found stays green and he says there is another. PLAY still replays both versions.
-5. **A right answer** gets a soft blip and one of his lines, then the next round starts by itself (any key starts it sooner).
-6. **A miss** marks the answer and plays both versions again: all of a short melody, but only the wrong bars of a long one
-   (each bar as it was, then as it became). If nothing was wrong, the bar you pressed plays twice, the same both times. The
-   round does not count, and a key moves on to a new melody.
+   the key is the bar's, and stays lit while its bar plays. The pitches are not lit (owner, 24 Dec). His clipboard says what
+   there is to find all through the round ("2 WRONG NOTES", with a box to tick for each).
+3. **Say where, as soon as play 2 starts** (owner, 25 Dec). You need not wait for the end: an answer stops the melody, and a right
+   one before play 2 is over is stamped CAUGHT LIVE. It is only a stamp; slow answers cost nothing. Up to 8 numbers are the white
+   keys C4 to C5. ALL CLEAR is the next white key after the last number (G4 on level 6).
+4. **PLAY plays both again**, from the next half bar. A replay may be answered at any time.
+5. **Two to find.** The first one found stays green, the melody goes on, and he says there is another.
+6. **A right answer** is stapled and gets the bell, one of his lines, and one more part in the beat. The next round starts by itself.
+7. **A miss** drops the beat out for a moment, marks the answer and plays both versions again: all of a short melody, but only the
+   wrong bars of a long one. If nothing was wrong, the bar you pressed plays twice, the same both times. The round does not
+   count, and a key moves on to a new melody.
+
+**He explains the game first** (owner, 25 Dec): four notes, the same four with the third one wrong, and you press 3. It plays on level 1,
+and once for everybody.
 
 There is no clock. HOME goes back to the select. On his title screen, K1 picks the level among the open ones.
 
@@ -69,7 +75,7 @@ on the keyboard to judge it by. The question is now always the same: what change
 | 12 | Final inspection: each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
 
 From level 2 a wrong note can move by anything from a semitone to a fifth. A semitone may leave the key; anything bigger stays
-in it. On level 6 at least one round in four is all clear. Each new level opens with his news and a second thought. Only
+in it. On level 6 at least one round in four is all clear. Each new level opens with its rule, close up on his clipboard, and a second thought. Only
 first tries count. The rounds per level are defaults.
 
 Passing a level saves it in `van_hx[2]`: the low 4 bits are the levels passed, the top bit says he has introduced himself.
@@ -94,12 +100,20 @@ on the keyboard (F3 to G5); `tests/host/wrongnote_test.c` checks that, and every
 
 ## Sounds
 
-- His instrument is the office electric piano (the melody voice `V_EPIANO`), whatever voice is picked for Copycat.
-- A right answer: one soft blip, "filed".
-- A miss: a low dull thud, then both versions.
-- A level passed: three flat notes on the same pitch. A celebration, by procedure.
+**The office beat (0.55.300, owner's idea).** The copier has been jammed since March, and it has a groove. A thump on the desk and a
+stapler on 2 and 4; each right answer on the level adds a part: a typewriter, a round bass on the root, shuffled paper, then
+extra thumps and the typewriter's bell. It runs under the melodies (quieter), while you think and while he talks. A bar is 8
+eighths, as in the melodies, at the melody's speed. Everything that plays waits for its next half bar: melodies, replays, the
+second play and the lesson after a miss. On levels 10 and 11 the bass moves with the root. It is off on the title and stops when
+the last level is complete.
 
-No new samples, so nothing goes into the resource region.
+- His instrument is a new electric piano (`V_DESK`, `app/eo_wn_sound.h`): the notes ring into each other, with a soft bark, a tine
+  on top, a slow tremolo and a little room.
+- A miss: a low dull thud in silence, then both versions, with the beat back.
+- A level passed: the beat stops for three flat notes on the same pitch (a celebration, by procedure), then the whole office
+  plays the melody the right way, and he gives you a sticker.
+
+No samples. Every level and tone of the beat is a first guess, to be judged by ear.
 
 ## Art
 
@@ -123,9 +137,19 @@ behind, and lunch at his desk. The front views take his head from the cast portr
 can slide to the side and he can blink; nothing else on his face moves. The thumbs up comes a moment into the full-body
 and water-cooler shots. A grey mug, one paperclip and a stapler sit on the desk when there are six positions or fewer.
 
-He tells a story in pieces, one card after a right answer in place of the usual line: the paperclips (level 1, ending on
-"Should I start over? Were you listening?", where YES and NO both start him over), mild (level 2), grey (level 3, ending on
-a quiz: GREY, GREY or GREY (LIGHT)), and the answer to a question nobody asked (level 4). The cards are `WN_CARD`.
+Once the typewriter is in the beat, his head goes down with the stapler, very slightly ("I'm not dancing. I'm agreeing with the
+copier."). The stickers so far, one a level, are on his clipboard at each promotion.
+
+The stories are told in one go after the second right answer of their level (0.55.300; they used to come one card a round):
+the paperclips (level 1, ending on "Were you listening?"), mild (2), grey and its quiz: GREY, GREY, GREY (LIGHT) (3), the
+noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everything he tells is in `WN_CARD`.
+
+## Ideas for players of different experience (suggested 25 Dec, not decided)
+
+- **Fix the note:** after you find it, play the note it should have been. Two lit keys for a beginner, no lights for an
+  experienced player. A bonus that never blocks.
+- **Check a spot:** hold a number to hear only that note, the right way and then the wrong way.
+- **He is the one playing:** the wrong notes are his, he is secretly learning piano, and level 12 is his recital. The owner's call.
 
 ## Open choices for the owner
 
@@ -136,7 +160,7 @@ a quiz: GREY, GREY or GREY (LIGHT)), and the answer to a question nobody asked (
 
 ## Not done yet
 
-- Device check: the sound of the electric piano on the speaker, and the frame rate.
+- Device check: the beat and the electric piano on the speaker, whether the sound ever stutters, and the frame rate.
 - The Act 2 and finale hooks (the drift bending toward his note, "I was there
   all along", "I am enough").
 - Practice mode and speed setting interplay beyond the beat length (the beat follows the speed setting, capped at 900 ms).

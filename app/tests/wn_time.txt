@@ -15,6 +15,7 @@ expect wnlvl 7
 tap PLAY
 wait 100
 expect wnph 6
+wait 300
 shot wn_memo7.png
 key 7 down
 wait 30
