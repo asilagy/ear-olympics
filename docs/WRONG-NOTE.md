@@ -1,4 +1,4 @@
-# Wrong Note: design draft (0.55.290)
+# Wrong Note: design draft (0.55.291)
 
 **Status: DRAFT.** Built on the branch `claude/wrong-note` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -100,6 +100,13 @@ game adds no art. He is drawn at twice his size, up close behind his desk, with 
 24 Dec). The screen is drawn in code: grey graph paper, a black header with the level and the rounds as small
 squares, his clipboard with the phase ("PLAY 1 OF 2", "WHICH ONE CHANGED?", "PLAY THE NOTE IT BECAME", "CORRECT /
 FILED"), the numbered boxes, and a plain box for his line (no typing effect and no flourish, on purpose).
+
+## The camera (0.55.291; owner asked for angles, the shots are drafts)
+
+While there is something to hear or answer, the shot stays at his desk. About two right answers in five cut to another
+shot for the length of his line, never the same one twice running: all of him in an empty room; very far away at the
+water cooler; a slow push in on a face that does nothing; the clipboard in close-up; a tilted thriller angle. The answer
+shows as a small green tag. And if you think for more than 7 seconds, he leans in, very slowly, for 24 seconds.
 
 ## Open choices for the owner
 

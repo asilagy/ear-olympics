@@ -17,9 +17,15 @@ enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_NAME, WN_RIGHT, WN_TEACH, WN_NEXT, WN_UP
 #define WN_GAP_MS 700u                   /* between the two plays */
 #define WN_MEL(pl) ((pl) == 1u || (pl) == 2u)   /* a melody note (not the root or the thud) */
 
+/* the camera: at his desk while there is something to hear or answer; now and then a right answer cuts to another shot */
+enum { WC_DESK, WC_FULL, WC_WIDE, WC_PUSH, WC_BOARD, WC_TILT, WC_N };
+#define WN_CREEP_AT 7000u                /* thinking this long: he starts to lean in, very slowly */
+#define WN_CREEP_MS 24000u               /* and is as close as he gets after this much longer */
+static uint8_t wn_force_shot;            /* a test hook: the next right answer's shot */
+
 static PLAT_POOL struct {
     wn_puzzle_t p;
-    uint8_t ph, lvl, prog, pick, tries, playing, teach, slip_ago, visits, said_n, sq_n;
+    uint8_t ph, lvl, prog, pick, tries, playing, teach, slip_ago, visits, said_n, sq_n, shot, shot_last;
     uint8_t sq_play[SEQ_MAX], sq_idx[SEQ_MAX];   /* each sequenced note: which play (0 the root, 1, 2) and which position */
     uint8_t last_line[8];                        /* per line set: the last one said, so none repeats back to back */
     int8_t played;                               /* the note you played on a name question (-1: none) */
@@ -221,11 +227,27 @@ static void wn_begin_level(void)
     wn_round();
 }
 
+static void wn_pick_shot(void)           /* about two right answers in five cut away from the desk, never the same shot twice running */
+{
+    wn.shot = WC_DESK;
+    if (wn_force_shot)
+        wn.shot = wn_force_shot;
+    else if (eo_rng(&eo_seed) % 5u < 2u) {
+        wn.shot = (uint8_t)(1u + eo_rng(&eo_seed) % (WC_N - 1u));
+        if (wn.shot == wn.shot_last)
+            wn.shot = (uint8_t)(wn.shot + 1u < WC_N ? wn.shot + 1u : 1u);
+    }
+    wn_force_shot = 0;
+    if (wn.shot)
+        wn.shot_last = wn.shot;
+}
+
 static void wn_right(void)               /* found first try or not: a right answer; only a first try counts */
 {
     uint32_t slip = 0, pos = (uint32_t)wn.p.pos + 1u;
     wn.ph = WN_RIGHT;
     wn.t0 = plat_ms();
+    wn_pick_shot();
     seq_on = 0;
     mv_sfx(0, 0, 110, 19, V_TRI);        /* filed: one soft blip */
     seq_n = 1;
@@ -400,10 +422,18 @@ static void wn_tick(uint32_t now)
         wn.playing = 0;
         if (wn.ph == WN_LISTEN) {        /* (a replay on a name question stays a name question: it never leaves WN_NAME) */
             wn.ph = WN_SPOT;
+            wn.t0 = now;
             wn_say(WN_L_SPOT[0], 0);
             app_say("WHICH POSITION", "");
         }
         ui.redraw = 1;
+    }
+    if ((wn.ph == WN_SPOT && now - wn.t0 >= WN_CREEP_AT && now - wn.t0 < WN_CREEP_AT + WN_CREEP_MS + 200u) || (wn.ph == WN_RIGHT && wn.shot == WC_PUSH)) {
+        static uint32_t last_cam;        /* a moving camera: about ten pictures a second */
+        if (now / 100u != last_cam) {
+            last_cam = now / 100u;
+            ui.redraw = 1;
+        }
     }
     if (wn.ph == WN_DONE) {              /* the blank's cursor blinks */
         static uint32_t last_bl;
@@ -442,16 +472,87 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 
 /* ---- the screen: graph paper, the inspector, his clipboard, the numbered positions, and what he says */
 #define WN_INK EO_RGB(185, 175, 155)
+static void wn_says(void)                /* what he says: in a plain box, no typing, no flourish */
+{
+    mrect(0, 158, 240, 82, EO_RGB(46, 46, 42));            /* (covers whatever of him hangs below the desk) */
+    mrect(4, 158, 232, 78, EO_RGB(20, 20, 18));
+    mrect(4, 158, 232, 1, WN_INK);
+}
+
+static void wn_shot(uint32_t now)        /* the cutaways: the whole picture above his line, no clipboard and no boxes */
+{
+    uint32_t t = now - wn.t0;
+    char st[12] = "CORRECT: 0";
+    mrect(0, 0, 240, 158, EO_RGB(58, 59, 54));
+    switch (wn.shot) {
+    case WC_FULL:                        /* all of him, feet included, with nothing around him */
+        mrect(0, 136, 240, 22, EO_RGB(44, 42, 38));
+        cast_paint(WN_HEDGEHOG, 0u, 24, 10, 2, 1);
+        break;
+    case WC_WIDE:                        /* very far away, alone at the water cooler */
+        mrect(0, 118, 240, 40, EO_RGB(44, 42, 38));
+        mrect(0, 116, 240, 2, EO_RGB(34, 33, 30));
+        mrect(22, 24, 58, 46, EO_RGB(84, 86, 80));              /* a window; the blinds are shut */
+        { int32_t i; for (i = 0; i < 9; i++) mrect(24, 26 + i * 5, 54, 3, EO_RGB(112, 113, 104)); }
+        mrect(170, 74, 20, 26, EO_RGB(120, 150, 165));          /* the bottle */
+        mrect(173, 70, 14, 4, EO_RGB(120, 150, 165));
+        mrect(173, 78, 3, 18, EO_RGB(165, 190, 200));
+        mrect(167, 100, 26, 34, EO_RGB(196, 194, 184));         /* the cooler */
+        mrect(174, 106, 4, 4, EO_RGB(70, 90, 150));
+        mrect(182, 106, 4, 4, EO_RGB(150, 70, 60));
+        cast_paint(WN_HEDGEHOG, 0u, 90, 66, 1, 1);
+        break;
+    case WC_PUSH: {                      /* a slow, dramatic push in on a face that does nothing */
+        int32_t z = 512 + (int32_t)((t < 3600u ? t : 3600u) * 640u / 3600u);
+        cast_paint(WN_HEDGEHOG, 0u, 120 - 48 * z / 256, 80 - 22 * z / 256, z, 256);
+        break;
+    }
+    case WC_BOARD:                       /* the clipboard, as if it mattered */
+        cast_paint(WN_HEDGEHOG, 0u, 120 - 62 * 5, 80 - 48 * 5, 5, 1);
+        break;
+    default:                             /* the thriller angle */
+        spr_rc = 248;
+        spr_rs = 64;
+        spr_rx = 120;
+        spr_ry = 80;
+        if (eo_res_ok()) {
+            spr_pal = EO_CAST_PAL[WN_HEDGEHOG];
+            spr_paint_rot(cast_px, EO_CASTP(WN_HEDGEHOG, 0u), EO_CAST_W, EO_CAST_H, 120 - 48 * 3, 80 - 26 * 3, 3, 1);
+        }
+        spr_rc = 256;
+        spr_rs = 0;
+        break;
+    }
+    st[9] = (char)('1' + wn.p.pos);      /* the answer still shows, in words */
+    mrect(4, 4, text_w(&FONT_XS, st) + 10, 19, EO_RGB(60, 150, 70));
+    mtext(9, 7, &FONT_XS, st, C_WHITE);
+    wn_says();
+    if (wn.line)
+        pp_wrap(10, 164, 220, &FONT_S, wn.line, C_WHITE, 17, 0);
+}
+
 static void wn_scene(uint32_t now)
 {
     static const char *const PL[8] = {"C", "D", "E", "F", "G", "A", "B", "C"};
     uint32_t pl = 0, i, n = wn.p.n;
     int32_t s = wn_sounding(&pl), x0, y;
     char lb[24];
+    if (wn.ph == WN_RIGHT && wn.shot) {
+        wn_shot(now);
+        return;
+    }
     mrect(0, 0, 240, 240, EO_RGB(46, 46, 42));             /* the office: grey, and graph paper, because of course */
     for (i = 0; i < 20u; i++) {
         mrect((int32_t)i * 12, 28, 1, 212, EO_RGB(56, 57, 52));
         mrect(0, 28 + (int32_t)i * 12, 240, 1, EO_RGB(56, 57, 52));
+    }
+    {                                    /* the inspector, up close (his other pose only for a right answer); the desk or his line's box covers the rest of him. Think for long and he leans in, very slowly, about his eyes */
+        int32_t z = 512;
+        if (wn.ph == WN_SPOT && now - wn.t0 > WN_CREEP_AT) {
+            uint32_t c = now - wn.t0 - WN_CREEP_AT;
+            z += (int32_t)((c < WN_CREEP_MS ? c : WN_CREEP_MS) * 330u / WN_CREEP_MS);
+        }
+        cast_paint(WN_HEDGEHOG, wn.ph == WN_RIGHT || wn.ph == WN_UP ? 1u : 0u, 62 - 48 * z / 256, 72 - 22 * z / 256, z, 256);
     }
     mrect(0, 0, 240, 26, C_BLACK);
     mgame(4, &FONT_B, "WRONG NOTE", WN_INK);
@@ -464,7 +565,6 @@ static void wn_scene(uint32_t now)
         for (i = 0; i < r; i++)
             mrect(236 - (int32_t)(r - i) * 6, 10, 4, 6, i < wn.prog ? WN_INK : EO_RGB(70, 68, 60));
     }
-    cast_paint(WN_HEDGEHOG, wn.ph == WN_RIGHT || wn.ph == WN_UP ? 1u : 0u, -34, 28, 2, 1);   /* the inspector, up close at twice his size (his other pose only for a right answer); the desk or his line's box covers the rest of him */
     /* the clipboard */
     mrect(130, 34, 108, 76, EO_RGB(120, 92, 60));
     mrect(133, 37, 102, 70, EO_RGB(232, 228, 214));
@@ -522,9 +622,7 @@ static void wn_scene(uint32_t now)
             mtext(x + 12 - text_w(&FONT_XS, PL[i]) / 2, 145, &FONT_XS, PL[i], C_GRAY);
         }
     }
-    /* what he says: in a plain box, no typing, no flourish */
-    mrect(4, 158, 232, 78, EO_RGB(20, 20, 18));
-    mrect(4, 158, 232, 1, WN_INK);
+    wn_says();
     y = 164;
     if (wn.line)
         y = pp_wrap(10, y, 220, &FONT_S, wn.line, C_WHITE, 17, 0);

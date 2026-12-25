@@ -17491,7 +17491,12 @@ int app_expect(const char *what, int *got)
         uint32_t k = wn_key(&wn.p, 2u, wn.p.pos);
         wn_press(1u << (k > 0u ? k - 1u : k + 1u), 0);
         *got = 1;
-    } else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its key, and only its key, is brightly lit */
+    } else if (!strncmp(what, "wnshotset", 9)) {   /* "wnshotsetN": the next right answer's camera shot */
+        wn_force_shot = (uint8_t)(what[9] - '0');
+        *got = (int)wn_force_shot;
+    } else if (!strcmp(what, "wnshot"))
+        *got = (int)wn.shot;
+    else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its key, and only its key, is brightly lit */
         uint32_t pl = 0;
         int32_t sn = wn_sounding(&pl);
         *got = sn >= 0 && WN_MEL(pl) && bright == 1u << seq_key[sn];
