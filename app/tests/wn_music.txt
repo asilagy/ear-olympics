@@ -1,0 +1,65 @@
+# Wrong Note, level 5: he finds the music distracting, and it stops; it is back with the next melody.
+wait 600
+expect wntopset4 4
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+wait 20500
+expect wnprogset1 1
+expect wnhitright 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 0
+expect wnhush 0
+wait 2200
+expect wnchord 5
+shot wn_music_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 1
+expect wnhush 0
+wait 1500
+shot wn_music_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 2
+expect wnhush 1
+expect wnchord -1
+wait 1500
+shot wn_music_3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 3
+expect wnhush 1
+wait 1500
+expect wnchord -1
+shot wn_music_4.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnhush 0
+wait 2500
+expect wnchordok 1

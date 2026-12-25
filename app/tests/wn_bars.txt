@@ -53,7 +53,7 @@ wait 100
 expect wnph 1
 wait 17500
 expect wnph 2
-expect wnprogset2 2
+expect wnprogset3 3
 expect wnhitright 1
 wait 50
 expect wnph 4

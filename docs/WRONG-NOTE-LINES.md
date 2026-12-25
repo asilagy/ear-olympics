@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.309)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.310)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -170,6 +170,9 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-232 | then | Desk, YES or NO | That was the good part. Were you listening? | draft, 0.55.300 |
 | WN-233 | YES | Full body | Thank you. Nobody has ever made it to the drawer. | draft, 0.55.300 |
 | WN-087 | NO | Holding a paperclip | Understood. I'll start over. I have a paperclip collection. | draft |
+| WN-340 | Level 2, after right answer 1 | Desk | That melody was so-so. Average. | owner's line, 25 Dec |
+| WN-341 | then | Slow push in, a blink | I wrote it. | draft, 0.55.310 |
+| WN-342 | then | His eyes slide away | It's my best one so far. | draft, 0.55.310 |
 | WN-090 | Level 2, after right answer 2 | Lunch | Whenever I eat out, I always go for mild level spice. | owner's line |
 | WN-091 | then | Full body | The waiter asked if I was sure. I was. | draft |
 | WN-092 | then | From behind | Once they brought me medium. I finished it. I don't discuss that evening. | draft |
@@ -183,7 +186,11 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-237 | then | Slow push in, a blink | They said it was a good one. | draft, 0.55.300 |
 | WN-315 | Level 5, after right answer 1 | Desk | You may hear music. Someone is on hold on line 2. | draft, 0.55.308 |
 | WN-316 | then | Slow push in, a blink | I said I'd be right with them. That was Thursday. I don't know which one. | draft, 0.55.308 |
-| WN-101 | Level 5, after right answer 3 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
+| WN-336 | Level 5, after right answer 2 | Desk | If you care to hear my opinion, I find the music distracting, | owner's line, 25 Dec |
+| WN-337 | then | Slow push in, a blink | but nobody took that into consideration. | owner's line, 25 Dec |
+| WN-338 | then | His eyes slide away | Oh. It stopped. | draft, 0.55.310 |
+| WN-339 | then | Water cooler | I can hear myself now. Please put it back. | draft, 0.55.310 |
+| WN-101 | Level 5, after right answer 4 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
 | WN-102 | then | Slow push in, a blink | there were staples. | draft |
 | WN-103 | then | Clipboard close-up | I signed for one box. It was a confident signature. I've thought about it since. | draft |
 | WN-104 | Level 8, after right answer 2 | Full body | I was in an elevator with someone once. They said, "Nice day." And I said, | draft |
@@ -260,6 +267,16 @@ You catch him thinking out loud. The lights are low, the office stops and only t
 | WN-157 | then | His eyes slide away | I didn't want to assume we were close. | draft |
 | WN-162 | From level 3 | Lunch | I brought a cake for the break room. Vanilla. | draft |
 | WN-163 | then | Water cooler | There's quite a lot left. If you'd like some. | draft |
+| WN-343 | From level 3 | Desk | I have some feedback about the lighting in here. | draft, 0.55.310 |
+| WN-344 | then | Clipboard close-up | I wrote it down, but it was too dark to read. | draft, 0.55.310 |
+| WN-345 | From level 4 | Full body | I don't care for the high notes. | draft, 0.55.310 |
+| WN-346 | then | Slow push in, a blink | I feel like they know they're high. | draft, 0.55.310 |
+| WN-347 | From level 6 | Desk | There's a suggestion box in the hall. I'm the one who empties it. | draft, 0.55.310 |
+| WN-348 | then | His eyes slide away | Whoever is writing these has some very good points. | draft, 0.55.310 |
+| WN-349 | From level 7 | Full body | The hold music at my dentist is excellent. | draft, 0.55.310 |
+| WN-350 | then | Slow push in, a blink | They picked up. I asked to be put back. | draft, 0.55.310 |
+| WN-351 | From level 8 | Water cooler | Someone moved my chair an inch. I said it was fine. | draft, 0.55.310 |
+| WN-352 | then | From behind | I said it to the chair. | draft, 0.55.310 |
 | WN-242 | From level 4 | Desk | It's my birthday today. That's not relevant to the melody. | draft, 0.55.300 |
 | WN-243 | then | Clipboard close-up | I got myself a card. I signed it "Regards." | draft, 0.55.300 |
 | WN-164 | From level 4 | Water cooler | I went to a party once. I stood by the coats. | draft |

@@ -27,6 +27,9 @@ expect wnph 4
 expect wnbeat 2
 tap PLAY
 wait 50
+expect wnph 6
+tap PLAY
+wait 50
 expect wnph 1
 expect wnontime 1
 wait 14000

@@ -17673,6 +17673,8 @@ int app_expect(const char *what, int *got)
         *got = seq_on && seq_pos >= wn.one_at && wnc_bars && wnc_now == (int32_t)wnc_ch[t / bar < wnc_bars ? t / bar : wnc_bars - 1u];
     } else if (!strcmp(what, "wnquiet"))       /* 1: a quiet moment */
         *got = (int)wn.quiet;
+    else if (!strcmp(what, "wnhush"))        /* 1: the music has stopped for a joke */
+        *got = (int)wn.hush;
     else if (!strcmp(what, "wntold"))        /* 1: he has told you who plays the wrong notes */
         *got = (int)wn_told();
     else if (!strcmp(what, "wnlive"))        /* 1: this round has not been heard to the end yet, nor replayed */

@@ -35,7 +35,7 @@ static PLAT_POOL struct {
     wn_puzzle_t p;
     uint8_t ph, lvl, prog, pick, found, tries, playing, slip_ago, visits, said_n, sq_n, shot, shot_last, card, tag;
     uint8_t run, q_memo, chat, chat_ago;         /* what he is telling you (its first card), the level's news still to come, the last chat, and answers since he last talked */
-    uint8_t open, asked, live, replied, nod, told, quiet;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment */
+    uint8_t open, asked, live, replied, nod, told, quiet, hush;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment; the music has stopped for a joke */
     uint32_t one_at, two_at;                     /* when the two plays start in the sequence */
     uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
     int8_t look;                                 /* his eyes, in pixels to the side */
@@ -90,6 +90,7 @@ static const char *const WN_L_UP[] = {"You have advanced one level. Paperwork to
 #define WN_NOCARD 0xFFu
 #define WN_TELL 9u                       /* the level where he tells you that he plays the wrong notes */
 #define WN_QUIET 0x40u                   /* with a story's place: a quiet moment */
+#define WN_HUSH 0x80u                    /* in place of a later card's place: the music has stopped */
 #define WN_AT_INTRO 0xFEu
 #define WN_AT_MEMO 0xFDu
 static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
@@ -138,6 +139,9 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_EYES, "Could you kindly stop looking at your phone. I'm almost at the good part."},
     {0, 0, WC_PUSH, "So I open the drawer. And they're all there."},
     {0, 0, WC_YESNO, "That was the good part. Were you listening?"},
+    {2, 1, WC_DESK, "That melody was so-so. Average."},   /* (the owner's line for him, 25 Dec) */
+    {0, 0, WC_PUSH, "I wrote it."},
+    {0, 0, WC_EYES, "It's my best one so far."},
     {2, 2, WC_LUNCH, "Whenever I eat out, I always go for mild level spice."},
     {0, 0, WC_FULL, "The waiter asked if I was sure. I was."},
     {0, 0, WC_BACK, "Once they brought me medium. I finished it. I don't discuss that evening."},
@@ -148,7 +152,11 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_PUSH, "They said it was a good one."},
     {5, 1, WC_DESK, "You may hear music. Someone is on hold on line 2."},
     {0, 0, WC_PUSH, "I said I'd be right with them. That was Thursday. I don't know which one."},
-    {5, 3, WC_FULL, "Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and"},
+    {5, 2, WC_DESK, "If you care to hear my opinion, I find the music distracting,"},   /* (the owner's line for him, 25 Dec) */
+    {0, 0, WC_PUSH, "but nobody took that into consideration."},
+    {0, WN_HUSH, WC_EYES, "Oh. It stopped."},
+    {0, WN_HUSH, WC_WIDE, "I can hear myself now. Please put it back."},
+    {5, 4, WC_FULL, "Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and"},
     {0, 0, WC_PUSH, "there were staples."},
     {0, 0, WC_BOARD, "I signed for one box. It was a confident signature. I've thought about it since."},
     {8, 2, WC_FULL, "I was in an elevator with someone once. They said, \"Nice day.\" And I said,"},
@@ -213,6 +221,17 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_EYES, "I didn't want to assume we were close."},
     {3, 0, WC_LUNCH, "I brought a cake for the break room. Vanilla."},
     {0, 0, WC_WIDE, "There's quite a lot left. If you'd like some."},
+    /* his opinions, which nobody asked for */
+    {3, 0, WC_DESK, "I have some feedback about the lighting in here."},
+    {0, 0, WC_BOARD, "I wrote it down, but it was too dark to read."},
+    {4, 0, WC_FULL, "I don't care for the high notes."},
+    {0, 0, WC_PUSH, "I feel like they know they're high."},
+    {6, 0, WC_DESK, "There's a suggestion box in the hall. I'm the one who empties it."},
+    {0, 0, WC_EYES, "Whoever is writing these has some very good points."},
+    {7, 0, WC_FULL, "The hold music at my dentist is excellent."},
+    {0, 0, WC_PUSH, "They picked up. I asked to be put back."},
+    {8, 0, WC_WIDE, "Someone moved my chair an inch. I said it was fine."},
+    {0, 0, WC_BACK, "I said it to the chair."},
     {4, 0, WC_DESK, "It's my birthday today. That's not relevant to the melody."},
     {0, 0, WC_BOARD, "I got myself a card. I signed it \"Regards.\""},
     {4, 0, WC_WIDE, "I went to a party once. I stood by the coats."},
@@ -376,7 +395,7 @@ static void wn_beat_tick(void)           /* every ms */
     }
     wns_on = 1;
     tail = 700;                          /* (the last sounds ring out after HOME) */
-    if (!wnb_on || wnb_rest || !wn_pads()) {   /* no chords here, or the beat has dropped out: the pad fades */
+    if (!wnb_on || wnb_rest || wn.hush || !wn_pads()) {   /* no chords here, or the beat has dropped out: the pad fades */
         wns_pad_v = 0.0f;
         wnc_now = -1;
     }
@@ -393,6 +412,8 @@ static void wn_beat_tick(void)           /* every ms */
         wnb_rest--;
         return;
     }
+    if (wn.hush)
+        return;
     sub = p % per;
     if (sub == 0u)
         st = p / per * 2u;
@@ -601,7 +622,7 @@ static void wn_round(void)
     wn_generate(wn.lvl, set.root, &eo_seed, &wn.p);
     r = wn_rule();
     wn.tries = 0;
-    wn.quiet = 0;
+    wn.quiet = wn.hush = 0;
     wn.found = 0;
     wn.pick = 0xFFu;
     wn.open = 0;
@@ -722,6 +743,7 @@ static void wn_card_show(uint32_t c)     /* one of his cards */
     wn.tag = 0;
     wn.replied = 0;
     wn.shot = WN_CARD[c].shot;
+    wn.hush = !WN_CARD[c].lvl && WN_CARD[c].at == WN_HUSH;
     if (wn_kind() == WN_AT_INTRO && wn.shot == WC_WIDE)
         wn_beat_start();                 /* "That sound is the copier." */
     if (wn.shot == WC_DEMO1 || wn.shot == WC_DEMO2)
@@ -775,7 +797,7 @@ static uint32_t wn_chat(void)            /* before a melody he may have somethin
 static void wn_begin_level(void)
 {
     wn.prog = 0;
-    wn.quiet = 0;
+    wn.quiet = wn.hush = 0;
     wn.told = 0;
     wn.p.n = 0;
     wn.chat_ago = 0;

@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.309)
+# Wrong Note: design draft (0.55.310)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.309 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.310 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -177,6 +177,12 @@ copier."). The stickers so far, one a level, are on his clipboard at each promot
 The stories are told in one go after the second right answer of their level (0.55.300; they used to come one card a round):
 the paperclips (level 1, ending on "Were you listening?"), mild (2), grey and its quiz: GREY, GRAY, DARK WHITE (3), the
 noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everything he tells is in `WN_CARD`.
+
+**He finds the music distracting (level 5, 0.55.310, owner's line).** "...but nobody took that into consideration." And the music stops. He does not like that
+either: "I can hear myself now. Please put it back." It is back with the next melody, and on level 9 he admits he likes the chords.
+
+**His opinions (0.55.310, owner's idea).** He gives reviews nobody asked for. On level 2 the first melody was "so-so. Average." Then: "I wrote it."
+Five more are among the chats between melodies, from level 3 on.
 
 **The quiet moments (0.55.309, owner's idea).** Once on levels 1, 2, 3, 4, 6, 7 and 11 you catch him thinking out loud. The room goes dark blue, the
 office stops, and only the long pads and a soft bass play, even on the levels that have no chords yet. He is usually turned away. Then the beat
