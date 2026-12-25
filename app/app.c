@@ -14020,7 +14020,7 @@ static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC tu
     }
 }
 static volatile uint8_t pp_shades;           /* 1 while she wears the sunglasses (the tests read it) */
-static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy)   /* Level 16 (synthwave): big 80s sunglasses, black lenses in a hot pink frame, drawn in code. They come down onto her as the chat bot says "sunglasses on", and follow her dance. Drawn after the room's colour, so the pink stays pink. Each screen pixel is turned back onto her body and tested against the shape there, so the edges stay clean at any tilt */
+static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy, uint32_t mix)   /* (mix 0: paint them, before the room's light; else: that much of 256 of the frame's own pink put back after it, so it still reads as pink in a teal room) */ /* Level 16 (synthwave): big 80s sunglasses, black lenses in a hot pink frame, drawn in code. They come down onto her as the chat bot says "sunglasses on", and follow her dance. Each screen pixel is turned back onto her body and tested against the shape there, so the edges stay clean at any tilt */
 {
     static uint32_t t0;
     uint32_t el, on = (uint32_t)(pp_on && pp_lvl == 15u && (pp_ph == PP_END || (pp_ph == PP_PLAY && pp_bar >= 1u && pp_bar != 255u)));
@@ -14036,7 +14036,7 @@ static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy)   /* Level 16 (
     el = now - t0;
     drop = el < 700u ? 80 - (int32_t)(el * 80u / 700u) : 0;      /* (a slow, cool slide down) */
     spr_warp_on = (uint8_t)(pp_fx_mode() != 0u);
-    bx_pt(47, 35, &cx, &cy, ox, oy);
+    bx_pt(45, 38, &cx, &cy, ox, oy);         /* (her eyes, measured in all six of her faces: centred on 28 and 62, 36 to 40 down) */
     cy -= drop;
     y = cy - 42 < mv_oy ? mv_oy : cy - 42;
     if (y < 40)
@@ -14057,11 +14057,11 @@ static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy)   /* Level 16 (
         for (x = 108; x < 240; x++, u += us, v += vs) {
             int32_t by = v / 32, bx = u / 32, e, ax, k, w, d, dv;   /* in tenths of a body pixel */
             uint16_t c;
-            if (by < 195 || by > 500 || bx < 40 || bx > 910)
+            if (by < 219 || by > 530 || bx < 65 || bx > 835)
                 continue;
-            e = bx >= 475;                                       /* which lens, and how far from its middle, outward positive */
-            ax = e ? bx - 640 : 310 - bx;
-            k = by - 210;                                        /* down from the top edge, 0 to 275 */
+            e = bx >= 450;                                       /* which lens, and how far from its middle, outward positive */
+            ax = e ? bx - 620 : 280 - bx;
+            k = by - 235;                                        /* down from the top edge, 0 to 275 */
             w = (ax > 0 ? 172 : 145) - (k > 0 ? k * (ax > 0 ? 62 : 40) / 275 : 0);   /* the frame narrows downward, and its outer corners flare up */
             if (k > 215)
                 w -= (k - 215) * (k - 215) / 55;                 /* round at the bottom */
@@ -14075,13 +14075,23 @@ static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy)   /* Level 16 (
             } else if (d >= 0) {
                 c = k < 14 ? EO_RGB(255, 160, 220) : EO_RGB(255, 45, 160);   /* the frame, lit along its top */
             } else {
-                int32_t br = (bx > 430 && bx < 520 && by > 238 && by < 292), arm = ((bx < 160 || bx > 790) && ax > 0 && by > 238 && by < 285);
+                int32_t br = (bx > 400 && bx < 500 && by > 263 && by < 317), arm = ((bx < 130 || bx > 770) && ax > 0 && by > 263 && by < 310);
                 if (br || arm)
-                    c = by < 252 ? EO_RGB(255, 160, 220) : EO_RGB(255, 45, 160);
-                else if (d > -16 || (((bx > 430 && bx < 520) || ((bx < 160 || bx > 790) && ax > 0)) && by > 222 && by < 306))
+                    c = by < 277 ? EO_RGB(255, 160, 220) : EO_RGB(255, 45, 160);
+                else if (d > -16 || (((bx > 400 && bx < 500) || ((bx < 130 || bx > 770) && ax > 0)) && by > 247 && by < 331))
                     c = EO_RGB(22, 11, 34);                      /* a dark edge, like the rest of her */
                 else
                     continue;
+            }
+            if (mix) {
+                uint16_t o = swap16(px[x]);
+                int32_t m = (int32_t)mix, r = o >> 11, g = (o >> 5) & 63, b = o & 31;
+                if ((c >> 11) < 31u)
+                    continue;                                    /* (only the pink: its red is full) */
+                r += ((int32_t)(c >> 11) - r) * m >> 8;
+                g += ((int32_t)((c >> 5) & 63) - g) * m >> 8;
+                b += ((int32_t)(c & 31) - b) * m >> 8;
+                c = (uint16_t)(r << 11 | g << 5 | b);
             }
             px[x] = swap16(c);
         }
@@ -14234,9 +14244,12 @@ static void look_scene(uint32_t now)
     spr_warp_on = 0;
     look_pal = EO_LOOK_MUG_PAL;
     spr_paint(look_px_mug, EO_LOOK_MUG, EO_LOOK_MUG_W, EO_LOOK_MUG_H, 194, 204, 2, 1);
+    pp_shades_draw(now, ox, oy, 0u);         /* (before the room's colour, so the light falls on them as it does on her) */
     if (pp_on && pp_ph == PP_PLAY) {
         if (pp_lvl != 17u)
             pp_wash_draw(now);               /* the room takes the colour: everything on the stage, her too (not in the finale: the fire is the colour) */
+        if (pp_won && pp_lvl == 15u)
+            pp_shades_draw(now, ox, oy, 90u);
         if (pp_won && pp_lvl != 17u)
             pp_wash_lights();                /* except her lights: they stay their own colour */
         if (pp_lvl == 17u) {
@@ -14245,7 +14258,6 @@ static void look_scene(uint32_t now)
             pp_boss_us += (plat_ticks24() - t0b) / PLAT_TICKS_PER_US;
         }
     }
-    pp_shades_draw(now, ox, oy);
     if (pp_on && pp_ph == PP_END) {          /* the end card: the root mode for the next song, on a plate across the foot of the stage; knob 3 changes it here */
         mrect(110, 218, 128, 20, EO_RGB(125, 82, 200));
         mrect(111, 219, 126, 18, EO_RGB(24, 13, 35));
