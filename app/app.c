@@ -13918,6 +13918,75 @@ static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC tu
         mtext(130, 12, &FONT_S, e, C_WHITE);
     }
 }
+static volatile uint8_t pp_shades;           /* 1 while she wears the sunglasses (the tests read it) */
+static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy)   /* Level 16 (synthwave): big 80s sunglasses, black lenses in a hot pink frame, drawn in code. They come down onto her as the chat bot says "sunglasses on", and follow her dance. Drawn after the room's colour, so the pink stays pink. Each screen pixel is turned back onto her body and tested against the shape there, so the edges stay clean at any tilt */
+{
+    static uint32_t t0;
+    uint32_t el, on = (uint32_t)(pp_on && pp_lvl == 15u && (pp_ph == PP_END || (pp_ph == PP_PLAY && pp_bar >= 1u && pp_bar != 255u)));
+    int32_t cx, cy, y, drop, ye;
+    if (!on) {
+        pp_shades = 0u;
+        return;
+    }
+    if (!pp_shades) {
+        pp_shades = 1u;
+        t0 = now;
+    }
+    el = now - t0;
+    drop = el < 700u ? 80 - (int32_t)(el * 80u / 700u) : 0;      /* (a slow, cool slide down) */
+    spr_warp_on = (uint8_t)(pp_fx_mode() != 0u);
+    bx_pt(47, 35, &cx, &cy, ox, oy);
+    cy -= drop;
+    y = cy - 42 < mv_oy ? mv_oy : cy - 42;
+    if (y < 40)
+        y = 40;
+    ye = cy + 42 > mv_oy + (int32_t)cv_h ? mv_oy + (int32_t)cv_h : cy + 42;
+    for (; y < ye; y++) {
+        int32_t wy = y + drop, sc = 256, sh = 0, x, dy, u, v, us, vs;
+        uint16_t *px = &cv_px[(uint32_t)(y - mv_oy) * cv_w];
+        if (spr_warp_on && wy < 240) {
+            sc = spr_wsc[wy] ? spr_wsc[wy] : 256;
+            sh = spr_wsh[wy];
+        }
+        dy = wy - spr_ry;
+        us = spr_rc * 256 / sc;                                  /* her body's own pixels, in 320ths, a step for each pixel across */
+        vs = -spr_rs * 256 / sc;
+        u = (108 - sh - spr_rx) * us + dy * spr_rs + (spr_rx - ox) * 256;
+        v = (108 - sh - spr_rx) * vs + dy * spr_rc + (spr_ry - oy) * 256;
+        for (x = 108; x < 240; x++, u += us, v += vs) {
+            int32_t by = v / 32, bx = u / 32, e, ax, k, w, d, dv;   /* in tenths of a body pixel */
+            uint16_t c;
+            if (by < 195 || by > 500 || bx < 40 || bx > 910)
+                continue;
+            e = bx >= 475;                                       /* which lens, and how far from its middle, outward positive */
+            ax = e ? bx - 640 : 310 - bx;
+            k = by - 210;                                        /* down from the top edge, 0 to 275 */
+            w = (ax > 0 ? 172 : 145) - (k > 0 ? k * (ax > 0 ? 62 : 40) / 275 : 0);   /* the frame narrows downward, and its outer corners flare up */
+            if (k > 215)
+                w -= (k - 215) * (k - 215) / 55;                 /* round at the bottom */
+            d = w - (ax > 0 ? ax : -ax);                         /* how deep inside the frame, from the side, and from the top or bottom */
+            dv = k < 275 - k ? k : 275 - k;
+            if (dv < d)
+                d = dv;
+            if (d >= 34) {                                       /* the lens: black, with two slanted glints */
+                int32_t g = ax * (e ? 1 : -1) + k * 6 / 10;
+                c = (g > 20 && g < 52) ? EO_RGB(120, 116, 140) : (g > 74 && g < 88) ? EO_RGB(70, 66, 90) : EO_RGB(6, 5, 12);
+            } else if (d >= 0) {
+                c = k < 14 ? EO_RGB(255, 160, 220) : EO_RGB(255, 45, 160);   /* the frame, lit along its top */
+            } else {
+                int32_t br = (bx > 430 && bx < 520 && by > 238 && by < 292), arm = ((bx < 160 || bx > 790) && ax > 0 && by > 238 && by < 285);
+                if (br || arm)
+                    c = by < 252 ? EO_RGB(255, 160, 220) : EO_RGB(255, 45, 160);
+                else if (d > -16 || (((bx > 430 && bx < 520) || ((bx < 160 || bx > 790) && ax > 0)) && by > 222 && by < 306))
+                    c = EO_RGB(22, 11, 34);                      /* a dark edge, like the rest of her */
+                else
+                    continue;
+            }
+            px[x] = swap16(c);
+        }
+    }
+    spr_warp_on = 0;
+}
 static volatile uint8_t pp_wig;              /* 1 while she wears the wig (the tests read it) */
 static void pp_wig_draw(uint32_t now, int32_t ox, int32_t oy)   /* the classical songs (baroque, waltz, vivace, prelude, and the baroque that ends the medley): a powdered wig, drawn in code, no art. It drops onto her head and then moves with her */
 {
@@ -14075,6 +14144,7 @@ static void look_scene(uint32_t now)
             pp_boss_us += (plat_ticks24() - t0b) / PLAT_TICKS_PER_US;
         }
     }
+    pp_shades_draw(now, ox, oy);
     /* the chat: a dark box with its purple edge, and a bar that names her face */
     mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
     mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
@@ -16846,6 +16916,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_rk_tap_n;
     else if (!strcmp(what, "pprksy"))        /* Level 5: synth riff notes so far */
         *got = (int)pp_rk_sy_n;
+    else if (!strcmp(what, "ppshades"))      /* 1 while she wears the sunglasses */
+        *got = (int)pp_shades;
     else if (!strcmp(what, "ppwig"))         /* 1 while she wears the wig */
         *got = (int)pp_wig;
     else if (!strcmp(what, "ppmswn"))        /* the medley: switch lines said */

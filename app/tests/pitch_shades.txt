@@ -1,0 +1,66 @@
+# Level 16 (synthwave), 0.55.285: the pink sunglasses slide on as the second bar begins, and stay on
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset15 15
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 15
+expect ppauto 1
+wait 1200
+expect ppshades 0
+wait 2400
+expect ppshades 1
+wait 1900
+shot shades_1.png
+wait 22500
+shot shades_2.png
+wait 4200
+shot shades_3.png
+wait 4900
+shot shades_4.png
+wait 8200
+shot shades_5.png
+wait 15700
+shot shades_6.png
+expect ppshades 1
