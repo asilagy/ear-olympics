@@ -13,6 +13,7 @@ It reads the five SOURCE headers in app/res/ (they are no longer compiled into t
                     (EO_CAST_N ...) that the source headers #define. app/eo_res.h turns these into pointers.
 
 The sprites (the cast, Van and Meow's extra poses, Dogtor) are stored compressed, one picture at a time: see ZITEMS below.
+After the arrays comes TEXT, the games' words, plain, each string with its 0 byte (gen_text.py, which also writes GEN_DIR/text/).
 
 The numbers are checked as they are read: an array that does not have the size its declaration says, or a row table that does
 not end where its picture ends, stops the build with a message rather than packing a broken picture. tools/budget.py and
@@ -22,6 +23,9 @@ import struct
 import sys
 import zlib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_text                                  # noqa: E402  (the games' words: the last item, TEXT)
 
 HERE = Path(__file__).resolve().parent
 RES = HERE / "res"
@@ -192,7 +196,16 @@ def build():
         offsets[name] = len(payload)
         payload += items[name][0]
     payload += b"\0" * (-len(payload) % ALIGN)
-    return {"payload": bytes(payload), "offsets": offsets, "sizes": {n: len(items[n][0]) for n in items}, "raw_sizes": raw_sizes,
+    try:
+        text, copies = gen_text.build()
+    except gen_text.TextError as e:
+        raise ResError(str(e))
+    offsets["TEXT"] = len(payload)
+    payload += text
+    payload += b"\0" * (-len(payload) % ALIGN)
+    raw_sizes["TEXT"] = len(text)
+    items["TEXT"] = (text, len(text), [len(text)])
+    return {"text": text, "text_copies": copies, "payload": bytes(payload), "offsets": offsets, "sizes": {n: len(items[n][0]) for n in items}, "raw_sizes": raw_sizes,
             "defines": defs, "dims": {n: items[n][2] for n in items}}
 
 
@@ -225,8 +238,9 @@ def main(argv):
         return 1
     write_if_changed(out / "eo_res.bin", b["payload"])
     write_if_changed(out / "eo_res_map.h", map_header(b).encode())
+    gen_text.write(out, b["text"], b["text_copies"], write_if_changed)
     z_raw, z_now = sum(b["raw_sizes"][n] for n in ZITEMS), sum(b["sizes"][n] for n in ZITEMS)
-    print(f"gen_res  {len(b['payload']):,} B of art and sound for the resource region (the pictures: {z_raw:,} B packed to {z_now:,} B)")
+    print(f"gen_res  {len(b['payload']):,} B of art and words for the resource region (the pictures: {z_raw:,} B packed to {z_now:,} B; the words: {len(b['text']):,} B)")
     return 0
 
 

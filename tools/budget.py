@@ -91,6 +91,7 @@ CATS = [
     ("Fonts (6 sizes, ASCII)", ["app/build/gen/felucca_font.h"], 80_000, "slot"),
     ("Cast sprites (11 characters x 2 poses, 96x72, 4-bit, each picture packed)", ["CAST_PAL", "CAST"], 160_000, "res"),
     ("Title and presents art", ["PRES_PAL", "PRES_ROW", "PRES_RLE", "TITLE_PAL", "TITLE_ROW", "TITLE_RLE"], 50_000, "res"),
+    ("The games' words (app/gen_text.py: every string of the game headers)", ["TEXT"], 100_000, "res"),
     ("Dogtor sprites (7 poses, rows of letters, each picture packed)", ["DOG"], 30_000, "res"),
     ("Cat head", ["app/eo_cat.h"], 5_000, "slot"),
     ("Game tables (Copycat, Dogtor, Simon)", ["app/eo_copycat.h", "app/eo_dogtor.h", "app/eo_simon.h"], 10_000, "slot"),

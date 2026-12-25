@@ -78,6 +78,32 @@ for n, pics in (("CAST", 22), ("VAN", 7), ("MEOWX", 4), ("DOG", 7)):
     ok = ok and all(len(zlib.decompress(blob[st[i]:st[i + 1]], -15)) == pic for i in range(pics))
     check(f"{n}: {pics} pictures, a stream each, every one unpacks to {pic} bytes", ok)
 
+# the games' words (gen_text.py): put back into the copies, they give the headers again
+import gen_text                                  # noqa: E402
+blob, copies = gen_text.build()
+check("the words in the payload are the words in the headers",
+      a["payload"][a["offsets"]["TEXT"]:a["offsets"]["TEXT"] + len(blob)] == blob)
+for name, copy in copies.items():
+    where = [int(x) for x in re.findall(r"EO_TX\((\d+)u\)", copy)]
+    src = re.sub(r"/\*.*?\*/|//[^\n]*|^[ \t]*#[ \t]*include[^\n]*", " ", (ROOT / "app" / name).read_text(), flags=re.S | re.M)
+    kept = "".join(re.findall(r'"((?:[^"\\\n]|\\.)*)"', re.sub(r"/\*.*?\*/|//[^\n]*|^[ \t]*#[^\n]*", " ", copy, flags=re.S | re.M)))
+    written = b"".join(gen_text.literal(x, name) for x in re.findall(r'"((?:[^"\\\n]|\\.)*)"', src))
+    packed = b"".join(blob[o:blob.index(b"\0", o)] for o in where)
+    check(f"{name}: {len(where)} strings, each at the start of a line of the block, none lost ({len(kept)} bytes stay in the app)",
+          all(o == 0 or blob[o - 1] == 0 for o in where) and len(packed) + len(gen_text.literal(kept, name)) == len(written))
+    check(f"app.c takes {name} from text/, not the original", f'#include "{name}"' not in appc)
+with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "x.h"
+    for body, what in (('int n = sizeof("abc");', "sizeof a string"), ('const char *s = "a\\qb";', "an unknown escape")):
+        p.write_text(body)
+        try:
+            gen_text.build(["x.h"], Path(d))
+            check(f"{what} is refused", False, "it was packed")
+        except gen_text.TextError:
+            check(f"{what} is refused", True)
+    p.write_text('char b[4] = "abc"; const char *s = "one " /* x */\n "two\\"";')
+    check("a char array keeps its string; pieces are joined", gen_text.build(["x.h"], Path(d))[0] == b'one two"\0')
+
 # 4. the packer refuses broken headers
 real = gen_res.RES
 with tempfile.TemporaryDirectory() as d:

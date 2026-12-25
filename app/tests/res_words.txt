@@ -1,0 +1,69 @@
+# The games' words are in the resource region (app/gen_text.py). Without it a game that needs them does not open (the select says ART NOT
+# INSTALLED), and one that is open when the region goes away (an install writing it) goes back to the select. With it again, it opens.
+# The simulator fills the missing words with #, so a # on the select's screenshot would be a word that should have stayed in the app.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect state 15
+tap PLAY
+wait 200
+res 0
+wait 100
+expect state 10
+shot res_words_missing.png
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+tap PLAY
+wait 300
+expect state 10
+wait 50
+shot res_words_missing2.png
+res 1
+wait 100
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+wait 50
+tap PLAY
+wait 100
+expect state 15
+tap PLAY
+wait 200
+shot res_words_back.png

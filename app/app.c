@@ -19,7 +19,7 @@
 #include "eo_simon.h"
 #include "eo_cat.h"
 #include "eo_dogtor.h"
-#include "eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
+#include "text/eo_interval.h"             /* Name That Interval (Van): the intervals, the levels, his lines */
 #include "eo_theme.h"               /* the intro music, played from notes by its own small synth (the 4-bit recording it replaced is
                                        gone since 0.55.272: in git before that, with its ADPCM player and app/gen_intro.py) */
 #include "eo_thlevel_data.h"        /* the figures of the Ear Olympics theme level, cut from the intro's own notes (tools/gen_thlevel.py) */
@@ -14890,17 +14890,20 @@ static void sim_scene(uint32_t now)
     }
 }
 
-#include "eo_van_game.h"
-#include "eo_wn_game.h"                  /* Wrong Note: the hedgehog inspector */
-#include "eo_cd_game.h"                  /* Chord Detective: the raccoon */
-#include "eo_tt_game.h"                  /* Tuna Tuner: the bear */
-#include "eo_bs_game.h"                  /* Beep Sweep: the crab beachcomber */
-#include "eo_ts_game.h"                  /* Tweet Sheet: the birds */
+#include "text/eo_van_game.h"
+#include "text/eo_wn_game.h"                  /* Wrong Note: the hedgehog inspector */
+#include "text/eo_cd_game.h"                  /* Chord Detective: the raccoon */
+#include "text/eo_tt_game.h"                  /* Tuna Tuner: the bear */
+#include "text/eo_bs_game.h"                  /* Beep Sweep: the crab beachcomber */
+#include "text/eo_ts_game.h"                  /* Tweet Sheet: the birds */
+
+/* the games whose words are in the resource region (gen_text.py FILES): without it they cannot run (the select says ART NOT INSTALLED) */
+#define EO_NEEDS_TEXT(st) ((st) == ST_VAN || (st) == ST_WN || (st) == ST_CD || (st) == ST_TT || (st) == ST_BS || (st) == ST_TS)
 
 static void sel_go(void)
 {
     int32_t g = sel_game[sel_cur];
-    if (g < 0) {                                         /* not made yet: a small wah-wah */
+    if (g < 0 || (!eo_res_ok() && (g == SEL_VAN || g == SEL_WN || g == SEL_CD || g == SEL_TT || g == SEL_BS || g == SEL_TS))) {   /* not made yet, or its words are missing: a small wah-wah */
         seq_on = 0;
         mv_sfx(0, 0, 140, 12, V_TRI);
         mv_sfx(1, 150, 260, 7, V_TRI);
@@ -15969,6 +15972,10 @@ void app_frame(void)
     static uint32_t last_pct, last_bright, last_tx;
     uint32_t now = plat_ms(), pct = plat_master() * 100u / 4096u, bright, mid, dim, tx;
     eo_res_refresh();                    /* (a resource transfer can finish while the game runs) */
+    if (!eo_res_ok() && EO_NEEDS_TEXT(ui.state)) {   /* (or begin: the words are being replaced) */
+        app_panic();
+        sel_enter();
+    }
     input();
     if (ui.state == ST_SIMONE)
         sim_tick(now);

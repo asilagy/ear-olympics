@@ -17,6 +17,8 @@
 #include "../../app/res/eo_van.h"
 #include "../../app/res/eo_look.h"
 #include "eo_res_map.h"
+#define EO_TX_ONLY_LEN
+#include "eo_text.h"
 #include "../../app/eo_inflate.h"
 
 static const uint8_t *bin;
@@ -143,6 +145,16 @@ int main(int argc, char **argv)
     check("LOOK_ARC", EO_RES_OFF_LOOK_ARC, EO_LOOK_ARC, sizeof EO_LOOK_ARC);
     check("LOOK_MUG_PAL", EO_RES_OFF_LOOK_MUG_PAL, EO_LOOK_MUG_PAL, sizeof EO_LOOK_MUG_PAL);
     check("LOOK_MUG", EO_RES_OFF_LOOK_MUG, EO_LOOK_MUG, sizeof EO_LOOK_MUG);
+    {                                            /* the games' words (app/gen_text.py): whole strings, no empty stretch, starting where a line of dialogue does */
+        uint32_t i, strings = 0, off = EO_RES_OFF_TEXT;
+        int ok = off % 4u == 0 && off >= cursor && off - cursor < 4u && off + EO_TX_LEN <= bin_n && EO_TX_LEN > 1000u;
+        for (i = 0; ok && i < EO_TX_LEN; i++)
+            strings += !bin[off + i];
+        ok = ok && !bin[off + EO_TX_LEN - 1u];
+        printf("  %s TEXT       at %7u, %6u bytes, %u strings\n", ok ? "ok" : "FAIL", off, EO_TX_LEN, strings);
+        fails += !ok;
+        cursor = off + EO_TX_LEN;
+    }
     if (EO_RES_LEN != bin_n || (EO_RES_LEN - cursor) >= 4u) {
         printf("FAIL the file is %zu bytes, the map says %u, the arrays end at %zu\n", bin_n, EO_RES_LEN, cursor);
         fails++;
