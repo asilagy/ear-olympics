@@ -222,7 +222,7 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {11, 0, WC_DESK, "It's a good game, I think."},
     {0, 0, WC_PUSH, "I think. It's fine. It's fine."},
 };
-static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GREY", "GRAY", "GREY (LIGHT)"};
+static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GREY", "GRAY", "DARK WHITE"};
 #define WN_X_TRY "Not that one. It's the third note. Press 3. Take your time."
 /* the level's rule in two short lines: on his clipboard, close up, with the news */
 static const char *const WN_RULE_TX[WN_LEVELS][2] = {{"FIND 1", "WRONG NOTE"}, {"FIND 1", "WRONG NOTE"}, {"FIND 2", "WRONG NOTES"}, {"FIND 2", "THAT TRADED PLACES"}, {"FIND 1", "WRONG LINE ITEM"}, {"FIND 1", "OR PRESS ALL CLEAR"}, {"FIND 1", "EARLY OR LATE NOTE"}, {"FIND 1", "WRONG LINE ITEM OF 8"}, {"FIND 2", "WRONG LINE ITEMS"}, {"FIND 1", "THE ROOT MOVES"}, {"FIND 1", "LINE ITEM, ROOT MOVES"}, {"FIND 1 OR 2", "I WILL SAY WHICH"}};
@@ -1331,7 +1331,7 @@ static void wn_scene(uint32_t now)
         x0 = (240 - (int32_t)c * 76 + 4) / 2;
         for (i = 0; i < c; i++) {
             int32_t x = x0 + (int32_t)i * 76;
-            mrect(x, 121, 72, 22, c == 3u ? i == 2u ? EO_RGB(160, 160, 160) : EO_RGB(110, 110, 110) : EO_RGB(70, 68, 60));
+            mrect(x, 121, 72, 22, c == 3u ? i == 2u ? EO_RGB(200, 200, 196) : EO_RGB(110, 110, 110) : EO_RGB(70, 68, 60));
             mtext(x + 36 - text_w(&FONT_XS, w[i]) / 2, 126, &FONT_XS, w[i], c == 3u && i == 2u ? C_BLACK : C_WHITE);
             mtext(x + 36 - text_w(&FONT_XS, PL[i]) / 2, 145, &FONT_XS, PL[i], C_GRAY);
         }

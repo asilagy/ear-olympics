@@ -1,4 +1,4 @@
-# Wrong Note: mild (level 2) and grey (level 3): each told in one go; the quiz comes right after his favorite color (GREY, GRAY, GREY (LIGHT)); GRAY and GREY (LIGHT) each get their own answer.
+# Wrong Note: mild (level 2) and grey (level 3): each told in one go; the quiz comes right after his favorite color (GREY, GRAY, DARK WHITE); GRAY and DARK WHITE each get their own answer.
 wait 600
 expect wntopset1 1
 tap HOME
