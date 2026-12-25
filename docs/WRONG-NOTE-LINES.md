@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.303)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.308)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -11,7 +11,7 @@ Voice: a by-the-books accountant writing a stiff business email. Flat, polite, p
 of cards, one straight after another. No story is spread over several rounds any more, and what he says to an answer is
 always about that answer. A key goes to the next card, PLAY skips the run.
 
-**The twist** (owner, 25 Dec, 0.55.302): you are the teacher, and he is the one learning. Levels 1 and 2 give nothing away. On levels 3, 5, 7 and 8
+**The twist** (owner, 25 Dec, 0.55.302): you are the teacher, and he is the one learning. Levels 1 and 2 give nothing away. On levels 3, 6, 7 and 8
 a new "colleague" plays the wrong notes. On level 9 he admits there is no colleague. From then on he answers like a student, and level 12 is his recital.
 
 ## He introduces himself and explains the game (level 1, and once for everybody)
@@ -181,7 +181,9 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-099 | DARK WHITE | His eyes slide away | That's my second favorite. Close. | draft |
 | WN-236 | Level 4, after right answer 2 | Desk | Someone called about the noise. I told them it's a copier jam. | draft, 0.55.300 |
 | WN-237 | then | Slow push in, a blink | They said it was a good one. | draft, 0.55.300 |
-| WN-101 | Level 5, after right answer 2 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
+| WN-315 | Level 5, after right answer 1 | Desk | You may hear music. Someone is on hold on line 2. | draft, 0.55.308 |
+| WN-316 | then | Slow push in, a blink | I said I'd be right with them. That was Thursday. I don't know which one. | draft, 0.55.308 |
+| WN-101 | Level 5, after right answer 3 | Full body | Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and | draft |
 | WN-102 | then | Slow push in, a blink | there were staples. | draft |
 | WN-103 | then | Clipboard close-up | I signed for one box. It was a confident signature. I've thought about it since. | draft |
 | WN-104 | Level 8, after right answer 2 | Full body | I was in an elevator with someone once. They said, "Nice day." And I said, | draft |
@@ -191,7 +193,7 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-239 | then | His eyes slide away | I'm not counting. I'm an inspector. It's different. | draft, 0.55.300 |
 | WN-277 | Level 3, after right answer 4 | Desk | You may be wondering who plays the second version. | draft, 0.55.302 |
 | WN-278 | then | His eyes slide away | A colleague. They're new. Please be kind. | draft, 0.55.302 |
-| WN-279 | Level 5, after right answer 4 | Clipboard close-up | I passed your corrections along to my colleague. | draft, 0.55.302 |
+| WN-279 | Level 6, after right answer 3 | Clipboard close-up | I passed your corrections along to my colleague. | draft, 0.55.302 |
 | WN-280 | then | Slow push in, a blink | They went very quiet. Then they asked if you'd be back tomorrow. | draft, 0.55.302 |
 | WN-281 | Level 7, after right answer 3 | Full body | My colleague rushes when they're nervous. They practice at night, when the building is empty. | draft, 0.55.302 |
 | WN-282 | then | His eyes slide away | That's what I heard. I wasn't here. Being here. | draft, 0.55.302 |
@@ -204,6 +206,7 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-289 | then | Slow push in, a blink | It's me. I play the second one. The wrong notes are mine. | draft, 0.55.302 |
 | WN-290 | then | His eyes slide away | I'm learning piano. I started in March. | draft, 0.55.302 |
 | WN-291 | then | Water cooler | The copier isn't jammed. I leave it on. It helps me keep time. | draft, 0.55.302 |
+| WN-317 | then | From behind | Nobody is on hold, either. I just like the chords. | draft, 0.55.308 |
 | WN-292 | then | Full body | So you've been the teacher this whole time. I should have said. There's a form. | draft, 0.55.302 |
 | WN-293 | Level 10, after right answer 4 | Desk | I practice with two fingers. | draft, 0.55.302 |
 | WN-294 | then | Slow push in, a blink | The others are watching and learning. | draft, 0.55.302 |

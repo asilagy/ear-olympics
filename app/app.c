@@ -17662,7 +17662,16 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.card - (int)wn.run;
     else if (!strcmp(what, "wnopen"))        /* Wrong Note: 1: you may answer now */
         *got = (int)wn.open;
-    else if (!strcmp(what, "wntold"))        /* 1: he has told you who plays the wrong notes */
+    else if (!strcmp(what, "wnchord"))       /* the pad's chord, as a degree of the scale (0 to 6; -1: none) */
+        *got = (int)wnc_now;
+    else if (!strcmp(what, "wnchordok")) {   /* 1: a melody plays and the chord is this bar's */
+        uint32_t bar = 8u * wnb_per, t = seq_pos - wn.one_at;
+        if (seq_pos >= wn.two_at) {
+            t = seq_pos - wn.two_at;
+            t -= wn.p.root1 != wn.p.root2 ? t < bar / 2u ? t : bar / 2u : 0u;   /* (the new root alone first) */
+        }
+        *got = seq_on && seq_pos >= wn.one_at && wnc_bars && wnc_now == (int32_t)wnc_ch[t / bar < wnc_bars ? t / bar : wnc_bars - 1u];
+    } else if (!strcmp(what, "wntold"))        /* 1: he has told you who plays the wrong notes */
         *got = (int)wn_told();
     else if (!strcmp(what, "wnlive"))        /* 1: this round has not been heard to the end yet, nor replayed */
         *got = (int)wn.live;
@@ -17674,6 +17683,8 @@ int app_expect(const char *what, int *got)
         *got = seq_on && (wnb_pos + 80u * wnb_per + wn.one_at - seq_pos) % (4u * wnb_per) == 0u && (wn.two_at - wn.one_at) % (4u * wnb_per) == 0u;
     else if (!strcmp(what, "wnbasskey"))     /* the root the bass is on, as a key */
         *got = (int)wns_root - KEY_NOTE0;
+    else if (!strcmp(what, "wnbassmoved"))   /* 1: the beat and the pads are on the second root */
+        *got = wns_root == KEY_NOTE0 + (int32_t)wn.p.root2;
     else if (!strcmp(what, "wnrootnow"))     /* and the root of the play that is sounding */
         *got = (int)(wnb_turn <= seq_pos ? wn.p.root2 : wn.p.root1);
     else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N, and he has introduced himself (a test starts on a later level) */

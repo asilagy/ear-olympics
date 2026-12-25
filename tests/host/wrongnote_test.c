@@ -32,7 +32,7 @@ int main(void)
         CHECK(sum == WN_BAR && n >= 3 && n <= (i < WN_RHYTHMS ? 5u : 3u), "rhythm %u", i);
     }
     for (level = 1; level <= WN_LEVELS; level++) {
-        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0;
+        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0, fit = 0, fits = 0, home = 0;
         wn_puzzle_t p = {0};
         p.tune = 0xFFu;
         CHECK(wn_level(level)->rounds >= 3 && wn_level(level)->rounds <= 12, "level %u: rounds", level);
@@ -82,6 +82,28 @@ int main(void)
                     CHECK(lv->clear, "level %u seed %u: nothing wrong", level, seed);
                     clears++;
                 }
+                if (level >= WN_CHORD_LV) {       /* the chords: one a bar, allowed on this level, and they fit the right version */
+                    uint8_t ch[WN_MAX_BARS] = {0};
+                    uint32_t bars = wn_harmony(&p, level, ch), b, v;
+                    CHECK(bars >= 1 && bars <= WN_MAX_BARS && (!lv->bars || bars == lv->bars), "level %u: %u bars of chords", level, bars);
+                    for (b = 0; b < bars; b++) {
+                        uint32_t in = 0, all = 0;
+                        int32_t n4[4];
+                        CHECK(wn_chord_ok(level, ch[b]), "level %u: chord %u", level, ch[b]);
+                        for (k = 0; k < p.n; k++)
+                            if (p.at[k] / WN_BAR == b) {
+                                all += p.dur[k];
+                                in += wn_in_chord(p.a[k], ch[b]) ? p.dur[k] : 0u;
+                            }
+                        CHECK(in, "level %u seed %u: bar %u has no note of its chord", level, seed, b);
+                        fit += in;
+                        fits += all;
+                        home += b + 1u == bars && ch[b] == 0u;
+                        wn_voicing(level, ch[b], 53 + (int32_t)p.root2, n4);
+                        for (v = 0; v < 4; v++)
+                            CHECK((n4[v] >= 50 && n4[v] <= 61) || (v == 3 && level < 8u && n4[v] == -1), "level %u: pad note %d", level, n4[v]);
+                    }
+                }
                 run = p.bad ? run + 1u : 0u;
                 CHECK(level != 6u || run <= 3u, "level 6: %u rounds with no all clear", run);
                 late += p.td > 0;
@@ -107,6 +129,10 @@ int main(void)
         if (level == 12)
             for (i = 0; i < sizeof WN_MIX; i++)
                 CHECK(rows[WN_MIX[i]] > total / 14u, "level 12: rule %u came %u times", WN_MIX[i], rows[WN_MIX[i]]);
+        if (fits) {
+            printf("          chords: %u%% of the melody is in its chord, %u%% end on the root's\n", (uint32_t)(fit * 100ull / fits), home * 100u / total);
+            CHECK(fit * 100ull / fits >= 55u, "level %u: the chords do not fit", level);
+        }
         printf("level %2u: %u.%u notes on average, %u%% all clear\n", level, notes / total, notes * 10u / total % 10u, clears * 100u / total);
     }
     if (fails)

@@ -311,3 +311,64 @@ static inline uint32_t wn_answer_keys(const wn_puzzle_t *p)
 {
     return wn_box_keys((1u << (p->nbox + (wn_level(p->row)->clear ? 1u : 0u))) - 1u);
 }
+
+/* ---- the chords under a melody (from level 5): one a bar, picked to fit the right version, and the same under both plays, so the
+ * only thing that changes is still the wrong note. A chord is a degree of the major scale, 0 to 6. */
+#define WN_CHORD_LV 5u                   /* the first level with chords */
+static inline uint32_t wn_chord_ok(uint32_t level, uint32_t d)   /* may this level use the chord on degree d? I, IV, V and vi, then ii as well */
+{
+    return d == 0u || d == 3u || d == 4u || d == 5u || (d == 1u && level >= 7u);
+}
+static inline uint32_t wn_in_chord(int32_t off, uint32_t d)      /* is a note of the scale in the triad on degree d? */
+{
+    uint32_t k;
+    for (k = 0; k < 6u; k += 2u)
+        if ((off - wn_deg_off((int32_t)(d + k)) + 48) % 12 == 0)
+            return 1;
+    return 0;
+}
+static inline uint32_t wn_harmony(const wn_puzzle_t *p, uint32_t level, uint8_t *ch)   /* the chord of each bar: -> how many bars */
+{
+    static const int8_t PRIOR[6] = {3, 1, 0, 2, 2, 1};   /* (the plainer the chord, the more likely) */
+    uint32_t end = p->n ? (uint32_t)p->at[p->n - 1u] + p->dur[p->n - 1u] : 0u, bars = (end + WN_BAR - 1u) / WN_BAR, b, d, i;
+    if (bars > WN_MAX_BARS)
+        bars = WN_MAX_BARS;
+    for (b = 0; b < bars; b++) {
+        int32_t best = -1000;
+        for (d = 0; d < 6u; d++) {
+            int32_t sc = PRIOR[d];
+            if (!wn_chord_ok(level, d))
+                continue;
+            for (i = 0; i < p->n; i++) {
+                uint32_t t = p->at[i];
+                int32_t w = p->dur[i] * 2 + (t % 4u == 0u ? 3 : 0);   /* long notes and the ones on the strong beats count most */
+                if (t / WN_BAR == b)
+                    sc += wn_in_chord(p->a[i], d) ? w : -w;
+            }
+            if (b + 1u == bars && d == 0u)
+                sc += 14;                /* home at the end, if the melody allows it */
+            if (b && ch[b - 1u] == d)
+                sc -= b & 1u ? 3 : 1;    /* and it likes to move */
+            if (sc > best) {
+                best = sc;
+                ch[b] = (uint8_t)d;
+            }
+        }
+    }
+    return bars;
+}
+static inline void wn_voicing(uint32_t level, uint32_t d, int32_t root, int32_t *out)   /* the pad's four notes (MIDI, -1: none), close together under the melody, root the key's: triads, then sevenths, then ninths without the root (the bass has it) */
+{
+    uint32_t k, from = level >= 10u ? 1u : 0u, n = level >= 8u ? 4u : 3u;
+    for (k = 0; k < 4u; k++) {
+        int32_t m = -1;
+        if (k < n) {
+            m = root + wn_deg_off((int32_t)(d + 2u * (k + from)));
+            while (m > 61)
+                m -= 12;
+            while (m < 50)
+                m += 12;
+        }
+        out[k] = m;
+    }
+}

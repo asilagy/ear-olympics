@@ -152,6 +152,15 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+expect wnph 6
+expect wntalk 6
+expect wntold 1
+wait 1000
+shot wn_tell_7.png
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
 wait 35000
 expect wnhitwrong 1

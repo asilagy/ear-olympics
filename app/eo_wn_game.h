@@ -145,7 +145,9 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_QUIZ, "A brief quiz. What is my favorite color?"},
     {4, 2, WC_DESK, "Someone called about the noise. I told them it's a copier jam."},
     {0, 0, WC_PUSH, "They said it was a good one."},
-    {5, 2, WC_FULL, "Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and"},
+    {5, 1, WC_DESK, "You may hear music. Someone is on hold on line 2."},
+    {0, 0, WC_PUSH, "I said I'd be right with them. That was Thursday. I don't know which one."},
+    {5, 3, WC_FULL, "Tuesday. The stapler was empty. I went to the supply closet. I opened the door, and"},
     {0, 0, WC_PUSH, "there were staples."},
     {0, 0, WC_BOARD, "I signed for one box. It was a confident signature. I've thought about it since."},
     {8, 2, WC_FULL, "I was in an elevator with someone once. They said, \"Nice day.\" And I said,"},
@@ -156,7 +158,7 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     /* the colleague: who plays the wrong notes. On level 9 he tells you */
     {3, 4, WC_DESK, "You may be wondering who plays the second version."},
     {0, 0, WC_EYES, "A colleague. They're new. Please be kind."},
-    {5, 4, WC_BOARD, "I passed your corrections along to my colleague."},
+    {6, 3, WC_BOARD, "I passed your corrections along to my colleague."},
     {0, 0, WC_PUSH, "They went very quiet. Then they asked if you'd be back tomorrow."},
     {7, 3, WC_FULL, "My colleague rushes when they're nervous. They practice at night, when the building is empty."},
     {0, 0, WC_EYES, "That's what I heard. I wasn't here. Being here."},
@@ -167,6 +169,7 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_PUSH, "It's me. I play the second one. The wrong notes are mine."},
     {0, 0, WC_EYES, "I'm learning piano. I started in March."},
     {0, 0, WC_WIDE, "The copier isn't jammed. I leave it on. It helps me keep time."},
+    {0, 0, WC_BACK, "Nobody is on hold, either. I just like the chords."},
     {0, 0, WC_FULL, "So you've been the teacher this whole time. I should have said. There's a form."},
     {10, 4, WC_DESK, "I practice with two fingers."},
     {0, 0, WC_PUSH, "The others are watching and learning."},
@@ -285,12 +288,55 @@ static volatile uint16_t wnb_per = 240u;   /* an eighth, ms */
 static volatile uint32_t wnb_pos, wnb_bar; /* ms into the bar, and the bar */
 static volatile uint32_t wnb_rest;         /* silent for this long yet */
 static volatile uint8_t wnb_lay;           /* how much of it plays: 1 the thump and the stapler, 2 and the typewriter, 3 and the bass, 4 and the paper, 5 all of it, with the bell */
+/* the chords (from level 5): while a melody plays, each bar's own; between melodies, the level's progression, two bars a chord */
+static const uint8_t WNC_LOOP[8][4] = {{0, 5, 3, 4}, {0, 3, 5, 4}, {0, 5, 1, 4}, {1, 4, 0, 5}, {3, 4, 5, 0}, {1, 4, 5, 3}, {3, 0, 1, 4}, {0, 4, 5, 3}};   /* levels 5 to 12 */
+static uint8_t wnc_ch[WN_MAX_BARS], wnc_bars;      /* this melody's */
+#define WNC_SEGS 9u
+static struct { uint32_t at; uint8_t first, bars, second; } wnc_seg[WNC_SEGS];   /* where the sequence's plays start (ms): their first bar and how many, and whether they are on the second root */
+static volatile uint32_t wnc_n;
+static volatile int8_t wnc_now = -1;               /* the chord sounding, -1: none */
+static uint32_t wnc_half;                          /* half bars since the last melody */
 static volatile uint32_t wnb_turn;         /* when the sequence moves to the second root */
 
 static void wn_hit(uint32_t k, float v)
 {
     wns_vel[k] = v;
     wns_hit[k]++;
+}
+static void wn_chord_set(uint32_t d)     /* the pad moves to this chord (it stays where it is, if it is the same one), and the bass with it */
+{
+    static int32_t key;
+    int32_t v[4], k;
+    if (wnc_now != (int32_t)d || key != wns_root) {
+        wn_voicing(wn.lvl, d, wns_root, v);
+        for (k = 0; k < 4; k++)
+            wns_pad[k] = v[k];
+        wns_pad_n++;
+    }
+    key = wns_root;
+    wnc_now = (int8_t)d;
+    wns_bass = wns_root + wn_deg_off((int32_t)d);
+}
+static void wn_chords(uint32_t per)      /* on each half bar of the beat */
+{
+    if (wn.lvl < WN_CHORD_LV) {
+        wns_bass = wns_root;
+        return;
+    }
+    if (seq_on && wn.playing && wnc_n && seq_pos + 4u >= wnc_seg[0].at) {   /* a melody (4: the two clocks may be a tick apart) */
+        uint32_t p = seq_pos + 4u, k = wnc_n - 1u, b;
+        while (k && p < wnc_seg[k].at)
+            k--;
+        b = (p - wnc_seg[k].at) / (8u * per);
+        if (b >= wnc_seg[k].bars)
+            b = wnc_seg[k].bars - 1u;    /* (the last one rings on until the next play) */
+        wns_root = KEY_NOTE0 + (int32_t)(wnc_seg[k].second ? wn.p.root2 : wn.p.root1);
+        wnc_half = 0;
+        wn_chord_set(wnc_ch[wnc_seg[k].first + b]);
+        return;
+    }
+    wn_chord_set(WNC_LOOP[wn.lvl - WN_CHORD_LV][wnc_half / 4u % 4u]);
+    wnc_half++;
 }
 static void wn_beat_tick(void)           /* every ms */
 {
@@ -307,6 +353,10 @@ static void wn_beat_tick(void)           /* every ms */
     }
     wns_on = 1;
     tail = 700;                          /* (the last sounds ring out after HOME) */
+    if (!wnb_on || wnb_rest || wn.lvl < WN_CHORD_LV) {   /* no chords here, or the beat has dropped out: the pad fades */
+        wns_pad_v = 0.0f;
+        wnc_now = -1;
+    }
     if (!wnb_on)
         return;
     if (seq_on && wn.playing)
@@ -328,6 +378,10 @@ static void wn_beat_tick(void)           /* every ms */
     else
         return;
     g = seq_on && wn.playing && wn.ph != WN_UP ? 0.55f : 0.85f;   /* quieter under a melody you have to listen to */
+    if ((st & 7u) == 0u)
+        wn_chords(per);
+    if (wn.lvl >= WN_CHORD_LV)
+        wns_pad_v = g < 0.6f ? 0.40f : g;   /* (well under a melody you have to listen to) */
     if (st == 0u || st == 8u || (wnb_lay >= 5u && (st == 10u || (st == 15u && (bar & 1u)))))
         wn_hit(WS_THUMP, st < 9u ? g : g * 0.7f);
     if (st == 4u || st == 12u)
@@ -368,7 +422,7 @@ static void wn_beat_start(void)
 }
 static void wn_layers(void)              /* each right answer adds a part, up to all of it */
 {
-    uint32_t l = 1u + wn.prog + (wn.lvl >= 5u ? 1u : 0u);
+    uint32_t l = 1u + wn.prog + (wn.lvl >= 5u ? 1u : 0u) + (wn.lvl >= 7u ? 1u : 0u);
     wnb_lay = (uint8_t)(l > 5u ? 5u : l);
 }
 static uint32_t wn_sync(uint32_t least)  /* ms from now to the beat's next half bar, at least this many: what starts then is in time */
@@ -401,14 +455,34 @@ static void wn_note(uint32_t *i, uint32_t at, uint32_t len, uint32_t key, uint32
     (*i)++;
 }
 
+static void wn_seg(uint32_t at, uint32_t first, uint32_t bars, uint32_t second)   /* the chords from here in the sequence */
+{
+    if (wnc_n >= WNC_SEGS)
+        return;
+    wnc_seg[wnc_n].at = at;
+    wnc_seg[wnc_n].first = (uint8_t)first;
+    wnc_seg[wnc_n].bars = (uint8_t)bars;
+    wnc_seg[wnc_n].second = (uint8_t)second;
+    wnc_n++;
+}
+
+static void wn_seq_new(void)             /* before a sequence is filled: its chords and the root's move */
+{
+    wnb_turn = 0xFFFFFFFFu;
+    wnc_n = 0;
+    wnc_bars = (uint8_t)wn_harmony(&wn.p, wn.lvl, wnc_ch);
+}
+
 static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play, uint32_t bar)   /* the melody, or one bar of it (when the root moved: the new root alone first, before the second play): -> the time after it */
 {
     uint32_t tick = wn_unit() / 2u, k, t0 = bar == WN_ALL ? 0u : bar * WN_BAR, end = 0;
     if (play == 2u && wn.p.root2 != wn.p.root1) {
         wnb_turn = at;
         wn_note(i, at, 3u * tick, wn.p.root2, 0u, 0u);
+        wn_seg(at, 0u, 1u, 1u);
         at += 4u * tick;
     }
+    wn_seg(at, bar == WN_ALL ? 0u : bar, bar == WN_ALL ? wnc_bars : 1u, play == 2u);
     for (k = 0; k < wn.p.n; k++) {
         uint32_t t = wn_at(&wn.p, play, k), len = wn_len(&wn.p, play, k);
         if (bar != WN_ALL && wn_box(&wn.p, k) != bar)
@@ -440,7 +514,7 @@ static void wn_play_both(void)           /* the original, then the changed one, 
 {
     uint32_t i = 0, at;
     wn_hush();
-    wnb_turn = 0xFFFFFFFFu;
+    wn_seq_new();
     wn.one_at = wn_sync(200u);
     at = wn_add_play(&i, wn.one_at, 1u, WN_ALL);
     wn.two_at = wn_gap(at, wn.one_at);
@@ -452,7 +526,7 @@ static void wn_play_lesson(void)         /* a miss: a low, dull thud and the bea
 {
     uint32_t i = 1, at, t, b, end = 0, m = wn.p.bad ? wn.p.bad : 1u << wn.pick;
     wn_hush();
-    wnb_turn = 0xFFFFFFFFu;
+    wn_seq_new();
     at = wn_sync(900u);
     wnb_rest = at;
     mv_sfx(0, 0, 160, 0, V_EPIANO);
@@ -602,7 +676,7 @@ static void wn_demo(uint32_t play)       /* four notes to explain the game with:
     wn.p.bad = 4;
     wn.p.td = 0;
     wn.p.root1 = wn.p.root2 = WN_ROOT_LO;
-    wnb_turn = 0xFFFFFFFFu;
+    wn_seq_new();
     i = 0;
     {
         uint32_t end = wn_add_play(&i, wn_sync(900u), play, WN_ALL);
@@ -780,7 +854,7 @@ static void wn_promote(void)             /* the level is passed: the beat stops 
 {
     uint32_t k, i = 3, per = wn_unit() / 2u, at;
     wn_hush();
-    wnb_turn = 0xFFFFFFFFu;
+    wn_seq_new();
     wnb_lay = 5;
     at = wn_sync(300u);
     wnb_rest = at + 8u * per;

@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.303)
+# Wrong Note: design draft (0.55.308)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.303 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.308 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -33,7 +33,7 @@ the wrong notes are his. It comes out slowly, and every clue holds up on a secon
 | Levels | What you know |
 |---|---|
 | 1 and 2 | Nothing. The wrong notes are "on purpose", and the copier has been jammed since March. |
-| 3, 5, 7, 8 | A new colleague plays the second version. They rush when nervous, practise at night, and would like to know if they are getting better. |
+| 3, 6, 7, 8 | A new colleague plays the second version. They rush when nervous, practise at night, and would like to know if they are getting better. |
 | 9 | "There is no colleague." He started in March, and the copier is how he keeps time. "So you've been the teacher this whole time." |
 | 10 and 11 | He answers like a student: "Thank you. I'll practice that one." |
 | 12 | His recital. There is one seat. He ends on a melody with every note right, and thanks you for teaching him. |
@@ -120,6 +120,26 @@ extra thumps and the typewriter's bell. It runs under the melodies (quieter), wh
 eighths, as in the melodies, at the melody's speed. Everything that plays waits for its next half bar: melodies, replays, the
 second play and the lesson after a miss. On levels 10 and 11 the bass moves with the root. It is off on the title and stops when
 the last level is complete.
+
+**The chords (0.55.308, owner's idea: long pads on the later levels).** From level 5 a soft pad plays under everything. He says someone is on hold on line
+2; on level 9 he admits nobody is, he just likes the chords. Each chord swells in over about half a second and melts into the next, and the
+bass follows it.
+
+- **Under a melody:** one chord a bar, picked to fit the *right* version, and the same under both plays. So the chords never give the answer away by
+  changing, but a wrong note rubs against them. About 70% of a melody is notes of its chord. The pad is quiet here.
+- **While he talks or you think:** the level's own progression, two bars a chord (table below).
+- **A miss** drops the pads out with the beat. On levels 10 and 11 they move with the root.
+
+| Level | Progression | Chords |
+|---|---|---|
+| 5 | I vi IV V | Triads |
+| 6 | I IV vi V | Triads |
+| 7 | I vi ii V | Triads |
+| 8 | ii V I vi | Sevenths |
+| 9 | IV V vi I | Sevenths |
+| 10 | ii V vi IV | Ninths |
+| 11 | IV I ii V | Ninths |
+| 12 | I V vi IV | Ninths |
 
 - His instrument is a new electric piano (`V_DESK`, `app/eo_wn_sound.h`): the notes ring into each other, with a soft bark, a tine
   on top, a slow tremolo and a little room.
