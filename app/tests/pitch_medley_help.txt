@@ -77,5 +77,5 @@ expect ppwig 0
 shot medley_last.png
 wait 2300
 expect pprootpc 2
-expect ppwig 1
+expect ppwig 2
 shot medley_wig.png

@@ -1,4 +1,4 @@
-# The rescue, 0.55.286: a player who misses 3 of the last 6 chords sees the root light up, in every octave; after three found chords the lights go out; and the pass mark is 70
+# The rescue, 0.55.288: a player who misses 3 of the last 6 chords is told by SpeakHer that she is going to help, a bar before the root lights up, in every octave; after three found chords the lights go out
 wait 600
 tap HOME
 wait 50
@@ -49,18 +49,24 @@ wait 700
 expect pplvl 0
 key 0 down
 wait 14000
+expect ppsoon 0
 expect ppresc 0
-wait 9000
+# probe: she speaks first, with the keys still dark
+wait 8200
+expect ppsoon 1
+expect ppresc 0
+expect pplit 0
+shot rescue_say.png
+wait 3300
+expect ppsoon 0
 expect ppresc 1
-expect pplit >0
+expect pplit 524416
 shot rescue_on.png
-wait 3200
-expect pplit >0
+wait 2700
+expect pplit 2097664
 key 0 up
 # now a perfect player: three chords, and it is ears again
 expect ppauto 1
-wait 14000
+wait 12000
 expect ppresc 0
-shot rescue_off.png
-wait 3000
-expect ppresc 0
+expect ppsoon 0

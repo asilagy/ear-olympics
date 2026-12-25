@@ -98,10 +98,11 @@ expect ppthin >0
 wait 3000
 expect ppnudge 1
 wait 4700
-expect pphint 1
+# (0.55.288: SpeakHer steps in here, before the Helper would: she has said so, and the root is lit)
+expect pphint 0
+expect ppresc 1
 shot pp_chat_hint.png
 wait 9000
-expect pphint >0
 expect ppresc 1
 # the viewers have fallen with the score; no hearts for a player who holds nothing
 expect ppview <8

@@ -1,4 +1,4 @@
-# Level 10 (baroque), 0.55.284: the powdered wig drops onto her when she says so, in the fifth bar
+# Level 10 (baroque), 0.55.288: the wig falls through the end of the count and lands on the first beat you play; then snooty wigs, four lines, two bars each
 wait 600
 tap HOME
 wait 50
@@ -48,8 +48,25 @@ wait 700
 # (the level starts about now)
 expect pplvl 9
 expect ppauto 1
-wait 10000
+wait 18600
+expect pptbar 7
 expect ppwig 0
-wait 2900
+wait 550
+expect pptbar 7
 expect ppwig 1
+wait 300
+expect pptbar 8
+expect ppwig 2
 shot baroque_wig.png
+wait 8550
+expect ppneonn 0
+wait 1500
+expect ppneonn 1
+wait 3500
+shot wig_ad1.png
+wait 1500
+expect ppneonn 2
+wait 3500
+shot wig_ad2.png
+wait 6500
+expect ppneonn 4

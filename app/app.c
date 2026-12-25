@@ -8265,14 +8265,20 @@ static uint8_t pp_listen;                 /* 1 while the chords go round twice w
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
 /* the rescue: a player who keeps missing chords (3 of the last 6) sees the root light up on the keys, every one of that note so no octave is "the" one, chord after chord, until three have been found. Then the lights go out and it is ears again. A lit root pays under half, so the lights cannot pass the level for you */
+static uint8_t pc_gag_n, pc_gag_nx, pc_gag_b = 255u;   /* the running gag (snooty wigs, synthwave): lines said; the scored bar the next one may come in; the bar of the last one */
+static void pc_gag_reset(void);
+static uint8_t pp_resc_soon;                /* she has said she will help; the light comes on with the next bar */
 static uint8_t pp_resc, pp_resc_ok, pp_resc_bar = 255u, pp_resc_hist, pp_resc_n;   /* on; chords found while on; the bar being watched; the last six bars, a bit for each miss; rescues so far */
 static uint32_t pp_resc_root, pp_resc_el;   /* this bar: ms on the root, ms in all */
 static void pp_resc_reset(void)
 {
+    pp_resc_soon = 0u;
+    pc_gag_reset();
     pp_resc = pp_resc_ok = pp_resc_hist = pp_resc_n = 0u;
     pp_resc_bar = 255u;
     pp_resc_root = pp_resc_el = 0u;
 }
+static uint32_t pp_bar_len;                  /* how long the last bar took */
 static uint32_t pp_bar_t;                   /* when the frame saw the bar start (for the countdown) */
 static uint32_t pp_hold;                    /* ms the root has been held (builds the groove) */
 static uint32_t pp_ok_t;                    /* when the root was last held: letting go for a moment (pulsing to the beat) is not punished */
@@ -11094,9 +11100,13 @@ static const char *pc_dtxt[8];                /* chat that is on its way: each l
 static uint8_t pc_dwho[8], pc_dl;
 static uint32_t pc_dq[8];                    /* the start of the bar each delayed line belongs to (a line can spill a little into the next bar) */
 static uint32_t pc_ddue[8], pc_dlast, pc_dnow, pc_dseed;
+static uint32_t pc_hold;                     /* until then (ms) the room holds its breath: a line that matters is being read, and ordinary chat is let go */
 static void pc_say(uint8_t who, const char *t)
 {
     uint32_t h, due;
+    if (pc_hold && (int32_t)(pc_hold - pp_ms()) > 0)
+        return;
+    pc_hold = 0u;
     if (!pc_dl || pc_dn >= 8u) {
         pc_put(who, t);
         return;
@@ -11182,13 +11192,24 @@ static void pp_resc_step(uint32_t bar, uint32_t kind, uint32_t dt)   /* every fr
                     pc_hintn = 0u;
                     pc_helped = 0u;
                     pc_offt = 0u;
-                    pc_say(1u, "you got it! lights off");
+                    pc_put(0u, "you got it! lights off. your turn");
                 }
-            } else if (n >= 3u) {
+            } else if (pp_resc_soon) {       /* she has said it, a bar ago: now the light */
+                pp_resc_soon = 0u;
                 pp_resc = 1u;
                 pp_resc_ok = 0u;
                 pp_resc_n++;
-                pc_say(1u, "look at your keys! follow the light");
+                pc_cool = 2u;
+            } else if (n >= 3u) {            /* first she says, plainly, that she is going to help, and has the chat to herself for that bar */
+                pp_resc_soon = 1u;
+                pc_dn = 0u;
+                if (pc_gag_n && pc_gag_b == bar) {   /* (a joke said this very moment: help comes first, the joke is told again after) */
+                    pc_gag_n--;
+                    pc_gag_nx = (uint8_t)(pc_gag_nx + 1u);
+                }
+                pc_put(0u, "im going to help you! watch your keys. the right note will light up");
+                pc_hold = pp_ms() + 2600u;
+                pc_fnext = pp_ms() + 3000u;
                 pc_cool = 2u;
             }
         }
@@ -11236,7 +11257,7 @@ static const char *const PC_SUP[5] = {"you got this fr", "love this stream", "sp
 static const char *const PC_WEIRD[6] = {"my moth is here", "bro brought a goat", "is the drummer a fish", "rizz level: root note", "my cat is on the keys", "do the notes have feelings"};
 static const char *const PC_TROLL[3] = {"this stream is mid", "can you play freebird", "first!! (it is minute 3)"};
 static const char *const PC_MODSAY[3] = {"ok no pranks in the room please", "we do not do that here. warning", "friendly mod voice: knock it off"};
-static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "court rules: be kind. powder your own wig", "ballroom rules: be kind. no stepping on the mods", "church rules: be kind. say amen if you want", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. sunglasses on. it is 1986 in here", "welcome. todays stream is nine songs in a trench coat", "welcome. todays stream is the anthem. no pressure"};
+static const char *const PC_WELCOME[PP_NLVL] = {"welcome to the stream. be nice. mods are watching", "welcome back. chat rules: be kind, be weird", "new viewers: say hi. no spam waves", "pitchbot is online. no roots were harmed", "chat is busy. mods are awake", "full room. mods on duty. be good", "mood lighting on. be kind, be weird", "dancefloor rules: be kind. mods are the bouncers", "cafe rules: be kind, inside voices", "court rules: be kind. powder your own wig", "ballroom rules: be kind. no stepping on the mods", "church rules: be kind. say amen if you want", "welcome. if it aint baroque dont fix it", "welcome. todays song is in C. mostly. sort of", "welcome. todays stream is in a minor mood", "welcome. it is 1986 in here", "welcome. todays stream is nine songs in a trench coat", "welcome. todays stream is the anthem. no pressure"};
 static const char *const PC_GREET[4] = {"hi chat", "hello hello", "o/", "just got here. what did i miss"};
 static const char *const PC_LURK[2] = {"first message ever. hi", "i have been here for 3 streams. hi"};
 static const char *const PC_SPONSOR[PP_NLVL] = {"", "todays song is brought to you by espresso bpm. 3 extra bars free", "espresso bpm. a tempo you can trust. 30 day money back groove", "espresso bpm: 90 beats a minute. zero questions asked", "this bar brought to you by espresso bpm. tap to stay in time", "espresso bpm. trusted by 1 million metronomes", "espresso bpm. now with 12 percent more beats", "espresso bpm. hot beats. cold brew tempo", "espresso bpm. now available as an actual espresso", "This song is brought to you by our sponsor, snooty wigs.", "espresso bpm. now served in threes", "espresso bpm. a tempo with faith in you", "espresso bpm. now in allegro", "espresso bpm. well tempered, never bitter", "espresso bpm. for when your mood is minor", "espresso bpm. now with a neon grid", "espresso bpm. nine shots, nine songs", "espresso bpm. a pre-climb shot, free"};
@@ -11324,8 +11345,16 @@ static const char *const PC_CHEER[14] = {"YOU CAN DO IT!!!", "You're on FIRE SPE
 /* the medley's switches: the bar before a join she says something is coming; on the join she says, plainly, where home goes. DRAFT copy */
 static const char *const PC_MSW[PP_MN - 1u] = {"ok switching things up!", "new song incoming!", "ok plot twist!", "switching again! hold on", "ok new vibe. ready?", "change of plans, chat!", "next one is LOUD. get ready", "last switch! lets go"};
 static const char *const PC_MGO[PP_MN - 1u] = {"next bar, home is C. down a fourth from F", "next bar, home is D. up a whole step from C", "home is B now. down 3 half steps from D", "next bar, home is A. down a whole step from B", "home is F sharp now. down 3 half steps from A", "next bar, home is A. up 3 half steps from F sharp", "next bar, home is F. down 4 half steps from A", "next bar, home is D. down 3 half steps from F"};
-static const char *const PC_NEON[5] = {"The World is yours", "First you get the account", "Then you get the followers", "Then you get the power", "Then you get the affiliate links"};   /* Level 16: a line a bar */
-static volatile uint32_t pp_msw_n, pp_neon_n;   /* (the tests count them) */
+/* the running gags: a few lines in order, each left up long enough to read. On the classical songs, the wig's sponsor; on synthwave, how to make it */
+static const char *const PC_WIGAD[4] = {"This song is brought to you by our sponsor, snooty wigs.", "Support my channel, link is in the bio, www. snootywigs.com /speakher", "for a 3% discount on all purchases.", "snooty wigs. do they come in antenna"};
+static const char *const PC_NEON[5] = {"The World is yours", "First you get the account", "Then you get the followers", "Then you get the power", "Then you get the affiliate links"};
+static void pc_gag_reset(void)
+{
+    pc_gag_n = pc_gag_nx = 0u;
+    pc_gag_b = 255u;
+    pc_hold = 0u;
+}
+static volatile uint32_t pp_msw_n;   /* (the tests count them) */
 static volatile uint32_t pp_dude_ln;          /* Level 4: how many times Van has cheered the siren */
 static volatile uint32_t pp_solo_ln;          /* Level 5: how many times she has announced her solo (the tests count them) */
 static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the chat. Quiet at the start, busier and weirder as the levels go on. One thing a bar, a few more at the biggest moments */
@@ -11345,8 +11374,8 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
             pc_say((uint8_t)(hh & 1u ? 7u : 8u), PC_CHEER[hh % 14u]);
         return;
     }
-    if (bar == 5u && (lv == 9u || lv == 10u)) {          /* Levels 10 and 11: a second thing about the song while you listen (baroque: the wig lands on her as she says it) */
-        pc_put(0u, lv == 9u ? "baroque. i put a wig on the speaker. i am the speaker" : "waltz. i asked someone to dance. i am bolted down");
+    if (bar == 5u && lv == 10u) {                        /* Level 11: a second thing about the song while you listen */
+        pc_put(0u, "waltz. i asked someone to dance. i am bolted down");
         return;
     }
     if (bar < lis) {
@@ -11376,7 +11405,11 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
         return;
     }
     sc = bar - lis;
-    if (sc == 0u) {
+    if (sc == 0u) {                                      /* the first beat you play on: the wig or the sunglasses land on her, right now */
+        if (lv == 9u)
+            pc_put(0u, "baroque. i put a wig on the speaker. i am the speaker");
+        if (lv == 15u)
+            pc_put((uint8_t)PC_SYS, "sunglasses on.");
         pc_prev = pp_score;
         return;
     }
@@ -11384,25 +11417,31 @@ static void pc_bar(uint32_t bar, uint32_t lis, uint32_t cix)   /* a new bar: the
     if (pc_cool)
         pc_cool--;
     h = pc_h(sc, lv);
-    if (lv == 9u && sc == 1u) {                          /* Level 10: and a third, about the harpsichord */
+    if (lv == 9u && sc == 2u) {                          /* Level 10: and a third thing, about the harpsichord */
         pc_say(0u, "harpsichord. it's like a piano, but snootier");
         return;
     }
-    if (lv == 9u && (sc == 7u || sc == 8u)) {            /* and the wig has a sponsor: two messages, so the address and the deal both fit */
-        pc_put(0u, sc == 7u ? "Support my channel, link is in the bio, www. snootywigs.com /speakher" : "for a 3% discount on all purchases.");
-        pc_fnext = pc_dnow + 2600u;
-        return;
+    {
+        uint32_t wig = lv == 9u || lv == 10u || lv == 12u || lv == 13u, n = wig ? 4u : lv == 15u ? 5u : 0u, first = lv == 9u ? 4u : wig ? 8u : 7u;
+        if (n && sc >= first && (pc_gag_n < n || sc < pc_gag_nx)) {
+            if (pc_gag_n < n && sc >= pc_gag_nx && !pp_resc_soon) {   /* (if she is about to help, the joke waits) */
+                pc_hold = 0u;
+                pc_dn = 0u;
+                pc_put((uint8_t)(wig && pc_gag_n == 3u ? PC_VAN : 0u), wig ? PC_WIGAD[pc_gag_n] : PC_NEON[pc_gag_n]);
+                pc_gag_n++;
+                pc_gag_b = (uint8_t)bar;
+                pc_gag_nx = (uint8_t)(sc + (wig ? 2u : 1u));
+                pc_hold = pc_dnow + (wig ? 4400u : 2200u);
+                pc_fnext = pc_hold + 400u;
+            }
+            return;
+        }
     }
     if (lv == PP_MED && sc < 8u * (PP_MN - 1u) && (sc & 7u) >= 6u) {   /* the medley: on the bar line, a warning, then where home goes */
         pc_put(0u, (sc & 7u) == 6u ? PC_MSW[sc >> 3] : PC_MGO[sc >> 3]);
         pc_fnext = pc_dnow + 2600u;                      /* (the room holds its breath, so the help stays on the screen) */
+        pc_hold = pc_dnow + 1800u;
         pp_msw_n++;
-        return;
-    }
-    if (lv == 15u && sc >= 7u && sc < 12u) {             /* Level 16 (synthwave): how to make it, a line a bar */
-        pc_put(0u, PC_NEON[sc - 7u]);
-        pc_fnext = pc_dnow + 2600u;
-        pp_neon_n++;
         return;
     }
     if (lv == 3u && sc == 17u) {                         /* Level 4 (reggae): the bridge's lead wails like a siren; Van loves it, right as it climbs */
@@ -12164,8 +12203,9 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             uint32_t cix = pp_chord_for(pp_lvl, bar), sc = bar >= lis ? bar - lis : 0u;
             pc_flush(now);
             pc_free(now, pp_lvl, bar, lis);
-            if (bar != pp_bar) {
+                if (bar != pp_bar) {
                 uint32_t target;
+                pp_bar_len = now - pp_bar_t;
                 pp_bar = (uint8_t)bar;
                 pp_bar_t = now;
                 pc_dl = bar > 0u;                    /* (her first line, as the music starts, is on the dot: that is her reacting, not the room)  */
@@ -12222,7 +12262,7 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 rate = kind == 1 ? (pp_resc ? 4 : 9) : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
-                if (!pp_resc)
+                if (!pp_resc && !pp_resc_soon)
                     pc_help(now, cix, kind, (uint32_t)gr, dt);   /* (while the root is lit, the light is the help) */
                 look_glow = kind == 1 ? 1u : gr ? 0u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
                 look_face = now < pc_exc_t ? 4u : pp_gon ? 3u : pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
@@ -13445,8 +13485,8 @@ static void pp_wash_bar(uint32_t now, uint32_t lv, uint32_t sc)   /* a new bar: 
     pp_wk = (uint8_t)(pp_won ? (pp_wk + 1u) % 6u : lv % 6u);   /* each level starts on its own colour, then goes round: over the levels all six are seen */
     pp_won = 1u;
     pp_wt = now;
-    if ((lv == PP_MED && (sc & 7u) >= 6u) || (lv == 4u && sc == 15u) || (lv == 15u && sc >= 7u && sc < 12u))
-        return;                              /* (not over a line that matters: the medley's directions, the rock's solo, Level 16's five) */
+    if (lv == 4u && sc == 15u)
+        return;                              /* (not over the rock's solo; the medley's directions and the running gags hold the chat themselves) */
     pc_say(0u, PP_WASH_LN[pp_wk]);
 }
 static void pp_wash_draw(uint32_t now)       /* the wash: every pixel of the room (the wall, the table, her, the mug) is multiplied by the colour and lifted a little, so a white is the colour and a dark stays dark. The chat is left alone */
@@ -14019,21 +14059,34 @@ static void look_scene_perf(uint32_t now)   /* the scene, and over it (if REC tu
         mtext(130, 12, &FONT_S, e, C_WHITE);
     }
 }
-static volatile uint8_t pp_shades;           /* 1 while she wears the sunglasses (the tests read it) */
+static int32_t pp_land(uint32_t now, uint32_t fall)   /* what she puts on for a song comes down through the end of the count, 4 3 2 1, and lands on the first beat you play. -1: not yet; else ms into the fall, and `fall` is the landing */
+{
+    uint32_t lis = 2u * PP_CYC[pp_lvl], el = now - pp_bar_t;
+    if (pp_ph == PP_END)
+        return 100000;
+    if (pp_ph != PP_PLAY || pp_bar == 255u || pp_bar + 1u < lis)
+        return -1;
+    if (pp_bar >= lis)
+        return pp_bar == lis ? (int32_t)(fall + el) : 100000;
+    if (el + fall < pp_bar_len)
+        return -1;
+    el = el + fall - pp_bar_len;
+    return (int32_t)(el < fall ? el : fall - 1u);    /* (never down before the beat) */
+}
+#define PP_SHADES_UP 25                      /* the glasses are drawn at nine tenths, and this many tenths of a body pixel higher than her eyes' middle */
+static volatile uint8_t pp_shades;           /* 1 while the sunglasses are coming down, 2 when they are on her (the tests read it) */
 static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy, uint32_t mix)   /* (mix 0: paint them, before the room's light; else: that much of 256 of the frame's own pink put back after it, so it still reads as pink in a teal room) */ /* Level 16 (synthwave): big 80s sunglasses, black lenses in a hot pink frame, drawn in code. They come down onto her as the chat bot says "sunglasses on", and follow her dance. Each screen pixel is turned back onto her body and tested against the shape there, so the edges stay clean at any tilt */
 {
-    static uint32_t t0;
-    uint32_t el, on = (uint32_t)(pp_on && pp_lvl == 15u && (pp_ph == PP_END || (pp_ph == PP_PLAY && pp_bar >= 1u && pp_bar != 255u)));
+    uint32_t el, on;
+    int32_t ld = pp_on && pp_lvl == 15u ? pp_land(now, 700u) : -1;
     int32_t cx, cy, y, drop, ye;
+    on = (uint32_t)(ld >= 0);
     if (!on) {
         pp_shades = 0u;
         return;
     }
-    if (!pp_shades) {
-        pp_shades = 1u;
-        t0 = now;
-    }
-    el = now - t0;
+    el = (uint32_t)ld;
+    pp_shades = (uint8_t)(el >= 700u ? 2u : 1u);
     drop = el < 700u ? 80 - (int32_t)(el * 80u / 700u) : 0;      /* (a slow, cool slide down) */
     spr_warp_on = (uint8_t)(pp_fx_mode() != 0u);
     bx_pt(45, 38, &cx, &cy, ox, oy);         /* (her eyes, measured in all six of her faces: centred on 28 and 62, 36 to 40 down) */
@@ -14054,8 +14107,26 @@ static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy, uint32_t mix)  
         vs = -spr_rs * 256 / sc;
         u = (108 - sh - spr_rx) * us + dy * spr_rs + (spr_rx - ox) * 256;
         v = (108 - sh - spr_rx) * vs + dy * spr_rc + (spr_ry - oy) * 256;
+        {   /* first her eyes are covered in her casing's colour, taken from this row just outside each eye, so none of them shows round the smaller glasses in any of her faces (only before the room's light) */
+            int32_t uu = u, vv = v, sk[2] = {-1, -1}, q, low = look_face == 0u || look_face == 5u;   /* (idle and worried: the eyes are lower and wider) */
+            for (q = 0; !mix && !drop && q < 2; q++)   /* (and only once they are on) */
+                for (x = 108, uu = u, vv = v; x < 240; x++, uu += us, vv += vs) {
+                    int32_t b0 = uu / 32, b1 = vv / 32, ddx, ddy;
+                    if (q == 0) {
+                        if (b0 >= 108 && b0 < 122)
+                            sk[0] = px[x];
+                        if (b0 >= 768 && b0 < 781)
+                            sk[1] = px[x];
+                        continue;
+                    }
+                    ddx = b0 < 450 ? 283 - b0 : b0 - 620;        /* from the eye's middle, outward positive */
+                    ddy = b1 - (low ? 403 : 375);
+                    if (sk[b0 >= 450] >= 0 && ddx > (!low && b1 > 430 ? -100 : -135) && ddx < 140 && ddx * ddx / (low ? 24 : 21) + ddy * ddy / (low ? 22 : 19) < 1000)
+                        px[x] = (uint16_t)sk[b0 >= 450];
+                }
+        }
         for (x = 108; x < 240; x++, u += us, v += vs) {
-            int32_t by = v / 32, bx = u / 32, e, ax, k, w, d, dv;   /* in tenths of a body pixel */
+            int32_t by = 372 + (v / 32 + PP_SHADES_UP - 372) * 10 / 9, bx = 450 + (u / 32 - 450) * 10 / 9, e, ax, k, w, d, dv;   /* in tenths of a body pixel */
             uint16_t c;
             if (by < 219 || by > 530 || bx < 65 || bx > 835)
                 continue;
@@ -14098,7 +14169,7 @@ static void pp_shades_draw(uint32_t now, int32_t ox, int32_t oy, uint32_t mix)  
     }
     spr_warp_on = 0;
 }
-static volatile uint8_t pp_wig;              /* 1 while she wears the wig (the tests read it) */
+static volatile uint8_t pp_wig;              /* 1 while the wig is falling, 2 when it is on her (the tests read it) */
 static void pp_wig_draw(uint32_t now, int32_t ox, int32_t oy)   /* the classical songs (baroque, waltz, vivace, prelude, and the baroque that ends the medley): a powdered wig, drawn in code, no art. It drops onto her head and then moves with her */
 {
     static const int8_t C[17][3] = {   /* the curls, on her body's own pixels: where, and how big. First the rolls down her sides, then the top, back to front */
@@ -14107,17 +14178,17 @@ static void pp_wig_draw(uint32_t now, int32_t ox, int32_t oy)   /* the classical
     static uint32_t t0;
     uint32_t lv = pp_lvl, on = (uint32_t)(pp_on && (pp_ph == PP_PLAY || pp_ph == PP_END) && (lv == 9u || lv == 10u || lv == 12u || lv == 13u || (lv == PP_MED && pp_ph == PP_PLAY && pp_mcur == PP_MN - 1u))), el, pass;
     int32_t k, drop;
-    if (lv == 9u && pp_ph == PP_PLAY && (pp_bar < 5u || pp_bar == 255u))
-        on = 0u;                             /* (Level 10: it lands when she says so) */
+    int32_t ld = on && lv != PP_MED ? pp_land(now, 350u) : 0;
+    if (ld < 0)
+        on = 0u;                             /* (it lands on the first beat you play; in the medley, as the baroque comes in) */
     if (!on) {
         pp_wig = 0u;
         return;
     }
-    if (!pp_wig) {
-        pp_wig = 1u;
+    if (!pp_wig)
         t0 = now;
-    }
-    el = now - t0;
+    el = lv == PP_MED ? now - t0 : (uint32_t)ld;
+    pp_wig = (uint8_t)(el >= 350u ? 2u : 1u);
     drop = el < 350u ? 70 - (int32_t)(el * el * 70u / 122500u) : el < 500u ? -(int32_t)(el - 350u) / 40 : 0;   /* (it falls, sinks a little, settles) */
     for (pass = 0; pass < 2u; pass++)        /* a dark edge round the whole wig, then the curls */
         for (k = 0; k < 17; k++) {
@@ -17038,6 +17109,8 @@ int app_expect(const char *what, int *got)
         pp_noknob = 1u;
         *got = 1;
     }
+    else if (!strcmp(what, "ppsoon"))        /* 1 in the bar where she says she is going to help */
+        *got = pp_resc_soon;
     else if (!strcmp(what, "ppresc"))        /* 1 while the root is lit to help a lost player */
         *got = pp_resc;
     else if (!strcmp(what, "ppshades"))      /* 1 while she wears the sunglasses */
@@ -17046,8 +17119,8 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_wig;
     else if (!strcmp(what, "ppmswn"))        /* the medley: switch lines said */
         *got = (int)pp_msw_n;
-    else if (!strcmp(what, "ppneonn"))       /* Level 16: her five lines, how many said */
-        *got = (int)pp_neon_n;
+    else if (!strcmp(what, "ppneonn"))       /* Level 16: or a classical song: the running gag, lines said */
+        *got = (int)pc_gag_n;
     else if (!strcmp(what, "ppdudeln"))      /* Level 4: times Van has cheered the siren */
         *got = (int)pp_dude_ln;
     else if (!strcmp(what, "ppsololn"))      /* Level 5: times she has announced her solo */

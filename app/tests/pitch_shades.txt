@@ -1,4 +1,4 @@
-# Level 16 (synthwave), 0.55.285: the pink sunglasses slide on as the second bar begins, and stay on
+# Level 16 (synthwave), 0.55.288: the sunglasses come down through the end of the count and land on the first beat you play
 wait 600
 tap HOME
 wait 50
@@ -48,21 +48,23 @@ wait 700
 # (the level starts about now)
 expect pplvl 15
 expect ppauto 1
-wait 1200
+wait 17500
+expect pptbar 7
 expect ppshades 0
-wait 2400
+wait 800
 expect ppshades 1
-wait 1900
+wait 500
+expect pptbar 8
+expect ppshades 2
 shot shades_1.png
-wait 22500
+wait 9200
 shot shades_2.png
 wait 4200
 shot shades_3.png
 wait 4900
 shot shades_4.png
-expect ppnoknob 1
 wait 8200
 shot shades_5.png
 wait 15700
 shot shades_6.png
-expect ppshades 1
+expect ppshades 2

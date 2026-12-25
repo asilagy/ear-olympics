@@ -88,7 +88,9 @@ wait 3300
 expect ppnudge 1
 expect pphint 0
 wait 3400
-expect pphint 1
+# (0.55.288: SpeakHer steps in here, before the Helper would: she has said so, and the root is lit)
+expect pphint 0
+expect ppresc 1
 wait 6000
 # (0.55.286: and now, 3 chords missed, the root lights up instead of more hints)
 expect ppresc 1
