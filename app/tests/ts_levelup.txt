@@ -1,0 +1,81 @@
+# Tweet Sheet: the last phrase of level 1 passes it (saved), the birds sing the chord, level 2; then level 4's sag card and
+# its sagging wire, level 8's key of G, and level 10's swinging wire.
+wait 600
+tap HOME
+wait 50
+turn PRESET 9
+wait 50
+tap PLAY
+wait 100
+expect tsnocard 1
+tap PLAY
+wait 1600
+expect tsprogset3 3
+expect tsreadall 1
+wait 6000
+expect tsph 5
+expect tsprog 4
+wait 6000
+expect tsph 7
+expect tstop 1
+shot ts_levelup.png
+wait 2000
+tap PLAY
+wait 100
+expect tslvl 2
+expect tsph 1
+expect tslen 4
+tap HOME
+wait 100
+expect tstopset3 3
+tap PLAY
+wait 100
+expect tslvl 4
+tap PLAY
+wait 100
+expect tsph 6
+shot ts_memo4.png
+tap PLAY
+wait 1600
+expect tsph 2
+expect tssag 12
+shot ts_sag.png
+tap HOME
+wait 100
+expect tstopset7 7
+tap PLAY
+wait 100
+expect tslvl 8
+tap PLAY
+wait 100
+expect tsph 6
+tap PLAY
+wait 1600
+expect tsph 2
+expect tskey 1
+shot ts_keyG.png
+tap HOME
+wait 100
+expect tstopset8 8
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 1600
+expect tskey 2
+shot ts_keyF.png
+tap HOME
+wait 100
+expect tstopset9 9
+tap PLAY
+wait 100
+expect tslvl 10
+tap PLAY
+wait 100
+tap PLAY
+wait 1600
+expect tslen 7
+shot ts_wind.png
+wait 1200
+shot ts_wind2.png

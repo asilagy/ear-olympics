@@ -120,8 +120,8 @@ tap HOME
 wait 100
 expect state 10
 expect sel 7
-# the ninth and last tile is Beep Sweep (state 18, 0.55.296); the cursor stops there; HOME comes back to its page
-turn PRESET 3
+# the ninth tile is Beep Sweep (state 18, 0.55.296); HOME comes back to its page
+turn PRESET 1
 wait 30
 expect sel 8
 shot select_beepsweep.png
@@ -132,6 +132,18 @@ tap HOME
 wait 100
 expect state 10
 expect sel 8
+# the tenth and last tile is Tweet Sheet (state 19, 0.55.297); the cursor stops there; HOME comes back to its page
+turn PRESET 3
+wait 30
+expect sel 9
+shot select_tweetsheet.png
+tap PLAY
+wait 100
+expect state 19
+tap HOME
+wait 100
+expect state 10
+expect sel 9
 turn PRESET -9
 wait 30
 expect sel 0

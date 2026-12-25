@@ -1,0 +1,49 @@
+# Tweet Sheet: the birds' title, a phrase (the root first), reading it note by note, the birds singing it back, their line, the next phrase.
+wait 600
+tap HOME
+wait 50
+turn PRESET 9
+wait 50
+expect sel 9
+shot ts_select.png
+tap PLAY
+wait 100
+expect state 19
+expect tsph 0
+expect tslvl 1
+expect tstop 0
+shot ts_title.png
+wait 9000
+shot ts_title2.png
+expect tsnocard 1
+tap PLAY
+wait 100
+expect tsph 1
+expect tslen 3
+expect tskey 0
+shot ts_root.png
+wait 1500
+expect tsph 2
+expect tscur 0
+shot ts_read.png
+expect tshitright 1
+wait 50
+expect tscur 1
+expect tsph 2
+shot ts_read2.png
+expect tsreadall 1
+expect tsph 4
+wait 900
+shot ts_sing.png
+wait 4000
+expect tsph 5
+expect tsprog 1
+expect tsmiss 0
+shot ts_clean.png
+tap PLAY
+wait 100
+expect tsph 1
+tap HOME
+wait 100
+expect state 10
+expect sel 9

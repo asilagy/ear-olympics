@@ -1,0 +1,38 @@
+# Tweet Sheet: a wrong key. Your note plays, then the right one, and its key glows until you play it; the wires show where
+# your key would sit. The phrase is finished but does not count. PLAY while reading replays the root.
+wait 600
+tap HOME
+wait 50
+turn PRESET 9
+wait 50
+tap PLAY
+wait 100
+expect tsnocard 1
+tap PLAY
+wait 1600
+expect tsph 2
+expect tshitright 1
+wait 50
+expect tshitwrong 1
+wait 50
+expect tsph 3
+expect tsmiss 1
+expect tscur 1
+wait 600
+shot ts_teach.png
+wait 900
+expect tsph 2
+expect tshint 1
+expect tsdimok 1
+shot ts_hint.png
+tap PLAY
+wait 100
+expect tsph 2
+expect tshitright 1
+wait 50
+expect tshint 0
+expect tsreadall 1
+wait 5500
+expect tsph 5
+expect tsprog 0
+shot ts_almost.png
