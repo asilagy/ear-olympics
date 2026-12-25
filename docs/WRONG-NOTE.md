@@ -1,4 +1,4 @@
-# Wrong Note: design draft (0.55.289)
+# Wrong Note: design draft (0.55.290)
 
 **Status: DRAFT.** Built on the branch `claude/wrong-note` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -29,7 +29,8 @@ is part of the joke until he is seen in the finale.
 
 ## A round
 
-1. **Listen.** The root sounds alone and its key lights, then the melody plays once (*play 1*).
+1. **Listen.** The melody plays once (*play 1*). No root sounds first (owner, 24 Dec). Every note lights its key as it
+   sounds, in both plays (owner, 24 Dec).
 2. **The inspection replay.** After a short gap the melody plays again with one note changed (*play 2*).
 3. **Spot it.** The position keys glow: positions 1 to 8 are the white keys C4 to C5. Press the number of the note that
    changed. The screen shows numbered boxes over the key letters, and each box lights as its note sounds (white in
@@ -41,7 +42,8 @@ is part of the joke until he is seen in the finale.
    That round does not count, and a key moves on to a new melody. Every mistake plays the right answer.
 
 There is no clock. PLAY replays both versions while you are spotting (he says "Just circling back on the melody."), or
-the changed version alone on a name question. HOME goes back to the select. On his title screen, K1 picks the level
+the changed version alone on a name question (there the changed note's key stays dark, because it is the answer:
+*default*). HOME goes back to the select. On his title screen, K1 picks the level
 among the open ones.
 
 ## The level ladder (default)
@@ -65,7 +67,7 @@ Only first tries count toward a level. Passing a level saves it (the settings re
 Pitch Please uses `van_hx[0]`), and opens the next one.
 
 **Levels 10 to 12 teach his secret as a mechanic.** In play 2 the whole melody is moved to a new root, 2 to 5 semitones
-away, so every note sounds different. Only one note is wrong *relative to the root*. Before the first of these levels he
+away, so every note sounds different. The new root sounds alone just before play 2, so the move can be heard (*default*). Only one note is wrong *relative to the root*. Before the first of these levels he
 says: "Note: the root will move between the two plays. A note is only wrong relative to the root." It is the
 game's lesson and, later, the story's confession.
 
@@ -94,7 +96,8 @@ No new samples, so nothing goes into the resource region.
 ## Art
 
 The hedgehog's existing cast portrait (idle, and his intro pose for right answers and promotions) is reused, so the
-game adds no art. The screen is drawn in code: grey graph paper, a black header with the level and the rounds as small
+game adds no art. He is drawn at twice his size, up close behind his desk, with the numbered boxes on the desk (owner,
+24 Dec). The screen is drawn in code: grey graph paper, a black header with the level and the rounds as small
 squares, his clipboard with the phase ("PLAY 1 OF 2", "WHICH ONE CHANGED?", "PLAY THE NOTE IT BECAME", "CORRECT /
 FILED"), the numbered boxes, and a plain box for his line (no typing effect and no flourish, on purpose).
 

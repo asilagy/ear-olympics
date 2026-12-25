@@ -20,7 +20,13 @@ tap PLAY
 wait 100
 expect wnph 1
 expect wnrootmoved 1
-wait 9000
+expect wnplay 1
+expect wnlitok 1
+wait 4700
+expect wnplay 0
+wait 900
+expect wnplay 2
+expect wnlitok 1
 shot wn_shift_play2.png
 wait 9000
 expect wnph 2

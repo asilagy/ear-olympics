@@ -1,0 +1,27 @@
+# Wrong Note: no root first, the melody starts at once; every note lights its key as it sounds, in both plays.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnplay 1
+expect wnlitok 1
+expect mid 0
+wait 900
+expect wnplay 1
+expect wnlitok 1
+wait 3500
+expect wnplay 2
+expect wnlitok 1
+expect mid 0
+wait 1000
+expect wnplay 2
+expect wnlitok 1

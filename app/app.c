@@ -17491,6 +17491,13 @@ int app_expect(const char *what, int *got)
         uint32_t k = wn_key(&wn.p, 2u, wn.p.pos);
         wn_press(1u << (k > 0u ? k - 1u : k + 1u), 0);
         *got = 1;
+    } else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its key, and only its key, is brightly lit */
+        uint32_t pl = 0;
+        int32_t sn = wn_sounding(&pl);
+        *got = sn >= 0 && WN_MEL(pl) && bright == 1u << seq_key[sn];
+    } else if (!strcmp(what, "wnplay")) {    /* which play is sounding now: 1 or 2 (0: the root, or nothing) */
+        uint32_t pl = 0;
+        *got = wn_sounding(&pl) >= 0 && WN_MEL(pl) ? (int)pl : 0;
     } else if (!strcmp(what, "wnsaid"))      /* how many lines he has said this visit */
         *got = (int)wn.said_n;
     else if (!strcmp(what, "dim"))

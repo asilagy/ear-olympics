@@ -13,7 +13,7 @@ enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_NAME, WN_RIGHT, WN_TEACH, WN_NEXT, WN_UP
 #define WN_HEDGEHOG 6u                   /* the hedgehog in the cast pictures (app/res/eo_cast.h) */
 #define WN_TOP set.van_hx[2]             /* the saved progress: levels passed (0 to 12), in the settings record's last spare byte */
 #define WN_RIGHT_MS 2600u                /* a right answer: his line, then the next round by itself (any key goes on sooner) */
-#define WN_ROOT_NOTE_MS 900u             /* the root alone before each play */
+#define WN_ROOT_NOTE_MS 900u             /* the root alone, only before a second play on a moved root */
 #define WN_GAP_MS 700u                   /* between the two plays */
 #define WN_MEL(pl) ((pl) == 1u || (pl) == 2u)   /* a melody note (not the root or the thud) */
 
@@ -97,11 +97,13 @@ static void wn_note(uint32_t *i, uint32_t at, uint32_t len, uint32_t key, uint32
     (*i)++;
 }
 
-static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play)   /* the root alone, then the melody: -> the time after it */
+static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play)   /* the melody (levels 10 to 12: the new root alone first, before the second play): -> the time after it */
 {
     uint32_t u = wn_unit(), k;
-    wn_note(i, at, WN_ROOT_NOTE_MS - 150u, play == 2u ? wn.p.root2 : wn.p.root1, 0u, 0u);
-    at += WN_ROOT_NOTE_MS;
+    if (play == 2u && wn.p.root2 != wn.p.root1) {
+        wn_note(i, at, WN_ROOT_NOTE_MS - 150u, wn.p.root2, 0u, 0u);
+        at += WN_ROOT_NOTE_MS;
+    }
     for (k = 0; k < wn.p.n; k++) {
         uint32_t len = u * wn.p.dur[k];
         wn_note(i, at, len * 85u / 100u, wn_key(&wn.p, play, k), play, k);
@@ -116,7 +118,7 @@ static void wn_start_seq(uint32_t n, uint32_t end)
     seq_n = n;
     seq_end = end;
     wn.sq_n = (uint8_t)n;
-    eo_seq_start(0, 0);                  /* nothing lit: it is an ear game (the teaching lights its own note: wn_key_levels) */
+    eo_seq_start(0, 0);                  /* (his own lights: each note's key, as it sounds: wn_key_levels) */
     wn.playing = 1;
 }
 
@@ -425,16 +427,15 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         return;
     s = wn_sounding(&pl);
     if (s >= 0 && pl == 0u)
-        *mid = 1u << seq_key[s];         /* the root, while it sounds alone */
+        *mid = 1u << seq_key[s];         /* the root, while it sounds alone: a softer light than the melody's */
+    if (s >= 0 && WN_MEL(pl) && !(wn.ph == WN_NAME && wn.sq_idx[s] == wn.p.pos))
+        *bright |= 1u << seq_key[s];     /* every melody note lights its key as it sounds, in both plays (only a replay on a name question leaves the changed note dark: that key is the answer) */
     if (wn.ph == WN_SPOT)
         *dim = wn_pos_mask(wn.p.n);      /* the position keys glow: press the number that changed */
     if (wn.ph == WN_NAME)
         *mid = 1u << wn.p.root2;         /* the root of the changed play, steady: play the note it became */
-    if (wn.ph == WN_TEACH) {
-        *dim = 1u << WN_POS_KEY[wn.p.pos];             /* the position that changed */
-        if (s >= 0 && WN_MEL(pl) && wn.sq_idx[s] == wn.p.pos)
-            *bright |= 1u << seq_key[s];               /* and its note, lit as it sounds in each play */
-    }
+    if (wn.ph == WN_TEACH && !wn.playing)
+        *dim = 1u << WN_POS_KEY[wn.p.pos];   /* the position that changed, once the plays are over (during them the keys show the notes, and the screen marks the position) */
     if (wn.ph == WN_RIGHT)
         *mid = 1u << WN_POS_KEY[wn.p.pos];
 }
@@ -463,11 +464,11 @@ static void wn_scene(uint32_t now)
         for (i = 0; i < r; i++)
             mrect(236 - (int32_t)(r - i) * 6, 10, 4, 6, i < wn.prog ? WN_INK : EO_RGB(70, 68, 60));
     }
-    cast_paint(WN_HEDGEHOG, wn.ph == WN_RIGHT || wn.ph == WN_UP ? 1u : 0u, 4, 32, 1, 1);   /* the inspector (his other pose only for a right answer) */
+    cast_paint(WN_HEDGEHOG, wn.ph == WN_RIGHT || wn.ph == WN_UP ? 1u : 0u, -34, 28, 2, 1);   /* the inspector, up close at twice his size (his other pose only for a right answer); the desk or his line's box covers the rest of him */
     /* the clipboard */
-    mrect(108, 34, 128, 70, EO_RGB(120, 92, 60));
-    mrect(112, 38, 120, 63, EO_RGB(232, 228, 214));
-    mrect(156, 31, 32, 8, EO_RGB(150, 150, 150));
+    mrect(130, 34, 108, 76, EO_RGB(120, 92, 60));
+    mrect(133, 37, 102, 70, EO_RGB(232, 228, 214));
+    mrect(168, 31, 32, 8, EO_RGB(150, 150, 150));
     {
         const char *h = "INSPECTION", *t = "";
         uint16_t tc = EO_RGB(60, 60, 60);
@@ -482,19 +483,21 @@ static void wn_scene(uint32_t now)
         case WN_UP: h = "PROMOTION"; t = "PLAY: NEXT LEVEL"; tc = EO_RGB(40, 110, 50); break;
         case WN_DONE: h = "COMPLETE"; t = "PLAY: AGAIN"; break;
         }
-        mtext(172 - text_w(&FONT_S, h) / 2, 46, &FONT_S, h, EO_RGB(30, 30, 30));
-        mrect(118, 66, 108, 1, EO_RGB(170, 170, 160));
-        mtext(172 - text_w(&FONT_XS, t) / 2, 74, &FONT_XS, t, tc);
+        mtext(184 - text_w(&FONT_S, h) / 2, 46, &FONT_S, h, EO_RGB(30, 30, 30));
+        mrect(138, 66, 92, 1, EO_RGB(170, 170, 160));
+        mtext(184 - text_w(&FONT_XS, t) / 2, 74, &FONT_XS, t, tc);
         if (wn.ph == WN_TITLE) {
-            mtext(172 - text_w(&FONT_XS, "K1: LEVEL") / 2, 88, &FONT_XS, "K1: LEVEL", EO_RGB(110, 110, 100));
+            mtext(184 - text_w(&FONT_XS, "K1: LEVEL") / 2, 88, &FONT_XS, "K1: LEVEL", EO_RGB(110, 110, 100));
         } else if (wn.p.tune != 0xFFu && n && wn.ph != WN_NEXT && wn.ph != WN_UP && wn.ph != WN_DONE) {
             const char *tn = WN_TUNE[wn.p.tune].name;  /* the tune's name, smallest print */
-            mtext(172 - text_w(&FONT_XS, tn) / 2, 88, &FONT_XS, tn, EO_RGB(110, 110, 100));
+            mtext(184 - text_w(&FONT_XS, tn) / 2, 88, &FONT_XS, tn, EO_RGB(110, 110, 100));
         }
     }
     /* the numbered positions, over the keys they stand for */
     if (n && wn.ph != WN_TITLE && wn.ph != WN_UP && wn.ph != WN_DONE && wn.ph != WN_NEXT) {
         x0 = (240 - (int32_t)n * 28 + 4) / 2;
+        mrect(0, 116, 240, 42, EO_RGB(34, 33, 30));        /* his desk, in front of him: the positions lie on it */
+        mrect(0, 116, 240, 2, EO_RGB(96, 88, 72));
         for (i = 0; i < n; i++) {
             int32_t x = x0 + (int32_t)i * 28;
             uint16_t bg = EO_RGB(70, 68, 60), fg = C_WHITE;
@@ -512,11 +515,11 @@ static void wn_scene(uint32_t now)
                 fg = C_WHITE;
             }
             if (wn.ph == WN_TEACH && wn.pick == i && i != wn.p.pos) {
-                mrect(x - 2, 110, 28, 32, EO_RGB(120, 120, 120));
+                mrect(x - 2, 119, 28, 26, EO_RGB(120, 120, 120));
             }
-            mrect(x, 112, 24, 28, bg);
-            mtext(x + 12 - text_w(&FONT_S, num) / 2, 116, &FONT_S, num, fg);
-            mtext(x + 12 - text_w(&FONT_XS, PL[i]) / 2, 143, &FONT_XS, PL[i], C_GRAY);
+            mrect(x, 121, 24, 22, bg);
+            mtext(x + 12 - text_w(&FONT_S, num) / 2, 122, &FONT_S, num, fg);
+            mtext(x + 12 - text_w(&FONT_XS, PL[i]) / 2, 145, &FONT_XS, PL[i], C_GRAY);
         }
     }
     /* what he says: in a plain box, no typing, no flourish */
