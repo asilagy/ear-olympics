@@ -1,4 +1,4 @@
-# Chord Detective: changes in 0.55.290 (branch claude/chord-detective, from claude/intro-retime at 0.55.289)
+# Chord Detective: changes in 0.55.293 (branch claude/chord-detective, from claude/intro-retime at 0.55.292)
 
 Verified in the host simulator only (`./build.sh --host`, `tests/run_tests.sh`). No device build was made (it needs
 Docker on the Mac), so nothing here has run on an FM-1.
@@ -22,7 +22,7 @@ Docker on the Mac), so nothing here has run on an FM-1.
   prototypes, one branch each in the key lights, PLAY lit, the input, the drawing and the frame tick, the cat and dog
   animations skipped, the select's seventh page (`SEL_N`, `SEL_CD`, its blurb, the page dots and arrows now count 7), the
   include, and test hooks in `app_expect`.
-- `app/app.h`: EO_VERSION 0.55.290. If claude/intro-retime has moved on by the merge, take the next free number.
+- `app/app.h`: EO_VERSION 0.55.293. If claude/intro-retime has moved on by the merge, take the next free number.
 - `app/tests/intro.txt`: the seventh page starts Chord Detective and HOME comes back to it.
 
 ## Save

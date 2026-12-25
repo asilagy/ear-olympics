@@ -1,4 +1,4 @@
-# Chord Detective: design draft (0.55.290)
+# Chord Detective: design draft (0.55.293)
 
 **Status: DRAFT.** Built on the branch `claude/chord-detective` and checked in the host simulator only. Nothing here has
 run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -28,7 +28,7 @@ His captions mix three text sizes in one line, for his up-and-down energy:
 | Normal | FONT_S (16 px), white | case notes | nothing |
 | Tiny | FONT_T (12 px), small capitals, dim | muttering | when most of a line is mutter, the camera pulls back: a dark edge round the board, and he is small in his corner with one eye twitching |
 
-**Two layouts (0.55.290, after the owner's first look).** Ordinary lines keep every word on one shared baseline, and the
+**Two layouts (0.55.293, after the owner's first look).** Ordinary lines keep every word on one shared baseline, and the
 loud words are white like the rest: a voice going up and down. Manic asides (a line that starts with `~`: all the asides,
 the twelve notes and synthesizer openers, and "Wrong? Or is that what they WANT you to think") are a ransom note: each word
 knocked up or down and a little sideways, the loud words yellow, and the words popping up out of order, one every 60 ms,

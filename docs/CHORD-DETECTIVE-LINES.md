@@ -1,4 +1,4 @@
-# Chord Detective: dialogue sheet (0.55.290)
+# Chord Detective: dialogue sheet (0.55.293)
 
 **Status: DRAFT.** Every line here is a draft for the owner to keep, cut or rewrite. The lines live in `app/eo_cd_game.h`;
 this sheet was made from that file. Persona north star: a zanier, lighter take on an obsessive case-notes temperament
