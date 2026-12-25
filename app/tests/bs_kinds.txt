@@ -1,0 +1,48 @@
+# Beep Sweep, levels 5 and 6: the bend (one tone glides, its detune moving, and crosses the treasure tone once) and sample and
+# hold (fast random steps). A dig at the crossing is a find.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstopset4 4
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect bslvl 5
+tap PLAY
+wait 100
+expect bsph 4
+shot bs_memo5.png
+tap PLAY
+wait 2000
+expect bskind 1
+expect bssweep 1
+wait 300
+shot bs_bend.png
+expect bsjumphit 1
+wait 5
+expect bscentsabs <31
+expect bshitright 1
+wait 50
+expect bsph 2
+tap HOME
+wait 100
+expect bstopset5 5
+tap PLAY
+wait 100
+expect bslvl 6
+tap PLAY
+wait 100
+expect bsph 4
+tap PLAY
+wait 2000
+expect bskind 2
+expect bssweep 1
+shot bs_sh.png
+expect bshitright 1
+wait 50
+expect bsph 2

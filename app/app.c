@@ -62,7 +62,7 @@ typedef struct {
     uint8_t van_ht1;
     uint8_t van_win;                     /* bit 0: the game is won (the last fixed level done); bit 1: the hard mode has been explained; bit 2: the "interval master" line has been said */
     uint8_t van_hx[3];                   /* (spare) */
-    uint8_t gx[4];                       /* the newer games' progress, a byte each (0.55.295): [0] Tuna Tuner's levels passed; [1] to [3] spare, for the next games */
+    uint8_t gx[4];                       /* the newer games' progress, a byte each (0.55.295): [0] Tuna Tuner's levels passed; [2] Beep Sweep's; [1] and [3] spare, for the next games */
 } settings_t;
 _Static_assert(__builtin_offsetof(settings_t, van_lvl) == 28, "Van's fields start after the old record");
 #define SET_V6_SIZE 52u                  /* the record before the newer games' bytes (gx) */
@@ -163,6 +163,7 @@ static volatile uint8_t voice_fx = 0xFFu; /* the sequence's own voice for the no
 
 static volatile uint32_t eo_midi_keys;       /* the keys held from MIDI (a bit per key), as if pressed on the FM-1 */
 static volatile int32_t voice_note = -1;     /* the melody voice: MIDI note, -1 = released */
+static volatile float eo_fine = 1.0f;        /* the melody voice's pitch, times this: a sequenced note's detune (Beep Sweep: seq_c0, seq_c1) */
 static volatile float voice_vel = 0.8f;      /* 0..1 */
 static volatile int32_t eo_drone_note = -1;  /* the drone: MIDI note, -1 = off */
 static volatile float eo_drone_vol = 1.0f;   /* 0..1 */
@@ -2629,7 +2630,7 @@ static void rend_part(int32_t *lr, uint32_t n, uint32_t master_q12, uint32_t par
     }
     float dtarget = dnote >= 0 ? DRONE_GAIN * eo_drone_vol : 0.0f;
     static PLAT_POOL float last_inc;               /* a released note keeps its pitch while it fades: a frozen phase would leave a thump */
-    float inc = note >= 0 ? eo_note_inc0(note) : last_inc;
+    float inc = note >= 0 ? eo_note_inc0(note) * eo_fine : last_inc;
     float vk = eo_soft_env ? 0.0006f : 0.002f;
     if (eo_jam_fx && (vc == V_WARM || vc == V_EPIANO))   /* the jam's instruments (yours and his): a gentle attack (about 20 ms) and release (about 60 ms), so no clicks */
         vk = target > voice_level ? 0.0011f : 0.0004f;
@@ -4781,6 +4782,9 @@ static uint8_t seq_vo[SEQ_MAX], seq_vo_stage[SEQ_MAX];   /* each note's own voic
 static uint8_t seq_mute[SEQ_MAX];                     /* and whether it is silent (Simone: only when sim_mute is on) */
 static uint8_t sim_mute;                              /* 1: this round every note is silent; 2: one of them is (use your eyes) */
 static uint8_t seq_hl[SEQ_MAX];                       /* and whether it lights, when only some notes do */
+static PLAT_POOL int16_t seq_c0[SEQ_MAX], seq_c1[SEQ_MAX];   /* and its detune in cents, at its start and its end (a glide between), read only when seq_fine */
+static volatile uint8_t seq_fine, seq_fine_stage;     /* 1: this sequence's notes have detunes; the stage is set first (eo_seq_start takes it, once) */
+static volatile int32_t seq_cents_now;                /* the detune sounding now, in cents (the tests) */
 static uint32_t seq_n, seq_end;
 static volatile uint32_t seq_pos;        /* ms since the start */
 static volatile uint32_t seq_lit;        /* the key sounding now, as a bit (0 when this sequence is not shown) */
@@ -4823,6 +4827,8 @@ void app_tick(void)
         seq_lit = 0;
         seq_on = 0;
         seq_done = 1;
+        eo_fine = 1.0f;
+        seq_cents_now = 0;
         return;
     }
     for (i = 0; i < seq_n; i++)
@@ -4833,6 +4839,14 @@ void app_tick(void)
         voice_fx = seq_vo[act];
         voice_note = (set.game == GAME_SIMON && sim_mute && seq_mute[act]) ? -1 : KEY_NOTE0 + seq_key[act] + (set.game == GAME_SIMON && seq_key[act] <= 26u ? 12 : 0);   /* her bell sounds an octave up: easier to hear; a silent note only lights */
         seq_lit = (seq_key[act] <= 26u && seq_vo[act] == 0xFFu && (seq_show == 1u || (seq_show == 2u && seq_hl[act]))) ? 1u << seq_key[act] : 0u;
+        if (seq_fine && (seq_c0[act] | seq_c1[act])) {   /* a detuned note, or a glide: straight from its start detune to its end one */
+            float c = (float)seq_c0[act] + (float)(seq_c1[act] - seq_c0[act]) * (float)(p - seq_at[act]) / (float)(seq_len[act] ? seq_len[act] : 1u);
+            seq_cents_now = (int32_t)c;
+            eo_fine = fm_exp2f(c / 1200.0f);
+        } else {
+            seq_cents_now = 0;
+            eo_fine = 1.0f;
+        }
     } else {
         voice_note = -1;
         seq_lit = 0;
@@ -4848,6 +4862,9 @@ static void eo_seq_start(uint32_t root_ms, uint32_t show)  /* last, after the ar
     }
     voice_fx = 0xFFu;
     voice_note = -1;
+    seq_fine = seq_fine_stage;           /* (only the sequence it was staged for) */
+    seq_fine_stage = 0;
+    eo_fine = 1.0f;
     seq_root_ms = root_ms;
     seq_show = (uint8_t)show;
     seq_pos = 0;
@@ -4876,7 +4893,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
 }
 
 /* ----------------------------------------------------------------- the game --- */
-enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK, ST_WN, ST_CD, ST_TT };
+enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK, ST_WN, ST_CD, ST_TT, ST_BS };
 #define MV_PRES_MS 1700u                 /* the movie: ASilagy presents (up 0.5 s, still 0.9 s, a block dissolve 0.3 s) */
 #define MV_MUSIC_MS 1800u                /* then a beat of black, and the music starts: the montage */
 #define MV_ROSTER 5600u                  /* (in the music) the montage ends and the whole cast builds up, one by one */
@@ -4903,6 +4920,12 @@ static void wn_level_step(int32_t d);
 static void wn_tick(uint32_t now);
 static void wn_bands(uint32_t now);
 static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
+static void bs_enter(void);                /* Beep Sweep (the crab): eo_bs_game.h */
+static void bs_press(uint32_t new_keys, uint32_t new_btn);
+static void bs_level_step(int32_t d);
+static void bs_tick(uint32_t now);
+static void bs_bands(uint32_t now);
+static void bs_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void cd_enter(void);                /* Chord Detective (the raccoon): eo_cd_game.h */
 static void cd_press(uint32_t new_keys, uint32_t new_btn);
 static void cd_level_step(int32_t d);
@@ -5249,6 +5272,10 @@ static void key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         cd_key_levels(bright, mid, dim);
         return;
     }
+    if (ui.state == ST_BS) {
+        bs_key_levels(bright, mid, dim);
+        return;
+    }
     if (ui.state == ST_TT) {
         tt_key_levels(bright, mid, dim);
         return;
@@ -5335,7 +5362,7 @@ static void lights(void)
         sim_dazzle_leds(&bright, &mid, &dim);
     if (set_dirty)
         btn |= 1u << B_SAVE;
-    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN || ui.state == ST_WN || ui.state == ST_CD || ui.state == ST_TT)
+    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN || ui.state == ST_WN || ui.state == ST_CD || ui.state == ST_TT || ui.state == ST_BS)
         btn |= 1u << B_PLAY;             /* steady: press it (not following the sequencer's notes) */
     else if (seq_on || (set.game == GAME_SIMON && ui.state == ST_READY))
         btn |= 1u << B_PLAY;             /* (Simone's game over: PLAY glows, she says it too) */
@@ -6810,6 +6837,19 @@ static void input(void)
         lights();
         return;
     }
+    if (ui.state == ST_BS) {                 /* Beep Sweep: any key digs; K1 is the level on his title; HOME goes back to the select */
+        uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
+        for (k = 0; k < NE; k++) {
+            int32_t e = plat_enc((int)k);
+            if (e && k == EN_K1)
+                bs_level_step(e > 0 ? 1 : -1);
+        }
+        ui.keys = keys;
+        ui.btn = btn;
+        bs_press(new_keys, new_btn);
+        lights();
+        return;
+    }
     if (ui.state == ST_TT) {                 /* Tuna Tuner: K1 to K4 tune his lines (K1 is the level on his title); PLAY locks them in; a key plays it again */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
         for (k = 0; k < NE; k++) {
@@ -7927,9 +7967,10 @@ static int32_t mv_oy, mv_h;
 #define SEL_WN 102                       /* Wrong Note (the hedgehog): its own state */
 #define SEL_CD 103                       /* Chord Detective (the raccoon): its own state */
 #define SEL_TT 104                       /* Tuna Tuner (the bear): its own state */
-#define SEL_N 8u                         /* the select's pages */
-static const int8_t sel_game[SEL_N] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, SEL_WN, SEL_CD, SEL_TT};
-static const uint8_t sel_ch[SEL_N] = {0, 1, 2, 4, 3, 8, 5, 7};     /* the slot's character (eo_chars is in the montage's order) */
+#define SEL_BS 105                       /* Beep Sweep (the crab): its own state */
+#define SEL_N 9u                         /* the select's pages */
+static const int8_t sel_game[SEL_N] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, SEL_WN, SEL_CD, SEL_TT, SEL_BS};
+static const uint8_t sel_ch[SEL_N] = {0, 1, 2, 4, 3, 8, 5, 7, 6};     /* the slot's character (eo_chars is in the montage's order) */
 
 static void mrect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { cv_rect(x, y - mv_oy, w, h, c); }
 static void mtext(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c) { cv_text(x, y - mv_oy, f, s, c); }
@@ -14828,6 +14869,7 @@ static void sim_scene(uint32_t now)
 #include "eo_wn_game.h"                  /* Wrong Note: the hedgehog inspector */
 #include "eo_cd_game.h"                  /* Chord Detective: the raccoon */
 #include "eo_tt_game.h"                  /* Tuna Tuner: the bear */
+#include "eo_bs_game.h"                  /* Beep Sweep: the crab beachcomber */
 
 static void sel_go(void)
 {
@@ -14862,6 +14904,10 @@ static void sel_go(void)
     }
     if (g == SEL_TT) {                                   /* Tuna Tuner: its own state */
         tt_enter();
+        return;
+    }
+    if (g == SEL_BS) {                                   /* Beep Sweep: its own state */
+        bs_enter();
         return;
     }
     if (g == SEL_PITCH) {                                /* Pitch Please, in development: the stream screen and the prototype */
@@ -14903,6 +14949,7 @@ static const char *const sel_desc[SEL_N][2] = {
     {"One note changed. Which one?", "He will be inspecting today."},
     {"Hear the chords. Pin them to his board.", "Question everything."},
     {"Turn the knob till his line is in tune.", "He's sorry. About everything."},
+    {"Hear the tone. Dig when it comes back.", "Everything is energy, man."},
 };
 
 static void sel_arrow(int32_t x, int32_t cy, int left, uint16_t c)
@@ -14937,6 +14984,8 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
         cast_paint(3u, 0u, 24, 30 + (int32_t)((now / 319u) & 1u) * 2, 2, 1);
     else if (cur == SEL_TT)                              /* the bear, with his rod: a slow, heavy bob */
         cast_paint(5u, 0u, 24, 30 + bob / 2, 2, 1);
+    else if (cur == SEL_BS)                              /* the crab: he sways a little, side to side (he is in no hurry) */
+        cast_paint(4u, 0u, 24 + bob - 2, 30, 2, 1);
     else if (cur == SEL_PITCH && eo_res_ok()) {          /* SpeakHer, the listener: the painted body and her idle face, a bit smaller to fit */
         int32_t ox = 120 - EO_LOOK_BODY_W * 4 / 10, oy = 30 + bob;
         look_pal = EO_LOOK_BODY_PAL;
@@ -15639,6 +15688,10 @@ static void draw(void)
         cd_bands(now);
         return;
     }
+    if (ui.state == ST_BS) {
+        bs_bands(now);
+        return;
+    }
     if (ui.state == ST_TT) {
         tt_bands(now);
         return;
@@ -15888,6 +15941,8 @@ void app_frame(void)
         wn_tick(now);
     if (ui.state == ST_CD)
         cd_tick(now);
+    if (ui.state == ST_BS)
+        bs_tick(now);
     if (ui.state == ST_TT)
         tt_tick(now);
     if (ui.state != ST_SELECT && !(ui.state == ST_VAN && van_jam_on))
@@ -16030,7 +16085,7 @@ void app_frame(void)
     } else {
         eo_water = eo_van_water, eo_rev = 0, eo_sleep = 0;
     }
-    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD && ui.state != ST_TT) {
+    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD && ui.state != ST_TT && ui.state != ST_BS) {
         static uint32_t last_breath;
         uint32_t br = now / 600u;
         static uint32_t last_pose = 99u;
@@ -16077,7 +16132,7 @@ void app_frame(void)
             ui.redraw = 1;
         }
     }
-    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD && ui.state != ST_TT) {   /* the cat's animation */
+    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD && ui.state != ST_TT && ui.state != ST_BS) {   /* the cat's animation */
         static uint32_t last_pose = 99u, last_frame;
         uint32_t pose = eo_pose(now), fr = eo_frame(now, pose);
         if (copycat_level(eo_level())->contour) {    /* the contour: a note comes out, or the sounding one changes */
@@ -17693,7 +17748,9 @@ int app_expect(const char *what, int *got)
     } else if (!strncmp(what, "ttprogset", 9)) {  /* "ttprogsetN": N rounds already passed at this level */
         tt.prog = (uint8_t)(what[9] - '0');
         *got = (int)tt.prog;
-    } else if (!strcmp(what, "dim"))
+    } else if (bs_expect(what, got))   /* Beep Sweep's checks and test hooks: eo_bs_game.h */
+        ;
+    else if (!strcmp(what, "dim"))
         *got = (int)dim;
     else
         return 0;

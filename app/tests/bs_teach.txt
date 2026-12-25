@@ -1,0 +1,36 @@
+# Beep Sweep: a wrong dig replays the whole sweep with the treasure lit where it was (and costs a find); a sweep with no dig is
+# missed and replayed the same way; any key after the replay starts a new sweep.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 2000
+expect bsprogset2 2
+expect bssweep 1
+expect bshitwrong 1
+wait 50
+expect bsph 3
+expect bsprog 1
+shot bs_wrong.png
+# the replay: the clunk, the tone, the sweep; at the treasure it is lit, and the screen says there
+wait 2500
+expect bsjumphit 1
+wait 10
+expect bsthere 1
+wait 40
+shot bs_there.png
+wait 9000
+expect bsph 3
+tap PLAY
+wait 100
+expect bsph 1
+# now let a whole sweep go by
+wait 9000
+expect bsph 3
+expect bshow 3
+expect bsprog 0
+shot bs_missed.png

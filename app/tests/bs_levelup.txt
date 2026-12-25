@@ -1,0 +1,51 @@
+# Beep Sweep: the last find of a level passes it (saved at once), the chime and his level-up line, PLAY starts the next level.
+# The record from before Beep Sweep (52 bytes) still loads, with no levels passed; Beep Sweep's own field is kept across a reboot.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 2000
+expect bsprogset4 4
+expect bshitright 1
+wait 50
+expect bsph 2
+expect bsprog 5
+wait 7000
+expect bsph 5
+expect bstop 1
+shot bs_levelup.png
+wait 1500
+tap PLAY
+wait 100
+expect bslvl 2
+expect bsph 1
+tap HOME
+wait 100
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstop 1
+expect bslvl 2
+expect bstopset5 5
+expect wntopset3 3
+expect bssaveold 0
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstop 0
+expect wntop 3
+expect bslvl 1

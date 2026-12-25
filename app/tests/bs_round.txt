@@ -1,0 +1,40 @@
+# Beep Sweep: the crab's title, a round (the treasure tone with its key lit, then the sweep, keys dark), a find, the next round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+expect sel 8
+shot bs_select.png
+tap PLAY
+wait 100
+expect state 18
+expect bsph 0
+expect bslvl 1
+expect bstop 0
+expect bsfitok 1
+shot bs_title.png
+tap PLAY
+wait 300
+expect bsph 1
+expect bssweep 0
+expect bskind 0
+shot bs_tone.png
+# the treasure tone sounds alone with its key lit (mid), no detune
+expect bscents 0
+wait 1600
+expect bssweep 1
+expect mid 0
+shot bs_sweep.png
+expect bshitright 1
+wait 50
+expect bsph 2
+expect bshow 0
+expect bsprog 1
+shot bs_found.png
+wait 7000
+expect bsph 1
+tap HOME
+wait 100
+expect state 10
+expect sel 8

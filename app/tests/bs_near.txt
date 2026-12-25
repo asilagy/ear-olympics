@@ -1,0 +1,32 @@
+# Beep Sweep, level 4: good energy. A memo first; then one decoy is the treasure tone 32 cents off, and the detector pings at it.
+# A dig there is not a find; it gets his good-energy line and the replay.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstopset3 3
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect bslvl 4
+tap PLAY
+wait 100
+expect bsph 4
+shot bs_memo4.png
+tap PLAY
+wait 2000
+expect bssweep 1
+expect bsjumpnear 1
+wait 10
+expect bsping 1
+expect bscentsabs 32
+shot bs_ping.png
+expect bshitnear 1
+wait 50
+expect bsph 3
+expect bshow 2
+shot bs_near_dug.png
