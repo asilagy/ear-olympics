@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.300)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.301)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -154,9 +154,9 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-092 | then | From behind | Once they brought me medium. I finished it. I don't discuss that evening. | draft |
 | WN-095 | Level 3, after right answer 2 | Full body | My favorite color is grey. | owner's line |
 | WN-096 | then | His eyes slide away | Nobody has asked which grey. But I have an answer ready. | draft |
-| WN-097 | then | Desk: GREY, GREY, GREY (LIGHT) | A brief quiz. What is my favorite color? | draft |
+| WN-097 | then | Desk: GREY, GRAY, GREY (LIGHT) | A brief quiz. What is my favorite color? | draft |
 | WN-234 | GREY | Full body | Correct. You were listening. | draft, 0.55.300 |
-| WN-235 | the other GREY | Full body | Also correct. I put it in twice so you'd have a good chance. | draft, 0.55.300 |
+| WN-274 | GRAY (owner's spelling joke, 25 Dec) | Full body | Also correct. That's the American spelling. It's a little more relaxed. | draft, 0.55.301 |
 | WN-099 | GREY (LIGHT) | His eyes slide away | That's my second favorite. Close. | draft |
 | WN-236 | Level 4, after right answer 2 | Desk | Someone called about the noise. I told them it's a copier jam. | draft, 0.55.300 |
 | WN-237 | then | Slow push in, a blink | They said it was a good one. | draft, 0.55.300 |
@@ -266,6 +266,7 @@ One-liners with no setup, or lines whose joke moved into a run above. Kept here 
 | WN-209 | Two notes will be wrong. | draft |
 | WN-210 | Two notes will trade places. | draft |
 | WN-213 | Two line items will be wrong. | draft |
+| WN-235 | Also correct. I put it in twice so you'd have a good chance. | replaced in 0.55.301, when the second answer became GRAY |
 
 ## Not used yet
 

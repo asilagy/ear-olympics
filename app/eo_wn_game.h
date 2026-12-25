@@ -190,7 +190,7 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {11, 0, WC_DESK, "It's a good game, I think."},
     {0, 0, WC_PUSH, "I think. It's fine. It's fine."},
 };
-static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GREY", "GREY", "GREY (LIGHT)"};
+static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GREY", "GRAY", "GREY (LIGHT)"};
 #define WN_X_TRY "Not that one. It's the third note. Press 3. Take your time."
 /* the level's rule in two short lines: on his clipboard, close up, with the news */
 static const char *const WN_RULE_TX[WN_LEVELS][2] = {{"FIND 1", "WRONG NOTE"}, {"FIND 1", "WRONG NOTE"}, {"FIND 2", "WRONG NOTES"}, {"FIND 2", "THAT TRADED PLACES"}, {"FIND 1", "WRONG LINE ITEM"}, {"FIND 1", "OR PRESS ALL CLEAR"}, {"FIND 1", "EARLY OR LATE NOTE"}, {"FIND 1", "WRONG LINE ITEM OF 8"}, {"FIND 2", "WRONG LINE ITEMS"}, {"FIND 1", "THE ROOT MOVES"}, {"FIND 1", "LINE ITEM, ROOT MOVES"}, {"FIND 1 OR 2", "I WILL SAY WHICH"}};
@@ -585,7 +585,7 @@ static void wn_card_show(uint32_t c)     /* one of his cards */
         wn_demo(wn.shot == WC_DEMO1 ? 1u : 2u);
     if (wn.shot == WC_YESNO || wn.shot == WC_QUIZ) {
         wn.ph = WN_ASK;
-        app_say(wn.shot == WC_YESNO ? "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GREY");
+        app_say(wn.shot == WC_YESNO ? "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GRAY");
     }
     wn_say(WN_CARD[c].line, 0);
 }
@@ -671,7 +671,7 @@ static void wn_reply(uint32_t k)         /* you answered his question: a card, a
     wn.replied = 1;
     if (quiz) {
         wn.shot = k == 2u ? WC_EYES : WC_FULL;
-        wn_say(k == 2u ? "That's my second favorite. Close." : k == 1u ? "Also correct. I put it in twice so you'd have a good chance." : "Correct. You were listening.", 0);
+        wn_say(k == 2u ? "That's my second favorite. Close." : k == 1u ? "Also correct. That's the American spelling. It's a little more relaxed." : "Correct. You were listening.", 0);
     } else {
         wn.shot = k == 0u ? WC_FULL : WC_CLIP;
         wn_say(k == 0u ? "Thank you. Nobody has ever made it to the drawer." : "Understood. I'll start over. I have a paperclip collection.", 0);

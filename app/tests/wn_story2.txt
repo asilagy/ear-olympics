@@ -1,4 +1,4 @@
-# Wrong Note: mild (level 2) and grey (level 3): each told in one go; the quiz comes right after his favorite color (GREY, GREY, GREY (LIGHT)).
+# Wrong Note: mild (level 2) and grey (level 3): each told in one go; the quiz comes right after his favorite color (GREY, GRAY, GREY (LIGHT)); GRAY and GREY (LIGHT) each get their own answer.
 wait 600
 expect wntopset1 1
 tap HOME
@@ -88,6 +88,52 @@ wait 100
 expect wnph 6
 wait 1000
 shot wn_story_light.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset2 2
+tap PLAY
+wait 100
+expect wnlvl 3
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+wait 14000
+expect wnprogset1 1
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+expect wnprog 2
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 0
+wait 1300
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 1
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 9
+key 9 down
+wait 30
+key 9 up
+wait 100
+expect wnph 6
+wait 1000
+shot wn_story_gray.png
 key 7 down
 wait 30
 key 7 up

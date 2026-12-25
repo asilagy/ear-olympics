@@ -1,4 +1,4 @@
-# Wrong Note: design draft (0.55.300)
+# Wrong Note: design draft (0.55.301)
 
 **Status: DRAFT.** The version on `claude/intro-retime`. 0.55.300 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -141,7 +141,7 @@ Once the typewriter is in the beat, his head goes down with the stapler, very sl
 copier."). The stickers so far, one a level, are on his clipboard at each promotion.
 
 The stories are told in one go after the second right answer of their level (0.55.300; they used to come one card a round):
-the paperclips (level 1, ending on "Were you listening?"), mild (2), grey and its quiz: GREY, GREY, GREY (LIGHT) (3), the
+the paperclips (level 1, ending on "Were you listening?"), mild (2), grey and its quiz: GREY, GRAY, GREY (LIGHT) (3), the
 noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everything he tells is in `WN_CARD`.
 
 ## Ideas for players of different experience (suggested 25 Dec, not decided)
