@@ -1,0 +1,87 @@
+# Tuna Tuner: a level passed and saved, the memo before something new, two lines on two knobs (level 7), the slipping
+# lines of level 10, a slip line with the tuna in his hands, and the last level's sign-off.
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+tap PLAY
+wait 100
+expect state 17
+tap PLAY
+wait 1500
+expect ttprogset2 2
+expect tttune 1
+tap PLAY
+wait 50
+expect ttph 2
+expect ttprog 3
+wait 7000
+expect ttph 5
+expect tttop 1
+expect dirty 0
+shot tt_levelup.png
+tap PLAY
+wait 1200
+expect ttlvl 2
+expect ttph 1
+tap HOME
+wait 100
+# level 7: the memo, then two lines; K2 turns the second
+expect tttopset6 6
+tap PLAY
+wait 100
+expect ttlvl 7
+tap PLAY
+wait 100
+expect ttph 4
+shot tt_memo.png
+tap PLAY
+wait 1500
+expect ttph 1
+expect ttlines 2
+expect ttsound 7
+expect tttune 1
+expect ttc2 -2
+turn K2 3 200
+wait 300
+expect ttc2 1
+expect ttc1 3
+shot tt_two.png
+tap PLAY
+wait 50
+expect ttph 2
+tap HOME
+wait 100
+# level 10: the lines slip flat by themselves
+expect tttopset9 9
+tap PLAY
+wait 100
+expect ttlvl 10
+tap PLAY
+wait 100
+expect ttph 4
+tap PLAY
+wait 1500
+expect ttlines 3
+expect tttune 1
+wait 10000
+expect ttc1 <2
+expect ttc1 >-40
+expect ttc2 <-3
+expect ttc2 >-40
+shot tt_slip.png
+expect ttprogset3 3
+expect tttune 1
+expect ttslip 1
+tap PLAY
+wait 50
+expect ttph 2
+shot tt_slipline.png
+wait 9000
+expect ttph 6
+expect tttop 10
+shot tt_done.png
+tap HOME
+wait 100
+expect state 10

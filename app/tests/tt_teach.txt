@@ -1,0 +1,42 @@
+# Tuna Tuner: a miss. The line left sharp; locked in; the lesson plays it as it should be, then as you left it; any key: a
+# new round that does not count. A key during tuning plays it again from the root.
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+tap PLAY
+wait 100
+expect state 17
+tap PLAY
+wait 1500
+expect ttph 1
+expect ttsound 3
+tapkey 7
+wait 200
+expect ttsound 1
+wait 1200
+expect ttsound 3
+expect ttmistune 1
+wait 50
+tap PLAY
+wait 50
+expect ttph 3
+expect ttstep 0
+expect ttprog 0
+shot tt_teach1.png
+wait 2000
+expect ttstep 1
+shot tt_teach2.png
+tapkey 7
+wait 50
+expect ttph 3
+wait 2000
+expect ttstep 2
+tapkey 7
+wait 100
+expect ttph 1
+expect ttprog 0
+tap HOME
+wait 100
+expect state 10

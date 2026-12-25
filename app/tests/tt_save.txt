@@ -1,0 +1,44 @@
+# Tuna Tuner: a level passed is saved in the newer games' bytes and survives a restart; a record from before them (52
+# bytes) still loads, its other fields kept, Tuna Tuner's progress zero.
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 1500
+expect ttprogset2 2
+expect tttune 1
+tap PLAY
+wait 7500
+expect ttph 5
+expect tttop 1
+expect dirty 0
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+tap PLAY
+wait 100
+expect state 17
+expect tttop 1
+expect ttlvl 2
+tap HOME
+wait 100
+expect ttoldsave 0
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+tap PLAY
+wait 100
+expect state 17
+expect tttop 0
+expect ttlvl 1
+expect game 1

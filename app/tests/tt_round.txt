@@ -1,0 +1,65 @@
+# Tuna Tuner: the bear's title, a round (the root alone, then his line joins it, out of tune), turning K1, the sound
+# following the knob, locking it in, a right answer, the next round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+expect sel 7
+shot tt_select.png
+tap PLAY
+wait 100
+expect state 17
+expect ttph 0
+expect ttlvl 1
+expect tttop 0
+expect ttsound 0
+shot tt_title.png
+tap PLAY
+wait 100
+expect ttph 1
+expect ttlines 1
+wait 400
+# the root sounds first, alone
+expect ttsound 1
+wait 900
+# then the line joins it, out of tune by 35 to 60 cents
+expect ttsound 3
+expect ttc1 >-61
+expect ttc1 <61
+shot tt_tune.png
+peakreset
+wait 500
+expect peak_db_min -24
+expect peak_db_max -1
+# the voices play what the knob says
+expect tttune 1
+wait 50
+expect ttc1 3
+expect ttbeatok 3
+turn K1 2 200
+wait 200
+expect ttc1 5
+expect ttbeatok 5
+turn K1 -2 200
+wait 200
+expect ttc1 3
+# a fast spin is coarse: three detents at once, 6 cents each
+spin K1 3
+wait 50
+expect ttc1 21
+spin K1 -3
+wait 50
+expect ttc1 3
+tap PLAY
+wait 50
+expect ttph 2
+expect ttprog 1
+shot tt_right.png
+wait 7000
+expect ttph 1
+tap HOME
+wait 100
+expect state 10
+expect sel 7
+expect ttsound 0
