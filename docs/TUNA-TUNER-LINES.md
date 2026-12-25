@@ -1,4 +1,4 @@
-# Tuna Tuner: the bear's dialogue sheet (DRAFT, 0.55.303)
+# Tuna Tuner: the bear's dialogue sheet (DRAFT, 0.55.305)
 
 **Read me.** Every line the bear says in Tuna Tuner, as it is in `app/eo_tt_game.h`. Status: every line is a *draft*,
 written for the first build and not yet reviewed. `#` is filled in with a number (the visit, the level or the cents).
@@ -12,11 +12,11 @@ underneath leaks out: is his peace courage, or avoidance?
 
 | ID | When | Line | Status |
 |---|---|---|---|
-| TT-001 | First visit this power-on | Hello. I've tuned my line. It's perfect. I'd still like a second opinion. Yours, not the tuna's. The tuna is biased. | draft (0.55.303) |
+| TT-001 | First visit this power-on | Hello. I've tuned my line. It's perfect. I'd still like a second opinion. Yours, not the tuna's. The tuna is biased. | draft (0.55.305) |
 | TT-002 | Second visit | You came back. I'm sorry about last time. I don't know what I did, but I'm sorry. | draft |
 | TT-003 | Third visit on | Visit #. I've been practicing my apology. To the tuna. It went well, I think. | draft |
 
-## A round (0.55.303: he always says he tuned it perfectly; on a trust round he did)
+## A round (0.55.305: he always says he tuned it perfectly; on a trust round he did)
 
 | ID | When | Line | Status |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-# Tuna Tuner: design draft (0.55.303, the fun pass)
+# Tuna Tuner: design draft (0.55.305, the fun pass)
 
 **Status: DRAFT.** Built on the branch `claude/tuna-tuner` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change. The lines are on their
@@ -24,7 +24,7 @@ rare slips ask it, never answer it.
 themselves, the way he always lets things go slack, and this time he has to hold them. His last line: "I'm going to keep
 holding it. I think that's the brave part."
 
-## The fun pass (0.55.303, DRAFT)
+## The fun pass (0.55.305, DRAFT)
 
 After the owner's first try (25 Dec: "they all work, but none of them are particularly fun"), three changes to buck the
 hear-it, name-it, buzzer loop:

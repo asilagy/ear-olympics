@@ -1,4 +1,4 @@
-# Tuna Tuner, the fun pass: changes in 0.55.305 (branch claude/tuna-fun, from claude/intro-retime at 0.55.302)
+# Tuna Tuner, the fun pass: changes in 0.55.305 (branch claude/tuna-fun, from claude/intro-retime at 0.55.302; merged after Chord Detective 0.55.304)
 
 Host simulator only (`./build.sh --host`, `tests/run_tests.sh`); not run on an FM-1. The version number is assigned at
 the merge. Design: docs/TUNA-TUNER.md ("The fun pass"); lines: docs/TUNA-TUNER-LINES.md (all draft).
@@ -14,7 +14,7 @@ the merge. Design: docs/TUNA-TUNER.md ("The fun pass"); lines: docs/TUNA-TUNER-L
   really did tune it right; leaving it alone is right, turning it out breaks it.
 - Level 1's first round explains the idea in one line. The tuner after PLAY is more compact so four lines clear the tuna.
 - app/app.c: test hooks only (tttrust, ttnotrust, tttrustnow, ttturned, ttface, ttmistune80, ttmistune15). app/app.h:
-  EO_VERSION 0.55.303.
+  EO_VERSION 0.55.305.
 
 ## Tests
 - `app/tests/tt_teach.txt` (the serenade held first, the breath, the fix, the tuna's faces, the faint at 80 cents) and
