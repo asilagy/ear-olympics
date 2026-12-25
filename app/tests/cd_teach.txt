@@ -1,5 +1,6 @@
-# Chord Detective: a wrong pin. The string goes to the case's absurd photo, then he plays what you pinned, what it was, and the whole case
-# with each card lit; the case does not count, and any key opens a new one. Also: the outburst (the smash zoom on his face) and his lines fit their box.
+# Chord Detective: a wrong pick. He arrests the innocent suspect (bars, a stamp, an outburst), then plays your pick and the
+# culprit, their numerals filling in; the case does not count and any key opens a new one. Also: the outburst (the smash
+# zoom on his face) and every line fitting its box.
 wait 600
 tap HOME
 wait 50
@@ -10,29 +11,32 @@ turn PRESET 1
 turn PRESET 1
 turn PRESET 1
 wait 50
+expect sel 6
 tap PLAY
 wait 100
 expect state 16
 expect cdfitok 1
+expect cdkindset0 0
 tap PLAY
 wait 100
 tap PLAY
 wait 8000
 expect cdph 3
-expect cdhitwrong 1
-wait 50
-expect cdph 5
-expect cdchord 0
-wait 700
-shot cd_wrong.png
-wait 2600
+expect cdhitwrong 5
+expect cdfx 1
+wait 300
+shot cd_arrest_smash.png
+wait 1500
+expect cdfx 0
+shot cd_arrest.png
+wait 3200
 expect cdph 6
-wait 500
+wait 1200
 expect cdchord 3
-shot cd_teach_yours.png
-wait 1400
-shot cd_teach_right.png
-wait 9000
+shot cd_teach_pick.png
+wait 5500
+shot cd_teach_culprit.png
+wait 6000
 expect cdph 6
 expect cdchord 0
 expect cdprog 0
