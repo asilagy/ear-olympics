@@ -17768,9 +17768,30 @@ int app_expect(const char *what, int *got)
         *got = 1;
     } else if (!strcmp(what, "tsreadall")) {    /* every note of the phrase, right */
         while (ts.ph == TW_READ && ts.cur < ts.p.n)
-            ts_press(1u << ts_note_key(ts.cur), 0);
+            ts_key_hit(ts_note_key(ts.cur));   /* (straight to the reading: a seat swap's flight does not hold it up) */
         *got = 1;
-    } else if (!strncmp(what, "tstopset", 8)) {   /* "tstopsetN": the levels passed are N */
+    } else if (!strcmp(what, "tspigeon")) {    /* a test hook: the next phrase has the pigeon in it */
+        ts_force_pg = 1;
+        *got = 1;
+    } else if (!strcmp(what, "tsswapnext")) {  /* a test hook: the next phrase has a seat swap */
+        ts_force_swap = 1;
+        *got = 1;
+    } else if (!strcmp(what, "tshaspg")) {     /* 1: the pigeon is in this phrase */
+        uint32_t i, h = 0;
+        for (i = 0; i < ts.p.n; i++)
+            h |= ts.p.bird[i] == TB_PIGEON;
+        *got = (int)h;
+    } else if (!strcmp(what, "tspgn"))         /* the pigeon's visits so far */
+        *got = (int)ts.pg_n;
+    else if (!strcmp(what, "tsswapat"))        /* the seat swap comes after this many notes (0: none this phrase) */
+        *got = (int)ts.swap_at;
+    else if (!strcmp(what, "tsswaps"))         /* seat swaps so far this visit */
+        *got = (int)ts.swaps;
+    else if (!strcmp(what, "tshop"))           /* 1: a bird is on your wrong wire right now */
+        *got = ts.ph == TW_TEACH && plat_ms() - ts.miss_t0 >= TS_HOP_TO && plat_ms() - ts.miss_t0 < TS_HOP_BACK;
+    else if (!strcmp(what, "tshopbird"))       /* the bird that hopped (0 dog, 1 fish, 2 horse, 3 pigeon) */
+        *got = (int)ts.hop_bird;
+    else if (!strncmp(what, "tstopset", 8)) {   /* "tstopsetN": the levels passed are N */
         TS_TOP = (uint8_t)(what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0');
         *got = (int)TS_TOP;
     } else if (!strncmp(what, "tsprogset", 9)) {  /* "tsprogsetN": N phrases already read clean at this level */

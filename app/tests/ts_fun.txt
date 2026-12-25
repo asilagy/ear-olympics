@@ -1,0 +1,60 @@
+# Tweet Sheet, the surprises: the pigeon lands in a phrase (the trio finds HIM strange, and warms to him each visit), two birds
+# change seats in the middle of a phrase (read it again: no keys while they fly), and a wrong key on the pigeon's note.
+wait 600
+tap HOME
+wait 50
+turn PRESET 9
+wait 50
+tap PLAY
+wait 100
+expect tstopset3 3
+tap HOME
+wait 100
+turn PRESET 9
+wait 50
+tap PLAY
+wait 100
+expect tslvl 4
+expect tsnocard 1
+expect tspigeon 1
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect tsph 1
+expect tshaspg 1
+expect tspgn 1
+shot ts_pigeon.png
+wait 3000
+shot ts_pigeon2.png
+wait 3000
+expect tsreadall 1
+wait 9000
+expect tsswapnext 1
+expect tspigeon 1
+tap PLAY
+wait 100
+expect tshaspg 1
+expect tspgn 2
+expect tsswapat 1
+shot ts_pigeon_back.png
+wait 1600
+expect tsph 2
+expect tshitright 1
+wait 10
+expect tsswaps 1
+expect tsswapat 0
+wait 200
+shot ts_swap.png
+expect tshitwrong 1
+wait 10
+expect tscur 1
+expect tsmiss 0
+wait 500
+shot ts_swapped.png
+expect tshitwrong 1
+wait 400
+expect tshop 1
+shot ts_hop.png
+wait 1500
+expect tsph 2

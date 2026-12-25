@@ -1,5 +1,5 @@
-# Tweet Sheet: a wrong key. Your note plays, then the right one, and its key glows until you play it; the wires show where
-# your key would sit. The phrase is finished but does not count. PLAY while reading replays the root.
+# Tweet Sheet: a wrong key. The bird flies to your wire and says its animal noise at your pitch, then hops home and sings the
+# right one, and its key glows until you play it; the wires show where your key would sit. The phrase is finished but does not count. PLAY while reading replays the root.
 wait 600
 tap HOME
 wait 50
@@ -18,9 +18,10 @@ wait 50
 expect tsph 3
 expect tsmiss 1
 expect tscur 1
-wait 600
+wait 400
+expect tshop 1
 shot ts_teach.png
-wait 900
+wait 1500
 expect tsph 2
 expect tshint 1
 expect tsdimok 1
