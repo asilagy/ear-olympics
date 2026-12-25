@@ -1,4 +1,4 @@
-# Tweet Sheet: design draft (first build, 0.55.297)
+# Tweet Sheet: design draft (first build 0.55.297, fun pass 0.55.304)
 
 The birds' game (THE ENSEMBLE). Sight reading: a phrase of little birds sits on the telephone wires, which are a treble
 staff, and you play the notes left to right. Untimed. Everything here is a **draft** for Andrew to shape: the levels, the
@@ -19,6 +19,26 @@ defaults and every line. Host simulator only; not run on an FM-1.
 5. **Counting.** Only a phrase read with no miss counts toward the level ("CLEAN"). A phrase with a miss is finished but "NOT
    COUNTED". The level passes after its number of clean phrases.
 
+## The fun pass (0.55.304)
+
+Andrew's direction after trying it: it worked but wasn't fun; surprise the player, give it personality, buck the ear-training
+tropes, and make it funny, not just "pay attention". Three changes, all drafts:
+
+1. **A miss is a joke you get to see.** A wrong key no longer buzzes. The bird whose note it was flies to *your* wire, says
+   its animal noise at your pitch, in a speech bubble (the dog barks WOOF!, the fish goes BLUB, the horse whinnies NEIGH!,
+   the pigeon coos COO?), then hops home and sings the right note. It went where you sent it, proudly; nobody is wrong. You
+   see where your key sits on the staff and hear the difference, which is the lesson, and the line is in that bird's voice.
+2. **The sheet is not fixed.** From level 3, about one phrase in three, two birds change seats in the middle of the phrase
+   (never the last note): they fly over each other, the music changes, SWAPPED! READ AGAIN shows, and the bird that moved
+   explains why ("I go first. That's my rule."). Keys wait while they fly. It breaks the trope that the exercise holds still,
+   and makes you read the wires, not remember them.
+3. **A running gag: the pigeon.** From level 2, about one phrase in four, a real grey pigeon lands as one of the notes and
+   coos when played. The trio, three birds who think they are a dog, a fish and a horse, is sure *he* is the strange one,
+   and warms to him a little more each visit ("He thinks he's a bird." / "We don't judge." ... "That we like him."). He
+   sings in the phrase sung back, and has his own lines when you miss his note.
+
+Cost: about 2 KB of app code and 1.3 KB of words (in the art area, with the other games' words). No new art.
+
 ## The screen
 
 - An evening sky, two telephone poles, five wires (E4 G4 B4 D5 F5) 12 pixels apart, a drawn treble clef with its curl on G4,
@@ -28,6 +48,7 @@ defaults and every line. Host simulator only; not run on an FM-1.
 - Key signatures: a drawn sharp on the top wire (and C# for D), a drawn flat on the middle wire.
 - The trio sits on a lower "bench" wire at the bottom left, using their existing cast picture (no new art). A small mark over
   the one talking, and their name in their colour in the line box.
+- The wrong-key hop and the swap are drawn in code; the pigeon is a grey notehead with a dark head and a green and purple neck.
 - Readability: no letter names anywhere (that is the skill). The staff spacing is the largest that fits above the trio and
   the 3-line text box. Contact sheet: `ts_*.png` from `tests/run_tests.sh`.
 

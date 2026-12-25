@@ -21,18 +21,27 @@ enum { TB_DOG, TB_FISH, TB_HORSE };
 #define TS_STAFF_Y(st) (120 - 6 * (int32_t)(st))   /* a step's height: C4 on the ledger line at 120, the wires at 108 (E4) to 60 (F5) */
 #define TS_NOTE_X0 64                    /* the first note's x; the last is at most at TS_NOTE_X1 */
 #define TS_NOTE_X1 226
-static const uint8_t TS_VOICE[3] = {V_SQUARE, V_BELL, V_WARM};   /* the dog barks a square, the fish rings, the horse is warm */
-static const char TS_WHO[3] = {'D', 'F', 'H'};
-static const char *const TS_NAME[3] = {"DOG", "FISH", "HORSE"};   /* what each one says it is */
+enum { TB_PIGEON = 3 };                  /* a guest: a real pigeon, who lands in the phrase now and then (the trio finds HIM strange) */
+static const uint8_t TS_VOICE[4] = {V_SQUARE, V_BELL, V_WARM, V_TRI};   /* the dog barks a square, the fish rings, the horse is warm, the pigeon coos */
+static const char TS_WHO[4] = {'D', 'F', 'H', 'P'};
+static const char *const TS_NAME[4] = {"DOG", "FISH", "HORSE", "PIGEON"};   /* what each one says it is */
+static const char *const TS_NOISE[4] = {"WOOF!", "BLUB", "NEIGH!", "COO?"};  /* what a bird says on your wrong wire */
 static uint8_t ts_force_card;            /* a test hook: 1 = the next clean round may not show a card */
+static uint8_t ts_force_pg, ts_force_swap;   /* test hooks: the next phrase has the pigeon / a seat swap */
+#define TS_HOP_TO 220u                   /* a wrong key: the bird hops to your wire (this long), */
+#define TS_HOP_BACK 800u                 /* says its animal noise there, then hops home */
+#define TS_HOP_HOME 1000u                /* and sings the right note */
+#define TS_SWAP_MS 520u                  /* two birds change seats mid-phrase: the flight, and no keys meanwhile */
 
 static PLAT_POOL struct {
     ts_phrase_t p;
     uint8_t ph, lvl, num, prog, cur, miss, hint, playing, visits, said_n, card, pose, idle_said, last_key, sq_n;
+    uint8_t pg_n, swap_at, swap_a, swaps, hop_bird;   /* the pigeon's visits (kept between visits); the seat swap: after which note, which seats, how many */
+    int8_t hop_step;                     /* a wrong key: the step the bird hops to */
     uint8_t wrong_key;                   /* the key you pressed by mistake (shown as a ghost on the wires while the teaching plays) */
     uint8_t sq_idx[SEQ_MAX];             /* each sequenced note: which note of the phrase (0xFF: not one) */
-    uint8_t last_line[8];                /* per line set: the last one said, so none repeats back to back */
-    uint32_t t0, seg_t0, key_t0;
+    uint8_t last_line[16];                /* per line set: the last one said, so none repeats back to back */
+    uint32_t t0, seg_t0, key_t0, miss_t0, swap_t0;
     const char *seg;                     /* the segment showing now (starts with D:, F: or H:) */
     const char *rest;                    /* what follows it ('|' between segments), 0 when none */
     char buf[80];                        /* a segment with the level filled in */
@@ -66,13 +75,42 @@ static const char *const TS_L_ALMOST[] = {   /* the phrase is done, with a miss:
     "H:We got there. Next one, no stops.",
     "D:Finished! Still wagging. Let's do one clean.",
 };
-static const char *const TS_L_WRONG[] = {
-    "D:Close! That one's this one. Smell it? Here.",
-    "F:That's all right. Here's the right one. Keep it, it's yours.",
-    "H:Stumbled. Every horse does. This is the note.",
-    "D:Not that one. This one! I'll guard your place.",
-    "F:I forgive that note. Here's its neighbor.",
-    "H:Back on your feet. That's the one.",
+/* a wrong key: the bird whose note it was flies to YOUR wire, says its animal noise at your pitch, hops home and sings the
+ * right one. Nobody is wrong: the bird went where it was sent, proudly. A set for each bird. */
+static const char *const TS_L_WRONG_D[] = {
+    "D:Woof! That was your note, barked. I went where you sent me. Now the one on the sheet.",
+    "D:I'd go anywhere you point. I just went there. It's this one, though.",
+    "D:Barked it! Very brave of us both. Here's mine.",
+};
+static const char *const TS_L_WRONG_F[] = {
+    "F:Blub. I swam over to your note. Lovely spot. This one's mine.",
+    "F:I tried your note on. It didn't fit me. I forgive it. Here's mine.",
+    "F:Blub blub. That's just bubbles saying no hard feelings. This one.",
+};
+static const char *const TS_L_WRONG_H[] = {
+    "H:Neigh. Jumped the fence to your wire. Back to my own now.",
+    "H:Ran to your note. Horses do that. This is mine.",
+    "H:Stumbled onto your wire. Got up. This one.",
+};
+static const char *const TS_L_WRONG_P[] = {
+    "D:The new guy went to your wire! He's keen. It's this one.|P:Coo.",
+    "F:The pigeon tried your note. Bless him. This one.",
+};
+/* two birds change seats in the middle of the phrase: the music changes, read it again. Who moved into the next seat says why */
+static const char *const TS_L_SWAP[4][2] = {
+    {"D:Swapped seats! I needed to guard that spot. Read it again!", "D:I go first. That's my rule. Read it again!"},
+    {"F:We swapped. I wanted to be nearer the current. Read it again.", "F:I gave the horse my seat. Then took it back. Read it again."},
+    {"H:Changed lanes. Happens on a long run. Read it fresh.", "H:I like the view from here. Read it again."},
+    {"D:The pigeon wanted my seat. I said yes. I'm a good dog. Read it again!", "F:The pigeon moved. We let him. Read it again."},
+};
+/* the pigeon: he lands in a phrase now and then (from level 2). The trio is sure HE is the strange one; it gets warmer each time */
+static const char *const TS_L_PIGEON[] = {
+    "D:Who's that?|H:Some kind of bird, I think.|F:Weird. Nice, though.",
+    "F:The pigeon's back.|D:He thinks he's a bird.|H:We don't judge.",
+    "D:Pigeon! I'll guard you. I'd guard anybody. You especially.",
+    "H:He keeps landing in our song.|F:Then he's in the song now. That's how songs work.",
+    "D:Should we tell him?|F:Tell him what?|D:That we like him.",
+    "F:I gave the pigeon a worm.|H:Did he say thanks?|F:He said coo. Same thing.",
 };
 static const char *const TS_L_IDLE[] = {
     "H:Take your time. I'm built for long days.",
@@ -107,7 +145,7 @@ static const struct { uint8_t lvl, at; const char *line; } TS_CARD[] = {
 };
 static const char *const TS_L_DONE = "D:All ten levels!|F:Three animals. One song.|H:We sound better together. Who knew?|D:We knew. We're very smart animals.";
 #define TS_NL(a) (sizeof(a) / sizeof(a[0]))
-enum { TL_BACK, TL_ASK, TL_RIGHT, TL_ALMOST, TL_WRONG, TL_IDLE, TL_UP };
+enum { TL_BACK, TL_ASK, TL_RIGHT, TL_ALMOST, TL_WRONG, TL_IDLE, TL_UP, TL_WD = TL_WRONG, TL_WF = 7, TL_WH, TL_WP };
 
 static void ts_seg_set(const char *s)    /* show one segment ('#' filled in); remember what follows */
 {
@@ -142,10 +180,10 @@ static uint32_t ts_seg_ms(void)          /* how long the segment showing stays *
 {
     return TS_SEG_MS + (ts.seg ? eo_strlen(ts.seg) * 30u : 0u);
 }
-static uint32_t ts_speaker(void)         /* who is talking: 0 dog, 1 fish, 2 horse */
+static uint32_t ts_speaker(void)         /* who is talking: 0 dog, 1 fish, 2 horse, 3 the pigeon */
 {
     uint32_t b;
-    for (b = 0; ts.seg && b < 3u; b++)
+    for (b = 0; ts.seg && b < 4u; b++)
         if (ts.seg[0] == TS_WHO[b])
             return b;
     return 0;
@@ -198,7 +236,19 @@ static void ts_round(void)
     ts.pose = 0;
     ts.ph = TW_TUNE;
     ts.t0 = plat_ms();
-    ts_say(ts_pick(TL_ASK, TS_L_ASK, TS_NL(TS_L_ASK)));
+    ts.swap_at = 0;
+    ts.swap_t0 = 0;
+    if (ts.p.n >= 5u && (ts_force_swap || (ts.lvl >= 3u && eo_rng(&eo_seed) % 3u == 0u)))
+        ts.swap_at = (uint8_t)(1u + eo_rng(&eo_seed) % (ts.p.n - 3u));   /* after this many notes, the next two change seats */
+    ts_force_swap = 0;
+    if (ts_force_pg || (ts.lvl >= 2u && eo_rng(&eo_seed) % 4u == 0u)) {  /* the pigeon lands, never first in line */
+        uint32_t at = 1u + eo_rng(&eo_seed) % (ts.p.n - 1u);
+        ts.p.bird[at] = TB_PIGEON;
+        ts_say(TS_L_PIGEON[ts.pg_n < TS_NL(TS_L_PIGEON) ? ts.pg_n : 2u + ts.pg_n % (TS_NL(TS_L_PIGEON) - 2u)]);
+        ts.pg_n = (uint8_t)(ts.pg_n < 250u ? ts.pg_n + 1u : 250u);
+    } else
+        ts_say(ts_pick(TL_ASK, TS_L_ASK, TS_NL(TS_L_ASK)));
+    ts_force_pg = 0;
     ts_play_root();
     app_say("ROOT", TS_KEY_NAME[ts.p.key]);
 }
@@ -216,9 +266,10 @@ static void ts_title(void)
 
 static void ts_enter(void)
 {
-    uint32_t v = ts.visits, k;
+    uint32_t v = ts.visits, pg = ts.pg_n, k;
     for (k = 0; k < sizeof ts; k++)
         ((uint8_t *)&ts)[k] = 0;
+    ts.pg_n = (uint8_t)pg;
     for (k = 0; k < sizeof ts.last_line; k++)
         ts.last_line[k] = 0xFFu;
     ts.card = TS_NOCARD;
@@ -347,6 +398,54 @@ static void ts_after(void)               /* their line is done: the next phrase,
     ts_round();
 }
 
+static int32_t ts_key_step(uint32_t key, uint32_t k);
+static void ts_noise(uint32_t *i, uint32_t at, uint32_t k, uint32_t b)   /* a bird's animal noise, at your key's pitch */
+{
+    static const int8_t NEIGH[5] = {0, -1, -2, -1, -3};
+    uint32_t j;
+    switch (b) {
+    case TB_DOG:                         /* woof: two short barks */
+        ts_note(i, at, 70, k, V_SQUARE, 0xFFu);
+        ts_note(i, at + 140u, 120, k, V_SQUARE, 0xFFu);
+        break;
+    case TB_FISH:                        /* blub blub blub */
+        for (j = 0; j < 3u; j++)
+            ts_note(i, at + j * 95u, 50, k, V_BELL, 0xFFu);
+        break;
+    case TB_HORSE:                       /* a whinny, falling */
+        for (j = 0; j < 5u; j++)
+            ts_note(i, at + j * 55u, j == 4u ? 180u : 50u, (uint32_t)((int32_t)k + NEIGH[j] < 0 ? 0 : (int32_t)k + NEIGH[j]), V_WARM, 0xFFu);
+        break;
+    default:                             /* coo... coo? */
+        ts_note(i, at, 200, k, V_TRI, 0xFFu);
+        ts_note(i, at + 280u, 220, k, V_TRI, 0xFFu);
+        break;
+    }
+}
+
+static void ts_swap(void)                /* the next two birds change seats (and so the music changes): read it again */
+{
+    uint32_t a, n = ts.p.n;
+    ts.swap_at = 0;
+    for (a = ts.cur; a + 2u < n; a++) {  /* (never the last note: the phrase still ends on its chord) */
+        int8_t t;
+        if (ts.p.step[a] == ts.p.step[a + 1u])
+            continue;
+        if ((a > 0u && ts.p.step[a - 1u] == ts.p.step[a + 1u]) || ts.p.step[a] == ts.p.step[a + 2u])
+            continue;                    /* (no note twice in a row after the swap) */
+        t = ts.p.step[a]; ts.p.step[a] = ts.p.step[a + 1u]; ts.p.step[a + 1u] = t;
+        t = (int8_t)ts.p.bird[a]; ts.p.bird[a] = ts.p.bird[a + 1u]; ts.p.bird[a + 1u] = (uint8_t)t;
+        ts.swap_a = (uint8_t)a;
+        ts.swap_t0 = plat_ms();
+        if (!ts.swap_t0)
+            ts.swap_t0 = 1u;
+        ts_say(TS_L_SWAP[ts.p.bird[a]][ts.swaps & 1u]);
+        ts.swaps++;
+        app_say("SWAPPED SEATS", "READ AGAIN");
+        return;
+    }
+}
+
 static void ts_key_hit(uint32_t k)       /* a key while reading */
 {
     uint32_t i = 0, want = ts_note_key(ts.cur);
@@ -359,6 +458,8 @@ static void ts_key_hit(uint32_t k)       /* a key while reading */
         ts.hint = 0;
         ts.wrong_key = 0xFFu;
         ui.redraw = 1;
+        if (ts.swap_at && ts.cur == ts.swap_at)
+            ts_swap();
         if (ts.cur >= ts.p.n) {
             ts.t0 = plat_ms();
             ts.ph = TW_SING;             /* (the singing starts once the chirp is done: ts_tick) */
@@ -367,15 +468,26 @@ static void ts_key_hit(uint32_t k)       /* a key while reading */
         }
         return;
     }
-    ts.miss++;                           /* your note, short and soft, then theirs, which stays lit until you play it */
+    ts.miss++;                           /* the bird flies to your wire and says its animal noise at your pitch, then hops home and sings the right one, which stays lit until you play it */
     ts.wrong_key = (uint8_t)k;
-    ts_note(&i, 0, 200, k, V_TRI, 0xFFu);
-    ts_note(&i, 420, 650, want, TS_VOICE[ts.p.bird[ts.cur]], ts.cur);
-    ts_start_seq(i, 1120);
+    ts.hop_bird = ts.p.bird[ts.cur];
+    {
+        int32_t st = ts_key_step(ts.p.key, k);
+        ts.hop_step = (int8_t)(st < -2 ? -2 : st > 13 ? 13 : st);
+    }
+    ts_noise(&i, TS_HOP_TO, k, ts.hop_bird);
+    ts_note(&i, TS_HOP_HOME, 650, want, TS_VOICE[ts.hop_bird], ts.cur);
+    ts_start_seq(i, TS_HOP_HOME + 700u);
+    ts.miss_t0 = plat_ms();
     ts.hint = 1;
     ts.ph = TW_TEACH;
-    ts_say(ts_pick(TL_WRONG, TS_L_WRONG, TS_NL(TS_L_WRONG)));
-    app_say("THIS ONE", "");
+    switch (ts.hop_bird) {
+    case TB_DOG: ts_say(ts_pick(TL_WD, TS_L_WRONG_D, TS_NL(TS_L_WRONG_D))); break;
+    case TB_FISH: ts_say(ts_pick(TL_WF, TS_L_WRONG_F, TS_NL(TS_L_WRONG_F))); break;
+    case TB_HORSE: ts_say(ts_pick(TL_WH, TS_L_WRONG_H, TS_NL(TS_L_WRONG_H))); break;
+    default: ts_say(ts_pick(TL_WP, TS_L_WRONG_P, TS_NL(TS_L_WRONG_P))); break;
+    }
+    app_say(TS_NOISE[ts.hop_bird], "THIS ONE");
 }
 
 static void ts_press(uint32_t new_keys, uint32_t new_btn)
@@ -400,6 +512,8 @@ static void ts_press(uint32_t new_keys, uint32_t new_btn)
             ts.playing = 0;
             return;
         }
+        if (ts.swap_t0 && plat_ms() - ts.swap_t0 < TS_SWAP_MS)
+            return;                      /* (they are still changing seats) */
         for (k = 0; k <= 26u; k++)
             if (new_keys & (1u << k)) {
                 ts_key_hit(k);
@@ -463,13 +577,20 @@ static void ts_tick(uint32_t now)
             ts_after_sing();
         ui.redraw = 1;
     }
-    if (ts.seg && ts.rest && now - ts.seg_t0 >= ts_seg_ms() && ts.ph != TW_READ)
-        ts_seg_set(ts.rest);             /* the next one chimes in */
+    if (ts.seg && ts.rest && now - ts.seg_t0 >= ts_seg_ms())
+        ts_seg_set(ts.rest);             /* the next one chimes in (while you read, too) */
     if (ts.ph == TW_RIGHT && !ts.rest && now - ts.seg_t0 >= ts_seg_ms() + 600u)
         ts_after();
     if (ts.ph == TW_READ && !ts.idle_said && now - ts.key_t0 >= TS_IDLE_MS) {
         ts.idle_said = 1;
         ts_say(ts_pick(TL_IDLE, TS_L_IDLE, TS_NL(TS_L_IDLE)));
+    }
+    if ((ts.ph == TW_TEACH && now - ts.miss_t0 < TS_HOP_HOME + 60u) || (ts.swap_t0 && now - ts.swap_t0 < TS_SWAP_MS + 60u)) {   /* a bird in flight */
+        static uint32_t last_f;
+        if (now / 33u != last_f) {
+            last_f = now / 33u;
+            ui.redraw = 1;
+        }
     }
     if (ts_level(ts.lvl)->sag == 2u && ts.ph != TW_TITLE) {   /* the wind: the wire swings, about ten pictures a second */
         static uint32_t last_w;
@@ -513,7 +634,7 @@ static int32_t ts_sag_amt(uint32_t now)  /* how far the wire hangs in the middle
 }
 static uint16_t ts_bird_col(uint32_t b, uint32_t dim)
 {
-    static const uint16_t C[3] = {EO_RGB(236, 206, 150), EO_RGB(90, 150, 235), EO_RGB(246, 176, 60)};
+    static const uint16_t C[4] = {EO_RGB(236, 206, 150), EO_RGB(90, 150, 235), EO_RGB(246, 176, 60), EO_RGB(150, 150, 160)};
     return dim ? mv_scale(C[b], 5u) : C[b];
 }
 static void ts_bird(int32_t x, int32_t y, uint32_t b, uint32_t dim, uint32_t ring)   /* a little bird as a notehead, centred at x, y, facing right */
@@ -535,6 +656,11 @@ static void ts_bird(int32_t x, int32_t y, uint32_t b, uint32_t dim, uint32_t rin
         mrect(x - W[r] / 2, y - 4 + r, W[r], 1, c);
     if (b == TB_DOG)
         mrect(x - 5, y - 3, 2, 4, dim ? mv_scale(EO_RGB(120, 70, 40), 5u) : EO_RGB(120, 70, 40));
+    if (b == TB_PIGEON) {                /* a pigeon: a dark head and a green and purple neck */
+        mrect(x + 1, y - 4, 4, 3, dim ? mv_scale(EO_RGB(80, 80, 96), 5u) : EO_RGB(80, 80, 96));
+        mrect(x, y - 1, 5, 1, dim ? mv_scale(EO_RGB(70, 160, 110), 5u) : EO_RGB(70, 160, 110));
+        mrect(x, y, 5, 1, dim ? mv_scale(EO_RGB(140, 90, 170), 5u) : EO_RGB(140, 90, 170));
+    }
     if (b == TB_HORSE)                   /* a little saddle */
         mrect(x - 3, y - 4, 4, 2, dim ? mv_scale(EO_RGB(110, 60, 30), 5u) : EO_RGB(110, 60, 30));
     mrect(x + 1, y - 2, 2, 2, dark);     /* the eye */
@@ -619,11 +745,48 @@ static void ts_staff(uint32_t now)       /* the key signature and the phrase's b
     for (i = 0; i < (int32_t)ts.p.n; i++) {
         int32_t nx = ts_note_x((uint32_t)i), ny = TS_STAFF_Y(ts.p.step[i]) + ts_sag_at(nx, amt);
         uint32_t sing = s >= 0 && ts.sq_idx[s] == (uint8_t)i;
+        int32_t bx = nx, by = ny - (sing && ts.ph == TW_SING ? 2 : 0);
         if (ts.p.step[i] == 0)           /* C4: its own little ledger wire */
             mrect(nx - 9, ny, 19, 1, TS_WIRE);
-        ts_bird(nx, ny - (sing && ts.ph == TW_SING ? 2 : 0), ts.p.bird[i], (uint32_t)i < ts.cur && !sing && ts.ph != TW_SING && ts.ph != TW_RIGHT, ts.ph == TW_READ && (uint32_t)i == ts.cur);
+        if (ts.swap_t0 && now - ts.swap_t0 < TS_SWAP_MS && (i == ts.swap_a || i == ts.swap_a + 1)) {   /* changing seats: from the other seat, in an arc */
+            int32_t u = (int32_t)((now - ts.swap_t0) * 256u / TS_SWAP_MS), ox = ts_note_x(i == ts.swap_a ? ts.swap_a + 1u : ts.swap_a);
+            bx = ox + (nx - ox) * u / 256;
+            by = ny - (i == ts.swap_a ? 18 : 9) * u * (256 - u) / 16384;
+        }
+        if (ts.ph == TW_TEACH && (uint32_t)i == ts.cur && now - ts.miss_t0 < TS_HOP_HOME) {   /* gone to your wire, and back */
+            uint32_t t = now - ts.miss_t0;
+            int32_t wy = TS_STAFF_Y(ts.hop_step) + ts_sag_at(nx + 14, amt), u;
+            bx = nx + 14;
+            if (t < TS_HOP_TO) {
+                u = (int32_t)(t * 256u / TS_HOP_TO);
+                bx = nx + 14 * u / 256;
+                by = ny + (wy - ny) * u / 256 - 10 * u * (256 - u) / 16384;
+            } else if (t < TS_HOP_BACK) {
+                by = wy;
+                if (ts.hop_step <= 0)
+                    mrect(bx - 9, TS_STAFF_Y(0) + ts_sag_at(bx, amt), 19, 1, TS_WIRE);
+            } else {
+                u = (int32_t)((t - TS_HOP_BACK) * 256u / (TS_HOP_HOME - TS_HOP_BACK));
+                bx = nx + 14 - 14 * u / 256;
+                by = wy + (ny - wy) * u / 256 - 10 * u * (256 - u) / 16384;
+            }
+            ts_bird(bx, by, ts.p.bird[i], 0, 0);
+            if (t >= TS_HOP_TO && t < TS_HOP_BACK + 100u) {   /* what it says there */
+                const char *w = TS_NOISE[ts.hop_bird];
+                int32_t tw = text_w(&FONT_XS, w) + 6, qx = bx + 6, qy = by - 22;
+                if (qx + tw > 236)
+                    qx = 236 - tw;
+                if (qy < 28)
+                    qy = by + 9;
+                mrect(qx, qy, tw, 13, C_WHITE);
+                mrect(bx + 3, qy + (qy < by ? 13 : -2), 3, 2, C_WHITE);
+                mtext(qx + 3, qy + 1, &FONT_XS, w, C_BLACK);
+            }
+            continue;
+        }
+        ts_bird(bx, by, ts.p.bird[i], (uint32_t)i < ts.cur && !sing && ts.ph != TW_SING && ts.ph != TW_RIGHT, ts.ph == TW_READ && (uint32_t)i == ts.cur && !(ts.swap_t0 && now - ts.swap_t0 < TS_SWAP_MS));
     }
-    if ((ts.ph == TW_TEACH || ts.ph == TW_READ) && ts.wrong_key != 0xFFu && ts.cur < ts.p.n) {   /* your key, as it would sit on the wires */
+    if (ts.ph == TW_READ && ts.wrong_key != 0xFFu && ts.cur < ts.p.n) {   /* your key, as it would sit on the wires */
         int32_t nx = ts_note_x(ts.cur), st = ts_key_step(key, ts.wrong_key), gy;
         if (st >= -2) {
             gy = TS_STAFF_Y(st) + ts_sag_at(nx, amt);
@@ -689,7 +852,7 @@ static void ts_scene(uint32_t now)
             mrect(236 - (int32_t)(r - i) * 6, 10, 4, 6, i < ts.prog ? EO_RGB(90, 160, 230) : EO_RGB(60, 64, 80));
     }
     ts_trio(4, 170 - 71, 1);
-    if (ts.seg) {                        /* a small mark over the one talking */
+    if (ts.seg && ts_speaker() < 3u) {   /* a small mark over the one talking (the pigeon talks from the wire) */
         static const uint8_t BX[3] = {21, 50, 81};
         int32_t bx = 4 + BX[ts_speaker()];
         mrect(bx - 3, 132, 7, 2, ts_bird_col(ts_speaker(), 0));
@@ -701,8 +864,10 @@ static void ts_scene(uint32_t now)
         char nb[12] = "NOTE 0 / 0";
         switch (ts.ph) {
         case TW_TUNE: h = "THE ROOT"; t = TS_KEY_NAME[ts.p.key]; break;
-        case TW_READ: nb[5] = (char)('1' + ts.cur); nb[9] = (char)('0' + ts.p.n); h = nb; t = "PLAY: ROOT"; break;
         case TW_TEACH: h = "THIS ONE"; t = ""; break;
+        case TW_READ:
+            if (ts.swap_t0 && now - ts.swap_t0 < 2500u) { h = "SWAPPED!"; t = "READ AGAIN"; break; }
+            nb[5] = (char)('1' + ts.cur); nb[9] = (char)('0' + ts.p.n); h = nb; t = "PLAY: ROOT"; break;
         case TW_SING: h = ts.playing == 2u ? "" : "ALL TOGETHER"; t = ""; break;
         case TW_RIGHT: h = ts.miss ? "DONE" : "CLEAN"; t = ts.miss ? "NOT COUNTED" : ""; break;
         }
