@@ -149,7 +149,7 @@ static void wn_start_seq(uint32_t n, uint32_t end)
     seq_n = n;
     seq_end = end;
     wn.sq_n = (uint8_t)n;
-    eo_seq_start(0, 0);                  /* (his own lights: each note's key, as it sounds: wn_key_levels) */
+    eo_seq_start(0, 0);                  /* (his own lights: each note's answer key, as it sounds: wn_key_levels) */
     wn.playing = 1;
 }
 
@@ -555,10 +555,11 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
     if (wn.ph == WN_TITLE || wn.ph == WN_UP || wn.ph == WN_DONE || wn.ph == WN_NEXT)
         return;
     s = wn_sounding(&pl);
-    if (s >= 0 && pl == 0u)
-        *mid = 1u << seq_key[s];         /* the root, while it sounds alone: a softer light than the melody's */
-    if (s >= 0 && WN_MEL(pl) && !(wn.ph == WN_NAME && wn.sq_idx[s] == wn.p.pos))
-        *bright |= 1u << seq_key[s];     /* every melody note lights its key as it sounds, in both plays (only a replay on a name question leaves the changed note dark: that key is the answer) */
+    if (wn.ph == WN_LISTEN || wn.ph == WN_TEACH) {     /* the answer keys glow, and each lights as its note sounds: the first note is key 1, the second key 2 (never the pitch: that would give the change away) */
+        *dim = wn_pos_mask(wn.p.n);
+        if (s >= 0 && WN_MEL(pl))
+            *bright |= 1u << WN_POS_KEY[wn.sq_idx[s]];
+    }
     if (wn.ph == WN_ASK) {
         uint32_t k;
         for (k = 0; k < wn_choices(); k++)
@@ -569,8 +570,8 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         *dim = wn_pos_mask(wn.p.n);      /* the position keys glow: press the number that changed */
     if (wn.ph == WN_NAME)
         *mid = 1u << wn.p.root2;         /* the root of the changed play, steady: play the note it became */
-    if (wn.ph == WN_TEACH && !wn.playing)
-        *dim = 1u << WN_POS_KEY[wn.p.pos];   /* the position that changed, once the plays are over (during them the keys show the notes, and the screen marks the position) */
+    if (wn.ph == WN_TEACH)
+        *mid = 1u << WN_POS_KEY[wn.p.pos];   /* the position that changed, brighter than the rest */
     if (wn.ph == WN_RIGHT)
         *mid = 1u << WN_POS_KEY[wn.p.pos];
 }

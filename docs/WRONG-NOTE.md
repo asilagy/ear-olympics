@@ -1,4 +1,4 @@
-# Wrong Note: design draft (0.55.292)
+# Wrong Note: design draft (0.55.294)
 
 **Status: DRAFT.** Built on the branch `claude/wrong-note` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -29,8 +29,9 @@ is part of the joke until he is seen in the finale.
 
 ## A round
 
-1. **Listen.** The melody plays once (*play 1*). No root sounds first (owner, 24 Dec). Every note lights its key as it
-   sounds, in both plays (owner, 24 Dec).
+1. **Listen.** The melody plays once (*play 1*). No root sounds first (owner, 24 Dec). The answer keys glow, and each
+   lights as its note sounds: the first note is key 1, the second key 2, in both plays. The pitches are not lit (owner,
+   24 Dec).
 2. **The inspection replay.** After a short gap the melody plays again with one note changed (*play 2*).
 3. **Spot it.** The position keys glow: positions 1 to 8 are the white keys C4 to C5. Press the number of the note that
    changed. The screen shows numbered boxes over the key letters, and each box lights as its note sounds (white in
@@ -42,8 +43,7 @@ is part of the joke until he is seen in the finale.
    That round does not count, and a key moves on to a new melody. Every mistake plays the right answer.
 
 There is no clock. PLAY replays both versions while you are spotting (he says "Just circling back on the melody."), or
-the changed version alone on a name question (there the changed note's key stays dark, because it is the answer:
-*default*). HOME goes back to the select. On his title screen, K1 picks the level
+the changed version alone on a name question. HOME goes back to the select. On his title screen, K1 picks the level
 among the open ones.
 
 ## The level ladder (default)

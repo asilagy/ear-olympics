@@ -17537,10 +17537,10 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.card;
     else if (!strcmp(what, "wnshot"))
         *got = (int)wn.shot;
-    else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its key, and only its key, is brightly lit */
+    else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its answer key (by position), and only that, is brightly lit */
         uint32_t pl = 0;
         int32_t sn = wn_sounding(&pl);
-        *got = sn >= 0 && WN_MEL(pl) && bright == 1u << seq_key[sn];
+        *got = sn >= 0 && WN_MEL(pl) && bright == 1u << WN_POS_KEY[wn.sq_idx[sn]];
     } else if (!strcmp(what, "wnplay")) {    /* which play is sounding now: 1 or 2 (0: the root, or nothing) */
         uint32_t pl = 0;
         *got = wn_sounding(&pl) >= 0 && WN_MEL(pl) ? (int)pl : 0;
