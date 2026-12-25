@@ -8,8 +8,9 @@
  * His voice: a by-the-books accountant who writes like a stiff business email, with now and then a slip where wanting to
  * be seen leaks through. The slips are rare and grow across the levels (none on levels 1 and 2). */
 #include "eo_wrongnote.h"
+#include "eo_wn_poses.h"
 
-enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_NAME, WN_RIGHT, WN_TEACH, WN_NEXT, WN_UP, WN_DONE };
+enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_NAME, WN_RIGHT, WN_TEACH, WN_NEXT, WN_UP, WN_DONE, WN_ASK };
 #define WN_HEDGEHOG 6u                   /* the hedgehog in the cast pictures (app/res/eo_cast.h) */
 #define WN_TOP set.van_hx[2]             /* the saved progress: levels passed (0 to 12), in the settings record's last spare byte */
 #define WN_RIGHT_MS 2600u                /* a right answer: his line, then the next round by itself (any key goes on sooner) */
@@ -18,14 +19,18 @@ enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_NAME, WN_RIGHT, WN_TEACH, WN_NEXT, WN_UP
 #define WN_MEL(pl) ((pl) == 1u || (pl) == 2u)   /* a melody note (not the root or the thud) */
 
 /* the camera: at his desk while there is something to hear or answer; now and then a right answer cuts to another shot */
-enum { WC_DESK, WC_FULL, WC_WIDE, WC_PUSH, WC_BOARD, WC_TILT, WC_N };
+enum { WC_DESK, WC_FULL, WC_WIDE, WC_PUSH, WC_BOARD, WC_TILT, WC_EYES, WC_BACK, WC_N, WC_CLIP = WC_N, WC_LUNCH, WC_YESNO, WC_QUIZ };   /* (up to WC_N: any answer may get them; after it: only the lines that ask for them) */
+enum { WP_IDLE, WP_THUMB, WP_CLIP, WP_BACK, WP_LUNCH };   /* his poses: the first two are his cast portrait, the others are code (eo_wn_poses.h) */
 #define WN_CREEP_AT 7000u                /* thinking this long: he starts to lean in, very slowly */
 #define WN_CREEP_MS 24000u               /* and is as close as he gets after this much longer */
 static uint8_t wn_force_shot;            /* a test hook: the next right answer's shot */
 
 static PLAT_POOL struct {
     wn_puzzle_t p;
-    uint8_t ph, lvl, prog, pick, tries, playing, teach, slip_ago, visits, said_n, sq_n, shot, shot_last;
+    uint8_t ph, lvl, prog, pick, tries, playing, teach, slip_ago, visits, said_n, sq_n, shot, shot_last, card, tag;
+    uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
+    int8_t look;                                 /* his eyes, in pixels to the side */
+    uint16_t run_at;
     uint8_t sq_play[SEQ_MAX], sq_idx[SEQ_MAX];   /* each sequenced note: which play (0 the root, 1, 2) and which position */
     uint8_t last_line[8];                        /* per line set: the last one said, so none repeats back to back */
     int8_t played;                               /* the note you played on a name question (-1: none) */
@@ -53,6 +58,26 @@ static const char *const WN_L_SLIP3[] = {"Players reached my game 212 times this
 static const char *const WN_L_DONE[] = {"All twelve levels are complete. Thank you for your time."};   /* then "Sincerely," and a blank where his name goes */
 #define WN_NL(a) (sizeof(a) / sizeof(a[0]))
 enum { WS_BACK, WS_ASK, WS_RIGHT, WS_WRONG, WS_UP, WS_SLIP1, WS_SLIP2, WS_SLIP3 };   /* the sets that rotate */
+
+/* the stories: a card after the round that takes you to `at` in level `lvl`; two cards with the same place follow each other. The
+ * melody interrupts him; he goes on as if nothing had happened. (0.55.292: "mild", "grey" and the phone are the owner's, the rest are drafts) */
+#define WN_NOCARD 0xFFu
+static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
+    {1, 1, WC_CLIP, "I have a paperclip collection. I don't tell everyone that."},
+    {1, 2, WC_PUSH, "There are two sizes. I'll let that sink in."},
+    {1, 3, WC_EYES, "Could you kindly stop looking at your phone. I'm almost at the good part."},
+    {1, 4, WC_PUSH, "So I open the drawer. And they're all there."},
+    {1, 4, WC_WIDE, "That was the good part."},
+    {1, 5, WC_YESNO, "Should I start over? Were you listening?"},
+    {2, 1, WC_LUNCH, "Whenever I eat out, I always go for mild level spice."},
+    {2, 3, WC_FULL, "The waiter asked if I was sure. I was."},
+    {2, 5, WC_BACK, "Once they brought me medium. I finished it. I don't discuss that evening."},
+    {3, 1, WC_FULL, "My favorite color is grey."},
+    {3, 3, WC_EYES, "Nobody has asked which grey. But I have an answer ready."},
+    {3, 5, WC_QUIZ, "A brief quiz. What is my favorite color?"},
+    {4, 2, WC_WIDE, "About the grey. It's the middle one."},
+};
+static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GREY", "GREY", "GREY (LIGHT)"};
 
 static uint8_t wn_force_slip;            /* a test hook: the next right answer is a slip */
 
@@ -179,6 +204,8 @@ static void wn_enter(void)
     for (k = 0; k < sizeof wn.last_line; k++)
         wn.last_line[k] = 0xFFu;
     wn.p.tune = 0xFFu;
+    wn.card = WN_NOCARD;
+    wn.row_y = 0xFFu;
     wn.visits = (uint8_t)(v < 99u ? v + 1u : v);
     if (WN_TOP > WN_LEVELS) {            /* not a real record */
         WN_TOP = 0;
@@ -233,13 +260,57 @@ static void wn_pick_shot(void)           /* about two right answers in five cut 
     if (wn_force_shot)
         wn.shot = wn_force_shot;
     else if (eo_rng(&eo_seed) % 5u < 2u) {
-        wn.shot = (uint8_t)(1u + eo_rng(&eo_seed) % (WC_N - 1u));
+        wn.shot = (uint8_t)(1u + eo_rng(&eo_seed) % ((uint32_t)WC_N - 1u));
         if (wn.shot == wn.shot_last)
-            wn.shot = (uint8_t)(wn.shot + 1u < WC_N ? wn.shot + 1u : 1u);
+            wn.shot = (uint8_t)(wn.shot + 1u < (uint32_t)WC_N ? wn.shot + 1u : 1u);
     }
     wn_force_shot = 0;
     if (wn.shot)
         wn.shot_last = wn.shot;
+}
+
+static void wn_card_show(uint32_t c)     /* a story card, or the question it ends on */
+{
+    wn.card = (uint8_t)c;
+    wn.t0 = plat_ms();
+    wn.shot = WN_CARD[c].shot;
+    wn_say(WN_CARD[c].line, 0);
+    if (wn.shot == WC_YESNO || wn.shot == WC_QUIZ) {
+        wn.ph = WN_ASK;
+        app_say(wn.shot == WC_YESNO ? "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GREY");
+    }
+}
+
+static uint32_t wn_story(void)           /* is there a card for this place? shows it */
+{
+    uint32_t c;
+    for (c = 0; c < WN_NL(WN_CARD); c++)
+        if (WN_CARD[c].lvl == wn.lvl && WN_CARD[c].at == wn.prog) {
+            wn_card_show(c);
+            return 1;
+        }
+    return 0;
+}
+
+static uint32_t wn_choices(void)
+{
+    return wn.shot == WC_QUIZ ? 3u : 2u;
+}
+
+static void wn_reply(uint32_t k)         /* the question is answered: yes and no both start him over */
+{
+    uint32_t quiz = wn.shot == WC_QUIZ;
+    wn.ph = WN_RIGHT;
+    wn.card = WN_NOCARD;
+    wn.tag = 0;
+    wn.t0 = plat_ms();
+    if (quiz) {
+        wn.shot = k == 2u ? WC_EYES : WC_FULL;
+        wn_say(k == 2u ? "That's my second favorite. Close." : "You were listening.", 0);
+    } else {
+        wn.shot = WC_CLIP;
+        wn_say(k == 0u ? "Very good. I'll start over. I have a paperclip collection." : "Understood. I'll start over. I have a paperclip collection.", 0);
+    }
 }
 
 static void wn_right(void)               /* found first try or not: a right answer; only a first try counts */
@@ -247,7 +318,8 @@ static void wn_right(void)               /* found first try or not: a right answ
     uint32_t slip = 0, pos = (uint32_t)wn.p.pos + 1u;
     wn.ph = WN_RIGHT;
     wn.t0 = plat_ms();
-    wn_pick_shot();
+    wn.card = WN_NOCARD;
+    wn.tag = 1;
     seq_on = 0;
     mv_sfx(0, 0, 110, 19, V_TRI);        /* filed: one soft blip */
     seq_n = 1;
@@ -256,6 +328,10 @@ static void wn_right(void)               /* found first try or not: a right answ
     wn.playing = 0;
     if (!wn.tries)
         wn.prog++;
+    app_say("CORRECT", "");
+    if (!wn_force_shot && !wn_force_slip && !wn.tries && wn_story())
+        return;                          /* a piece of his story, in place of the usual line */
+    wn_pick_shot();
     wn.slip_ago = (uint8_t)(wn.slip_ago < 99u ? wn.slip_ago + 1u : 99u);
     if (wn.lvl >= 3u && (wn_force_slip || (wn.slip_ago >= 3u && eo_rng(&eo_seed) % 5u == 0u)))
         slip = 1;
@@ -266,11 +342,13 @@ static void wn_right(void)               /* found first try or not: a right answ
             wn_say(wn_pick(WS_SLIP3, WN_L_SLIP3, WN_NL(WN_L_SLIP3)), pos);
         else if (wn.lvl >= 7u)
             wn_say(wn_pick(WS_SLIP2, WN_L_SLIP2, WN_NL(WN_L_SLIP2)), pos);
-        else
+        else {
             wn_say(wn_pick(WS_SLIP1, WN_L_SLIP1, WN_NL(WN_L_SLIP1)), pos);
+            if (wn.last_line[WS_SLIP1] == 0u)
+                wn.shot = WC_LUNCH;      /* lunch at his desk */
+        }
     } else
         wn_say(wn_pick(WS_RIGHT, WN_L_RIGHT, WN_NL(WN_L_RIGHT)), pos);
-    app_say("CORRECT", "");
 }
 
 static void wn_wrong(uint32_t name)      /* both versions again, the changed note lit */
@@ -287,6 +365,13 @@ static void wn_wrong(uint32_t name)      /* both versions again, the changed not
 
 static void wn_after(void)               /* a right answer's line is done: the next round, or the level is passed */
 {
+    uint32_t c = wn.card;
+    if (c != WN_NOCARD && c + 1u < WN_NL(WN_CARD) && WN_CARD[c + 1u].lvl == WN_CARD[c].lvl && WN_CARD[c + 1u].at == WN_CARD[c].at) {
+        wn.tag = 0;
+        wn_card_show(c + 1u);            /* he isn't finished */
+        return;
+    }
+    wn.card = WN_NOCARD;
     if (wn.prog >= wn_level(wn.lvl)->rounds) {
         if (WN_TOP < wn.lvl) {           /* a level passed is kept, now, in the quiet */
             WN_TOP = wn.lvl;
@@ -375,6 +460,13 @@ static void wn_press(uint32_t new_keys, uint32_t new_btn)
         if (new_keys || (new_btn & (1u << B_PLAY)))
             wn_after();
         return;
+    case WN_ASK:
+        for (k = 0; k < wn_choices(); k++)
+            if (new_keys & (1u << WN_POS_KEY[k])) {
+                wn_reply(k);
+                return;
+            }
+        return;
     case WN_TEACH:
         if (!wn.playing && (new_keys || (new_btn & (1u << B_PLAY))))
             wn_round();                  /* a new melody: the missed one does not count */
@@ -428,10 +520,17 @@ static void wn_tick(uint32_t now)
         }
         ui.redraw = 1;
     }
-    if ((wn.ph == WN_SPOT && now - wn.t0 >= WN_CREEP_AT && now - wn.t0 < WN_CREEP_AT + WN_CREEP_MS + 200u) || (wn.ph == WN_RIGHT && wn.shot == WC_PUSH)) {
+    if ((wn.ph == WN_SPOT && now - wn.t0 >= WN_CREEP_AT && now - wn.t0 < WN_CREEP_AT + WN_CREEP_MS + 200u) || (wn.ph == WN_RIGHT && (wn.shot == WC_PUSH || wn.shot == WC_FULL || wn.shot == WC_WIDE || wn.shot == WC_EYES))) {
         static uint32_t last_cam;        /* a moving camera: about ten pictures a second */
         if (now / 100u != last_cam) {
             last_cam = now / 100u;
+            ui.redraw = 1;
+        }
+    }
+    {                                    /* at his desk he blinks, now and then */
+        uint8_t b = (uint8_t)((wn.ph == WN_TITLE || wn.ph == WN_SPOT || wn.ph == WN_ASK) && now % 8000u < 160u);
+        if (b != wn.blink) {
+            wn.blink = b;
             ui.redraw = 1;
         }
     }
@@ -460,6 +559,12 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         *mid = 1u << seq_key[s];         /* the root, while it sounds alone: a softer light than the melody's */
     if (s >= 0 && WN_MEL(pl) && !(wn.ph == WN_NAME && wn.sq_idx[s] == wn.p.pos))
         *bright |= 1u << seq_key[s];     /* every melody note lights its key as it sounds, in both plays (only a replay on a name question leaves the changed note dark: that key is the answer) */
+    if (wn.ph == WN_ASK) {
+        uint32_t k;
+        for (k = 0; k < wn_choices(); k++)
+            *dim |= 1u << WN_POS_KEY[k];
+        return;
+    }
     if (wn.ph == WN_SPOT)
         *dim = wn_pos_mask(wn.p.n);      /* the position keys glow: press the number that changed */
     if (wn.ph == WN_NAME)
@@ -472,6 +577,54 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 
 /* ---- the screen: graph paper, the inspector, his clipboard, the numbered positions, and what he says */
 #define WN_INK EO_RGB(185, 175, 155)
+static int32_t wn_px(const void *s, int32_t x, int32_t y)   /* one pixel of him: the pose, his portrait's head, and his eyes when they move */
+{
+    static const uint8_t *const RUNS[3] = {WN_POSE_CLIP, WN_POSE_BACK, WN_POSE_LUNCH};
+    if ((wn.look || wn.blink) && wn.pose != WP_BACK && y >= 18 && y <= 25) {
+        int32_t e, c;
+        for (e = 0; e < 2; e++) {
+            c = e ? 57 : 38;             /* the pupil is c and c + 1 wide, on rows 21 and 22 */
+            if (x < c - 3 || x > c + 4)
+                continue;
+            if (wn.blink)
+                return spr_pal[y == 22 ? 14u : 5u];
+            if (x >= c - 2 && x <= c + 3 && y >= 19 && y <= 24 && !((x == c - 2 || x == c + 3) && (y == 19 || y == 24)))
+                return spr_pal[(x == c + wn.look || x == c + 1 + wn.look) && (y == 21 || y == 22) ? 14u : 1u];
+        }
+    }
+    if (wn.pose <= WP_THUMB || (y < 33 && ((wn.pose == WP_CLIP && x >= 29) || (wn.pose == WP_LUNCH && x >= 15))))
+        return cast_px(s, x, y);
+    if (wn.row_pose != wn.pose || y < wn.row_y || wn.row_y == 0xFFu) {   /* from the top of the picture */
+        wn.row_pose = wn.pose;
+        wn.row_y = 0xFFu;
+        wn.run_at = 0;
+        wn.run_left = 0;
+    }
+    while (wn.row_y != (uint8_t)y) {     /* unpack rows up to this one */
+        uint32_t i;
+        for (i = 0; i < 96u; i++) {
+            if (!wn.run_left) {
+                uint8_t b = RUNS[wn.pose - WP_CLIP][wn.run_at++];
+                wn.run_left = (uint8_t)((b & 31u) + 1u);
+                wn.run_col = WN_POSE_COL[b >> 5];
+            }
+            wn.run_left--;
+            wn.row[i] = wn.run_col;
+        }
+        wn.row_y++;
+    }
+    return wn.row[x] ? (int32_t)spr_pal[wn.row[x]] : -1;
+}
+
+static void wn_paint(uint32_t pose, int32_t ox, int32_t oy, int32_t num, int32_t den)
+{
+    if (!eo_res_ok())
+        return;
+    wn.pose = (uint8_t)pose;
+    spr_pal = EO_CAST_PAL[WN_HEDGEHOG];
+    spr_paint(wn_px, EO_CASTP(WN_HEDGEHOG, pose == WP_THUMB ? 1u : 0u), EO_CAST_W, EO_CAST_H, ox, oy, num, den);
+}
+
 static void wn_says(void)                /* what he says: in a plain box, no typing, no flourish */
 {
     mrect(0, 158, 240, 82, EO_RGB(46, 46, 42));            /* (covers whatever of him hangs below the desk) */
@@ -487,7 +640,7 @@ static void wn_shot(uint32_t now)        /* the cutaways: the whole picture abov
     switch (wn.shot) {
     case WC_FULL:                        /* all of him, feet included, with nothing around him */
         mrect(0, 136, 240, 22, EO_RGB(44, 42, 38));
-        cast_paint(WN_HEDGEHOG, 0u, 24, 10, 2, 1);
+        wn_paint(t < 900u ? WP_IDLE : WP_THUMB, 24, 10, 2, 1);      /* a thumbs up, after some thought */
         break;
     case WC_WIDE:                        /* very far away, alone at the water cooler */
         mrect(0, 118, 240, 40, EO_RGB(44, 42, 38));
@@ -500,15 +653,32 @@ static void wn_shot(uint32_t now)        /* the cutaways: the whole picture abov
         mrect(167, 100, 26, 34, EO_RGB(196, 194, 184));         /* the cooler */
         mrect(174, 106, 4, 4, EO_RGB(70, 90, 150));
         mrect(182, 106, 4, 4, EO_RGB(150, 70, 60));
-        cast_paint(WN_HEDGEHOG, 0u, 90, 66, 1, 1);
+        wn_paint(t < 1500u ? WP_IDLE : WP_THUMB, 90, 66, 1, 1);
         break;
     case WC_PUSH: {                      /* a slow, dramatic push in on a face that does nothing */
         int32_t z = 512 + (int32_t)((t < 3600u ? t : 3600u) * 640u / 3600u);
-        cast_paint(WN_HEDGEHOG, 0u, 120 - 48 * z / 256, 80 - 22 * z / 256, z, 256);
+        wn.blink = t >= 2000u && t < 2300u;                         /* one blink, at the wrong moment */
+        wn_paint(WP_IDLE, 120 - 48 * z / 256, 80 - 22 * z / 256, z, 256);
+        wn.blink = 0;
         break;
     }
+    case WC_EYES:                        /* very close: only his eyes move, to the clipboard and back */
+        wn.look = t >= 900u && t < 1900u ? 2 : 0;
+        wn_paint(WP_IDLE, 120 - 48 * 5, 80 - 24 * 5, 5, 1);
+        wn.look = 0;
+        break;
+    case WC_BACK:                        /* he has turned away */
+        mrect(0, 136, 240, 22, EO_RGB(44, 42, 38));
+        wn_paint(WP_BACK, 24, 10, 2, 1);
+        break;
+    case WC_CLIP:                        /* he shows you one */
+        wn_paint(WP_CLIP, 24, 14, 2, 1);
+        break;
+    case WC_LUNCH:
+        wn_paint(WP_LUNCH, 24, 14, 2, 1);
+        break;
     case WC_BOARD:                       /* the clipboard, as if it mattered */
-        cast_paint(WN_HEDGEHOG, 0u, 120 - 62 * 5, 80 - 48 * 5, 5, 1);
+        wn_paint(WP_IDLE, 120 - 62 * 5, 80 - 48 * 5, 5, 1);
         break;
     default:                             /* the thriller angle */
         spr_rc = 248;
@@ -517,15 +687,17 @@ static void wn_shot(uint32_t now)        /* the cutaways: the whole picture abov
         spr_ry = 80;
         if (eo_res_ok()) {
             spr_pal = EO_CAST_PAL[WN_HEDGEHOG];
-            spr_paint_rot(cast_px, EO_CASTP(WN_HEDGEHOG, 0u), EO_CAST_W, EO_CAST_H, 120 - 48 * 3, 80 - 26 * 3, 3, 1);
+            spr_paint_rot(cast_px, EO_CASTP(WN_HEDGEHOG, 1u), EO_CAST_W, EO_CAST_H, 120 - 48 * 3, 80 - 26 * 3, 3, 1);
         }
         spr_rc = 256;
         spr_rs = 0;
         break;
     }
     st[9] = (char)('1' + wn.p.pos);      /* the answer still shows, in words */
-    mrect(4, 4, text_w(&FONT_XS, st) + 10, 19, EO_RGB(60, 150, 70));
-    mtext(9, 7, &FONT_XS, st, C_WHITE);
+    if (wn.tag) {
+        mrect(4, 4, text_w(&FONT_XS, st) + 10, 19, EO_RGB(60, 150, 70));
+        mtext(9, 7, &FONT_XS, st, C_WHITE);
+    }
     wn_says();
     if (wn.line)
         pp_wrap(10, 164, 220, &FONT_S, wn.line, C_WHITE, 17, 0);
@@ -552,7 +724,7 @@ static void wn_scene(uint32_t now)
             uint32_t c = now - wn.t0 - WN_CREEP_AT;
             z += (int32_t)((c < WN_CREEP_MS ? c : WN_CREEP_MS) * 330u / WN_CREEP_MS);
         }
-        cast_paint(WN_HEDGEHOG, wn.ph == WN_RIGHT || wn.ph == WN_UP ? 1u : 0u, 62 - 48 * z / 256, 72 - 22 * z / 256, z, 256);
+        wn_paint(wn.ph == WN_RIGHT || wn.ph == WN_UP ? WP_THUMB : WP_IDLE, 62 - 48 * z / 256, 72 - 22 * z / 256, z, 256);
     }
     mrect(0, 0, 240, 26, C_BLACK);
     mgame(4, &FONT_B, "WRONG NOTE", WN_INK);
@@ -581,6 +753,7 @@ static void wn_scene(uint32_t now)
         case WN_TEACH: h = "INCORRECT"; t = wn.playing ? "FOR REFERENCE" : "ANY KEY: NEXT"; tc = EO_RGB(150, 40, 40); break;
         case WN_NEXT: h = "MEMO"; t = "ANY KEY: NEXT"; break;
         case WN_UP: h = "PROMOTION"; t = "PLAY: NEXT LEVEL"; tc = EO_RGB(40, 110, 50); break;
+        case WN_ASK: h = "A QUESTION"; t = "PRESS ONE"; break;
         case WN_DONE: h = "COMPLETE"; t = "PLAY: AGAIN"; break;
         }
         mtext(184 - text_w(&FONT_S, h) / 2, 46, &FONT_S, h, EO_RGB(30, 30, 30));
@@ -588,16 +761,44 @@ static void wn_scene(uint32_t now)
         mtext(184 - text_w(&FONT_XS, t) / 2, 74, &FONT_XS, t, tc);
         if (wn.ph == WN_TITLE) {
             mtext(184 - text_w(&FONT_XS, "K1: LEVEL") / 2, 88, &FONT_XS, "K1: LEVEL", EO_RGB(110, 110, 100));
-        } else if (wn.p.tune != 0xFFu && n && wn.ph != WN_NEXT && wn.ph != WN_UP && wn.ph != WN_DONE) {
+        } else if (wn.p.tune != 0xFFu && n && wn.ph != WN_NEXT && wn.ph != WN_UP && wn.ph != WN_DONE && wn.ph != WN_ASK) {
             const char *tn = WN_TUNE[wn.p.tune].name;  /* the tune's name, smallest print */
             mtext(184 - text_w(&FONT_XS, tn) / 2, 88, &FONT_XS, tn, EO_RGB(110, 110, 100));
         }
     }
+    if (wn.ph == WN_ASK) {               /* his question's answers, on the desk, over their keys */
+        uint32_t c = wn_choices();
+        const char *const *w = c == 3u ? WN_CH_GREY : WN_CH_YN;
+        mrect(0, 116, 240, 42, EO_RGB(34, 33, 30));
+        mrect(0, 116, 240, 2, EO_RGB(96, 88, 72));
+        x0 = (240 - (int32_t)c * 76 + 4) / 2;
+        for (i = 0; i < c; i++) {
+            int32_t x = x0 + (int32_t)i * 76;
+            mrect(x, 121, 72, 22, c == 3u ? i == 2u ? EO_RGB(160, 160, 160) : EO_RGB(110, 110, 110) : EO_RGB(70, 68, 60));
+            mtext(x + 36 - text_w(&FONT_XS, w[i]) / 2, 126, &FONT_XS, w[i], c == 3u && i == 2u ? C_BLACK : C_WHITE);
+            mtext(x + 36 - text_w(&FONT_XS, PL[i]) / 2, 145, &FONT_XS, PL[i], C_GRAY);
+        }
+    }
     /* the numbered positions, over the keys they stand for */
-    if (n && wn.ph != WN_TITLE && wn.ph != WN_UP && wn.ph != WN_DONE && wn.ph != WN_NEXT) {
+    if (n && wn.ph != WN_ASK && wn.ph != WN_TITLE && wn.ph != WN_UP && wn.ph != WN_DONE && wn.ph != WN_NEXT) {
         x0 = (240 - (int32_t)n * 28 + 4) / 2;
         mrect(0, 116, 240, 42, EO_RGB(34, 33, 30));        /* his desk, in front of him: the positions lie on it */
         mrect(0, 116, 240, 2, EO_RGB(96, 88, 72));
+        if (n <= 6u) {                                     /* room for his things: the mug (grey), one paperclip, the stapler */
+            mrect(6, 127, 15, 17, C_BLACK);
+            mrect(20, 130, 5, 9, C_BLACK);
+            mrect(20, 132, 3, 5, EO_RGB(34, 33, 30));
+            mrect(7, 128, 13, 15, EO_RGB(140, 140, 138));
+            mrect(9, 130, 2, 10, EO_RGB(172, 172, 168));
+            mrect(29, 131, 6, 12, EO_RGB(190, 190, 184));
+            mrect(30, 132, 4, 10, EO_RGB(34, 33, 30));
+            mrect(31, 134, 2, 7, EO_RGB(190, 190, 184));
+            mrect(207, 139, 28, 5, C_BLACK);
+            mrect(209, 129, 25, 8, C_BLACK);
+            mrect(228, 135, 6, 6, C_BLACK);
+            mrect(210, 130, 23, 5, EO_RGB(131, 117, 106));
+            mrect(208, 140, 26, 3, EO_RGB(98, 89, 74));
+        }
         for (i = 0; i < n; i++) {
             int32_t x = x0 + (int32_t)i * 28;
             uint16_t bg = EO_RGB(70, 68, 60), fg = C_WHITE;

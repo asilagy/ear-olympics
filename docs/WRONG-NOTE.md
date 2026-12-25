@@ -1,4 +1,4 @@
-# Wrong Note: design draft (0.55.291)
+# Wrong Note: design draft (0.55.292)
 
 **Status: DRAFT.** Built on the branch `claude/wrong-note` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
@@ -107,6 +107,17 @@ While there is something to hear or answer, the shot stays at his desk. About tw
 shot for the length of his line, never the same one twice running: all of him in an empty room; very far away at the
 water cooler; a slow push in on a face that does nothing; the clipboard in close-up; a tilted thriller angle. The answer
 shows as a small green tag. And if you think for more than 7 seconds, he leans in, very slowly, for 24 seconds.
+
+## Poses, eyes and stories (0.55.292)
+
+Three poses are redrawn as code from the owner's sheet (`app/eo_wn_poses.h`, about 1.9 KB): holding up a paperclip, from
+behind, and lunch at his desk. The front views take his head from the cast portrait, so his face never changes. His eyes
+can slide to the side and he can blink; nothing else on his face moves. The thumbs up comes a moment into the full-body
+and water-cooler shots. A grey mug, one paperclip and a stapler sit on the desk when there are six positions or fewer.
+
+He tells a story in pieces, one card after a right answer in place of the usual line: the paperclips (level 1, ending on
+"Should I start over? Were you listening?", where YES and NO both start him over), mild (level 2), grey (level 3, ending on
+a quiz: GREY, GREY or GREY (LIGHT)), and the answer to a question nobody asked (level 4). The cards are `WN_CARD`.
 
 ## Open choices for the owner
 

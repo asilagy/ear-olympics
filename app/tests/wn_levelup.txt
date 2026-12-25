@@ -17,6 +17,11 @@ wait 16000
 expect wnph 2
 expect wnhitright 1
 wait 50
+expect wnph 9
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 4
 key 7 down
 wait 30

@@ -17492,9 +17492,11 @@ int app_expect(const char *what, int *got)
         wn_press(1u << (k > 0u ? k - 1u : k + 1u), 0);
         *got = 1;
     } else if (!strncmp(what, "wnshotset", 9)) {   /* "wnshotsetN": the next right answer's camera shot */
-        wn_force_shot = (uint8_t)(what[9] - '0');
+        wn_force_shot = (uint8_t)(what[10] ? (what[9] - '0') * 10 + (what[10] - '0') : what[9] - '0');
         *got = (int)wn_force_shot;
-    } else if (!strcmp(what, "wnshot"))
+    } else if (!strcmp(what, "wncard"))      /* the story card showing (255: none) */
+        *got = (int)wn.card;
+    else if (!strcmp(what, "wnshot"))
         *got = (int)wn.shot;
     else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its key, and only its key, is brightly lit */
         uint32_t pl = 0;

@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.289)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.292)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec; lines marked *new* were written
@@ -91,6 +91,28 @@ Most, levels 10 to 12 (the tell):
 | WN-073 | Inspection complete. Inspection of the melody. Not of me. | approved |
 | WN-074 | It's fine. It's fine. It's a good game, I think. Next. | approved |
 | WN-075 | Did you notice the wrong note? Please confirm receipt. | approved (held for late Act 2: it doubles as a confession) |
+
+## The stories (0.55.292: after a right answer, in place of the usual line)
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-080 | Level 1, round 1 | Holding a paperclip | I have a paperclip collection. I don't tell everyone that. | owner's idea, wording draft |
+| WN-081 | Level 1, round 2 | Slow push in, a blink | There are two sizes. I'll let that sink in. | draft |
+| WN-082 | Level 1, round 3 | His eyes slide away | Could you kindly stop looking at your phone. I'm almost at the good part. | owner's line, trimmed |
+| WN-083 | Level 1, round 4 | Slow push in, a blink | So I open the drawer. And they're all there. | draft |
+| WN-084 | Right after WN-083 | Water cooler | That was the good part. | draft |
+| WN-085 | Level 1, round 5 | Desk, YES or NO | Should I start over? Were you listening? | owner's line, reordered |
+| WN-086 | YES | Holding a paperclip | Very good. I'll start over. I have a paperclip collection. | draft |
+| WN-087 | NO | Holding a paperclip | Understood. I'll start over. I have a paperclip collection. | draft |
+| WN-090 | Level 2, round 1 | Lunch | Whenever I eat out, I always go for mild level spice. | owner's line |
+| WN-091 | Level 2, round 3 | Full body | The waiter asked if I was sure. I was. | draft |
+| WN-092 | Level 2, round 5 | From behind | Once they brought me medium. I finished it. I don't discuss that evening. | draft |
+| WN-095 | Level 3, round 1 | Full body | My favorite color is grey. | owner's line |
+| WN-096 | Level 3, round 3 | His eyes slide away | Nobody has asked which grey. But I have an answer ready. | draft |
+| WN-097 | Level 3, round 5 | Desk, GREY, GREY or GREY (LIGHT) | A brief quiz. What is my favorite color? | draft |
+| WN-098 | GREY | Full body | You were listening. | draft |
+| WN-099 | GREY (LIGHT) | His eyes slide away | That's my second favorite. Close. | draft |
+| WN-100 | Level 4, round 2 | Water cooler | About the grey. It's the middle one. | draft |
 
 ## Not used yet
 
