@@ -4872,7 +4872,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
 }
 
 /* ----------------------------------------------------------------- the game --- */
-enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK, ST_WN };
+enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK, ST_WN, ST_CD };
 #define MV_PRES_MS 1700u                 /* the movie: ASilagy presents (up 0.5 s, still 0.9 s, a block dissolve 0.3 s) */
 #define MV_MUSIC_MS 1800u                /* then a beat of black, and the music starts: the montage */
 #define MV_ROSTER 5600u                  /* (in the music) the montage ends and the whole cast builds up, one by one */
@@ -4899,6 +4899,12 @@ static void wn_level_step(int32_t d);
 static void wn_tick(uint32_t now);
 static void wn_bands(uint32_t now);
 static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
+static void cd_enter(void);                /* Chord Detective (the raccoon): eo_cd_game.h */
+static void cd_press(uint32_t new_keys, uint32_t new_btn);
+static void cd_level_step(int32_t d);
+static void cd_tick(uint32_t now);
+static void cd_bands(uint32_t now);
+static void cd_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
@@ -5229,6 +5235,10 @@ static void key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         wn_key_levels(bright, mid, dim);
         return;
     }
+    if (ui.state == ST_CD) {
+        cd_key_levels(bright, mid, dim);
+        return;
+    }
     if (set.game == GAME_DOGTOR) {                  /* the answer keys: dim while you choose; the right one bright after */
         *mid = 0u;
         *dim = ui.state == ST_READY || ui.state == ST_LEVELUP ? 0u : dogtor_key_mask(eo_level());
@@ -5311,7 +5321,7 @@ static void lights(void)
         sim_dazzle_leds(&bright, &mid, &dim);
     if (set_dirty)
         btn |= 1u << B_SAVE;
-    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN || ui.state == ST_WN)
+    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN || ui.state == ST_WN || ui.state == ST_CD)
         btn |= 1u << B_PLAY;             /* steady: press it (not following the sequencer's notes) */
     else if (seq_on || (set.game == GAME_SIMON && ui.state == ST_READY))
         btn |= 1u << B_PLAY;             /* (Simone's game over: PLAY glows, she says it too) */
@@ -6773,6 +6783,19 @@ static void input(void)
         lights();
         return;
     }
+    if (ui.state == ST_CD) {                 /* Chord Detective: a card's key pins it; K1 is the level on his title; HOME goes back to the select */
+        uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
+        for (k = 0; k < NE; k++) {
+            int32_t e = plat_enc((int)k);
+            if (e && k == EN_K1)
+                cd_level_step(e > 0 ? 1 : -1);
+        }
+        ui.keys = keys;
+        ui.btn = btn;
+        cd_press(new_keys, new_btn);
+        lights();
+        return;
+    }
     if (ui.state == ST_SIMONE) {             /* Simone's show: a key finishes the line, then goes on; HOME skips it all */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
         for (k = 0; k < NE; k++)
@@ -7875,8 +7898,10 @@ static int32_t mv_oy, mv_h;
 #define SEL_VAN 100                      /* a select slot that is not one of the three games: Van's hangout */
 #define SEL_PITCH 101                    /* Pitch Please: in development, its own state */
 #define SEL_WN 102                       /* Wrong Note (the hedgehog): its own state */
-static const int8_t sel_game[6] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, SEL_WN};
-static const uint8_t sel_ch[6] = {0, 1, 2, 4, 3, 8};     /* the slot's character (eo_chars is in the montage's order) */
+#define SEL_CD 103                       /* Chord Detective (the raccoon): its own state */
+#define SEL_N 7u                         /* the select's pages */
+static const int8_t sel_game[SEL_N] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, SEL_WN, SEL_CD};
+static const uint8_t sel_ch[SEL_N] = {0, 1, 2, 4, 3, 8, 5};     /* the slot's character (eo_chars is in the montage's order) */
 
 static void mrect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { cv_rect(x, y - mv_oy, w, h, c); }
 static void mtext(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c) { cv_text(x, y - mv_oy, f, s, c); }
@@ -14457,7 +14482,7 @@ static void sel_blip(uint32_t key, uint8_t vo)
 
 static void sel_move(int32_t d)
 {
-    int32_t c = clamp((int32_t)sel_cur + d, 0, 5);
+    int32_t c = clamp((int32_t)sel_cur + d, 0, (int32_t)SEL_N - 1);
     if (c == (int32_t)sel_cur)
         return;
     sel_cur = (uint8_t)c;
@@ -14773,6 +14798,7 @@ static void sim_scene(uint32_t now)
 
 #include "eo_van_game.h"
 #include "eo_wn_game.h"                  /* Wrong Note: the hedgehog inspector */
+#include "eo_cd_game.h"                  /* Chord Detective: the raccoon */
 
 static void sel_go(void)
 {
@@ -14799,6 +14825,10 @@ static void sel_go(void)
     }
     if (g == SEL_WN) {                                   /* Wrong Note: its own state */
         wn_enter();
+        return;
+    }
+    if (g == SEL_CD) {                                   /* Chord Detective: its own state */
+        cd_enter();
         return;
     }
     if (g == SEL_PITCH) {                                /* Pitch Please, in development: the stream screen and the prototype */
@@ -14831,13 +14861,14 @@ static void sel_go(void)
 }
 
 #define SEL_BPM8 188u                                    /* the select's pulse: eighth notes at 94 bpm (319 ms) */
-static const char *const sel_desc[6][2] = {
+static const char *const sel_desc[SEL_N][2] = {
     {"Meow sings a melody. You play it back.", "Be careful, he's judgmental!"},
     {"Help Dr. Diggie Diagnose the Chord", "Major, minor, or something worse?"},
     {"Simon~ says. You play it back.", "She's a goldfish. She forgot already."},
     {"Van's place. Hang out a while.", "Name the notes. Eventually."},
     {"SpeakHer asks. You play the root.", "IN DEVELOPMENT"},
     {"One note changed. Which one?", "He will be inspecting today."},
+    {"Hear the chords. Pin them to his board.", "Question everything."},
 };
 
 static void sel_arrow(int32_t x, int32_t cy, int left, uint16_t c)
@@ -14868,6 +14899,8 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
         cast_paint(2u, 0u, 24, 30 + bob, 2, 1);
     else if (cur == SEL_WN)                              /* the hedgehog, with his clipboard (he does not bounce) */
         cast_paint(6u, 0u, 24, 30, 2, 1);
+    else if (cur == SEL_CD)                              /* the raccoon: he bounces twice as fast (he is wired) */
+        cast_paint(3u, 0u, 24, 30 + (int32_t)((now / 319u) & 1u) * 2, 2, 1);
     else if (cur == SEL_PITCH && eo_res_ok()) {          /* SpeakHer, the listener: the painted body and her idle face, a bit smaller to fit */
         int32_t ox = 120 - EO_LOOK_BODY_W * 4 / 10, oy = 30 + bob;
         look_pal = EO_LOOK_BODY_PAL;
@@ -14891,15 +14924,15 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
     if (set.pad & 1u)
         mtext(4, 8, &FONT_XS, "DEBUG", C_AMB);
     mrect(0, 176, 240, 64, C_BLACK);                     /* the footer: who, what, where */
-    for (i = 0; i < 6u; i++)                             /* the page dots */
-        mrect(120 - 33 + (int32_t)i * 12, 180, 9, 5, i == sel_cur ? C_WHITE : sel_game[i] >= 0 ? C_GRAY : C_LINE);
+    for (i = 0; i < SEL_N; i++)                          /* the page dots */
+        mrect(120 - (int32_t)SEL_N * 6 + 3 + (int32_t)i * 12, 180, 9, 5, i == sel_cur ? C_WHITE : sel_game[i] >= 0 ? C_GRAY : C_LINE);
     mctext(190, &FONT_S, cur >= 0 ? c->cap : "THE MYSTERY", C_AMB);
     mctext(207, &FONT_XS, sel_desc[sel_cur][0], C_WHITE);
     mctext(222, &FONT_XS, sel_desc[sel_cur][1], C_GRAY);
     {                                                    /* the arrows: turn PRESETS for another game */
         int32_t nudge = bob / 2;
         sel_arrow(6 - nudge, 100, 1, sel_cur > 0u ? C_WHITE : C_LINE);
-        sel_arrow(224 + nudge, 100, 0, sel_cur < 5u ? C_WHITE : C_LINE);
+        sel_arrow(224 + nudge, 100, 0, sel_cur < SEL_N - 1u ? C_WHITE : C_LINE);
     }
 }
 
@@ -15566,6 +15599,10 @@ static void draw(void)
         wn_bands(now);
         return;
     }
+    if (ui.state == ST_CD) {
+        cd_bands(now);
+        return;
+    }
     if (ui.state == ST_LOOK) {
         mv_bands(look_scene_perf, pp_on ? pp_ms() : now);
         return;
@@ -15809,6 +15846,8 @@ void app_frame(void)
         van_tick(now);
     if (ui.state == ST_WN)
         wn_tick(now);
+    if (ui.state == ST_CD)
+        cd_tick(now);
     if (ui.state != ST_SELECT && !(ui.state == ST_VAN && van_jam_on))
         { eo_sel_in = 0; eo_pad_vol = 0.0f; }     /* the select's bass pattern starts over on each visit, and the pad is off */
     if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN) {   /* the movie, the select and Simone's show: a frame about every 33 ms */
@@ -15949,7 +15988,7 @@ void app_frame(void)
     } else {
         eo_water = eo_van_water, eo_rev = 0, eo_sleep = 0;
     }
-    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK && ui.state != ST_WN) {
+    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD) {
         static uint32_t last_breath;
         uint32_t br = now / 600u;
         static uint32_t last_pose = 99u;
@@ -15996,7 +16035,7 @@ void app_frame(void)
             ui.redraw = 1;
         }
     }
-    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK && ui.state != ST_WN) {   /* the cat's animation */
+    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK && ui.state != ST_WN && ui.state != ST_CD) {   /* the cat's animation */
         static uint32_t last_pose = 99u, last_frame;
         uint32_t pose = eo_pose(now), fr = eo_frame(now, pose);
         if (copycat_level(eo_level())->contour) {    /* the contour: a note comes out, or the sounding one changes */
@@ -17507,7 +17546,66 @@ int app_expect(const char *what, int *got)
         *got = wn_sounding(&pl) >= 0 && WN_MEL(pl) ? (int)pl : 0;
     } else if (!strcmp(what, "wnsaid"))      /* how many lines he has said this visit */
         *got = (int)wn.said_n;
-    else if (!strcmp(what, "dim"))
+    else if (!strcmp(what, "cdph"))          /* Chord Detective: the phase (0 title, 1 brief, 2 listen, 3 pin, 4 solved, 5 wrong, 6 teach, 7 memo, 8 level up, 9 done) */
+        *got = (int)cd.ph;
+    else if (!strcmp(what, "cdlvl"))
+        *got = (int)cd.lvl;
+    else if (!strcmp(what, "cdprog"))        /* cases solved first try at this level */
+        *got = (int)cd.prog;
+    else if (!strcmp(what, "cdtop"))         /* levels passed (saved) */
+        *got = (int)CD_TOP;
+    else if (!strcmp(what, "cdlen"))
+        *got = (int)cd.p.n;
+    else if (!strcmp(what, "cdslot"))        /* the slot to pin next */
+        *got = (int)cd.slot;
+    else if (!strcmp(what, "cdcase"))
+        *got = (int)cd.p.cs;
+    else if (!strcmp(what, "cdhome"))        /* home, as semitones from C */
+        *got = (int)cd.p.home;
+    else if (!strcmp(what, "cdfx"))          /* the effect on screen: 0 none, 1 the smash zoom, 2 the whip */
+        *got = (int)cd.fx;
+    else if (!strcmp(what, "cdmoved"))       /* 1: home is not C */
+        *got = cd.p.home != 0;
+    else if (!strcmp(what, "cdsmash")) {     /* a test hook: he says the "slop" outburst now (it smashes in on his face) */
+        cd.smash_t = plat_ms() - 10000u;
+        cd_say(CD_L_ASIDE2[4], "", 0);
+        *got = (int)cd.fx;
+    } else if (!strcmp(what, "cdmutter"))
+        *got = (int)cd.mutter;
+    else if (!strcmp(what, "cdsaid"))
+        *got = (int)cd.said_n;
+    else if (!strcmp(what, "cdfit"))         /* the tallest of his lines in the words' box (pixels) */
+        *got = (int)cd_fit_max();
+    else if (!strcmp(what, "cdfitok"))       /* 1: every line fits the words' box above the key hint (72 pixels) */
+        *got = cd_fit_max() <= 72;
+    else if (!strcmp(what, "cdchord"))       /* the chord voices sounding now: how many */
+        *got = (eo_chord_note[0] >= 0) + (eo_chord_note[1] >= 0) + (eo_chord_note[2] >= 0);
+    else if (!strcmp(what, "cdrightkey"))    /* the key of the card to pin next */
+        *got = (int)cd_role_key(cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u]);
+    else if (!strcmp(what, "cdaside")) {     /* a test hook: the next right pin is an aside */
+        cd_force_aside = 1;
+        *got = 1;
+    } else if (!strncmp(what, "cdtopset", 8)) {   /* "cdtopsetN": the levels passed are N */
+        CD_TOP = (uint8_t)(what[8] - '0');
+        *got = (int)CD_TOP;
+    } else if (!strncmp(what, "cdprogset", 9)) {  /* "cdprogsetN": N cases already solved at this level */
+        cd.prog = (uint8_t)(what[9] - '0');
+        *got = (int)cd.prog;
+    } else if (!strcmp(what, "cdhitright")) {   /* test hooks, as a key pressed: the right card, a wrong one, the whole case right */
+        cd_press(1u << cd_role_key(cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u]), 0);
+        *got = 1;
+    } else if (!strcmp(what, "cdhitwrong")) {
+        const cd_level_t *lv = cd_level(cd.lvl);
+        uint32_t i, want = cd.p.r[cd.slot < cd.p.n ? cd.slot : 0u];
+        for (i = 0; i < cd_ncards(lv) && lv->cards[i] == want; i++)
+            ;
+        cd_press(1u << cd_role_key(lv->cards[i]), 0);
+        *got = 1;
+    } else if (!strcmp(what, "cdsolve")) {
+        while (cd.ph == CD_PIN && cd.slot < cd.p.n)
+            cd_press(1u << cd_role_key(cd.p.r[cd.slot]), 0);
+        *got = (int)cd.ph;
+    } else if (!strcmp(what, "dim"))
         *got = (int)dim;
     else
         return 0;

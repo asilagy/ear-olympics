@@ -1,0 +1,48 @@
+# Chord Detective: a wrong pin. The string goes to the case's absurd photo, then he plays what you pinned, what it was, and the whole case
+# with each card lit; the case does not count, and any key opens a new one. Also: the outburst (the smash zoom on his face) and his lines fit their box.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect state 16
+expect cdfitok 1
+tap PLAY
+wait 100
+tap PLAY
+wait 8000
+expect cdph 3
+expect cdhitwrong 1
+wait 50
+expect cdph 5
+expect cdchord 0
+wait 700
+shot cd_wrong.png
+wait 2600
+expect cdph 6
+wait 500
+expect cdchord 3
+shot cd_teach_yours.png
+wait 1400
+shot cd_teach_right.png
+wait 9000
+expect cdph 6
+expect cdchord 0
+expect cdprog 0
+shot cd_teach_done.png
+tap PLAY
+wait 100
+expect cdph 1
+expect cdsmash 1
+wait 300
+shot cd_smash.png
+wait 900
+expect cdfx 0
+shot cd_after_smash.png

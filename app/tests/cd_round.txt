@@ -1,0 +1,58 @@
+# Chord Detective: the raccoon's title, a case file (its opener), the progression, pinning each chord, the case solved (the whip), the next case.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+expect sel 6
+shot cd_select.png
+tap PLAY
+wait 100
+expect state 16
+expect cdph 0
+expect cdlvl 1
+expect cdtop 0
+shot cd_title.png
+tap PLAY
+wait 100
+expect cdph 1
+shot cd_brief.png
+tap PLAY
+wait 100
+expect cdph 2
+wait 1200
+expect cdchord 3
+peakreset
+wait 400
+# the chords are heard, and do not clip
+expect peak_db_min -20
+expect peak_db_max -1
+shot cd_listen.png
+wait 5600
+expect cdph 3
+expect cdslot 1
+shot cd_pin.png
+expect cdhitright 1
+wait 100
+expect cdslot 2
+expect cdchord 3
+shot cd_pinned.png
+expect cdsolve 4
+expect cdfx 2
+expect cdprog 1
+wait 500
+shot cd_whip.png
+wait 2000
+expect cdfx 0
+shot cd_solved.png
+wait 6000
+expect cdph 1
+tap HOME
+wait 100
+expect state 10
+expect sel 6

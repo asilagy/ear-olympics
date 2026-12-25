@@ -1,0 +1,79 @@
+# Chord Detective: the last case of level 1 solved, the level kept (saved), the promotion, level 2; then the minor key's memo (level 4),
+# home moving from level 6 on (the cards stay on their keys), and the last level's sign-off: every string goes to you.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 8000
+expect cdph 3
+expect cdprogset3 3
+expect cdsolve 4
+wait 5000
+expect cdph 8
+expect cdtop 1
+shot cd_levelup.png
+wait 800
+tap PLAY
+wait 100
+expect cdlvl 2
+expect cdph 1
+tap HOME
+wait 100
+expect cdtopset3 3
+tap PLAY
+wait 100
+expect cdlvl 4
+tap PLAY
+wait 100
+expect cdph 7
+shot cd_minor_memo.png
+tap PLAY
+wait 100
+expect cdph 1
+expect cdmoved 0
+tap HOME
+wait 100
+expect cdtopset5 5
+tap PLAY
+wait 100
+expect cdlvl 6
+tap PLAY
+wait 100
+expect cdph 7
+tap PLAY
+wait 100
+expect cdph 1
+expect cdmoved 1
+tap PLAY
+wait 8000
+expect cdph 3
+shot cd_moved_pin.png
+tap HOME
+wait 100
+expect cdtopset7 7
+tap PLAY
+wait 100
+expect cdlvl 8
+tap PLAY
+wait 100
+expect cdcase 7
+tap PLAY
+wait 9500
+expect cdph 3
+expect cdprogset5 5
+expect cdsolve 4
+wait 7000
+expect cdph 9
+expect cdtop 8
+shot cd_done.png

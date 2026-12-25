@@ -96,6 +96,18 @@ tap HOME
 wait 100
 expect state 10
 expect sel 5
+# the seventh and last tile is Chord Detective (state 16, 0.55.290); the cursor stops there; HOME comes back to its page
+turn PRESET 3
+wait 30
+expect sel 6
+shot select_chorddetective.png
+tap PLAY
+wait 100
+expect state 16
+tap HOME
+wait 100
+expect state 10
+expect sel 6
 turn PRESET -9
 wait 30
 expect sel 0
