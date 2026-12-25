@@ -96,8 +96,8 @@ tap HOME
 wait 100
 expect state 10
 expect sel 5
-# the seventh and last tile is Chord Detective (state 16, 0.55.293); the cursor stops there; HOME comes back to its page
-turn PRESET 3
+# the seventh tile is Chord Detective (state 16, 0.55.293); HOME comes back to its page
+turn PRESET 1
 wait 30
 expect sel 6
 shot select_chorddetective.png
@@ -108,6 +108,18 @@ tap HOME
 wait 100
 expect state 10
 expect sel 6
+# the eighth and last tile is Tuna Tuner (state 17, 0.55.295); the cursor stops there; HOME comes back to its page
+turn PRESET 3
+wait 30
+expect sel 7
+shot select_tunatuner.png
+tap PLAY
+wait 100
+expect state 17
+tap HOME
+wait 100
+expect state 10
+expect sel 7
 turn PRESET -9
 wait 30
 expect sel 0
