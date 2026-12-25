@@ -1,4 +1,4 @@
-# Tuna Tuner: design draft (0.55.295)
+# Tuna Tuner: design draft (0.55.303, the fun pass)
 
 **Status: DRAFT.** Built on the branch `claude/tuna-tuner` and checked in the host simulator only. Nothing here has run
 on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change. The lines are on their
@@ -24,6 +24,31 @@ rare slips ask it, never answer it.
 themselves, the way he always lets things go slack, and this time he has to hold them. His last line: "I'm going to keep
 holding it. I think that's the brave part."
 
+## The fun pass (0.55.303, DRAFT)
+
+After the owner's first try (25 Dec: "they all work, but none of them are particularly fun"), three changes to buck the
+hear-it, name-it, buzzer loop:
+
+1. **He is the one who's wrong.** Every round he hands you a line he tuned himself and swears it's perfect ("Tuned it
+   myself this morning. Perfect. You can check it. To be polite."). You are not taking a test: you are saving him from
+   embarrassment in front of the tuna. A right answer is his sheepish thanks ("34 cents from glory. Thank you. I'll tell
+   everyone I did it."), the number being how far off *he* was.
+2. **A miss is a joke you get to see.** Lock it in out of tune and he serenades the tuna with it, held, so the wobble is
+   plain (2.6 s), swaying, notes drifting off his head. The tuna surfaces and suffers by how far off it is: up to 25
+   cents it winces and sweats, up to 60 it clamps its fins over where its ears would be and trembles, past 60 it faints
+   belly up with an X for an eye. Then a breath, the right version (2 s), and the tuna recovers, with a small heart.
+   Every mistake still plays the right answer, now as the punchline's second half. On a right answer the tuna pops up
+   and waves a fin.
+3. **Trust rounds.** About one round in five from level 2 (never a level's first round, never two within three, never
+   on the slipping level 10) he really did tune it right: within a third of the window. Since he always says it's
+   perfect, the words never give it away. Leave it alone and press PLAY and he nearly cries ("You didn't touch it. You
+   trusted me. Nobody trusts me."). Turn it out of tune and it breaks ("It was perfect when I gave it to you. Let's ask
+   the tuna. Tuna, brace."). This teaches the thing beginners skip: in tune is a sound too, not only the absence of a
+   task.
+
+The first round of level 1 has an explaining line: "I tuned my line. It's perfect. If it wobbles, it isn't. Turn K1 till
+it stops. Then PLAY."
+
 ## A round
 
 1. The root sounds alone (0.9 s, its key lit on the keyboard), then his fishing line joins it, out of tune by 15 to 60
@@ -38,9 +63,9 @@ where each line was and how many cents off ("3 CENTS SHARP"). About one right an
 go, very gently (his second pose; his left side is cut by the frame there, so the picture is placed at the screen's left
 edge and he reads as half out of the shot).
 
-**Miss:** every mistake plays the right answer. Plucked, so the two halves are heard apart: first the root and the line
-as they should be (the tuner's marker on the centre), then as you left them (the marker where you were). Then any key
-starts a new round; the missed one does not count.
+**Miss:** every mistake plays the right answer (see the fun pass): first his serenade as you left it, held, then a
+breath, then as it should be. The tuner shows THE SERENADE with the marker where you were, then AS IT SHOULD BE with it
+on the centre. Then any key starts a new round; the missed one does not count.
 
 **What is in tune:** the equal-tempered interval above the root (unison, fourth, fifth, octave, twelfth). A pure fifth
 is 2 cents wide of that and a pure fourth 2 cents narrow, well inside every window, so tuning by the beats works.

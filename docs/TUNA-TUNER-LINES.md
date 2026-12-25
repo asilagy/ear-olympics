@@ -1,4 +1,4 @@
-# Tuna Tuner: the bear's dialogue sheet (DRAFT, 0.55.295)
+# Tuna Tuner: the bear's dialogue sheet (DRAFT, 0.55.303)
 
 **Read me.** Every line the bear says in Tuna Tuner, as it is in `app/eo_tt_game.h`. Status: every line is a *draft*,
 written for the first build and not yet reviewed. `#` is filled in with a number (the visit, the level or the cents).
@@ -12,39 +12,48 @@ underneath leaks out: is his peace courage, or avoidance?
 
 | ID | When | Line | Status |
 |---|---|---|---|
-| TT-001 | First visit this power-on | Hello. I'm going to tune my line now. I've told the tuna. They deserve to know. | draft |
+| TT-001 | First visit this power-on | Hello. I've tuned my line. It's perfect. I'd still like a second opinion. Yours, not the tuna's. The tuna is biased. | draft (0.55.303) |
 | TT-002 | Second visit | You came back. I'm sorry about last time. I don't know what I did, but I'm sorry. | draft |
 | TT-003 | Third visit on | Visit #. I've been practicing my apology. To the tuna. It went well, I think. | draft |
 
-## A round
+## A round (0.55.303: he always says he tuned it perfectly; on a trust round he did)
 
 | ID | When | Line | Status |
 |---|---|---|---|
-| TT-010 | A round starts | Here's the root. Bring my line to it. Gently. It's under enough tension already. | draft |
-| TT-011 | A round starts | Turn the knob till they agree. Nobody has to win. | draft |
-| TT-012 | A round starts | Listen for the wobble. A wobble is two notes that haven't made peace yet. | draft |
-| TT-013 | A round starts | Root first. Then my line. Then, if everyone's comfortable, we tune. | draft |
-| TT-014 | A key: again from the root | Once more, from the root. Take all the time you need. I'm not going anywhere. I'm a bear. | draft |
+| TT-009 | The first round of level 1 | I tuned my line. It's perfect. If it wobbles, it isn't. Turn K1 till it stops. Then PLAY. | draft |
+| TT-010 | A round starts | Tuned it myself this morning. Perfect. You can check it. To be polite. | draft |
+| TT-011 | A round starts | Perfect pitch. Bears have it. I read that. No need to turn anything. Probably. | draft |
+| TT-012 | A round starts | I tuned this one by feel. My feelings are very accurate. Mostly. | draft |
+| TT-013 | A round starts | Done. Tuned. I'd stake my reputation on it. I don't have one. Check it anyway. | draft |
+| TT-015 | A round starts | This one's flawless. I hummed it to the tuna and it didn't swim away. Right away. | draft |
+| TT-014 | A key: again from the root | Once more from the root. Take your time. I'm a bear. I have all winter. | draft |
 
 ## Right
 
 | ID | When | Line | Status |
 |---|---|---|---|
-| TT-020 | In tune | In tune. Thank you. I'll tell the tuna it was done with care. | draft |
-| TT-021 | In tune | There. Nobody got hurt. That's all I ask of a morning. | draft |
-| TT-022 | In tune | The wobble's gone. The line is at peace. So is the tuna. So am I, mostly. | draft |
-| TT-023 | In tune (# = cents off, the worst line) | # cents off. I don't know what a cent is. It sounded kind. | draft |
-| TT-024 | In tune | Perfect. Sorry. Was that too loud? I get excited. | draft |
+| TT-020 | You fixed it | Oh. It sounds different now. Better different. Thank you for not saying anything. | draft |
+| TT-021 | You fixed it | So it was a little off. A little. Thank you for saving me in front of the tuna. | draft |
+| TT-023 | You fixed it (# = how far off he was, the worst line) | # cents from glory. Thank you. I'll tell everyone I did it. | draft |
+| TT-024 | You fixed it | There. Nobody got hurt. That's all I ask of a morning. | draft |
+| TT-025 | You fixed it | The wobble's gone. The tuna stopped making that face. Thank you. | draft |
+| TT-026 | Trust round, untouched | You didn't touch it. You trusted me. Nobody trusts me. I'm going to cry a little. Sorry. | draft |
+| TT-027 | Trust round, untouched | You just listened and said yes. It really was perfect. I'll be insufferable for days. Gently insufferable. | draft |
+| TT-028 | Trust round, turned and left right | You checked it and left it right. It WAS perfect. I knew it. I didn't know it. I hoped it. | draft |
 
-## Wrong (then the lesson: as it should be, then as you left it)
+## Wrong: the serenade, then the fix
 
 | ID | When | Line | Status |
 |---|---|---|---|
-| TT-030 | Left sharp | A little sharp. Too much tension. I know the feeling. Here's where it wanted to be. | draft |
-| TT-031 | Left sharp | Sharp. You pulled it a bit tight. It forgives you. Listen. | draft |
-| TT-032 | Left flat | A little flat. We were too gentle. That happens to me a lot. Here's where it wanted to be. | draft |
-| TT-033 | Left flat | Flat. It went slack. I understand that more than I should. Listen. | draft |
-| TT-034 | Two lines or more out | Some of them aren't at peace yet. That's on me. First how it should be, then how we left it. | draft |
+| TT-030 | Left sharp | Sharp? No. Let me sing it to the tuna and we'll see. Tuna, this one's for you. | draft |
+| TT-031 | Left sharp | I'll play it for the tuna. The tuna is a fair judge. Oh. Oh no. | draft |
+| TT-032 | Left flat | Flat? I'll let the tuna decide. Tuna, I wrote this for you. Sort of. | draft |
+| TT-033 | Left flat | Let's ask the tuna. Tuna, please enjoy this. Please. | draft |
+| TT-034 | Two lines or more out | Let's ask the tuna. Tuna, a medley. All of them at once. I'm so sorry. | draft |
+| TT-035 | Trust round, turned out of tune | It was perfect when I gave it to you. Let's ask the tuna. Tuna, brace. | draft |
+| TT-036 | The fix starts | And now as it should be. Look. It's recovering. | draft |
+| TT-037 | The fix starts | There. That's the one. The tuna forgives us. Mostly you. | draft |
+| TT-038 | The fix starts | This is the right one. The tuna says thank you. In tuna. | draft |
 
 ## Level up and the end
 

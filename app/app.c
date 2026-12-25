@@ -17873,6 +17873,24 @@ int app_expect(const char *what, int *got)
         *got = 1;
     } else if (!strcmp(what, "ttoldsave")) { /* a test hook: the settings saved as the record from before the newer games' bytes (52 bytes) */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V6_SIZE);
+    } else if (!strcmp(what, "tttrust")) {   /* a test hook: the next round is a trust round (he tuned it right) */
+        tt_force_trust = 1;
+        *got = 1;
+    } else if (!strcmp(what, "ttnotrust")) { /* a test hook: the next round is not one */
+        tt_force_trust = 2;
+        *got = 1;
+    } else if (!strcmp(what, "tttrustnow"))  /* 1: this round is a trust round */
+        *got = (int)tt.trust;
+    else if (!strcmp(what, "ttturned"))      /* 1: a knob was turned this round */
+        *got = (int)tt.turned;
+    else if (!strcmp(what, "ttface"))        /* the tuna: 0 under water, 1 happy, 2 wincing, 3 fins over its ears, 4 fainted, 5 relieved */
+        *got = (int)tt_face(plat_ms());
+    else if (!strcmp(what, "ttmistune80")) { /* a test hook: line 1 left 80 cents flat */
+        tt.c[0] = -80;
+        *got = 1;
+    } else if (!strcmp(what, "ttmistune15")) {   /* a test hook: line 1 left 15 cents sharp (past level 2's window) */
+        tt.c[0] = 15;
+        *got = 1;
     } else if (!strcmp(what, "ttslip")) {    /* a test hook: the next right answer is a slip */
         tt_force_slip = 1;
         *got = 1;
