@@ -1,0 +1,71 @@
+# Beep Sweep, the streak: he gets more and more impressed, and five finds in a row is a jackpot (a chest, a run up the keys, and it
+# counts twice). A miss after a streak of three or more gets his dolphin callback, and the streak starts again.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstopset2 2
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect bslvl 3
+expect bshunchoff 1
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 50
+expect bsstreak 1
+tap PLAY
+wait 100
+expect bshunchoff 1
+wait 2000
+expect bshitright 1
+wait 50
+expect bsstreak 2
+tap PLAY
+wait 100
+wait 2000
+expect bshitright 1
+wait 50
+expect bsstreak 3
+shot bs_streak3.png
+tap PLAY
+wait 2100
+expect bshitwrong 1
+wait 50
+expect bsstreak 0
+expect bsph 3
+shot bs_lost.png
+wait 10000
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 100
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 100
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 100
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 100
+expect bsstreak 4
+expect bsprogset0 0
+tap PLAY
+wait 2000
+expect bshitright 1
+wait 50
+expect bsstreak 5
+expect bsjackpot 1
+expect bsitem 12
+expect bsprog 2
+wait 600
+shot bs_jackpot.png

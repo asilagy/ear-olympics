@@ -17,19 +17,21 @@ enum { BS_TITLE, BS_LISTEN, BS_RIGHT, BS_TEACH, BS_NEXT, BS_UP, BS_DONE };
 #define BS_SWEEP0 1800u                  /* the sweep starts this long after the treasure tone does */
 #define BS_TEACH0 500u                   /* a miss: a dull clunk first, then the whole thing again */
 #define BS_RIGHT_MS 2400u                /* a find: his line, then the next sweep by itself (any key goes on sooner) */
-enum { BX_NONE, BX_COIN, BX_SHELL, BX_FORK, BX_CAP, BX_FLIP, BX_KEY, BX_RING };   /* what the dig turns up */
-enum { BW_HIT, BW_FALSE, BW_NEAR, BW_MISSED };   /* how a sweep ended */
+enum { BX_NONE, BX_COIN, BX_SHELL, BX_FORK, BX_CAP, BX_FLIP, BX_KEY, BX_FORK440, BX_BOTTLE, BX_GARY, BX_JETSKI, BX_JELLY, BX_CHEST };   /* what the dig turns up */
+enum { BW_HIT, BW_FALSE, BW_NEAR, BW_MISSED, BW_HUNCH };   /* how a sweep ended (BW_HUNCH: you dug where he shouted) */
 
 static PLAT_POOL struct {
     bs_sweep_t s;
     uint8_t ph, lvl, prog, playing, swept, how, item, visits, said_n, slip_done, slip_ago, near_past, dug;
-    uint8_t last_line[10];               /* per line set: the last one said, so none repeats back to back */
+    uint8_t hunch_said, hunch_seen, beaten, streak, jackpot, chain, hole_x;   /* his hunches (shouted this sweep; met this visit; ignored rightly), the streak, the dig ladder */
+    uint8_t last_line[12];               /* per line set: the last one said, so none repeats back to back */
     uint16_t dig_t;                      /* when the dig was, in ms into the sweep */
     uint32_t t0, s0;                     /* when the phase began; where the sweep starts in the sequence (ms) */
     const char *line;
     char buf[160];                       /* a line with the level filled in (the longest line is about 120 characters) */
 } bs;
 static uint8_t bs_force_slip;            /* a test hook: the next find is a near slip */
+static uint8_t bs_force_hunch;           /* a test hook: 1 the next sweep has a hunch, 2 it has none */
 
 /* ---- his lines (all DRAFT, for Andrew to shape; '#' is the level) */
 static const char *const BS_L_HELLO[] = {"Namaste, friend. The beach has a frequency today. I'll tune in the treasure tone. You dig when it comes back."};
@@ -46,13 +48,32 @@ static const char *const BS_L_UP[] = {"Level #! Your vibration went up, man. I c
 static const char *const BS_L_MUSE[] = {"I tune to 432. It's the frequency of the universe. The FM-1 says 440. We're working on it.", "It's all relative, man.", "I don't own a watch. Time is a wave. Also the tide took my watch.", "I'm thriving. I wrote it in the sand this morning. The tide took it. Which is also thriving."};
 /* the near slips: the bible has the divorce almost slip once in his whole arc; these are candidates, rare (one a visit at most, from level 3) */
 static const char *const BS_L_SLIP[] = {"My ex... cellent detector. My excellent detector. Let's go.", "I'm here every other weekend. I mean every day. Every day. It's a figure of speech.", "Some things you bury on purpose, man. Anyway! Sweeping!", "She used to say I only hear what I want to hear. The sea. The sea said that. Next."};
-static const char *const BS_L_RING[] = {"Oh. A ring. Somebody's ring. Not mine. I don't wear one, because of the sand. Next spot!"};
+/* his hunches (0.55.303): mid-sweep he is sure, out loud, and wrong. Your ear is how you catch him */
+static const char *const BS_L_HUNCH[] = {"Ooh. Ooh! THIS one. I can feel it in my shell!", "Wait wait wait. Here! It's here! Trust me!", "My claws are tingling. That means treasure. Usually. Sometimes."};
+static const char *const BS_L_TRUSTED[] = {"You trusted my hunch! Nobody trusts my hunch. It's a jellyfish. It's not happy. Here's where the tone really was.", "We dug where I felt it. A jellyfish. It feels betrayed. So do I. Here's the real spot."};
+static const char *const BS_L_BEATEN[] = {"You ignored my hunch. And you were right. I'm going to journal about that.", "My hunch was wrong again. So my hunches are consistent. That's a skill.", "Zero for three on hunches. I'm going to start hunching the other way.", "My gut says that was luck. My gut has been wrong all day."};
+/* the streak: he gets more and more impressed (index: the streak; 0 none); five in a row is a jackpot */
+static const char *const BS_L_STREAK[] = {0, 0, "Two in a row. The sand is starting to talk to you.", "Three in a row! You're like a dolphin.", "Four. You're like a dolphin with a degree.",
+                                          "FIVE IN A ROW. A treasure chest! The universe says that counts twice. I don't make the rules.", "Six. I've run out of animals. You're like... you.",
+                                          "Seven. I need to sit down. I'm a crab. I'm always sitting down."};
+static const char *const BS_L_JACKPOT2[] = {"TEN. Another chest. I'm crying, but it's beach water. It counts twice too."};
+static const char *const BS_L_LOST[] = {"The dolphin has left the beach. That's okay. Dolphins come back. Here's where it was."};
+/* the dig ladder (0.55.303): every wrong dig in a visit turns up something stranger than the last, then the old ones come round */
+static const struct { uint8_t item; const char *line; } BS_CHAIN[] = {
+    {BX_CAP, "A bottle cap. Which is also treasure, if you think about it. Don't think about it. Listen again."},
+    {BX_FLIP, "A flip-flop! Somebody's journey. Not ours. Here's the treasure tone again."},
+    {BX_FORK440, "A tuning fork. Tuned to 440. Ugh. Bury it. Deeper. Here's the real tone."},
+    {BX_BOTTLE, "A message in a bottle. It's in my handwriting. I don't remember writing it. Rebury it. Here's the tone."},
+    {BX_GARY, "Oh. Hey, Gary. Gary's my cousin. He lives down there. Sorry, Gary. Here's where the tone was."},
+    {BX_JETSKI, "A whole jet ski. How. HOW did you dig up a jet ski. Here's the tone again."},
+};
+#define BS_CHAIN_BOTTLE 3u                /* (the bottle is his near slip: it counts as the visit's one) */
 static const char *const BS_L_MEMO4[] = {"My detector found a spot with really good energy. It pings there. It's a tiny bit off. Off is fine. Off is a vibe."};
 static const char *const BS_L_MEMO5[] = {"New thing. The tone slides around now, like a seagull. Dig when it lands on the treasure tone."};
 static const char *const BS_L_MEMO6[] = {"Sample and hold, man. The beeps jump around fast, like thoughts. Let them go by. Dig on the one."};
 static const char *const BS_L_DONE[] = {"Every grain on this beach is a treasure, man. You just found the ones that beep."};
 #define BS_NL(a) (sizeof(a) / sizeof(a[0]))
-enum { BL_BACK, BL_TUNE, BL_SWEEP, BL_RIGHT, BL_FALSE, BL_MISSED, BL_UP, BL_MUSE, BL_SLIP, BL_NEAR };
+enum { BL_BACK, BL_TUNE, BL_SWEEP, BL_RIGHT, BL_FALSE, BL_MISSED, BL_UP, BL_MUSE, BL_SLIP, BL_NEAR, BL_HUNCH, BL_TRUSTED };
 
 static void bs_say(const char *s, uint32_t num)   /* he says it: '#' becomes num */
 {
@@ -144,6 +165,13 @@ static void bs_round(void)
 {
     eo_seed_once();
     bs_generate(bs.lvl, 0xFFu, &eo_seed, &bs.s);
+    if (bs_force_hunch == 1u || (bs_force_hunch == 0u && bs.lvl >= 2u && bs.lvl != 4u && (!bs.hunch_seen || eo_rng(&eo_seed) % 5u < 2u)))
+        bs_add_hunch(&bs.s, &eo_seed);   /* from level 2 (not on 4, where the detector's ping is the joke): about two sweeps in five, and the first one of a visit */
+    bs_force_hunch = 0;
+    if (bs.s.hunch != 0xFFu)
+        bs.hunch_seen = 1;
+    bs.hunch_said = 0;
+    bs.jackpot = 0;
     bs.ph = BS_LISTEN;
     bs.how = BW_HIT;
     bs.item = BX_NONE;
@@ -222,9 +250,20 @@ static void bs_begin_level(void)         /* a level with something new: he says 
     bs_round();
 }
 
-static void bs_chime(uint32_t up)        /* a find: a bright little rise; a level up: a longer one */
+static void bs_chime(uint32_t up)        /* a find: a bright little rise; a level up: a longer one; 2: a jackpot, a run up the keys */
 {
     seq_on = 0;
+    if (up == 2u) {
+        static const uint8_t RUN[7] = {7, 11, 14, 19, 23, 26, 26};
+        uint32_t i;
+        for (i = 0; i < 7u; i++)
+            mv_sfx(i, i * 90u, i == 6u ? 600u : 80u, RUN[i], V_BELL);
+        seq_n = 7;
+        seq_end = 1200;
+        eo_seq_start(0, 0);
+        bs.playing = 0;
+        return;
+    }
     mv_sfx(0, 0, 110, 19, V_BELL);
     mv_sfx(1, 110, 110, 23, V_BELL);
     mv_sfx(2, 220, up ? 160u : 240u, 26, V_BELL);
@@ -250,11 +289,21 @@ static void bs_found(void)               /* the dig found the treasure */
     bs.how = BW_HIT;
     bs.item = (uint8_t)(BX_COIN + r % 3u);
     bs.near_past = (uint8_t)(bs.s.near != 0xFFu && lv->near == 1u && bs.s.near < bs.s.hit);
-    bs_chime(0);
-    bs.prog++;
-    app_say("FOUND IT", "");
+    bs.streak = (uint8_t)(bs.streak < 99u ? bs.streak + 1u : 99u);
+    bs.jackpot = (uint8_t)(bs.streak % 5u == 0u);
+    bs_chime(bs.jackpot ? 2u : 0u);
+    bs.prog = (uint8_t)(bs.prog + (bs.jackpot ? 2u : 1u));   /* a chest counts twice */
+    app_say(bs.jackpot ? "JACKPOT" : "FOUND IT", "");
     bs.slip_ago = (uint8_t)(bs.slip_ago < 99u ? bs.slip_ago + 1u : 99u);
-    if (bs_force_slip || (bs.lvl >= 3u && !bs.slip_done && bs.slip_ago >= 3u && r / 7u % 6u == 0u)) {   /* (one a visit at most) */
+    if (bs.jackpot) {
+        bs.item = BX_CHEST;
+        bs_say(bs.streak == 5u ? BS_L_STREAK[5] : BS_L_JACKPOT2[0], 0);
+    } else if (bs.s.hunch != 0xFFu) {    /* he shouted at the wrong one, and you didn't listen to him */
+        bs.beaten = (uint8_t)(bs.beaten < 99u ? bs.beaten + 1u : 99u);
+        bs_say(BS_L_BEATEN[bs.beaten <= 3u ? bs.beaten - 1u : 3u], 0);
+    } else if (bs.streak >= 2u && bs.streak <= 7u && (bs.streak >= 3u || r % 2u == 0u))
+        bs_say(BS_L_STREAK[bs.streak], 0);
+    else if (bs_force_slip || (bs.lvl >= 3u && !bs.slip_done && bs.slip_ago >= 3u && r / 7u % 6u == 0u)) {   /* (one a visit at most) */
         bs_force_slip = 0;
         bs.slip_done = 1;
         bs.slip_ago = 0;
@@ -276,22 +325,30 @@ static void bs_miss(uint32_t how, int32_t dug)   /* a wrong dig, or none: the wh
     if (bs.prog)
         bs.prog--;                       /* a miss costs one find (no guessing your way through) */
     bs.item = BX_NONE;
-    if (how == BW_NEAR)
+    if (how == BW_HUNCH) {               /* you trusted him */
+        bs.item = BX_JELLY;
+        bs_say(bs_pick(BL_TRUSTED, BS_L_TRUSTED, BS_NL(BS_L_TRUSTED)), 0);
+    } else if (bs.streak >= 3u && how != BW_NEAR)
+        bs_say(BS_L_LOST[0], 0);
+    else if (how == BW_NEAR)
         bs_say(bs_pick(BL_NEAR, BS_L_NEAR, BS_NL(BS_L_NEAR)), 0);
     else if (how == BW_MISSED)
         bs_say(bs_pick(BL_MISSED, BS_L_MISSED, BS_NL(BS_L_MISSED)), 0);
-    else if (bs.lvl >= 3u && !bs.slip_done && eo_rng(&eo_seed) % 8u == 0u) {   /* the ring: a near slip of its own (it counts as the visit's one) */
-        bs.slip_done = 1;
-        bs.item = BX_RING;
-        bs_say(BS_L_RING[0], 0);
+    else if (bs.chain < BS_NL(BS_CHAIN)) {   /* the dig ladder: each wrong dig of a visit turns up something stranger */
+        bs.item = BS_CHAIN[bs.chain].item;
+        if (bs.chain == BS_CHAIN_BOTTLE)
+            bs.slip_done = 1;
+        bs_say(BS_CHAIN[bs.chain].line, 0);
+        bs.chain++;
     } else {
         const char *l = bs_pick(BL_FALSE, BS_L_FALSE, BS_NL(BS_L_FALSE));
         static const uint8_t IT[4] = {BX_CAP, BX_NONE, BX_FLIP, BX_KEY};
         bs.item = IT[bs.last_line[BL_FALSE] & 3u];
         bs_say(l, 0);
     }
+    bs.streak = 0;
     bs_load(1);
-    app_say(how == BW_MISSED ? "MISSED IT" : "NOT THE TONE", "LISTEN AGAIN");
+    app_say(how == BW_MISSED ? "MISSED IT" : how == BW_HUNCH ? "HE WAS WRONG" : "NOT THE TONE", "LISTEN AGAIN");
 }
 
 static void bs_dig(void)                 /* any key, during the sweep */
@@ -310,7 +367,7 @@ static void bs_dig(void)                 /* any key, during the sweep */
         return;
     }
     k = bs_dug_step(&bs.s, t);
-    bs_miss(k >= 0 && k == (int32_t)bs.s.near ? BW_NEAR : BW_FALSE, k);
+    bs_miss(k >= 0 && k == (int32_t)bs.s.near ? BW_NEAR : bs.s.hunch != 0xFFu && t >= bs.s.hunch_a && t <= bs.s.hunch_b ? BW_HUNCH : BW_FALSE, k);
 }
 
 static void bs_after(void)               /* a find's line is done: the next sweep, or the level is passed */
@@ -390,6 +447,11 @@ static void bs_tick(uint32_t now)
         bs_say(bs_pick(BL_SWEEP, BS_L_SWEEP, BS_NL(BS_L_SWEEP)), 0);   /* the sweep begins */
         app_say("SWEEPING", "DIG WHEN YOU HEAR IT");
     }
+    if (bs.ph == BS_LISTEN && bs.playing && seq_on && !bs.hunch_said && bs.s.hunch != 0xFFu && seq_pos >= bs.s0 + bs.s.hunch_a) {
+        bs.hunch_said = 1;               /* he is sure. He is wrong */
+        bs_say(bs_pick(BL_HUNCH, BS_L_HUNCH, BS_NL(BS_L_HUNCH)), 0);
+        app_say("THIS ONE", "HE SAYS");
+    }
     if (bs.playing && !seq_on) {         /* the sequence is over */
         bs.playing = 0;
         if (bs.ph == BS_LISTEN)          /* the whole sweep went by and nobody dug */
@@ -422,6 +484,14 @@ static void bs_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 /* ---- the beach: the sky, the sea, the sand, the crab sweeping left to right, what he digs up, and what he says */
 #define BS_INK EO_RGB(240, 110, 70)
 #define BS_SAND EO_RGB(214, 190, 140)
+static int bs_hunching(void)             /* he is shouting his hunch now (about a second, from the moment it starts) */
+{
+    uint32_t t;
+    if (bs.ph != BS_LISTEN || bs.s.hunch == 0xFFu || !seq_on || !bs.playing || seq_pos < bs.s0)
+        return 0;
+    t = seq_pos - bs.s0;
+    return t >= bs.s.hunch_a && t < bs.s.hunch_a + 1000u;
+}
 static uint32_t bs_sweep_ms(void)        /* how far into the sweep the sequence is (0 before it) */
 {
     if (!seq_on || !bs.playing || seq_pos < bs.s0)
@@ -465,9 +535,47 @@ static void bs_item(uint32_t it, int32_t x, int32_t y)   /* a found thing, drawn
         mrect(x - 2, y - 1, 13, 3, EO_RGB(150, 110, 70));
         mrect(x + 8, y + 2, 2, 3, EO_RGB(150, 110, 70));
         break;
-    case BX_RING:
-        mdisc(x, y, 7, EO_RGB(250, 205, 60));
-        mdisc(x, y, 4, BS_SAND);
+    case BX_FORK440:                     /* the wrong tuning fork, labelled */
+        mrect(x - 6, y - 12, 3, 14, EO_RGB(160, 160, 170));
+        mrect(x + 3, y - 12, 3, 14, EO_RGB(160, 160, 170));
+        mrect(x - 6, y + 1, 12, 3, EO_RGB(160, 160, 170));
+        mrect(x - 1, y + 3, 3, 10, EO_RGB(140, 140, 150));
+        mtext(x + 9, y - 6, &FONT_XS, "440", EO_RGB(150, 40, 40));
+        break;
+    case BX_BOTTLE:                      /* a message in a bottle */
+        mrect(x - 12, y - 5, 20, 11, EO_RGB(60, 140, 90));
+        mrect(x + 8, y - 2, 6, 5, EO_RGB(60, 140, 90));
+        mrect(x + 14, y - 2, 2, 5, EO_RGB(150, 110, 70));
+        mrect(x - 8, y - 3, 11, 6, EO_RGB(240, 230, 200));
+        break;
+    case BX_GARY:                        /* his cousin, half his size, with a smaller detector */
+        cast_paint(BS_CRAB, 0u, x - 24, y - 26, 1, 2);
+        break;
+    case BX_JETSKI:
+        mrect(x - 22, y - 2, 40, 9, EO_RGB(230, 230, 235));
+        mrect(x - 18, y + 4, 36, 4, EO_RGB(200, 40, 40));
+        mrect(x - 4, y - 10, 10, 8, EO_RGB(40, 40, 50));
+        mrect(x + 4, y - 14, 3, 6, EO_RGB(40, 40, 50));
+        mrect(x + 18, y, 6, 5, EO_RGB(230, 230, 235));
+        break;
+    case BX_JELLY: {                     /* a jellyfish, and it is not happy */
+        int32_t i;
+        mdisc(x, y, 10, EO_RGB(230, 130, 200));
+        mrect(x - 10, y + 1, 21, 10, BS_SAND);
+        for (i = -7; i <= 7; i += 4)
+            mrect(x + i, y + 1, 2, 9 + ((i + 7) / 4 % 2) * 3, EO_RGB(230, 130, 200));
+        mrect(x - 5, y - 5, 3, 1, C_BLACK);  /* the eyebrows: cross */
+        mrect(x + 2, y - 5, 3, 1, C_BLACK);
+        mrect(x - 4, y - 3, 2, 2, C_BLACK);
+        mrect(x + 3, y - 3, 2, 2, C_BLACK);
+        break;
+    }
+    case BX_CHEST:                       /* the jackpot: a chest, open, gold inside */
+        mrect(x - 16, y - 4, 32, 16, EO_RGB(130, 80, 40));
+        mrect(x - 16, y - 4, 32, 3, EO_RGB(90, 55, 25));
+        mrect(x - 16, y - 14, 32, 8, EO_RGB(150, 95, 50));
+        mrect(x - 12, y - 8, 24, 5, EO_RGB(250, 205, 60));
+        mrect(x - 2, y, 4, 5, EO_RGB(250, 205, 60));
         break;
     }
 }
@@ -500,14 +608,25 @@ static void bs_scene(uint32_t now)
         cx = 72;
     for (i = 0; i + 14u < (uint32_t)cx && (bs.ph == BS_LISTEN || bs.ph == BS_TEACH || bs.ph == BS_RIGHT); i += 14u)
         mrect((int32_t)i + 30, 150 - (int32_t)((i / 14u) & 1u) * 4, 4, 2, EO_RGB(180, 155, 110));   /* his footprints */
-    if (bs.ph == BS_RIGHT || (bs.ph == BS_TEACH && bs.how != BW_MISSED)) {   /* the hole, and what came out of it */
-        int32_t hx = cx + 70;
-        mdisc(hx, 148, 10, EO_RGB(150, 120, 80));
-        if (bs.item)
-            bs_item(bs.item, hx, 128 - (int32_t)((now - bs.t0) < 400u ? (400u - (now - bs.t0)) / 40u : 0u));
+    {                                    /* where the dig was: the hole stays there, even while the replay walks him past it */
+        int32_t hx = 8 + (int32_t)((bs.dig_t < span ? bs.dig_t : span) * 136u / span) + 70;
+        bs.hole_x = (uint8_t)(hx < 40 ? 40 : hx > 214 ? 214 : hx);
     }
-    if (eo_res_ok())
-        cast_paint(BS_CRAB, bs.ph == BS_RIGHT || bs.ph == BS_UP || bs.ph == BS_DONE ? 1u : 0u, cx, 82 - (int32_t)((now / 300u) & 1u), 1, 1);
+    if (bs.ph == BS_RIGHT || (bs.ph == BS_TEACH && bs.how != BW_MISSED))
+        mdisc(bs.hole_x, 148, 10, EO_RGB(150, 120, 80));
+    {
+        int32_t hop = bs_hunching() ? (int32_t)((now / 90u) & 1u) * 6 : 0;   /* his hunch: he hops on the spot */
+        if (eo_res_ok())
+            cast_paint(BS_CRAB, bs.ph == BS_RIGHT || bs.ph == BS_UP || bs.ph == BS_DONE || hop ? 1u : 0u, cx, 82 - (int32_t)((now / 300u) & 1u) - hop, 1, 1);
+        if ((bs.ph == BS_RIGHT || (bs.ph == BS_TEACH && bs.how != BW_MISSED)) && bs.item)   /* what came out of the hole: in front of him */
+            bs_item(bs.item, bs.hole_x, 124 - (int32_t)((now - bs.t0) < 400u ? (400u - (now - bs.t0)) / 40u : 0u));
+        if (hop || bs_hunching()) {      /* and says so, in a bubble */
+            int32_t bx = cx + 52 > 150 ? 150 : cx + 52;
+            mrect(bx, 94, 86, 22, C_WHITE);
+            mrect(bx - 4, 110, 6, 4, C_WHITE);
+            mtext(bx + 43 - text_w(&FONT_S, "THIS ONE!") / 2, 96, &FONT_S, "THIS ONE!", C_BLACK);
+        }
+    }
     if (bs_ping()) {                     /* the detector pings at the good-energy spot */
         int32_t r;
         for (r = 0; r < 3; r++) {
@@ -538,8 +657,22 @@ static void bs_scene(uint32_t now)
         switch (bs.ph) {
         case BS_TITLE: h = "READY"; t = "PLAY: BEGIN  K1: LEVEL"; break;
         case BS_LISTEN: h = bs_ref_sounding() ? "TUNING" : seq_on && seq_pos >= bs.s0 ? "SWEEPING" : "TUNED"; t = seq_on && seq_pos >= bs.s0 ? "ANY KEY: DIG" : "THE TREASURE TONE"; break;
-        case BS_RIGHT: h = "FOUND"; t = ""; break;
-        case BS_TEACH: h = bs.how == BW_MISSED ? "MISSED" : "NOT IT"; t = bs.playing ? "LISTEN AGAIN" : "ANY KEY: NEXT"; hc = EO_RGB(240, 150, 120); break;
+        case BS_RIGHT: {
+            static char st[12] = "STREAK 00";
+            h = bs.jackpot ? "JACKPOT!" : "FOUND";
+            if (bs.jackpot)
+                hc = EO_RGB(250, 205, 60);
+            if (bs.streak >= 2u) {       /* the streak, once there is one */
+                uint32_t k = 7;
+                if (bs.streak >= 10u)
+                    st[k++] = (char)('0' + bs.streak / 10u % 10u);
+                st[k++] = (char)('0' + bs.streak % 10u);
+                st[k] = 0;
+                t = st;
+            }
+            break;
+        }
+        case BS_TEACH: h = bs.how == BW_MISSED ? "MISSED" : bs.how == BW_HUNCH ? "HE WAS WRONG" : "NOT IT"; t = bs.playing ? "LISTEN AGAIN" : "ANY KEY: NEXT"; hc = EO_RGB(240, 150, 120); break;
         case BS_NEXT: h = "NEW"; t = "ANY KEY: NEXT"; break;
         case BS_UP: h = "LEVEL UP"; t = "PLAY: NEXT LEVEL"; break;
         case BS_DONE: h = "COMPLETE"; t = "PLAY: AGAIN"; break;
@@ -613,10 +746,17 @@ static uint32_t bs_lines(const char *s)  /* how many lines pp_wrap makes of s in
 static uint32_t bs_fit_max(void)
 {
     static const char *const *const SETS[] = {BS_L_HELLO, BS_L_BACK, BS_L_TUNE, BS_L_SWEEP, BS_L_RIGHT, BS_L_FALSE, BS_L_MISSED, BS_L_NEAR, BS_L_PAST,
-                                                BS_L_UP, BS_L_MUSE, BS_L_SLIP, BS_L_RING, BS_L_MEMO4, BS_L_MEMO5, BS_L_MEMO6, BS_L_DONE};
+                                                BS_L_UP, BS_L_MUSE, BS_L_SLIP, BS_L_MEMO4, BS_L_MEMO5, BS_L_MEMO6, BS_L_DONE, BS_L_HUNCH, BS_L_TRUSTED,
+                                                BS_L_BEATEN, BS_L_STREAK + 2, BS_L_JACKPOT2, BS_L_LOST};
     static const uint8_t NS[] = {BS_NL(BS_L_HELLO), BS_NL(BS_L_BACK), BS_NL(BS_L_TUNE), BS_NL(BS_L_SWEEP), BS_NL(BS_L_RIGHT), BS_NL(BS_L_FALSE), BS_NL(BS_L_MISSED),
-                                 BS_NL(BS_L_NEAR), BS_NL(BS_L_PAST), BS_NL(BS_L_UP), BS_NL(BS_L_MUSE), BS_NL(BS_L_SLIP), BS_NL(BS_L_RING), 1, 1, 1, 1};
+                                 BS_NL(BS_L_NEAR), BS_NL(BS_L_PAST), BS_NL(BS_L_UP), BS_NL(BS_L_MUSE), BS_NL(BS_L_SLIP), 1, 1, 1, 1, BS_NL(BS_L_HUNCH),
+                                 BS_NL(BS_L_TRUSTED), BS_NL(BS_L_BEATEN), BS_NL(BS_L_STREAK) - 2, 1, 1};
     uint32_t a, b, mx = 0;
+    for (b = 0; b < BS_NL(BS_CHAIN); b++) {
+        uint32_t n = bs_lines(BS_CHAIN[b].line);
+        if (n > mx)
+            mx = n;
+    }
     for (a = 0; a < sizeof NS; a++)
         for (b = 0; b < NS[a]; b++) {
             uint32_t n = bs_lines(SETS[a][b]);
@@ -686,7 +826,31 @@ static int bs_expect(const char *what, int *got)
         if (seq_on && bs.s.near != 0xFFu)
             seq_pos = bs.s0 + bs.s.at[bs.s.near] + 20u;
         *got = bs.s.near != 0xFFu;
-    } else if (!strcmp(what, "bscentsabs"))       /* the detune now, cents, without its sign */
+    } else if (!strcmp(what, "bshunch"))          /* his hunch's step this sweep (255: none) */
+        *got = (int)bs.s.hunch;
+    else if (!strcmp(what, "bshunching"))         /* 1: he is shouting it now */
+        *got = bs_hunching();
+    else if (!strcmp(what, "bshunchon")) {        /* a test hook: the next sweep has a hunch */
+        bs_force_hunch = 1;
+        *got = 1;
+    } else if (!strcmp(what, "bshunchoff")) {     /* ... and has none */
+        bs_force_hunch = 2;
+        *got = 1;
+    } else if (!strcmp(what, "bsjumphunch")) {    /* the sweep jumps to his hunch */
+        if (seq_on && bs.s.hunch != 0xFFu)
+            seq_pos = bs.s0 + bs.s.hunch_a + 20u;
+        *got = bs.s.hunch != 0xFFu;
+    } else if (!strcmp(what, "bsbeaten"))         /* hunches you rightly ignored this visit */
+        *got = (int)bs.beaten;
+    else if (!strcmp(what, "bsstreak"))
+        *got = (int)bs.streak;
+    else if (!strcmp(what, "bsjackpot"))
+        *got = (int)bs.jackpot;
+    else if (!strcmp(what, "bsitem"))             /* what the dig turned up (BX_*) */
+        *got = (int)bs.item;
+    else if (!strcmp(what, "bschain"))            /* how far up the dig ladder this visit is */
+        *got = (int)bs.chain;
+    else if (!strcmp(what, "bscentsabs"))       /* the detune now, cents, without its sign */
         *got = seq_cents_now < 0 ? -(int)seq_cents_now : (int)seq_cents_now;
     else if (!strcmp(what, "bssaveold"))          /* the settings saved as the record from before Beep Sweep (52 bytes) */
         *got = plat_store_save(OBJ_SETTINGS, &set, SET_V6_SIZE);
@@ -701,6 +865,11 @@ static int bs_expect(const char *what, int *got)
         uint32_t t = bs.s.hit_a > 400u ? bs.s.hit_a - 300u : bs.s.hit_b + 100u;
         if (seq_on)
             seq_pos = bs.s0 + t;
+        bs_press(1u << 12, 0);
+        *got = 1;
+    } else if (!strcmp(what, "bshithunch")) {     /* a dig on his hunch */
+        if (seq_on && bs.s.hunch != 0xFFu)
+            seq_pos = bs.s0 + bs.s.hunch_a + 100u;
         bs_press(1u << 12, 0);
         *got = 1;
     } else if (!strcmp(what, "bshitnear")) {      /* a dig on the good-energy spot */
