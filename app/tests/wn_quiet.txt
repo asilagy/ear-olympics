@@ -1,0 +1,319 @@
+# Wrong Note, the quiet moments: he thinks out loud, the office stops and only the pads play, on any level; "Am I not interesting?" can be answered; then the beat is back.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 14000
+expect wnprogset3 3
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_1_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_1_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnquiet 0
+wait 1500
+expect wnchord -1
+tap HOME
+wait 100
+expect wntopset1 1
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 14000
+expect wnprogset3 3
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_2_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_2_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 2
+expect wnquiet 1
+wait 2200
+shot wn_quiet_2_3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset2 2
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 15000
+expect wnprogset4 4
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_3_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_3_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 2
+expect wnquiet 1
+wait 2200
+shot wn_quiet_3_3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset3 3
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 14000
+expect wnprogset3 3
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_4_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_4_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset5 5
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 20000
+expect wnprogset4 4
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_6_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 9
+expect wnquiet 1
+shot wn_quiet_ask.png
+key 9 down
+wait 30
+key 9 up
+wait 1000
+expect wnph 6
+shot wn_quiet_no.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnquiet 0
+tap HOME
+wait 100
+expect wntopset6 6
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 14000
+expect wnprogset4 4
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+expect wnchord 0
+shot wn_quiet_7_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_7_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset10 10
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnquiet 0
+wait 21000
+expect wnprogset0 0
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wnquiet 1
+wait 2200
+shot wn_quiet_11_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wnquiet 1
+wait 2200
+shot wn_quiet_11_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1

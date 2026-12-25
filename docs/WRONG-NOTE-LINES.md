@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.308)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.309)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -212,6 +212,31 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-294 | then | Slow push in, a blink | The others are watching and learning. | draft, 0.55.302 |
 | WN-295 | Level 11, after right answer 3 | Full body | Nobody has corrected me before. They just stopped listening. | draft, 0.55.302 |
 | WN-296 | then | Slow push in, a blink | You kept pressing the number. | draft, 0.55.302 |
+
+## The quiet moments (owner's idea, 25 Dec, 0.55.309)
+
+You catch him thinking out loud. The lights are low, the office stops and only the pads play, on any level.
+
+| ID | When | Shot | Line | Status |
+|---|---|---|---|---|
+| WN-318 | Level 1, after right answer 4 | Full body | Thank you so much for following protocol. | owner's line, 25 Dec |
+| WN-319 | then | Slow push in, a blink | It means more to me than it does to the protocol. | draft, 0.55.309 |
+| WN-320 | Level 2, after right answer 4 | From behind | I wish more people were more interested in what I have to say. | owner's line, 25 Dec |
+| WN-321 | then | Water cooler | I have quite a bit to say. It's alphabetized. | draft, 0.55.309 |
+| WN-322 | then | His eyes slide away | How long have you been standing there? | draft, 0.55.309 |
+| WN-323 | Level 3, after right answer 5 | From behind | I never really found my circle, | owner's line, 25 Dec |
+| WN-324 | then | Slow push in, a blink | unless you count a pie chart. | owner's line, 25 Dec |
+| WN-325 | then | Water cooler | I was the small slice. They labeled it "Other." | draft, 0.55.309 |
+| WN-326 | Level 4, after right answer 4 | From behind | They say accounting is boring, but I appreciate the finer details. | owner's line, 25 Dec |
+| WN-327 | then | Slow push in, a blink | There's a column on page nine that adds up perfectly. I visit it. | draft, 0.55.309 |
+| WN-328 | Level 6, after right answer 5 | Water cooler | Sometimes I look out the window. The blinds are shut. I still look. | draft, 0.55.309 |
+| WN-329 | then | Desk, YES or NO | Am I not interesting? | owner's line, 25 Dec |
+| WN-330 | YES | His eyes slide away | Yes, I'm not? Or yes, I am? I'll put down yes. | draft, 0.55.309 |
+| WN-331 | NO | Slow push in, a blink | No, I'm not? Or no, I'm not not? I'll put down no. | draft, 0.55.309 |
+| WN-332 | Level 7, after right answer 5 | From behind | I hum in the elevator. Nobody has complained. | draft, 0.55.309 |
+| WN-333 | then | His eyes slide away | Nobody has said anything. | draft, 0.55.309 |
+| WN-334 | Level 11, after right answer 1 | Water cooler | I played one all the way through last night. Nobody was here. | draft, 0.55.309 |
+| WN-335 | then | From behind | I clapped a little. Quietly. It was late. | draft, 0.55.309 |
 
 ## The chats (about every other melody, in this order)
 

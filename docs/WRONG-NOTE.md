@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.308)
+# Wrong Note: design draft (0.55.309)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.308 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.309 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -177,6 +177,10 @@ copier."). The stickers so far, one a level, are on his clipboard at each promot
 The stories are told in one go after the second right answer of their level (0.55.300; they used to come one card a round):
 the paperclips (level 1, ending on "Were you listening?"), mild (2), grey and its quiz: GREY, GRAY, DARK WHITE (3), the
 noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everything he tells is in `WN_CARD`.
+
+**The quiet moments (0.55.309, owner's idea).** Once on levels 1, 2, 3, 4, 6, 7 and 11 you catch him thinking out loud. The room goes dark blue, the
+office stops, and only the long pads and a soft bass play, even on the levels that have no chords yet. He is usually turned away. Then the beat
+comes back with the next melody. They are stories in `WN_CARD` with `WN_QUIET`, and PLAY skips them like any other.
 
 ## Ideas for players of different experience (suggested 25 Dec, not decided)
 

@@ -35,7 +35,7 @@ static PLAT_POOL struct {
     wn_puzzle_t p;
     uint8_t ph, lvl, prog, pick, found, tries, playing, slip_ago, visits, said_n, sq_n, shot, shot_last, card, tag;
     uint8_t run, q_memo, chat, chat_ago;         /* what he is telling you (its first card), the level's news still to come, the last chat, and answers since he last talked */
-    uint8_t open, asked, live, replied, nod, told;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes */
+    uint8_t open, asked, live, replied, nod, told, quiet;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment */
     uint32_t one_at, two_at;                     /* when the two plays start in the sequence */
     uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
     int8_t look;                                 /* his eyes, in pixels to the side */
@@ -89,6 +89,7 @@ static const char *const WN_L_UP[] = {"You have advanced one level. Paperwork to
  * else a story, after that many right answers on that level. "mild", "grey" and the phone are the owner's, the rest are drafts. */
 #define WN_NOCARD 0xFFu
 #define WN_TELL 9u                       /* the level where he tells you that he plays the wrong notes */
+#define WN_QUIET 0x40u                   /* with a story's place: a quiet moment */
 #define WN_AT_INTRO 0xFEu
 #define WN_AT_MEMO 0xFDu
 static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
@@ -175,6 +176,24 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_PUSH, "The others are watching and learning."},
     {11, 3, WC_FULL, "Nobody has corrected me before. They just stopped listening."},
     {0, 0, WC_PUSH, "You kept pressing the number."},
+    /* quiet moments (owner's idea, 25 Dec, and the owner's lines: protocol, I wish, my circle, accounting, not interesting): you catch him thinking out loud.
+     * The lights are low and only the pads play, on any level */
+    {1, WN_QUIET | 4, WC_FULL, "Thank you so much for following protocol."},
+    {0, 0, WC_PUSH, "It means more to me than it does to the protocol."},
+    {2, WN_QUIET | 4, WC_BACK, "I wish more people were more interested in what I have to say."},
+    {0, 0, WC_WIDE, "I have quite a bit to say. It's alphabetized."},
+    {0, 0, WC_EYES, "How long have you been standing there?"},
+    {3, WN_QUIET | 5, WC_BACK, "I never really found my circle,"},
+    {0, 0, WC_PUSH, "unless you count a pie chart."},
+    {0, 0, WC_WIDE, "I was the small slice. They labeled it \"Other.\""},
+    {4, WN_QUIET | 4, WC_BACK, "They say accounting is boring, but I appreciate the finer details."},
+    {0, 0, WC_PUSH, "There's a column on page nine that adds up perfectly. I visit it."},
+    {6, WN_QUIET | 5, WC_WIDE, "Sometimes I look out the window. The blinds are shut. I still look."},
+    {0, 0, WC_YESNO, "Am I not interesting?"},
+    {7, WN_QUIET | 5, WC_BACK, "I hum in the elevator. Nobody has complained."},
+    {0, 0, WC_EYES, "Nobody has said anything."},
+    {11, WN_QUIET | 1, WC_WIDE, "I played one all the way through last night. Nobody was here."},
+    {0, 0, WC_BACK, "I clapped a little. Quietly. It was late."},
     /* the chats */
     {2, 0, WC_DESK, "You may notice my head is moving."},
     {0, 0, WC_DESK, "I'm not dancing. I'm agreeing with the copier."},
@@ -303,6 +322,10 @@ static void wn_hit(uint32_t k, float v)
     wns_vel[k] = v;
     wns_hit[k]++;
 }
+static uint32_t wn_pads(void)            /* do the pads play? from level 5, and in his quiet moments */
+{
+    return wn.lvl >= WN_CHORD_LV || wn.quiet;
+}
 static void wn_chord_set(uint32_t d)     /* the pad moves to this chord (it stays where it is, if it is the same one), and the bass with it */
 {
     static int32_t key;
@@ -319,7 +342,7 @@ static void wn_chord_set(uint32_t d)     /* the pad moves to this chord (it stay
 }
 static void wn_chords(uint32_t per)      /* on each half bar of the beat */
 {
-    if (wn.lvl < WN_CHORD_LV) {
+    if (!wn_pads()) {
         wns_bass = wns_root;
         return;
     }
@@ -335,7 +358,7 @@ static void wn_chords(uint32_t per)      /* on each half bar of the beat */
         wn_chord_set(wnc_ch[wnc_seg[k].first + b]);
         return;
     }
-    wn_chord_set(WNC_LOOP[wn.lvl - WN_CHORD_LV][wnc_half / 4u % 4u]);
+    wn_chord_set(WNC_LOOP[wn.lvl < WN_CHORD_LV ? 0u : wn.lvl - WN_CHORD_LV][wnc_half / 4u % 4u]);
     wnc_half++;
 }
 static void wn_beat_tick(void)           /* every ms */
@@ -353,7 +376,7 @@ static void wn_beat_tick(void)           /* every ms */
     }
     wns_on = 1;
     tail = 700;                          /* (the last sounds ring out after HOME) */
-    if (!wnb_on || wnb_rest || wn.lvl < WN_CHORD_LV) {   /* no chords here, or the beat has dropped out: the pad fades */
+    if (!wnb_on || wnb_rest || !wn_pads()) {   /* no chords here, or the beat has dropped out: the pad fades */
         wns_pad_v = 0.0f;
         wnc_now = -1;
     }
@@ -380,8 +403,13 @@ static void wn_beat_tick(void)           /* every ms */
     g = seq_on && wn.playing && wn.ph != WN_UP ? 0.55f : 0.85f;   /* quieter under a melody you have to listen to */
     if ((st & 7u) == 0u)
         wn_chords(per);
-    if (wn.lvl >= WN_CHORD_LV)
+    if (wn_pads())
         wns_pad_v = g < 0.6f ? 0.40f : g;   /* (well under a melody you have to listen to) */
+    if (wn.quiet) {                      /* a quiet moment: the office stops; only the pads, and a soft bass under each chord */
+        if (st == 0u)
+            wn_hit(WS_BASS, 0.45f);
+        return;
+    }
     if (st == 0u || st == 8u || (wnb_lay >= 5u && (st == 10u || (st == 15u && (bar & 1u)))))
         wn_hit(WS_THUMP, st < 9u ? g : g * 0.7f);
     if (st == 4u || st == 12u)
@@ -573,6 +601,7 @@ static void wn_round(void)
     wn_generate(wn.lvl, set.root, &eo_seed, &wn.p);
     r = wn_rule();
     wn.tries = 0;
+    wn.quiet = 0;
     wn.found = 0;
     wn.pick = 0xFFu;
     wn.open = 0;
@@ -699,13 +728,16 @@ static void wn_card_show(uint32_t c)     /* one of his cards */
         wn_demo(wn.shot == WC_DEMO1 ? 1u : 2u);
     if (wn.shot == WC_YESNO || wn.shot == WC_QUIZ) {
         wn.ph = WN_ASK;
-        app_say(wn.shot == WC_YESNO ? WN_CARD[wn.run].lvl > 1u ? "GETTING BETTER" : "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GRAY");
+        app_say(wn.shot == WC_YESNO ? WN_CARD[wn.run].lvl == 6u ? "NOT INTERESTING" : WN_CARD[wn.run].lvl > 1u ? "GETTING BETTER" : "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GRAY");
     }
     wn_say(WN_CARD[c].line, 0);
 }
 static void wn_run(uint32_t c)
 {
     wn.run = (uint8_t)c;
+    wn.quiet = WN_CARD[c].at < WN_AT_MEMO && (WN_CARD[c].at & WN_QUIET);
+    if (wn.quiet)
+        wnc_half = 0;                    /* (its chords start from the root) */
     if (WN_CARD[c].lvl == WN_TELL && WN_CARD[c].at && WN_CARD[c].at < WN_AT_MEMO)
         wn.told = 1;
     wn_card_show(c);
@@ -743,6 +775,7 @@ static uint32_t wn_chat(void)            /* before a melody he may have somethin
 static void wn_begin_level(void)
 {
     wn.prog = 0;
+    wn.quiet = 0;
     wn.told = 0;
     wn.p.n = 0;
     wn.chat_ago = 0;
@@ -789,6 +822,9 @@ static void wn_reply(uint32_t k)         /* you answered his question: a card, a
     if (quiz) {
         wn.shot = k == 2u ? WC_EYES : WC_FULL;
         wn_say(k == 2u ? "That's my second favorite. Close." : k == 1u ? "Also correct. That's the American spelling. It's a little more relaxed." : "Correct. You were listening.", 0);
+    } else if (WN_CARD[wn.run].lvl == 6u) {  /* "Am I not interesting?" */
+        wn.shot = k == 0u ? WC_EYES : WC_PUSH;
+        wn_say(k == 0u ? "Yes, I'm not? Or yes, I am? I'll put down yes." : "No, I'm not? Or no, I'm not not? I'll put down no.", 0);
     } else if (WN_CARD[wn.run].lvl > 1u) {   /* "Are they getting better?" */
         wn.shot = k == 0u ? WC_PUSH : WC_EYES;
         wn_say(k == 0u ? "I'll let them know. They're going to be so calm about it." : "That's fair. I'll tell them gently. They know.", 0);
@@ -902,6 +938,8 @@ static void wn_after(void)               /* a right answer's line is done: the l
         return;
     }
     c = wn_find(wn.lvl, wn.prog);
+    if (c == WN_NOCARD)
+        c = wn_find(wn.lvl, wn.prog | WN_QUIET);
     if (c != WN_NOCARD) {
         wn.chat_ago = 0;
         wn_run(c);
@@ -1103,7 +1141,7 @@ static void wn_tick(uint32_t now)
     }
     if (wn.ph == WN_RIGHT && now - wn.t0 >= WN_RIGHT_MS + (uint32_t)eo_strlen(wn.line) * 25u)
         wn_after();
-    else if (wn.ph == WN_NEXT && wn.shot != WC_TRY && !wn.playing && now - wn.t0 >= 2200u + (uint32_t)eo_strlen(wn.line) * 40u)
+    else if (wn.ph == WN_NEXT && wn.shot != WC_TRY && !wn.playing && now - wn.t0 >= (wn.quiet ? 3600u : 2200u) + (uint32_t)eo_strlen(wn.line) * 40u)
         wn_talk_next(0);
 }
 
@@ -1206,7 +1244,7 @@ static void wn_shot(uint32_t now)        /* the cutaways: the whole picture abov
 {
     uint32_t t = now - wn.t0;
     char st[16] = "CORRECT:";
-    mrect(0, 0, 240, 158, EO_RGB(58, 59, 54));
+    mrect(0, 0, 240, 158, wn.quiet ? EO_RGB(30, 34, 48) : EO_RGB(58, 59, 54));   /* (a quiet moment: the lights are low) */
     switch (wn.shot) {
     case WC_FULL:                        /* all of him, feet included, with nothing around him */
         mrect(0, 136, 240, 22, EO_RGB(44, 42, 38));
@@ -1223,7 +1261,7 @@ static void wn_shot(uint32_t now)        /* the cutaways: the whole picture abov
         mrect(167, 100, 26, 34, EO_RGB(196, 194, 184));         /* the cooler */
         mrect(174, 106, 4, 4, EO_RGB(70, 90, 150));
         mrect(182, 106, 4, 4, EO_RGB(150, 70, 60));
-        wn_paint(t < 1500u ? WP_IDLE : WP_THUMB, 90, 66, 1, 1);
+        wn_paint(t < 1500u || wn.quiet ? WP_IDLE : WP_THUMB, 90, 66, 1, 1);
         break;
     case WC_PUSH: {                      /* a slow, dramatic push in on a face that does nothing */
         int32_t z = 512 + (int32_t)((t < 3600u ? t : 3600u) * 640u / 3600u);
