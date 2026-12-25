@@ -33,6 +33,7 @@ wait 5064
 key 7 up
 wait 300
 expect ppphase 1
+expect ppnoknob 1
 wait 9700
 expect ppphase 2
 expect pplvl 0

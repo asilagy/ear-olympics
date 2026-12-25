@@ -42,6 +42,7 @@ key 7 up
 wait 300
 expect ppphase 1
 # (she explains the root: home, and why chat should feel like home: 8.2 s more)
+expect ppnoknob 1
 wait 8200
 wait 700
 # (the level starts about now)

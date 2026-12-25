@@ -8248,7 +8248,7 @@ static void look_enter(void)
  * Echo: SpeakHer plays a note (relative to the root, C) and you play it back. Foundation: a chord loop plays and you hold the chord's
  * root under it. A rolling score (0..100) rises while the root is held, falls a little on a chord tone (yellow), more when nothing is
  * held, most on a wrong note (red). To move on to the next level the score at the end must reach PP_PASS. */
-#define PP_PASS 60000
+#define PP_PASS 70000
 #define PP_TOP set.van_hx[0]                 /* the saved progress: how many levels have been passed (0 to 6), in the settings record's spare byte */
 #define PP_BARS 24u                          /* the scored bars: A 8, A' 8, B 4, A'' 4 (the last bar is a held C): 64 s at 90 bpm */
 #define PP_NBB (PP_BARS + (pp_band == 7u ? 8u : (pp_band >= 9u && pp_band <= 15u) ? 5u : pp_band == 17u ? 17u : 0u))   /* (the same, for the band that plays: in the medley a song keeps its own length and ending) */
@@ -8264,6 +8264,15 @@ static int8_t pp_cur;
 static uint8_t pp_listen;                 /* 1 while the chords go round twice with no score: hear the pattern, then it repeats */
 static uint32_t pp_t0, pp_last;
 static int32_t pp_score;
+/* the rescue: a player who keeps missing chords (3 of the last 6) sees the root light up on the keys, every one of that note so no octave is "the" one, chord after chord, until three have been found. Then the lights go out and it is ears again. A lit root pays under half, so the lights cannot pass the level for you */
+static uint8_t pp_resc, pp_resc_ok, pp_resc_bar = 255u, pp_resc_hist, pp_resc_n;   /* on; chords found while on; the bar being watched; the last six bars, a bit for each miss; rescues so far */
+static uint32_t pp_resc_root, pp_resc_el;   /* this bar: ms on the root, ms in all */
+static void pp_resc_reset(void)
+{
+    pp_resc = pp_resc_ok = pp_resc_hist = pp_resc_n = 0u;
+    pp_resc_bar = 255u;
+    pp_resc_root = pp_resc_el = 0u;
+}
 static uint32_t pp_bar_t;                   /* when the frame saw the bar start (for the countdown) */
 static uint32_t pp_hold;                    /* ms the root has been held (builds the groove) */
 static uint32_t pp_ok_t;                    /* when the root was last held: letting go for a moment (pulsing to the beat) is not punished */
@@ -8300,8 +8309,8 @@ static uint16_t pp_lt_g;
 static uint8_t pp_ad_pf;                     /* 1 while the Premium card is up, after the ad */         /* when it began, and how long it has been up */
 static uint32_t pp_view, pp_hearts, pp_hacc, pp_vacc, pc_h0, pp_vpeak;   /* the viewers (they follow how you are doing) and the hearts (they only go up, while you hold the root), and the hearts at the start of this level */
 /* the sound check: step 1 she plays a test tone, C, for a bar, and you match it; step 2 she plays a C major chord for two bars and you play the same C on it (the root: home). Four beats of count-in first. */
-static const int8_t PP_SC[2][2] = {{0, -1}, {0, 0}};
-static const uint8_t PP_SCN[2] = {1, 2};
+static const int8_t PP_SC[3][6] = {{0, -1}, {0, 0}, {0, 0, 0, 0, 0, 0}};
+static const uint8_t PP_SCN[3] = {1, 2, 6};   /* bars: the test tone, the chord on it, and the knobs (the band goes round while you turn them) */
 static const uint8_t PP_CH[14][3] = {{0, 4, 7}, {9, 0, 4}, {5, 9, 0}, {7, 11, 2}, {2, 5, 9}, {4, 7, 11}, {4, 8, 11}, {11, 2, 5}, {2, 6, 9}, {0, 3, 7}, {8, 0, 3}, {10, 2, 5}, {11, 3, 6}, {7, 11, 5}};   /* C, Am, F, G, Dm, Em, E (E7 on Level 12: G sharp), Bdim (B D F), D (D7 on Level 14: F sharp), Cm, Ab, Bb, B (Level 16: the door to E minor) (pitch classes) */
 #define PP_NCH 14u                            /* how many chords there are; a chord index this big or more is none (9) */
 /* the ladder, one new thing a level, one tempo throughout: C to Dm (no notes in common), C to F, C to G, C to Am, I IV V, then C Am F G */
@@ -11157,6 +11166,39 @@ static void pc_hint(uint32_t cix)            /* the Helper: which way to go, how
     pc_cool = 2u;
 }
 static const char *const PC_NUDGE[3] = {"listen for the note the bass keeps coming back to", "try humming it first", "the bass knows where home is"};
+static void pp_resc_step(uint32_t bar, uint32_t kind, uint32_t dt)   /* every frame of the scored part: watch each bar, and turn the lit root on or off as a new one begins */
+{
+    if (bar != pp_resc_bar) {
+        if (pp_resc_bar != 255u) {
+            uint32_t miss = (uint32_t)(pp_resc_root * 3u < pp_resc_el), k, n = 0;   /* missed: on the root for less than a third of the bar */
+            pp_resc_hist = (uint8_t)(((uint32_t)pp_resc_hist << 1 | miss) & 63u);
+            for (k = 0; k < 6u; k++)
+                n += (uint32_t)pp_resc_hist >> k & 1u;
+            if (pp_resc) {
+                pp_resc_ok = (uint8_t)(pp_resc_ok + !miss);
+                if (pp_resc_ok >= 3u) {
+                    pp_resc = 0u;
+                    pp_resc_hist = 0u;
+                    pc_hintn = 0u;
+                    pc_helped = 0u;
+                    pc_offt = 0u;
+                    pc_say(1u, "you got it! lights off");
+                }
+            } else if (n >= 3u) {
+                pp_resc = 1u;
+                pp_resc_ok = 0u;
+                pp_resc_n++;
+                pc_say(1u, "look at your keys! follow the light");
+                pc_cool = 2u;
+            }
+        }
+        pp_resc_bar = (uint8_t)bar;
+        pp_resc_root = pp_resc_el = 0u;
+    }
+    pp_resc_el += dt;
+    if (kind == 1u)
+        pp_resc_root += dt;
+}
 static void pc_help(uint32_t now, uint32_t cix, uint32_t kind, uint32_t gr, uint32_t dt)   /* the guide: the smallest help first, one step at a time, only while you are still lost. 1 the music thins for a bar, 2 a chatter nudges, 3 and on the Helper names the way */
 {
     if (kind == 1u) {
@@ -11704,6 +11746,7 @@ static void pp_found_begin(uint32_t now)
     pp_t0 = now;
     pp_bar = 0xFFu;
     pp_score = 50000;
+    pp_resc_reset();
     pp_sec = 0;
     pp_emb = 0;
     pp_final = 0;
@@ -11739,6 +11782,7 @@ static void pp_enter(void)
     pp_last = plat_ms();
     pp_cur = -1;
     pp_score = 50000;
+    pp_resc_reset();
     pp_hearts = 0u;
     pp_view = 3u;
     pp_vacc = 0u;
@@ -11814,6 +11858,11 @@ static void pp_knob(int32_t e)               /* knob 1: browsing the new creator
     pp_cur = -1;
     pp_found_begin(pp_ms());
 }
+static const char *const PP_ROOTM[3] = {"KNOB 3: ROOT IS C", "KNOB 3: NEW ROOT", "KNOB 3: ANY ROOT"};   /* the root mode (the surprise key), as the waiting room and the end cards show it */
+static volatile uint8_t pp_kn2, pp_kn3;      /* the knob step of the sound check: that knob has been turned since it began */
+static float pp_kn_v;                        /* your bass volume when last looked at */
+static uint8_t pp_kn_said, pp_noknob;        /* she has mentioned knob 3; the tests can leave the step out */
+static uint32_t pp_kn_t;                     /* when the last thing happened in it */
 static void pp_knob_bass(int32_t e)          /* knob 2: your bass, louder or softer (the chat bot says where it is) */
 {
     static char t[24];
@@ -11821,6 +11870,7 @@ static void pp_knob_bass(int32_t e)          /* knob 2: your bass, louder or sof
     int32_t n;
     v = v < 0.3f ? 0.3f : v > 2.5f ? 2.5f : v;
     eo_ppbvol = v;
+    pp_kn2 = 1u;
     n = (int32_t)(v * 10.0f + 0.5f);
     {
         const char *a = "your bass: ";
@@ -11835,19 +11885,22 @@ static void pp_knob_bass(int32_t e)          /* knob 2: your bass, louder or sof
         t[i++] = '0';
         t[i] = 0;
     }
-    if (pp_ph >= PP_CHECK)
-        pc_say((uint8_t)PC_SYS, t);
+    if (!pp_pre && (pc_cnt == 0u || pc_txt[pc_cnt - 1u] != t))   /* (while it is the newest line it just counts up or down in place, instead of a line for every click) */
+        pc_put((uint8_t)PC_SYS, t);
+    ui.redraw = 1;
 }
 static void pp_knob_key(int32_t e)           /* knob 3: the surprise key, off, on, very hard (from the next song) */
 {
     static const char *const T[3] = {"surprise key: off. every song in C", "surprise key: on. next song, a new key", "surprise key: VERY HARD. any key at all"};
     int32_t m = (int32_t)pp_keymode + (e > 0 ? 1 : -1);
+    pp_kn3 = 1u;
     m = m < 0 ? 0 : m > 2 ? 2 : m;
     if (m == (int32_t)pp_keymode)
         return;
     pp_keymode = (uint8_t)m;
-    if (pp_ph >= PP_CHECK)
+    if (!pp_pre && pp_ph != PP_END)          /* (the waiting room and the end card show it themselves; her chat has not started, or is over) */
         pc_say((uint8_t)PC_SYS, T[m]);
+    ui.redraw = 1;
 }
 static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t new_btn)
 {
@@ -11999,6 +12052,38 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
             pp_intro = 0u;
             pp_check_begin(now, 0u);
         }
+    } else if (pp_ph == PP_CHECK && pp_pro_step == 2u) {   /* the knobs: the band goes round on C, nothing is judged. First your bass, then the surprise key; she moves on when you have turned each, or after a while if you do not. PLAY skips it */
+        uint32_t el = now - pp_kn_t;
+        look_face = pp_cur >= 0 ? 3u : 4u;
+        look_glow = pp_cur >= 0 && (KEY_NOTE0 + pp_cur) % 12 == 0 ? 1u : 0u;
+        if (!pp_kn_said) {
+            if (pp_kn2) {                    /* (the wait starts again at each turn, so she lets you finish) */
+                pp_kn2 = 2u;
+                if (eo_ppbvol != pp_kn_v) {
+                    pp_kn_v = eo_ppbvol;
+                    pp_kn_t = now;
+                    el = 0u;
+                }
+            }
+            if (el >= (pp_kn2 ? 2000u : 9000u)) {
+                pc_say(0u, "want a challenge? turn knob 3. songs wont always be in C");
+                pp_kn_said = 1u;
+                pp_kn3 = 0u;
+                pp_kn_t = now;
+            }
+        } else if (pp_kn3) {
+            pp_kn3 = 0u;
+            pp_kn_said = 2u;
+            pp_kn_t = now;
+            el = 0u;
+        }
+        if ((new_btn & (1u << B_PLAY)) || pp_pro_done || (pp_kn_said && now - pp_kn_t >= (pp_kn_said == 2u ? 3000u : 7000u))) {
+            pp_pro_on = 0u;
+            pp_pro_deg = -1;
+            for (k = 0; k < CHORD_VOICES; k++)
+                eo_chord_note[k] = -1;
+            pp_found_begin(now);
+        }
     } else if (pp_ph == PP_CHECK) {
         int32_t d = pp_pro_deg;
         if (d >= 0 && pp_cur >= 0 && (KEY_NOTE0 + pp_cur) % 12 == d) {
@@ -12033,8 +12118,15 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 pc_say(0u, PP_HOME_S[pp_home_n]);
                 pp_home_n++;
             }
-            if (now - pp_t0 >= PP_HOME_MS || (new_btn & (1u << B_PLAY)))
+            if ((new_btn & (1u << B_PLAY)) || (now - pp_t0 >= PP_HOME_MS && pp_noknob))
                 pp_found_begin(now);
+            else if (now - pp_t0 >= PP_HOME_MS) {
+                pp_check_begin(now, 2u);
+                pc_say(0u, "hold that C and turn knob 2. thats your bass, up or down");
+                pp_kn2 = pp_kn3 = pp_kn_said = 0u;
+                pp_kn_v = eo_ppbvol;
+                pp_kn_t = now;
+            }
         } else if (now - pp_t0 >= 1400u) {
             if (pp_ok && pp_pro_step == 0u) {
                 pp_check_begin(now, 1u);
@@ -12126,10 +12218,12 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
                 look_face = 1u;
             } else {
                 int32_t gr = (now < pp_grace_end && kind != 1) || (kind == 0 && now - pp_ok_t < 450u);   /* just after a change, or a short gap: no punishing */
-                rate = kind == 1 ? 9 : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
+                pp_resc_step(bar, kind, dt);
+                rate = kind == 1 ? (pp_resc ? 4 : 9) : gr ? 0 : kind == 2 ? -3 : kind == 0 ? -5 : -10;
                 pp_score += rate * (int32_t)dt;
                 pp_score = clamp(pp_score, 0, 100000);
-                pc_help(now, cix, kind, (uint32_t)gr, dt);
+                if (!pp_resc)
+                    pc_help(now, cix, kind, (uint32_t)gr, dt);   /* (while the root is lit, the light is the help) */
                 look_glow = kind == 1 ? 1u : gr ? 0u : kind == 2 ? 2u : kind == 3 ? 3u : 0u;
                 look_face = now < pc_exc_t ? 4u : pp_gon ? 3u : pp_score >= 70000 ? 3u : pp_score < 30000 ? 5u : 0u;
                 if (pp_gon && !pc_gprev && !pc_cool)
@@ -12177,6 +12271,12 @@ static void pp_frame(uint32_t now, uint32_t new_keys, uint32_t keys, uint32_t ne
     pp_lit = (pp_cur >= 0 && look_glow == 1u && (pp_ph == PP_CHECK || pp_ph == PP_PLAY)) ? 1u << (uint32_t)pp_cur : 0u;
     if (pp_ph == PP_CHECK && !pp_intro)      /* the sound check: the lowest C is lit the whole time, so it is plain which note to play, and that any C will do (the check hears the note, not the octave) */
         pp_lit |= 1u << (12u - (uint32_t)KEY_NOTE0 % 12u) % 12u;
+    if (pp_ph == PP_PLAY && pp_resc && pp_tbar < 2u * PP_CYC[pp_lvl] + PP_NB) {   /* the rescue: this chord's root, in every octave the keys have */
+        uint32_t k, rt = (uint32_t)((int32_t)PP_CH[pp_chord_for(pp_lvl, pp_tbar)][0] + pp_keysemi + 24) % 12u;
+        for (k = 0; k < NKEYS; k++)
+            if ((KEY_NOTE0 + k) % 12u == rt)
+                pp_lit |= 1u << k;
+    }
     ui.redraw = 1;
 }
 static uint32_t pp_count(void)               /* 4, 3, 2, 1 on the four beats of the last listening bar (your cue to join in); 0 at any other time */
@@ -13211,6 +13311,7 @@ static void pp_pre_draw(uint32_t now)        /* the opening before her channel: 
         b[n] = 0;
         mctext(12, &FONT_S, b, EO_RGB(150, 130, 190));
         mctext(30, &FONT_S, PP_LVNAME[pp_lvl < PP_NLVL ? pp_lvl : PP_NLVL - 1u], EO_RGB(214, 166, 255));
+        mctext(178, &FONT_S, PP_ROOTM[pp_keymode % 3u], pp_keymode ? EO_RGB(255, 210, 63) : EO_RGB(150, 130, 190));
         if (PP_TOP > 0u)
             mctext(196, &FONT_S, "KNOB 1: PICK A LEVEL", EO_RGB(150, 130, 190));
         if (now - pp_cine_t >= 900u && ((now - pp_cine_t) / 600u) & 1u)
@@ -14145,6 +14246,11 @@ static void look_scene(uint32_t now)
         }
     }
     pp_shades_draw(now, ox, oy);
+    if (pp_on && pp_ph == PP_END) {          /* the end card: the root mode for the next song, on a plate across the foot of the stage; knob 3 changes it here */
+        mrect(110, 218, 128, 20, EO_RGB(125, 82, 200));
+        mrect(111, 219, 126, 18, EO_RGB(24, 13, 35));
+        mtext(174 - (int32_t)text_w(&FONT_S, PP_ROOTM[pp_keymode % 3u]) / 2, 221, &FONT_S, PP_ROOTM[pp_keymode % 3u], pp_keymode ? EO_RGB(255, 210, 63) : EO_RGB(185, 176, 255));
+    }
     /* the chat: a dark box with its purple edge, and a bar that names her face */
     mrect(0, 40, 106, 200, EO_RGB(24, 13, 35));
     mrect(106, 40, 2, 200, EO_RGB(93, 58, 126));
@@ -16916,6 +17022,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_rk_tap_n;
     else if (!strcmp(what, "pprksy"))        /* Level 5: synth riff notes so far */
         *got = (int)pp_rk_sy_n;
+    else if (!strcmp(what, "ppnoknob")) {    /* leaves the knob step out of the sound check, for the tests that time a level from it */
+        pp_noknob = 1u;
+        *got = 1;
+    }
+    else if (!strcmp(what, "ppresc"))        /* 1 while the root is lit to help a lost player */
+        *got = pp_resc;
     else if (!strcmp(what, "ppshades"))      /* 1 while she wears the sunglasses */
         *got = (int)pp_shades;
     else if (!strcmp(what, "ppwig"))         /* 1 while she wears the wig */

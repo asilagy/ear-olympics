@@ -1,0 +1,53 @@
+# The sound check ends with the knobs, 0.55.286: knob 2 is your bass, then knob 3 takes the songs out of C; she waits for each, moves on by herself, and PLAY skips
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset0 0
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+wait 9000
+expect ppphase 0
+expect ppstep 2
+expect pplit >0
+# nothing is turned: she moves on by herself, 16 s at most
+wait 17000
+expect ppphase 2
+expect ppbasekey 0
+expect ppbvol 10

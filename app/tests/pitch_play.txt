@@ -51,6 +51,7 @@ key 7 up
 wait 300
 expect ppphase 1
 # (she explains the root: home, and why chat should feel like home: 8.2 s more)
+expect ppnoknob 1
 wait 8200
 wait 1500
 expect ppphase 2
@@ -197,6 +198,18 @@ expect ppview >14
 # passing a level is kept
 expect pptop 1
 shot pp_pass.png
+# the root mode shows on the card, and knob 3 turns it there (and back)
+turn K3 1
+wait 60
+expect ppkeymode 1
+shot pp_pass_root.png
+turn K3 1
+wait 60
+expect ppkeymode 2
+shot pp_pass_any.png
+turn K3 -2
+wait 60
+expect ppkeymode 0
 expect ppadseq1 1
 tap PLAY
 wait 100
@@ -284,6 +297,7 @@ wait 2400
 key 7 up
 wait 300
 expect ppphase 1
+expect ppnoknob 1
 wait 8200
 wait 1500
 expect ppphase 2

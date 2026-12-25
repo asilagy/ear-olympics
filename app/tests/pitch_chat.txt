@@ -78,6 +78,7 @@ expect ppphase 1
 # the bed under the chord step: a hopping bass
 expect ppbed >2
 # (she explains the root: home, and why chat should feel like home: 8.2 s more)
+expect ppnoknob 1
 wait 8200
 wait 1500
 expect ppphase 2
@@ -100,7 +101,8 @@ wait 4700
 expect pphint 1
 shot pp_chat_hint.png
 wait 9000
-expect pphint >1
+expect pphint >0
+expect ppresc 1
 # the viewers have fallen with the score; no hearts for a player who holds nothing
 expect ppview <8
 expect pphearts 0

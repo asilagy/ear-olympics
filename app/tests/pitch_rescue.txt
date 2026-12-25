@@ -1,0 +1,66 @@
+# The rescue, 0.55.286: a player who misses 3 of the last 6 chords sees the root light up, in every octave; after three found chords the lights go out; and the pass mark is 70
+wait 600
+tap HOME
+wait 50
+turn PRESET 4
+expect pptopset0 0
+wait 30
+tap PLAY
+wait 100
+# PLAY starts on the Pitch Live splash, PLAY picks her channel, and PLAY skips her opening
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect ppon 1
+expect ppphase 0
+expect ppstep 0
+# the sound check, step 1: four beats of count-in (2664 ms), then she plays C for a bar; play C with her (C4 = key 7)
+wait 2800
+key 7 down
+wait 400
+# the right key lights up, and only while it is right
+expect pplit 128
+wait 2000
+key 7 up
+wait 300
+expect pplit 0
+expect ppphase 1
+wait 1500
+expect ppstep 1
+expect ppphase 0
+# step 2: the count, then her C major chord for two bars; play C on it
+wait 2800
+key 7 down
+wait 2664
+wait 2400
+key 7 up
+wait 300
+expect ppphase 1
+# (she explains the root: home, and why chat should feel like home: 8.2 s more)
+expect ppnoknob 1
+wait 8200
+wait 700
+# (the level starts about now)
+expect pplvl 0
+key 0 down
+wait 14000
+expect ppresc 0
+wait 9000
+expect ppresc 1
+expect pplit >0
+shot rescue_on.png
+wait 3200
+expect pplit >0
+key 0 up
+# now a perfect player: three chords, and it is ears again
+expect ppauto 1
+wait 14000
+expect ppresc 0
+shot rescue_off.png
+wait 3000
+expect ppresc 0
