@@ -74,7 +74,7 @@ expect padon 0
 wait 3300
 expect padon 1
 expect padnote 67
-# the cursor: PRESETS move it; the empty tiles do not start anything
+# the cursor: PRESETS move it
 turn PRESET 1
 wait 30
 expect sel 1
@@ -87,10 +87,15 @@ wait 30
 turn PRESET 4
 wait 30
 expect sel 5
-shot select_soon.png
+shot select_wrongnote.png
+# the sixth tile is Wrong Note (state 15, 0.55.289); HOME comes back to its page
 tap PLAY
 wait 100
+expect state 15
+tap HOME
+wait 100
 expect state 10
+expect sel 5
 turn PRESET -9
 wait 30
 expect sel 0

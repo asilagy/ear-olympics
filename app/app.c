@@ -4872,7 +4872,7 @@ void app_panic(void)                     /* silence now: a sequence stopped, bot
 }
 
 /* ----------------------------------------------------------------- the game --- */
-enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK };
+enum { ST_READY, ST_LISTEN, ST_TURN, ST_WIN, ST_MISS, ST_GAP, ST_LEVELUP, ST_INTRO, ST_CONTROLS, ST_MOVIE, ST_SELECT, ST_SIMONE, ST_WISH, ST_VAN, ST_LOOK, ST_WN };
 #define MV_PRES_MS 1700u                 /* the movie: ASilagy presents (up 0.5 s, still 0.9 s, a block dissolve 0.3 s) */
 #define MV_MUSIC_MS 1800u                /* then a beat of black, and the music starts: the montage */
 #define MV_ROSTER 5600u                  /* (in the music) the montage ends and the whole cast builds up, one by one */
@@ -4893,6 +4893,12 @@ static void van_tick(uint32_t now);
 static void van_vol_nudge(uint32_t now);
 static void van_scene(uint32_t now);
 static void van_bands(uint32_t now);
+static void wn_enter(void);                /* Wrong Note (the hedgehog): eo_wn_game.h */
+static void wn_press(uint32_t new_keys, uint32_t new_btn);
+static void wn_level_step(int32_t d);
+static void wn_tick(uint32_t now);
+static void wn_bands(uint32_t now);
+static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim);
 static void sel_go(void);
 static void sel_enter(void);
 static void look_enter(void);
@@ -5219,6 +5225,10 @@ static void key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
         van_key_levels(bright, mid, dim);
         return;
     }
+    if (ui.state == ST_WN) {
+        wn_key_levels(bright, mid, dim);
+        return;
+    }
     if (set.game == GAME_DOGTOR) {                  /* the answer keys: dim while you choose; the right one bright after */
         *mid = 0u;
         *dim = ui.state == ST_READY || ui.state == ST_LEVELUP ? 0u : dogtor_key_mask(eo_level());
@@ -5301,7 +5311,7 @@ static void lights(void)
         sim_dazzle_leds(&bright, &mid, &dim);
     if (set_dirty)
         btn |= 1u << B_SAVE;
-    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN)
+    if (ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN || ui.state == ST_WN)
         btn |= 1u << B_PLAY;             /* steady: press it (not following the sequencer's notes) */
     else if (seq_on || (set.game == GAME_SIMON && ui.state == ST_READY))
         btn |= 1u << B_PLAY;             /* (Simone's game over: PLAY glows, she says it too) */
@@ -6750,6 +6760,19 @@ static void input(void)
         lights();
         return;
     }
+    if (ui.state == ST_WN) {                 /* Wrong Note: a key answers; K1 is the level on his title; HOME goes back to the select */
+        uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
+        for (k = 0; k < NE; k++) {
+            int32_t e = plat_enc((int)k);
+            if (e && k == EN_K1)
+                wn_level_step(e > 0 ? 1 : -1);
+        }
+        ui.keys = keys;
+        ui.btn = btn;
+        wn_press(new_keys, new_btn);
+        lights();
+        return;
+    }
     if (ui.state == ST_SIMONE) {             /* Simone's show: a key finishes the line, then goes on; HOME skips it all */
         uint32_t new_keys = keys & ~ui.keys, new_btn = btn & ~ui.btn;
         for (k = 0; k < NE; k++)
@@ -7851,8 +7874,9 @@ static const uint16_t MV_B[13] = {0, 820, 1650, 2070, 2380, 2800, 3310, 3730, 39
 static int32_t mv_oy, mv_h;
 #define SEL_VAN 100                      /* a select slot that is not one of the three games: Van's hangout */
 #define SEL_PITCH 101                    /* Pitch Please: in development, its own state */
-static const int8_t sel_game[6] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, -1};
-static const uint8_t sel_ch[6] = {0, 1, 2, 4, 3, 5};     /* the slot's character (eo_chars is in the montage's order) */
+#define SEL_WN 102                       /* Wrong Note (the hedgehog): its own state */
+static const int8_t sel_game[6] = {GAME_COPYCAT, GAME_DOGTOR, GAME_SIMON, SEL_VAN, SEL_PITCH, SEL_WN};
+static const uint8_t sel_ch[6] = {0, 1, 2, 4, 3, 8};     /* the slot's character (eo_chars is in the montage's order) */
 
 static void mrect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { cv_rect(x, y - mv_oy, w, h, c); }
 static void mtext(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c) { cv_text(x, y - mv_oy, f, s, c); }
@@ -14748,6 +14772,7 @@ static void sim_scene(uint32_t now)
 }
 
 #include "eo_van_game.h"
+#include "eo_wn_game.h"                  /* Wrong Note: the hedgehog inspector */
 
 static void sel_go(void)
 {
@@ -14770,6 +14795,10 @@ static void sel_go(void)
     eo_seq_start(0, 0);
     if (g == SEL_VAN) {                                  /* Van's hangout is not one of the three games: its own state */
         van_enter();
+        return;
+    }
+    if (g == SEL_WN) {                                   /* Wrong Note: its own state */
+        wn_enter();
         return;
     }
     if (g == SEL_PITCH) {                                /* Pitch Please, in development: the stream screen and the prototype */
@@ -14808,7 +14837,7 @@ static const char *const sel_desc[6][2] = {
     {"Simon~ says. You play it back.", "She's a goldfish. She forgot already."},
     {"Van's place. Hang out a while.", "Name the notes. Eventually."},
     {"SpeakHer asks. You play the root.", "IN DEVELOPMENT"},
-    {"Still warming up.", "A new game is on the way."},
+    {"One note changed. Which one?", "He will be inspecting today."},
 };
 
 static void sel_arrow(int32_t x, int32_t cy, int left, uint16_t c)
@@ -14837,6 +14866,8 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
         cast_paint(0u, 0u, 24, 30 + bob, 2, 1);
     else if (cur == SEL_VAN)                             /* Van, here for the snacks */
         cast_paint(2u, 0u, 24, 30 + bob, 2, 1);
+    else if (cur == SEL_WN)                              /* the hedgehog, with his clipboard (he does not bounce) */
+        cast_paint(6u, 0u, 24, 30, 2, 1);
     else if (cur == SEL_PITCH && eo_res_ok()) {          /* SpeakHer, the listener: the painted body and her idle face, a bit smaller to fit */
         int32_t ox = 120 - EO_LOOK_BODY_W * 4 / 10, oy = 30 + bob;
         look_pal = EO_LOOK_BODY_PAL;
@@ -15531,6 +15562,10 @@ static void draw(void)
         van_bands(now);
         return;
     }
+    if (ui.state == ST_WN) {
+        wn_bands(now);
+        return;
+    }
     if (ui.state == ST_LOOK) {
         mv_bands(look_scene_perf, pp_on ? pp_ms() : now);
         return;
@@ -15772,6 +15807,8 @@ void app_frame(void)
         sim_tick(now);
     if (ui.state == ST_VAN)
         van_tick(now);
+    if (ui.state == ST_WN)
+        wn_tick(now);
     if (ui.state != ST_SELECT && !(ui.state == ST_VAN && van_jam_on))
         { eo_sel_in = 0; eo_pad_vol = 0.0f; }     /* the select's bass pattern starts over on each visit, and the pad is off */
     if (ui.state == ST_MOVIE || ui.state == ST_SELECT || ui.state == ST_SIMONE || ui.state == ST_VAN) {   /* the movie, the select and Simone's show: a frame about every 33 ms */
@@ -15912,7 +15949,7 @@ void app_frame(void)
     } else {
         eo_water = eo_van_water, eo_rev = 0, eo_sleep = 0;
     }
-    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK) {
+    if (set.game == GAME_DOGTOR && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_LOOK && ui.state != ST_WN) {
         static uint32_t last_breath;
         uint32_t br = now / 600u;
         static uint32_t last_pose = 99u;
@@ -15959,7 +15996,7 @@ void app_frame(void)
             ui.redraw = 1;
         }
     }
-    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK) {   /* the cat's animation */
+    if (set.game == GAME_COPYCAT && ui.state != ST_INTRO && ui.state != ST_CONTROLS && ui.state != ST_MOVIE && ui.state != ST_SELECT && ui.state != ST_VAN && ui.state != ST_LOOK && ui.state != ST_WN) {   /* the cat's animation */
         static uint32_t last_pose = 99u, last_frame;
         uint32_t pose = eo_pose(now), fr = eo_frame(now, pose);
         if (copycat_level(eo_level())->contour) {    /* the contour: a note comes out, or the sounding one changes */
@@ -17410,6 +17447,52 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))
         *got = (int)pp_on;
+    else if (!strcmp(what, "wnph"))          /* Wrong Note: the phase (0 title, 1 listen, 2 spot, 3 name, 4 right, 5 teach, 6 memo, 7 level up, 8 done) */
+        *got = (int)wn.ph;
+    else if (!strcmp(what, "wnlvl"))
+        *got = (int)wn.lvl;
+    else if (!strcmp(what, "wnprog"))        /* rounds found first try at this level */
+        *got = (int)wn.prog;
+    else if (!strcmp(what, "wntop"))         /* levels passed (saved) */
+        *got = (int)WN_TOP;
+    else if (!strcmp(what, "wnlen"))
+        *got = (int)wn.p.n;
+    else if (!strcmp(what, "wnposkey"))      /* the key of the position that changed */
+        *got = (int)WN_POS_KEY[wn.p.pos];
+    else if (!strcmp(what, "wnwrongkey"))    /* a position key that is not the one that changed */
+        *got = (int)WN_POS_KEY[wn.p.pos ? 0u : 1u];
+    else if (!strcmp(what, "wnnowkey"))      /* the key of the note it became (in the second play) */
+        *got = (int)wn_key(&wn.p, 2u, wn.p.pos);
+    else if (!strcmp(what, "wnroot2"))       /* the second play's root key (the root moves on levels 10 to 12) */
+        *got = (int)wn.p.root2;
+    else if (!strcmp(what, "wnroot1"))
+        *got = (int)wn.p.root1;
+    else if (!strcmp(what, "wnslip")) {      /* a test hook: the next right answer is one of his slips */
+        wn_force_slip = 1;
+        *got = 1;
+    } else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N (a test starts on a later level) */
+        WN_TOP = (uint8_t)(what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0');
+        *got = (int)WN_TOP;
+    } else if (!strncmp(what, "wnprogset", 9)) {   /* "wnprogsetN": N rounds already found at this level */
+        wn.prog = (uint8_t)(what[9] - '0');
+        *got = (int)wn.prog;
+    } else if (!strcmp(what, "wnrootmoved"))     /* 1: the two plays have different roots */
+        *got = wn.p.root1 != wn.p.root2;
+    else if (!strcmp(what, "wnhitright")) {  /* test hooks, as a key pressed: the position that changed, another one, the note it became, another note */
+        wn_press(1u << WN_POS_KEY[wn.p.pos], 0);
+        *got = 1;
+    } else if (!strcmp(what, "wnhitwrong")) {
+        wn_press(1u << WN_POS_KEY[wn.p.pos ? 0u : 1u], 0);
+        *got = 1;
+    } else if (!strcmp(what, "wnhitnote")) {
+        wn_press(1u << wn_key(&wn.p, 2u, wn.p.pos), 0);
+        *got = 1;
+    } else if (!strcmp(what, "wnhitbadnote")) {
+        uint32_t k = wn_key(&wn.p, 2u, wn.p.pos);
+        wn_press(1u << (k > 0u ? k - 1u : k + 1u), 0);
+        *got = 1;
+    } else if (!strcmp(what, "wnsaid"))      /* how many lines he has said this visit */
+        *got = (int)wn.said_n;
     else if (!strcmp(what, "dim"))
         *got = (int)dim;
     else

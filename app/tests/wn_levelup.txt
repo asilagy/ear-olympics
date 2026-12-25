@@ -1,0 +1,33 @@
+# Wrong Note: five rounds found first try at level 1 pass it (saved), with his three flat notes; PLAY goes to level 2.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnprogset4 4
+wait 16000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 7
+expect wntop 1
+expect dirty 0
+shot wn_levelup.png
+wait 1000
+tap PLAY
+wait 100
+expect wnlvl 2
+expect wnph 1

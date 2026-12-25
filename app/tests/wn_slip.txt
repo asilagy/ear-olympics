@@ -1,0 +1,46 @@
+# Wrong Note: one of his slips after a right answer (level 5), and the last level complete ("Sincerely," and no name).
+wait 600
+expect wntopset4 4
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 5
+tap PLAY
+wait 16000
+expect wnph 2
+expect wnslip 1
+expect wnhitright 1
+wait 50
+expect wnph 4
+shot wn_slip.png
+tap HOME
+wait 100
+expect wntopset11 11
+tap PLAY
+wait 100
+expect wnlvl 12
+tap PLAY
+wait 100
+expect wnprogset7 7
+wait 18000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 3
+expect wnhitnote 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 8
+expect wntop 12
+shot wn_done.png

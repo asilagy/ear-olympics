@@ -1,0 +1,45 @@
+# Wrong Note level 7: after the position, play the note it became; a wrong note teaches, the right one is filed.
+wait 600
+expect wntopset6 6
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 7
+turn K1 -1
+wait 30
+expect wnlvl 6
+turn K1 1
+wait 30
+expect wnlvl 7
+tap PLAY
+wait 16000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 3
+shot wn_name.png
+expect wnhitbadnote 1
+wait 50
+expect wnph 5
+wait 20000
+key 7 down
+wait 30
+key 7 up
+wait 16000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 3
+tap PLAY
+wait 9000
+expect wnph 3
+expect wnhitnote 1
+wait 50
+expect wnph 4

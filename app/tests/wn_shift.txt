@@ -1,0 +1,29 @@
+# Wrong Note level 10: he says first that the root will move; then the second play is on another root.
+wait 600
+expect wntopset9 9
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 10
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_shift_memo.png
+tap PLAY
+wait 100
+expect wnph 1
+expect wnrootmoved 1
+wait 9000
+shot wn_shift_play2.png
+wait 9000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 4

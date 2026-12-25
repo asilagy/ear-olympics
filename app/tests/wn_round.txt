@@ -1,0 +1,36 @@
+# Wrong Note: the hedgehog's title, a round (the melody, then again with one note changed), a right answer, the next round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+shot wn_select.png
+tap PLAY
+wait 100
+expect state 15
+expect wnph 0
+expect wnlvl 1
+expect wntop 0
+shot wn_title.png
+tap PLAY
+wait 100
+expect wnph 1
+wait 1500
+shot wn_listen.png
+wait 14000
+expect wnph 2
+shot wn_spot.png
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnprog 1
+shot wn_right.png
+wait 6000
+expect wnph 1
+tap HOME
+wait 100
+expect state 10

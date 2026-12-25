@@ -1,0 +1,34 @@
+# Wrong Note: a wrong position plays both versions again with the changed note lit; it does not count, and a key moves on.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 16000
+expect wnph 2
+tap PLAY
+wait 100
+expect wnph 1
+wait 16000
+expect wnph 2
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+wait 3000
+shot wn_teach.png
+wait 16000
+expect wnph 5
+shot wn_teach_done.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnprog 0
