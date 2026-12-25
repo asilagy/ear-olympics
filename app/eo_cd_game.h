@@ -19,6 +19,7 @@ enum { CDX_NONE, CDX_SMASH, CDX_WHIP };
 #define CD_EV_MAX 16u
 #define CD_TONIC 0xFEu                   /* an event that is home's note alone, not a chord */
 #define CD_SMASH_MS 1100u
+#define CD_POP_MS 60u                    /* a manic aside's words pop up one at a time, out of order: rapid fire */
 #define CD_WHIP_MS 1700u
 #define CD_WRONG_MS 1500u                /* the string to the absurd photo, before he plays it back */
 #define CD_BOARD_Y 24
@@ -32,7 +33,8 @@ static PLAT_POOL struct {
     uint16_t ev_at[CD_EV_MAX], ev_len[CD_EV_MAX];
     int8_t ev_v[CD_EV_MAX][4];           /* the voicing (three notes, then the bass), as offsets from C4 */
     uint8_t last_line[10];
-    uint32_t t0, play_t0, fx_t0, smash_t;
+    uint32_t t0, play_t0, fx_t0, smash_t, say_t;
+    uint8_t manic;                       /* this line is a manic aside: a jumbled ransom-note layout, words popping up out of order, the loud words yellow */
     uint16_t redpal[16];                 /* his palette, going red */
     const char *line;
     char buf[136];
@@ -47,10 +49,10 @@ static const char *const CD_L_OPEN[CD_CASES] = {
     "!Red. Every time I reach the corner. ^THEY KNOW I'M A RACCOON.^",
     "Elevator music. It never lands on home. _never._ Twelve floors. Not one resolution.",
     "Two socks go in. One comes out. Where's the other one? ^WHERE.^",
-    "Why are there twelve notes? Who picked twelve? _...same people who picked twelve months._ ^PIN IT.^",
+    "~Why are there twelve notes? Who picked twelve? _...same people who picked twelve months._ ^PIN IT.^",
     "The FM-2. Ever heard of it? ^EXACTLY.^ That's how you know it's real.",
     "You hear that chord? Major. Happy. ^THAT'S WHAT THEY WANT YOU TO FEEL.^",
-    "What if we're all inside a synthesizer? _...no. that's crazy._ Next case.",
+    "~What if we're all inside a synthesizer? _...no. that's crazy._ Next case.",
 };
 static const char *const CD_L_SOLVED[CD_CASES] = {
     "^THE FACTORY.^ It always comes back to the factory.",
@@ -82,7 +84,7 @@ static const char *const CD_L_PIN[CR_N] = {   /* a right pin: the theory, built 
 static const char *const CD_L_YES[] = {"!#. YES. ^YES.^ Pin it.", "!#. ^I KNEW IT.^ Pin it."};
 static const char *const CD_L_WRONG[] = {
     "!The string goes to... ^@?^ No. Listen.",
-    "Wrong? Or is that what they WANT you to think. _...no. it was wrong._",
+    "~Wrong? Or is that what they WANT you to think. _...no. it was wrong._",
     "@. That's not evidence. _that's just @._",
     "That doesn't connect. _the string doesn't lie._ Listen.",
 };
@@ -91,21 +93,21 @@ static const char *const CD_L_UP[] = {"Case closed. Level %. _they're onto us._"
 static const char *const CD_L_MINOR[] = {"A minor key. Home is a hideout now. _everything's a little darker._"};
 static const char *const CD_L_SHIFT[] = {"Home is moving now. Different key, same roles. ^A ROLE IS A ROLE.^"};
 static const char *const CD_L_ASIDE1[] = {   /* now and then in place of a right pin's line: levels 1 to 3 */
-    "432 hertz. The tuning they don't want you to hear.",
-    "A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^",
-    "The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^",
+    "~432 hertz. The tuning they don't want you to hear.",
+    "~A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^",
+    "~The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^",
 };
 static const char *const CD_L_ASIDE2[] = {   /* levels 4 to 6: the cast */
-    "The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^",
-    "The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._",
-    "Every member of the cast is on my board. Every one. _...right?_",
-    "That number in the corner. What comes after it? _think about it._",
-    "!^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._",
+    "~The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^",
+    "~The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._",
+    "~Every member of the cast is on my board. Every one. _...right?_",
+    "~That number in the corner. What comes after it? _think about it._",
+    "!~^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._",
 };
 static const char *const CD_L_ASIDE3[] = {   /* levels 7 and 8 */
-    "What if we're all inside a synthesizer? _no. that's crazy._ Next chord.",
-    "...Unless. _no._ Not you. ^NEVER YOU.^",
-    "You're the only one I trust. _probably._",
+    "~What if we're all inside a synthesizer? _no. that's crazy._ Next chord.",
+    "~...Unless. _no._ Not you. ^NEVER YOU.^",
+    "~You're the only one I trust. _probably._",
 };
 static const char *const CD_L_DONE[] = {"Every case. Every string. They all go to one place. _you._ The one thing I'm sure of."};
 #define CD_NL(a) (sizeof(a) / sizeof(a[0]))
@@ -120,6 +122,10 @@ static void cd_say(const char *s, const char *name, uint32_t num)   /* he says i
     int bang = s[0] == '!';
     if (bang)
         s++;
+    cd.manic = s[0] == '~';
+    if (cd.manic)
+        s++;
+    cd.say_t = now;
     for (i = 0; s[i] && n < sizeof cd.buf - 24u; i++) {
         const char *sub = s[i] == '#' ? name : s[i] == '@' ? ph : 0;
         if (sub) {
@@ -574,7 +580,7 @@ static void cd_tick(uint32_t now)
         cd.fx = CDX_NONE;
     if (cd.fx == CDX_WHIP && now - cd.fx_t0 >= CD_WHIP_MS)
         cd.fx = CDX_NONE;
-    if (cd.fx != CDX_NONE)               /* the zoom and the whip move every frame */
+    if (cd.fx != CDX_NONE || (cd.manic && now - cd.say_t < 40u * CD_POP_MS))   /* the zoom, the whip and the words popping up move every frame */
         ui.redraw = 1;
     else if (cd.mutter || cd.ph == CD_WRONG || cd.ph == CD_PIN || cd.ph == CD_DONE) {   /* the twitch, the string flying out, the blinking slot: a few frames a second */
         static uint32_t last_b;
@@ -794,83 +800,88 @@ static void cd_board(uint32_t now, int32_t sounding_slot)
     }
 }
 
-/* the three sizes: lay out (and draw, unless measure) a line with ^big^ and _tiny_ words, wrapped to w. -> its height */
+/* the three sizes: lay out (and draw, unless measure) a line with ^big^ and _tiny_ words, wrapped to w -> its height.
+ * Ordinary lines keep every word on one shared baseline, the loud words white like the rest: a voice going up and down.
+ * A manic aside (cd.manic) is a ransom note: each word a little up or down, the loud words yellow, and the words popping up
+ * out of order, one every CD_POP_MS. */
+static const uint8_t CD_BASE[3] = {13, 19, 10};   /* each font's baseline below its top: FONT_S, FONT_M, FONT_T (their capitals' bottoms) */
+static uint32_t cd_word(const char *s, int32_t *j, uint32_t *st, char *wd)   /* the next word from s[*j]: its style + 1 (0: none) */
+{
+    uint32_t m = 0, ws = *st;
+    while (s[*j] == ' ')
+        (*j)++;
+    while (s[*j] && s[*j] != ' ' && m < 31u) {
+        char ch = s[*j];
+        if (ch == '^')
+            *st = *st == 1u ? 0u : 1u;
+        else if (ch == '_')
+            *st = *st == 2u ? 0u : 2u;
+        else {
+            if (!m)
+                ws = *st;
+            wd[m++] = (char)(*st && ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
+        }
+        (*j)++;
+    }
+    wd[m] = 0;
+    return m ? ws + 1u : 0u;
+}
 static int32_t cd_rich(int32_t x, int32_t y, int32_t w, const char *s, int draw)
 {
     const felucca_font_t *F[3] = {&FONT_S, &FONT_M, &FONT_T};
-    static const int8_t LH[3] = {17, 23, 13}, DROP[3] = {0, -2, 4};    /* line heights, and how far down each sits on a shared line */
-    const uint16_t COL[3] = {C_WHITE, EO_RGB(255, 210, 80), EO_RGB(118, 112, 104)};
-    int32_t ly = y, i = 0;
-    uint32_t sty = 0;
+    const uint16_t COL[3] = {C_WHITE, cd.manic ? EO_RGB(255, 210, 80) : C_WHITE, EO_RGB(118, 112, 104)};
+    int32_t ly = y, i = 0, j, nw = 0, wi = 0, shown = 1 << 20, k = 1;
+    uint32_t sty = 0, st, r;
+    char wd[32];
+    if (draw && cd.manic) {              /* how many words there are, and how many have popped up so far */
+        for (j = 0, st = 0; cd_word(s, &j, &st, wd); )
+            nw++;
+        shown = (int32_t)((plat_ms() - cd.say_t) / CD_POP_MS) + 1;
+        while (nw > 1 && (k == 1 || nw % k == 0))   /* a step that visits every word once, out of order */
+            k = k == 1 ? 7 : k + 2;
+    }
     while (s[i]) {
-        /* gather a line: words until the width is used */
-        int32_t lw = 0, lh = 0, j = i, end = i, k;
-        uint32_t st = sty, st_end = sty;
-        while (s[j]) {
-            char wd[32];
-            int32_t m = 0, ww;
-            uint32_t ws = st;
-            while (s[j] == ' ')
-                j++;
-            if (!s[j])
+        int32_t lw = 0, end = i, base = 0;
+        uint32_t st_end = sty;
+        j = i;
+        st = sty;
+        for (;;) {                       /* gather a line: words until the width is used */
+            int32_t ww;
+            r = cd_word(s, &j, &st, wd);
+            if (!r)
                 break;
-            while (s[j] && s[j] != ' ' && m < 31) {
-                if (s[j] == '^')
-                    st = st == 1u ? 0u : 1u;
-                else if (s[j] == '_')
-                    st = st == 2u ? 0u : 2u;
-                else {
-                    if (!m)
-                        ws = st;
-                    wd[m++] = (char)(st && s[j] >= 'a' && s[j] <= 'z' ? s[j] - 32 : s[j]);
-                }
-                j++;
-            }
-            wd[m] = 0;
-            ww = text_w(F[ws], wd) + (lw ? text_w(F[ws], " ") : 0);
+            ww = text_w(F[r - 1u], wd) + (lw ? text_w(F[r - 1u], " ") : 0);
             if (lw && lw + ww > w)
                 break;
             lw += ww;
-            if (LH[ws] > lh)
-                lh = LH[ws];
+            if (CD_BASE[r - 1u] > base)
+                base = CD_BASE[r - 1u];
             end = j;
             st_end = st;
         }
-        if (end == i) {                  /* (nothing fitted: stop rather than loop) */
+        if (end == i)                    /* (nothing fitted: stop rather than loop) */
             break;
-        }
-        if (draw) {                      /* draw the line's words */
+        if (draw) {
             int32_t xx = x;
-            uint32_t st2 = sty;
-            k = i;
-            while (k < end) {
-                char wd[32];
-                int32_t m = 0;
-                uint32_t ws = st2;
-                while (s[k] == ' ')
-                    k++;
-                if (k >= end)
-                    break;
-                while (k < end && s[k] != ' ' && m < 31) {
-                    if (s[k] == '^')
-                        st2 = st2 == 1u ? 0u : 1u;
-                    else if (s[k] == '_')
-                        st2 = st2 == 2u ? 0u : 2u;
-                    else {
-                        if (!m)
-                            ws = st2;
-                        wd[m++] = (char)(st2 && s[k] >= 'a' && s[k] <= 'z' ? s[k] - 32 : s[k]);
-                    }
-                    k++;
-                }
-                wd[m] = 0;
+            j = i;
+            st = sty;
+            while (j < end && (r = cd_word(s, &j, &st, wd)) != 0) {
+                const felucca_font_t *f = F[r - 1u];
+                int32_t yy = ly + base - CD_BASE[r - 1u], rank = nw ? (wi * k + 3) % nw : 0;
                 if (xx > x)
-                    xx += text_w(F[ws], " ");
-                mtext(xx, ly + lh - LH[ws] + DROP[ws], F[ws], wd, COL[ws]);
-                xx += text_w(F[ws], wd);
+                    xx += text_w(f, " ");
+                if (cd.manic) {          /* the ransom note: each word knocked up or down, and a little sideways */
+                    uint32_t h = (uint32_t)(wi + 1) * 2654435761u;
+                    yy += (int32_t)((h >> 13) % 11u) - 5;
+                    if (rank < shown)
+                        mtext(xx + (r == 3u ? 0 : (int32_t)((h >> 21) % 5u) - 2), yy, f, wd, COL[r - 1u]);   /* (the mutter stays put: it is small enough already) */
+                } else
+                    mtext(xx, yy, f, wd, COL[r - 1u]);
+                xx += text_w(f, wd);
+                wi++;
             }
         }
-        ly += lh;
+        ly += base + (base > 13 ? 6 : 5);
         i = end;
         sty = st_end;
     }

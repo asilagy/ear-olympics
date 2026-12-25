@@ -28,6 +28,12 @@ His captions mix three text sizes in one line, for his up-and-down energy:
 | Normal | FONT_S (16 px), white | case notes | nothing |
 | Tiny | FONT_T (12 px), small capitals, dim | muttering | when most of a line is mutter, the camera pulls back: a dark edge round the board, and he is small in his corner with one eye twitching |
 
+**Two layouts (0.55.290, after the owner's first look).** Ordinary lines keep every word on one shared baseline, and the
+loud words are white like the rest: a voice going up and down. Manic asides (a line that starts with `~`: all the asides,
+the twelve notes and synthesizer openers, and "Wrong? Or is that what they WANT you to think") are a ransom note: each word
+knocked up or down and a little sideways, the loud words yellow, and the words popping up out of order, one every 60 ms,
+like an overstimulated mind's scattered thoughts.
+
 Readability of the tiny size on the real 240 x 240 screen is the open question; the screenshots in
 `app/build/host/cd_*.png` show it at size. Every line is checked to fit the words' box (a host test).
 

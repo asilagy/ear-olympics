@@ -11,6 +11,8 @@ player.
 - `_words_`: tiny and dim (muttering under his breath), in small capitals and low contrast. When most of a line is mutter,
   the camera pulls back: a dark edge round the board, and he is small in his corner with one eye twitching.
 - normal: case notes.
+- A line that starts with `~` is a manic aside: a jumbled ransom-note layout, words popping up out of order, the loud words yellow.
+  Every other line keeps one baseline, with the loud words white.
 - A line that starts with `!` smashes in: a zoom on his face going red, the screen shaking, the big words over it.
 - `#` is a card's name as this case calls it (THE FACTORY), `@` is the case's absurd photo (A JUICE BOX), `%` a number.
 
@@ -26,10 +28,10 @@ Lines that came from the design talk (approved there, or the owner's own words):
 | CD-006 | Case opener (one per case, in case order) | !Red. Every time I reach the corner. ^THEY KNOW I'M A RACCOON.^ |
 | CD-007 | Case opener (one per case, in case order) | Elevator music. It never lands on home. _never._ Twelve floors. Not one resolution. |
 | CD-008 | Case opener (one per case, in case order) | Two socks go in. One comes out. Where's the other one? ^WHERE.^ |
-| CD-009 | Case opener (one per case, in case order) | Why are there twelve notes? Who picked twelve? _...same people who picked twelve months._ ^PIN IT.^ |
+| CD-009 | Case opener (one per case, in case order) | ~Why are there twelve notes? Who picked twelve? _...same people who picked twelve months._ ^PIN IT.^ |
 | CD-010 | Case opener (one per case, in case order) | The FM-2. Ever heard of it? ^EXACTLY.^ That's how you know it's real. |
 | CD-011 | Case opener (one per case, in case order) | You hear that chord? Major. Happy. ^THAT'S WHAT THEY WANT YOU TO FEEL.^ |
-| CD-012 | Case opener (one per case, in case order) | What if we're all inside a synthesizer? _...no. that's crazy._ Next case. |
+| CD-012 | Case opener (one per case, in case order) | ~What if we're all inside a synthesizer? _...no. that's crazy._ Next case. |
 | CD-013 | Before the chords (% = how many) | Case file. % chords. Listen. |
 | CD-014 | Before the chords (% = how many) | Listen close. _they're always listening too._ |
 | CD-015 | Before the chords (% = how many) | Home first. Then the chords. Listen. |
@@ -49,17 +51,17 @@ Lines that came from the design talk (approved there, or the owner's own words):
 | CD-029 | A right pin, by role (# = the card, as the case calls it) | #. The mole. Points straight at the secret. |
 | CD-030 | A right pin, outburst (1 in 4) | !#. YES. ^YES.^ Pin it. |
 | CD-031 | A right pin, outburst (1 in 4) | !#. ^I KNEW IT.^ Pin it. |
-| CD-032 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | 432 hertz. The tuning they don't want you to hear. |
-| CD-033 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^ |
-| CD-034 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^ |
-| CD-035 | Aside, levels 4 to 6 | The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^ |
-| CD-036 | Aside, levels 4 to 6 | The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._ |
-| CD-037 | Aside, levels 4 to 6 | Every member of the cast is on my board. Every one. _...right?_ |
-| CD-038 | Aside, levels 4 to 6 | That number in the corner. What comes after it? _think about it._ |
-| CD-039 | Aside, levels 4 to 6 | !^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._ |
-| CD-040 | Aside, levels 7 and 8 | What if we're all inside a synthesizer? _no. that's crazy._ Next chord. |
-| CD-041 | Aside, levels 7 and 8 | ...Unless. _no._ Not you. ^NEVER YOU.^ |
-| CD-042 | Aside, levels 7 and 8 | You're the only one I trust. _probably._ |
+| CD-032 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~432 hertz. The tuning they don't want you to hear. |
+| CD-033 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~A suspended chord. Sus. ^THEY'RE NOT EVEN HIDING IT.^ |
+| CD-034 | Aside in place of a pin line, levels 1 to 3 (about 1 in 5) | ~The keys light up when a note plays. Who decided that? ^WHO BENEFITS?^ |
+| CD-035 | Aside, levels 4 to 6 | ~The cat has perfect pitch in a relative-pitch contest. ^EXPLAIN THAT.^ |
+| CD-036 | Aside, levels 4 to 6 | ~The alien's snack runs line up with every wrong chord. Coincidence? Probably. _pin it anyway._ |
+| CD-037 | Aside, levels 4 to 6 | ~Every member of the cast is on my board. Every one. _...right?_ |
+| CD-038 | Aside, levels 4 to 6 | ~That number in the corner. What comes after it? _think about it._ |
+| CD-039 | Aside, levels 4 to 6 | !~^WHO DESIGNED THIS SLOP?^ _...someone who cared. it's a game. it's fine._ |
+| CD-040 | Aside, levels 7 and 8 | ~What if we're all inside a synthesizer? _no. that's crazy._ Next chord. |
+| CD-041 | Aside, levels 7 and 8 | ~...Unless. _no._ Not you. ^NEVER YOU.^ |
+| CD-042 | Aside, levels 7 and 8 | ~You're the only one I trust. _probably._ |
 | CD-043 | Case solved: the verdict (one per case) | ^THE FACTORY.^ It always comes back to the factory. |
 | CD-044 | Case solved: the verdict (one per case) | Whoever controls the lights controls the ^CORNER.^ |
 | CD-045 | Case solved: the verdict (one per case) | There IS a floor thirteen. ^I KNEW IT.^ |
@@ -69,7 +71,7 @@ Lines that came from the design talk (approved there, or the owner's own words):
 | CD-049 | Case solved: the verdict (one per case) | Big Major is watching. _and it sounds so nice._ |
 | CD-050 | Case solved: the verdict (one per case) | Keys. Speaker. Code. We're inside a... ^NO.^ _that's crazy. next case._ |
 | CD-051 | A wrong pin (@ = the case's absurd photo) | !The string goes to... ^@?^ No. Listen. |
-| CD-052 | A wrong pin (@ = the case's absurd photo) | Wrong? Or is that what they WANT you to think. _...no. it was wrong._ |
+| CD-052 | A wrong pin (@ = the case's absurd photo) | ~Wrong? Or is that what they WANT you to think. _...no. it was wrong._ |
 | CD-053 | A wrong pin (@ = the case's absurd photo) | @. That's not evidence. _that's just @._ |
 | CD-054 | A wrong pin (@ = the case's absurd photo) | That doesn't connect. _the string doesn't lie._ Listen. |
 | CD-055 | The lesson after a miss (said as each part plays) | You pinned this. |
