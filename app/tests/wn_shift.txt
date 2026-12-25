@@ -1,4 +1,4 @@
-# Wrong Note level 10: he says first that the root will move; then the second play is on another root.
+# Wrong Note: level 10, he says first that the root will move; then the second play is on another root. Level 11, the same on a long melody.
 wait 600
 expect wntopset9 9
 tap HOME
@@ -15,8 +15,16 @@ expect wnlvl 10
 tap PLAY
 wait 100
 expect wnph 6
-shot wn_shift_memo.png
-tap PLAY
+shot wn_memo10.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo10b.png
+key 7 down
+wait 30
+key 7 up
 wait 100
 expect wnph 1
 expect wnrootmoved 1
@@ -27,8 +35,35 @@ expect wnplay 0
 wait 900
 expect wnplay 2
 expect wnlitok 1
-shot wn_shift_play2.png
 wait 9000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 4
+tap HOME
+wait 100
+expect wntopset10 10
+tap PLAY
+wait 100
+expect wnlvl 11
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo11.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo11b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnrootmoved 1
+expect wnbybar 1
+wait 18500
 expect wnph 2
 expect wnhitright 1
 wait 50

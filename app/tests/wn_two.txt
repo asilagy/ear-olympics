@@ -1,0 +1,94 @@
+# Wrong Note: level 3, two wrong notes: the first one found stays marked, a wrong one after it is a miss; and level 4, the trade.
+wait 600
+expect wntopset2 2
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 3
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo3b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 16000
+expect wnph 2
+expect wnleft 2
+shot wn_two_spot.png
+expect wnhitright 1
+wait 50
+expect wnph 2
+expect wnleft 1
+shot wn_two_one.png
+tap PLAY
+wait 100
+expect wnph 1
+wait 16000
+expect wnph 2
+expect wnleft 1
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnprog 1
+tap HOME
+wait 100
+expect wntopset3 3
+tap PLAY
+wait 100
+expect wnlvl 4
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo4.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo4b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 16000
+expect wnph 2
+shot wn_swap_spot.png
+expect wnhitright 1
+wait 50
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+wait 2000
+shot wn_swap_teach.png
+wait 12000
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnprog 0
+wait 16000
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnprog 1

@@ -1,0 +1,50 @@
+# Wrong Note: a save from before he had an introduction keeps its levels; he introduces himself once, then the level's news.
+wait 600
+expect wntopset0 0
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap HOME
+wait 100
+expect wnoldsave7 7
+tap PLAY
+wait 100
+expect wnlvl 8
+expect wntop 7
+expect wnmet 0
+tap PLAY
+wait 100
+expect wnph 6
+expect wnmet 1
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo8.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 1
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wntop 7
+tap HOME
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnph 1
+expect wnlvl 8

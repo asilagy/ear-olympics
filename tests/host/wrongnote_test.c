@@ -5,7 +5,9 @@
 #include "../../app/eo_wrongnote.h"
 
 static int fails;
-#define CHECK(c, ...) do { if (!(c)) { printf("FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
+#define CHECK(c, ...) do { if (!(c)) { if (fails < 40) { printf("FAIL " __VA_ARGS__); printf("\n"); } fails++; } } while (0)
+
+static uint32_t bits(uint32_t m) { uint32_t n = 0; for (; m; m >>= 1) n += m & 1u; return n; }
 
 int main(void)
 {
@@ -13,66 +15,100 @@ int main(void)
     for (i = 0; i < WN_TUNES; i++) {     /* the tunes fit the keyboard and the rules */
         const wn_tune_t *t = &WN_TUNE[i];
         uint32_t j;
-        CHECK(t->n >= 5 && t->n <= WN_MAX_LEN, "tune %u: length", i);
+        CHECK(t->n >= 5 && t->n <= WN_TUNE_LEN, "tune %u: length", i);
         for (j = 0; j < t->n; j++) {
             CHECK(t->off[j] >= WN_OFF_LO && t->off[j] <= WN_OFF_HI, "tune %u: note %u out of range", i, j);
             CHECK(t->dur[j] == 1 || t->dur[j] == 2, "tune %u: length of note %u", i, j);
             CHECK(wn_in_scale(t->off[j]), "tune %u: note %u not in the key", i, j);
         }
     }
+    for (i = 0; i < WN_RHYTHMS + WN_ENDINGS; i++) {   /* every rhythm fills its bar, with 3 to 5 notes */
+        const uint8_t *r = i < WN_RHYTHMS ? WN_RHY[i] : WN_END[i - WN_RHYTHMS];
+        uint32_t k, sum = 0, n = 0;
+        for (k = 0; k < 6u && r[k]; k++) {
+            sum += r[k] & 0x7Fu;
+            n += !(r[k] & WN_R);
+        }
+        CHECK(sum == WN_BAR && n >= 3 && n <= (i < WN_RHYTHMS ? 5u : 3u), "rhythm %u", i);
+    }
     for (level = 1; level <= WN_LEVELS; level++) {
-        const wn_level_t *lv = wn_level(level);
-        uint32_t posseen[WN_MAX_LEN] = {0}, shifted = 0, total = 0, prev = 0xFFu, again = 0;
-        CHECK(lv->rounds >= 3 && lv->rounds <= 12, "level %u: rounds", level);
-        CHECK(lv->src == WN_SRC_TUNE || (lv->len_lo >= 4 && lv->len_hi <= WN_MAX_LEN && lv->len_lo <= lv->len_hi), "level %u: lengths", level);
+        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0;
+        wn_puzzle_t p = {0};
+        p.tune = 0xFFu;
+        CHECK(wn_level(level)->rounds >= 3 && wn_level(level)->rounds <= 12, "level %u: rounds", level);
         for (root = WN_ROOT_LO; root <= (uint32_t)WN_ROOT_HI; root++)
             for (seed = 1; seed <= 500; seed++) {
-                uint32_t rng = seed * 7919u + root, k;
-                wn_puzzle_t p;
-                int32_t d;
-                wn_generate(level, root, &rng, prev, &p);
+                uint32_t rng = seed * 7919u + root, k, prev = p.tune, prow = p.row, wrong = 0, box = 0;
+                const wn_level_t *lv;
+                wn_generate(level, root, &rng, &p);
+                lv = wn_level(p.row);
                 total++;
-                if (p.tune != 0xFFu && p.tune == prev)
-                    again++;
-                prev = p.tune;
+                rows[p.row]++;
+                notes += p.n;
+                CHECK(level == WN_LEVELS ? p.row != WN_LEVELS && p.row != prow : p.row == level, "level %u: rule %u after %u", level, p.row, prow);
+                CHECK(p.tune == 0xFFu || p.tune != prev, "level %u: the same tune twice running", level);
+                CHECK((p.tune == 0xFFu) == (lv->bars != 0), "level %u: a tune or his own", level);
                 CHECK(p.n >= 5 && p.n <= WN_MAX_LEN, "level %u seed %u: length %u", level, seed, p.n);
-                CHECK(lv->src != WN_SRC_GEN || (p.n >= lv->len_lo && p.n <= lv->len_hi), "level %u seed %u: generated length", level, seed);
-                CHECK(p.pos < p.n, "level %u seed %u: position", level, seed);
-                CHECK(!lv->late || p.pos >= p.n / 2u, "level %u seed %u: the change must come late", level, seed);
-                CHECK(p.was == p.a[p.pos] && p.now != p.was, "level %u seed %u: the change", level, seed);
-                CHECK(wn_change_ok(lv->change, p.was, p.now), "level %u seed %u: change %d -> %d not allowed", level, seed, p.was, p.now);
-                d = wn_abs((int32_t)p.now - p.was);
-                if (lv->change == WN_CH_LEAP)
-                    CHECK(d >= 5, "level %u: a leap is far", level);
-                if (lv->change == WN_CH_STEP)
-                    CHECK(d <= 2 && wn_in_scale(p.now), "level %u: a step stays in the key", level);
-                if (lv->change == WN_CH_CHROMA)
-                    CHECK(!wn_in_scale(p.now), "level %u: a chromatic note leaves the key", level);
-                CHECK(p.root1 == root, "level %u: first root", level);
-                CHECK(p.root2 >= WN_ROOT_LO && p.root2 <= WN_ROOT_HI, "level %u: second root %u", level, p.root2);
+                CHECK(p.nbox >= 4 && p.nbox <= WN_MAX_BOX && p.nbox == (p.bybar ? lv->bars : p.n), "level %u seed %u: %u boxes", level, seed, p.nbox);
+                CHECK(p.root1 == root && p.root2 >= WN_ROOT_LO && p.root2 <= WN_ROOT_HI, "level %u: roots", level);
                 if (lv->shift) {
                     int32_t rd = wn_abs((int32_t)p.root2 - (int32_t)p.root1);
                     CHECK(rd >= 2 && rd <= 5, "level %u: the root moves 2 to 5 semitones (%d)", level, rd);
-                    shifted++;
                 } else
                     CHECK(p.root2 == p.root1, "level %u: the root stays", level);
-                for (k = 0; k < p.n; k++) {  /* every note of both plays is on the keyboard */
-                    CHECK(wn_key(&p, 1, k) <= (uint32_t)WN_KEY_MAX, "level %u seed %u: play 1 note %u off the keys", level, seed, k);
-                    CHECK(wn_key(&p, 2, k) <= (uint32_t)WN_KEY_MAX, "level %u seed %u: play 2 note %u off the keys", level, seed, k);
-                    if (k != p.pos)          /* the unchanged notes are the same relative to their root */
-                        CHECK((int32_t)wn_key(&p, 2, k) - p.root2 == (int32_t)wn_key(&p, 1, k) - p.root1, "level %u: note %u moved", level, k);
-                    CHECK(p.dur[k] == 1 || p.dur[k] == 2, "level %u: a note's length", level);
+                for (k = 0; k < p.n; k++) {
+                    uint32_t pl, x = wn_box(&p, k), diff;
+                    CHECK(p.a[k] >= WN_OFF_LO && p.a[k] <= WN_OFF_HI && wn_in_scale(p.a[k]), "level %u seed %u: note %u", level, seed, k);
+                    for (pl = 1; pl <= 2; pl++) {   /* on the keyboard, in order, one note at a time, inside the melody */
+                        CHECK(wn_key(&p, pl, k) <= (uint32_t)WN_KEY_MAX, "level %u seed %u: play %u note %u off the keys", level, seed, pl, k);
+                        CHECK(wn_len(&p, pl, k) >= 1 && wn_len(&p, pl, k) <= 8, "level %u seed %u: play %u note %u length", level, seed, pl, k);
+                        CHECK(k + 1u == p.n || wn_at(&p, pl, k) + wn_len(&p, pl, k) <= wn_at(&p, pl, k + 1u), "level %u seed %u: play %u note %u overlaps", level, seed, pl, k);
+                    }
+                    CHECK(!p.bybar || p.at[k] / WN_BAR == (p.at[k] + p.dur[k] - 1u) / WN_BAR, "level %u: note %u crosses a bar", level, k);
+                    diff = p.a[k] != p.b[k] || wn_at(&p, 1, k) != wn_at(&p, 2, k);
+                    wrong += diff;
+                    if (diff) {
+                        box |= 1u << x;
+                        CHECK(x < p.nbox, "level %u: box %u", level, x);
+                        if (lv->change != WN_CH_SWAP && lv->change != WN_CH_TIME)
+                            CHECK(wn_change_ok(lv->change, p.a[k], p.b[k]), "level %u seed %u: change %d -> %d", level, seed, p.a[k], p.b[k]);
+                        seen[x]++;
+                    }
                 }
-                posseen[p.pos]++;
-                CHECK(wn_pos_of_key(WN_POS_KEY[p.pos], p.n) == (int)p.pos, "level %u: the position key", level);
+                CHECK(box == p.bad, "level %u seed %u: the wrong boxes %x, marked %x", level, seed, box, p.bad);
+                if (p.bad)
+                    CHECK(wrong == lv->wrong && bits(p.bad) == lv->wrong, "level %u seed %u: %u wrong", level, seed, wrong);
+                else {
+                    CHECK(lv->clear, "level %u seed %u: nothing wrong", level, seed);
+                    clears++;
+                }
+                run = p.bad ? run + 1u : 0u;
+                CHECK(level != 6u || run <= 3u, "level 6: %u rounds with no all clear", run);
+                late += p.td > 0;
+                early += p.td < 0;
+                if (lv->change == WN_CH_TIME)
+                    for (k = 0; k < p.n; k++)
+                        CHECK(p.a[k] == p.b[k], "level %u: only the timing changes", level);
+                if (lv->change == WN_CH_SWAP) {
+                    int32_t sa = 0, sb = 0;
+                    for (k = 0; k < p.n; k++) { sa += p.a[k]; sb += p.b[k]; }
+                    CHECK(sa == sb, "level %u: a trade keeps the same notes", level);
+                }
+                CHECK(bits(wn_answer_keys(&p)) == p.nbox + lv->clear, "level %u: the answer keys", level);
+                CHECK(wn_box_of_key(&p, WN_POS_KEY[p.nbox]) == (lv->clear ? (int)p.nbox : -1), "level %u: the all clear key", level);
+                CHECK(wn_box_of_key(&p, 8) < 0, "level %u: a black key is not an answer", level);
             }
-        CHECK(!lv->shift || shifted == total, "level %u: every round shifts", level);
-        CHECK(again == 0, "level %u: the same tune twice running (%u)", level, again);
-        for (i = lv->late ? 4u : 0u; i < 5u; i++)   /* the change lands in many places, not always the same one */
-            CHECK(posseen[i] > 0, "level %u: position %u never changes", level, i + 1);
+        for (i = 0; i < (level == 5 || level == 6 || level == 11 ? 4u : 5u); i++)   /* the change lands everywhere */
+            CHECK(seen[i] > 0 || (level == 7 && !i), "level %u: box %u never changes", level, i + 1);
+        if (level == 6)
+            CHECK(clears * 100u / total >= 30u && clears * 100u / total <= 50u, "level 6: %u of %u all clear", clears, total);
+        if (level == 7)
+            CHECK(late * 3u > early && early * 3u > late, "level 7: %u late, %u early", late, early);
+        if (level == 12)
+            for (i = 0; i < sizeof WN_MIX; i++)
+                CHECK(rows[WN_MIX[i]] > total / 14u, "level 12: rule %u came %u times", WN_MIX[i], rows[WN_MIX[i]]);
+        printf("level %2u: %u.%u notes on average, %u%% all clear\n", level, notes / total, notes * 10u / total % 10u, clears * 100u / total);
     }
-    CHECK(wn_pos_of_key(8, 8) < 0 && wn_pos_of_key(19, 7) < 0 && wn_pos_of_key(19, 8) == 7, "position keys");
-    CHECK(wn_pos_mask(3) == ((1u << 7) | (1u << 9) | (1u << 11)), "the position mask");
     if (fails)
         printf("%d checks failed\n", fails);
     else

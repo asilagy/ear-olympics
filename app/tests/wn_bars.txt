@@ -1,0 +1,68 @@
+# Wrong Note: level 5, a long melody: a box for each bar, lit while its bar plays; a miss plays only the wrong bar, both ways.
+wait 600
+expect wntopset4 4
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 5
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo5.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo5b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnboxes 4
+expect wnbybar 1
+expect wnplay 1
+expect wnlitok 1
+wait 4200
+shot wn_bars_listen.png
+expect wnlitok 1
+wait 14000
+expect wnph 2
+shot wn_bars_spot.png
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+wait 1000
+expect wnplay 1
+shot wn_bars_teach.png
+wait 5500
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 17500
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wncard 13
+wait 1000
+shot wn_stapler.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 17500
+expect wnhitright 1
+wait 50
+expect wncard 14

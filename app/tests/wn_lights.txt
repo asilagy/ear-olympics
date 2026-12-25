@@ -12,6 +12,8 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
+tap PLAY
+wait 100
 expect wnplay 1
 expect wnlitok 1
 expect mid 0

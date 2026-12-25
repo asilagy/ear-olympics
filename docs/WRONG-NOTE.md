@@ -1,7 +1,7 @@
-# Wrong Note: design draft (0.55.294)
+# Wrong Note: design draft (0.55.298)
 
-**Status: DRAFT.** Built on the branch `claude/wrong-note` and checked in the host simulator only. Nothing here has run
-on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.298 is checked in the host simulator and builds for the device, but
+has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
 intervals) beside Copycat, Name That Interval and Transpose Echo.
@@ -18,7 +18,7 @@ breadcrumb table:
 
 | Levels | Breadcrumb stage | What he does |
 |---|---|---|
-| 1 and 2 | Boring | Flat lines only. Nothing to find. |
+| 1 and 2 | Boring | He introduces himself: some people say he's boring, he says he's consistent. Unsure of himself, but nothing to find. |
 | 3 to 6 | Breadcrumbs | Faint slips: lunch at his desk, his birthday, the name tag. |
 | 7 to 9 | Needs | Nobody asks how his week was; he has been very busy "with my game"; the cat gets an audience. |
 | 10 to 12 | The tell | He counts how many players reach his game; "Did you notice the wrong note? Please confirm receipt." |
@@ -27,49 +27,56 @@ breadcrumb table:
 A slip replaces a right-answer line about one time in five, never twice within three rounds. He stays nameless, which
 is part of the joke until he is seen in the finale.
 
+**The wink (owner, 25 Dec).** The flat lines alone read as bad writing, so he introduces himself first and says it out loud:
+"Some people say I'm boring. I say I'm consistent." He has a drop of self-doubt, which is what makes him endearing. He
+tries, he checks whether that was okay, and his face never changes.
+
 ## A round
 
-1. **Listen.** The melody plays once (*play 1*). No root sounds first (owner, 24 Dec). The answer keys glow, and each
-   lights as its note sounds: the first note is key 1, the second key 2, in both plays. The pitches are not lit (owner,
-   24 Dec).
-2. **The inspection replay.** After a short gap the melody plays again with one note changed (*play 2*).
-3. **Spot it.** The position keys glow: positions 1 to 8 are the white keys C4 to C5. Press the number of the note that
-   changed. The screen shows numbered boxes over the key letters, and each box lights as its note sounds (white in
-   play 1, amber in play 2), so counting positions never gets in the way of listening.
-4. **Name it (levels 7, 8, 9 and 12).** After the right position, play the note it became. The root of play 2 glows.
-5. **A right answer** gets a soft blip and one of his lines, then the next round starts by itself (any key starts it
-   sooner).
-6. **A miss** plays both versions again, with the changed position marked and its note lit as it sounds in each play.
-   That round does not count, and a key moves on to a new melody. Every mistake plays the right answer.
+1. **Sometimes he talks first.** Two cards, a setup and a second thought, before about every other melody (never on top of a
+   story card, and none on level 1). A key goes on, PLAY skips to the melody, and the cards also go on by themselves.
+2. **Listen.** The melody plays (*play 1*), then again with something changed (*play 2*). No root sounds first (owner, 24
+   Dec). The answer keys glow and light in order: on a short melody the first note is key 1, the second key 2; on a long one
+   the key is the bar's, and stays lit while its bar plays. The pitches are not lit (owner, 24 Dec).
+3. **Say where.** Press the number of what changed. Up to 8 numbers are the white keys C4 to C5. ALL CLEAR is the next white
+   key after the last number (G4 on level 6).
+4. **Two to find.** The first one found stays green and he says there is another. PLAY still replays both versions.
+5. **A right answer** gets a soft blip and one of his lines, then the next round starts by itself (any key starts it sooner).
+6. **A miss** marks the answer and plays both versions again: all of a short melody, but only the wrong bars of a long one
+   (each bar as it was, then as it became). If nothing was wrong, the bar you pressed plays twice, the same both times. The
+   round does not count, and a key moves on to a new melody.
 
-There is no clock. PLAY replays both versions while you are spotting (he says "Just circling back on the melody."), or
-the changed version alone on a name question. HOME goes back to the select. On his title screen, K1 picks the level
-among the open ones.
+There is no clock. HOME goes back to the select. On his title screen, K1 picks the level among the open ones.
 
-## The level ladder (default)
+## The level ladder (owner, 24 and 25 Dec; built in 0.55.298)
 
-| Level | Melodies | What the changed note does | Also | Rounds |
+The old ladder was too easy up to level 6, and naming the changed note (old levels 7 to 9 and 12) is gone: there was nothing
+on the keyboard to judge it by. The question is now always the same: what changed?
+
+| Level | New trick | Melody | Boxes | Rounds |
 |---|---|---|---|---|
-| 1 | Familiar tunes | Jumps far (a leap of a fourth or more, in the key) | | 5 |
-| 2 | Familiar tunes | Moves a step (in the key) | | 6 |
-| 3 | Familiar tunes | Leaves the key (one semitone, chromatic) | | 6 |
-| 4 | His own, 5 notes | Jumps far | | 6 |
-| 5 | His own, 5 to 6 | Moves a step | | 6 |
-| 6 | His own, 6 to 7 | Leaves the key | The change comes in the second half | 6 |
-| 7 | Familiar tunes | Jumps far | **Name it:** play the note it became | 6 |
-| 8 | His own, 5 to 6 | Moves a step | Name it | 6 |
-| 9 | His own, 7 to 8 | Anything (a step, a leap up to a fifth, or a chromatic semitone) | Late, name it | 8 |
-| 10 | Familiar tunes | Moves a step | **The root moves** between the two plays | 6 |
-| 11 | His own, 6 to 7 | Moves a step | The root moves | 6 |
-| 12 | His own, 7 to 8 | Anything | Late, name it, the root moves (the inspection) | 8 |
+| 1 | One wrong note, a third or more away | Familiar tune | Notes | 5 |
+| 2 | His own melody, uneven rhythm | 2 bars, 6 to 8 notes | Notes | 6 |
+| 3 | Two wrong notes, find both | 2 bars | Notes | 6 |
+| 4 | Two notes traded places, find both | 2 bars | Notes | 6 |
+| 5 | A long melody: which bar ("line item")? | 4 bars, about 15 notes | Bars | 5 |
+| 6 | Sometimes nothing is wrong: ALL CLEAR | 4 bars | Bars, and ALL CLEAR | 6 |
+| 7 | The timing is wrong, not the note: one note an eighth early or late | 2 bars | Notes | 6 |
+| 8 | 8 bars | About 30 notes | Bars | 4 |
+| 9 | 8 bars, two of them wrong | About 30 notes | Bars | 4 |
+| 10 | The root moves between the plays | Familiar tune | Notes | 6 |
+| 11 | The root moves on a long melody | 4 bars | Bars | 5 |
+| 12 | Final inspection: each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
 
-Only first tries count toward a level. Passing a level saves it (the settings record's last spare byte, `van_hx[2]`;
-Pitch Please uses `van_hx[0]`), and opens the next one.
+From level 2 a wrong note can move by anything from a semitone to a fifth. A semitone may leave the key; anything bigger stays
+in it. On level 6 at least one round in four is all clear. Each new level opens with his news and a second thought. Only
+first tries count. The rounds per level are defaults.
 
-**Levels 10 to 12 teach his secret as a mechanic.** In play 2 the whole melody is moved to a new root, 2 to 5 semitones
-away, so every note sounds different. The new root sounds alone just before play 2, so the move can be heard (*default*). Only one note is wrong *relative to the root*. Before the first of these levels he
-says: "Note: the root will move between the two plays. A note is only wrong relative to the root." It is the
-game's lesson and, later, the story's confession.
+Passing a level saves it in `van_hx[2]`: the low 4 bits are the levels passed, the top bit says he has introduced himself.
+Saves from before 0.55.298 keep their levels, and he introduces himself once.
+
+**Levels 10 and 11 teach his secret as a mechanic.** The whole of play 2 sits on a new root, 2 to 5 semitones away, so every
+note sounds different, but only one is wrong *relative to the root*. The new root sounds alone just before play 2 (*default*).
 
 ## Melodies (default: both kinds)
 
@@ -77,8 +84,9 @@ game's lesson and, later, the story's confession.
   opening phrases, all traditional or published before 1929: Twinkle Twinkle, Mary Had a Little Lamb, Ode to Joy,
   Frere Jacques, Hot Cross Buns, London Bridge, Row Your Boat, Yankee Doodle, Jingle Bells, Au Clair de la Lune. The
   tune's name is printed small on his clipboard. The same tune never comes twice in a row.
-- **His own melodies** from level 4: dull on purpose. Mostly steps in the major scale, sometimes a third, starting on
-  do, mi or sol and ending on a chord tone, within the octave above the root.
+- **His own melodies**, 2, 4 or 8 bars. Each bar takes one of eight uneven rhythms (long notes, quick runs, a rest, off the
+  beat), and phrases end on a long note. The tune walks the major scale, mostly in steps with some thirds and fourths. In a
+  long melody the opening bar comes back in bar 3, halfway it rests on re or sol, and it ends on do.
 
 The roots are C4 to G4, the same as Copycat's chosen root (the root setting is used). Every note of both plays stays
 on the keyboard (F3 to G5); `tests/host/wrongnote_test.c` checks that, and every rule above, for every level, root and
@@ -98,7 +106,7 @@ No new samples, so nothing goes into the resource region.
 The hedgehog's existing cast portrait (idle, and his intro pose for right answers and promotions) is reused, so the
 game adds no art. He is drawn at twice his size, up close behind his desk, with the numbered boxes on the desk (owner,
 24 Dec). The screen is drawn in code: grey graph paper, a black header with the level and the rounds as small
-squares, his clipboard with the phase ("PLAY 1 OF 2", "WHICH ONE CHANGED?", "PLAY THE NOTE IT BECAME", "CORRECT /
+squares, his clipboard with the phase ("PLAY 1 OF 2", "WHICH ONE CHANGED?", "WHICH LINE IS WRONG?", "CORRECT /
 FILED"), the numbered boxes, and a plain box for his line (no typing effect and no flourish, on purpose).
 
 ## The camera (0.55.291; owner asked for angles, the shots are drafts)
@@ -121,16 +129,14 @@ a quiz: GREY, GREY or GREY (LIGHT)), and the answer to a question nobody asked (
 
 ## Open choices for the owner
 
-1. Twelve levels and the rounds per level (5 to 8).
-2. Familiar tunes plus his own melodies, or only one kind.
-3. Positions on the white keys C4 to C5, or another row.
-4. Whether naming the note should come earlier or stay at level 7.
-5. The slip rate (one in five right answers) and where each slip sits.
-6. Whether the select tile should say IN DEVELOPMENT, as Pitch Please's does.
+1. The rounds per level (4 to 8).
+2. How often he talks before a melody (about every other one).
+3. Which of the new lines stay (docs/WRONG-NOTE-LINES.md, all marked draft).
+4. Whether the select tile should say IN DEVELOPMENT, as Pitch Please's does.
 
 ## Not done yet
 
 - Device check: the sound of the electric piano on the speaker, and the frame rate.
-- A first-visit introduction scene, and the Act 2 and finale hooks (the drift bending toward his note, "I was there
+- The Act 2 and finale hooks (the drift bending toward his note, "I was there
   all along", "I am enough").
 - Practice mode and speed setting interplay beyond the beat length (the beat follows the speed setting, capped at 900 ms).

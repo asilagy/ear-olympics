@@ -11,6 +11,8 @@ wait 50
 tap PLAY
 wait 100
 tap PLAY
+wait 100
+tap PLAY
 wait 16000
 expect wnph 2
 tap PLAY

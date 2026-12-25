@@ -18,6 +18,9 @@ expect wntop 0
 shot wn_title.png
 tap PLAY
 wait 100
+expect wnph 6
+tap PLAY
+wait 100
 expect wnph 1
 wait 1500
 shot wn_listen.png

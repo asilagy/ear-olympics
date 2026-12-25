@@ -1,0 +1,79 @@
+# Wrong Note: levels 8 and 9, eight bars at every speed the sequencer must hold; two wrong bars.
+wait 600
+expect wntopset7 7
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 8
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo8.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo8b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnboxes 8
+wait 14000
+expect wnplay 1
+expect wnlitok 1
+shot wn_long_listen.png
+wait 9000
+expect wnplay 2
+expect wnlitok 1
+wait 9500
+expect wnph 2
+expect wnhitright 1
+wait 50
+expect wnph 4
+tap HOME
+wait 100
+expect wntopset8 8
+tap PLAY
+wait 100
+expect wnlvl 9
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo9.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo9b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 32500
+expect wnph 2
+expect wnleft 2
+expect wnhitright 1
+wait 50
+shot wn_long_one.png
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+wait 12500
+shot wn_long_teach.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1

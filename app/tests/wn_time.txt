@@ -1,0 +1,37 @@
+# Wrong Note: level 7, a note comes early or late: one box, by its number.
+wait 600
+expect wntopset6 6
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 7
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo7.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo7b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 16000
+expect wnph 2
+expect wnbybar 0
+expect wnleft 1
+shot wn_time_spot.png
+expect wnhitright 1
+wait 50
+expect wnph 4

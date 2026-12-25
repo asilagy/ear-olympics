@@ -1,4 +1,4 @@
-# Wrong Note: five rounds found first try at level 1 pass it (saved), with his three flat notes; PLAY goes to level 2.
+# Wrong Note: five rounds found first try at level 1 pass it (saved), with his three flat notes; PLAY goes to level 2, where he has news first.
 wait 600
 tap HOME
 wait 50
@@ -8,6 +8,8 @@ turn PRESET 1
 turn PRESET 1
 turn PRESET 1
 wait 50
+tap PLAY
+wait 100
 tap PLAY
 wait 100
 tap PLAY
@@ -35,4 +37,4 @@ wait 1000
 tap PLAY
 wait 100
 expect wnlvl 2
-expect wnph 1
+expect wnph 6

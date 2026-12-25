@@ -1,0 +1,87 @@
+# Wrong Note: he introduces himself, a key at a time (or by himself: the fifth card), then the first melody.
+wait 600
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnph 0
+tap PLAY
+wait 100
+expect wnmet 1
+expect wnph 6
+expect wntalk 0
+wait 1300
+shot wn_intro_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+wait 1300
+shot wn_intro_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 2
+wait 1300
+shot wn_intro_3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 3
+wait 1300
+shot wn_intro_4.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 4
+wait 1300
+shot wn_intro_5.png
+wait 5000
+expect wnph 6
+expect wntalk 5
+wait 1300
+shot wn_intro_6.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 6
+wait 1300
+shot wn_intro_7.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 7
+wait 1300
+shot wn_intro_8.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 8
+wait 1300
+shot wn_intro_9.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnlvl 1

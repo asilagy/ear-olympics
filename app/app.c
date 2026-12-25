@@ -4775,14 +4775,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 /* a timeline of notes on the 1 kHz clock: the main loop fills it (while seq_on is 0) and starts it; app_tick plays it
  * and says when it is done. A stimulus, a chime and the answer all go through it. For Copycat's introduction the tick
  * also sets the drone's level: loud while the root is alone (the first seq_root_ms), softer under the melody. */
-#define SEQ_MAX 24u
-static uint16_t seq_at[SEQ_MAX], seq_len[SEQ_MAX];    /* each note: when it starts and how long it sounds, ms */
-static uint8_t seq_key[SEQ_MAX];                      /* and its key */
-static uint8_t seq_vo[SEQ_MAX], seq_vo_stage[SEQ_MAX];   /* each note's own voice (0xFF: the chosen one); the stage is filled first */
-static uint8_t seq_mute[SEQ_MAX];                     /* and whether it is silent (Simone: only when sim_mute is on) */
+#define SEQ_MAX 24u                      /* what the games may count on (Copycat and Simone decide by it) */
+#define SEQ_CAP 84u                      /* the arrays: Wrong Note's two plays of 8 bars, a root and a thud */
+static uint16_t seq_at[SEQ_CAP], seq_len[SEQ_CAP];    /* each note: when it starts and how long it sounds, ms */
+static uint8_t seq_key[SEQ_CAP];                      /* and its key */
+static uint8_t seq_vo[SEQ_CAP], seq_vo_stage[SEQ_CAP];   /* each note's own voice (0xFF: the chosen one); the stage is filled first */
+static uint8_t seq_mute[SEQ_CAP];                     /* and whether it is silent (Simone: only when sim_mute is on) */
 static uint8_t sim_mute;                              /* 1: this round every note is silent; 2: one of them is (use your eyes) */
-static uint8_t seq_hl[SEQ_MAX];                       /* and whether it lights, when only some notes do */
-static PLAT_POOL int16_t seq_c0[SEQ_MAX], seq_c1[SEQ_MAX];   /* and its detune in cents, at its start and its end (a glide between), read only when seq_fine */
+static uint8_t seq_hl[SEQ_CAP];                       /* and whether it lights, when only some notes do */
+static PLAT_POOL int16_t seq_c0[SEQ_CAP], seq_c1[SEQ_CAP];   /* and its detune in cents, at its start and its end (a glide between), read only when seq_fine */
 static volatile uint8_t seq_fine, seq_fine_stage;     /* 1: this sequence's notes have detunes; the stage is set first (eo_seq_start takes it, once) */
 static volatile int32_t seq_cents_now;                /* the detune sounding now, in cents (the tests) */
 static uint32_t seq_n, seq_end;
@@ -4856,7 +4857,7 @@ void app_tick(void)
 static void eo_seq_start(uint32_t root_ms, uint32_t show)  /* last, after the arrays are filled */
 {
     uint32_t i;
-    for (i = 0; i < SEQ_MAX; i++) {      /* the notes' own voices, once; the next sequence starts from the chosen one */
+    for (i = 0; i < SEQ_CAP; i++) {      /* the notes' own voices, once; the next sequence starts from the chosen one */
         seq_vo[i] = seq_vo_stage[i];
         seq_vo_stage[i] = 0xFFu;
     }
@@ -6643,7 +6644,7 @@ void app_init(void)                      /* boot: the settings, and a quiet star
     eo_tones_init();
     {
         uint32_t i;
-        for (i = 0; i < SEQ_MAX; i++)
+        for (i = 0; i < SEQ_CAP; i++)
             seq_vo[i] = seq_vo_stage[i] = 0xFFu;
     }
     seq_on = 0;
@@ -17621,7 +17622,7 @@ int app_expect(const char *what, int *got)
         *got = (int)pp_pro_step;
     else if (!strcmp(what, "ppon"))
         *got = (int)pp_on;
-    else if (!strcmp(what, "wnph"))          /* Wrong Note: the phase (0 title, 1 listen, 2 spot, 3 name, 4 right, 5 teach, 6 memo, 7 level up, 8 done) */
+    else if (!strcmp(what, "wnph"))          /* Wrong Note: the phase (0 title, 1 listen, 2 spot, 4 right, 5 teach, 6 he talks before a melody, 7 level up, 8 done, 9 a question) */
         *got = (int)wn.ph;
     else if (!strcmp(what, "wnlvl"))
         *got = (int)wn.lvl;
@@ -17629,41 +17630,54 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.prog;
     else if (!strcmp(what, "wntop"))         /* levels passed (saved) */
         *got = (int)WN_TOP;
-    else if (!strcmp(what, "wnlen"))
-        *got = (int)wn.p.n;
-    else if (!strcmp(what, "wnposkey"))      /* the key of the position that changed */
-        *got = (int)WN_POS_KEY[wn.p.pos];
-    else if (!strcmp(what, "wnwrongkey"))    /* a position key that is not the one that changed */
-        *got = (int)WN_POS_KEY[wn.p.pos ? 0u : 1u];
-    else if (!strcmp(what, "wnnowkey"))      /* the key of the note it became (in the second play) */
-        *got = (int)wn_key(&wn.p, 2u, wn.p.pos);
-    else if (!strcmp(what, "wnroot2"))       /* the second play's root key (the root moves on levels 10 to 12) */
-        *got = (int)wn.p.root2;
-    else if (!strcmp(what, "wnroot1"))
-        *got = (int)wn.p.root1;
+    else if (!strcmp(what, "wnmet"))         /* 1: he has introduced himself (saved) */
+        *got = (WN_SAVE & WN_MET) != 0;
+    else if (!strcmp(what, "wnboxes"))       /* the numbered boxes, and whether they are bars */
+        *got = (int)wn.p.nbox;
+    else if (!strcmp(what, "wnbybar"))
+        *got = (int)wn.p.bybar;
+    else if (!strcmp(what, "wnleft"))        /* how many wrong ones are still to find */
+        *got = (int)wn_count(wn.p.bad & ~wn.found);
+    else if (!strcmp(what, "wntalk"))        /* which of his cards before a melody (0-based) */
+        *got = (int)wn.q_i;
     else if (!strcmp(what, "wnslip")) {      /* a test hook: the next right answer is one of his slips */
         wn_force_slip = 1;
         *got = 1;
-    } else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N (a test starts on a later level) */
-        WN_TOP = (uint8_t)(what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0');
+    } else if (!strncmp(what, "wntopset", 8)) {   /* "wntopsetN": the levels passed are N, and he has introduced himself (a test starts on a later level) */
+        WN_SAVE = (uint8_t)((what[9] ? (what[8] - '0') * 10 + (what[9] - '0') : what[8] - '0') | WN_MET);
+        *got = (int)WN_TOP;
+    } else if (!strncmp(what, "wnoldsave", 9)) {   /* "wnoldsaveN": as saved before 0.55.298: N levels, no introduction */
+        WN_SAVE = (uint8_t)(what[9] - '0');
         *got = (int)WN_TOP;
     } else if (!strncmp(what, "wnprogset", 9)) {   /* "wnprogsetN": N rounds already found at this level */
         wn.prog = (uint8_t)(what[9] - '0');
         *got = (int)wn.prog;
+    } else if (!strncmp(what, "wnclear", 7)) {   /* "wnclear1": this round has nothing wrong; "wnclear0": box 2 is wrong (only what the answer is, not the notes) */
+        wn.p.bad = what[7] == '1' ? 0u : 2u;
+        *got = 1;
     } else if (!strcmp(what, "wnrootmoved"))     /* 1: the two plays have different roots */
         *got = wn.p.root1 != wn.p.root2;
-    else if (!strcmp(what, "wnhitright")) {  /* test hooks, as a key pressed: the position that changed, another one, the note it became, another note */
-        wn_press(1u << WN_POS_KEY[wn.p.pos], 0);
+    else if (!strcmp(what, "wnhitright")) {  /* test hooks, as a key pressed: a wrong box not found yet (or ALL CLEAR), and a box that is not an answer */
+        uint32_t k = 0, left = wn.p.bad & ~wn.found & 0xFFu;
+        while (left && !(left >> k & 1u))
+            k++;
+        wn_press(1u << WN_POS_KEY[left ? k : wn.p.nbox], 0);
+        *got = 1;
+    } else if (!strcmp(what, "wnhitlast")) {   /* the second one, when the round has two (nothing otherwise) */
+        uint32_t k = 0, left = wn.p.bad & ~wn.found & 0xFFu;
+        while (left && !(left >> k & 1u))
+            k++;
+        if (wn.ph == WN_SPOT && left)
+            wn_press(1u << WN_POS_KEY[k], 0);
         *got = 1;
     } else if (!strcmp(what, "wnhitwrong")) {
-        wn_press(1u << WN_POS_KEY[wn.p.pos ? 0u : 1u], 0);
+        uint32_t k = 0;
+        while (wn.p.bad >> k & 1u)
+            k++;
+        wn_press(1u << WN_POS_KEY[k], 0);
         *got = 1;
-    } else if (!strcmp(what, "wnhitnote")) {
-        wn_press(1u << wn_key(&wn.p, 2u, wn.p.pos), 0);
-        *got = 1;
-    } else if (!strcmp(what, "wnhitbadnote")) {
-        uint32_t k = wn_key(&wn.p, 2u, wn.p.pos);
-        wn_press(1u << (k > 0u ? k - 1u : k + 1u), 0);
+    } else if (!strcmp(what, "wnhitclear")) {
+        wn_press(1u << WN_POS_KEY[wn.p.nbox], 0);
         *got = 1;
     } else if (!strncmp(what, "wnshotset", 9)) {   /* "wnshotsetN": the next right answer's camera shot */
         wn_force_shot = (uint8_t)(what[10] ? (what[9] - '0') * 10 + (what[10] - '0') : what[9] - '0');
@@ -17672,10 +17686,10 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.card;
     else if (!strcmp(what, "wnshot"))
         *got = (int)wn.shot;
-    else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its answer key (by position), and only that, is brightly lit */
+    else if (!strcmp(what, "wnlitok")) {   /* 1: a melody note is sounding and its answer key (its own number, or its bar's), and only that, is brightly lit */
         uint32_t pl = 0;
         int32_t sn = wn_sounding(&pl);
-        *got = sn >= 0 && WN_MEL(pl) && bright == 1u << WN_POS_KEY[wn.sq_idx[sn]];
+        *got = sn >= 0 && WN_MEL(pl) && bright == 1u << WN_POS_KEY[wn.sq_box[sn]];
     } else if (!strcmp(what, "wnplay")) {    /* which play is sounding now: 1 or 2 (0: the root, or nothing) */
         uint32_t pl = 0;
         *got = wn_sounding(&pl) >= 0 && WN_MEL(pl) ? (int)pl : 0;

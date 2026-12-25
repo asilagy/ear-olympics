@@ -14,6 +14,8 @@ wait 100
 expect wnlvl 2
 tap PLAY
 wait 100
+tap PLAY
+wait 100
 wait 16000
 expect wnph 2
 expect wnhitright 1
@@ -41,8 +43,12 @@ wait 100
 expect wnlvl 3
 tap PLAY
 wait 100
+tap PLAY
+wait 100
 wait 16000
 expect wnph 2
+expect wnhitright 1
+wait 50
 expect wnhitright 1
 wait 50
 expect wncard 9
@@ -55,6 +61,8 @@ key 7 up
 wait 100
 wait 16000
 expect wnph 2
+expect wnhitright 1
+wait 50
 expect wnhitright 1
 wait 50
 expect wnph 9

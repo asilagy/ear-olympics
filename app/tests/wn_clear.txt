@@ -1,0 +1,82 @@
+# Wrong Note: level 6, ALL CLEAR: right when nothing is wrong, a miss when something is; and a bar pressed when nothing is wrong.
+wait 600
+expect wntopset5 5
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+expect wnlvl 6
+tap PLAY
+wait 100
+expect wnph 6
+shot wn_memo6.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo6b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 17500
+expect wnph 2
+shot wn_clear_spot.png
+expect wnclear1 1
+expect wnhitclear 1
+wait 50
+expect wnph 4
+expect wnprog 1
+shot wn_clear_right.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 100
+expect wnph 6
+shot wn_chat1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 900
+shot wn_chat2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 17500
+expect wnph 2
+expect wnclear0 1
+expect wnhitclear 1
+wait 50
+expect wnph 5
+shot wn_clear_missed.png
+wait 6500
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 17500
+expect wnclear1 1
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+shot wn_clear_false.png
+wait 6500
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnprog 1

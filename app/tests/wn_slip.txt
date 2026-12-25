@@ -1,6 +1,6 @@
-# Wrong Note: one of his slips after a right answer (level 5), and the last level complete ("Sincerely," and no name).
+# Wrong Note: one of his slips after a right answer (level 7), and the last level complete ("Sincerely," and no name).
 wait 600
-expect wntopset4 4
+expect wntopset6 6
 tap HOME
 wait 50
 turn PRESET 1
@@ -11,7 +11,9 @@ turn PRESET 1
 wait 50
 tap PLAY
 wait 100
-expect wnlvl 5
+expect wnlvl 7
+tap PLAY
+wait 100
 tap PLAY
 wait 16000
 expect wnph 2
@@ -28,13 +30,27 @@ wait 100
 expect wnlvl 12
 tap PLAY
 wait 100
+expect wnph 6
+shot wn_memo12.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_memo12b.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 1000
+shot wn_final_rule.png
 expect wnprogset7 7
-wait 18000
+wait 34000
 expect wnph 2
 expect wnhitright 1
 wait 50
-expect wnph 3
-expect wnhitnote 1
+expect wnhitlast 1
 wait 50
 expect wnph 4
 key 7 down
