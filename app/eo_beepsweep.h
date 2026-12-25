@@ -60,6 +60,8 @@ typedef struct {
     int16_t c0[BS_MAX], c1[BS_MAX];      /* cents at the start and the end of the step */
     uint16_t at[BS_MAX], len[BS_MAX];    /* ms from the sweep's start; how long it sounds */
     uint16_t hit_a, hit_b, end;          /* the dig window, and when the sweep is over */
+    uint8_t hunch;                       /* his hunch: the step where he shouts THIS ONE (always wrong), 0xFF none (bs_add_hunch) */
+    uint16_t hunch_a, hunch_b;           /* when he shouts, and until when a dig counts as trusting him (ms into the sweep) */
 } bs_sweep_t;
 
 static inline int32_t bs_iabs(int32_t a) { return a < 0 ? -a : a; }
@@ -165,6 +167,8 @@ static inline void bs_generate(uint32_t level, uint32_t ref, uint32_t *rng, bs_s
         kind = eo_rng(rng) % 3u;
     s->kind = (uint8_t)kind;
     s->ref = (uint8_t)ref;
+    s->hunch = 0xFFu;
+    s->hunch_a = s->hunch_b = 0;
     if (kind == BS_BEND)
         bs_gen_bend(lv, s, rng);
     else
@@ -195,4 +199,38 @@ static inline int32_t bs_dug_step(const bs_sweep_t *s, uint32_t t)
         if ((uint32_t)s->at[i] + BS_EARLY_MS <= t)
             best = i;
     return best;
+}
+
+/* His hunch: the crab is sure, out loud, and wrong. A decoy where he shouts THIS ONE (on a bend: the near turn, where the tone
+ * comes close and turns back). Never the treasure, never the good-energy spot or beside either, and never close enough in time
+ * that a dig on his hunch could count as a find. Before the treasure if it can be (a tease), else well after its window. */
+static inline int bs_overlap(uint32_t a0, uint32_t a1, uint32_t b0, uint32_t b1) { return a0 <= b1 && b0 <= a1; }
+static inline void bs_add_hunch(bs_sweep_t *s, uint32_t *rng)
+{
+    uint32_t c[BS_MAX], nc = 0, j, pass;
+    s->hunch = 0xFFu;
+    if (s->kind == BS_BEND) {
+        uint32_t p = s->hit == 2u ? 1u : 2u, t = s->at[p], a = t > 350u ? t - 350u : 0u, b = t + 650u;
+        if (!bs_overlap(a, b, s->hit_a, s->hit_b)) {
+            s->hunch = (uint8_t)p;
+            s->hunch_a = (uint16_t)a;
+            s->hunch_b = (uint16_t)b;
+        }
+        return;
+    }
+    for (pass = 0; pass < 2u && !nc; pass++)
+        for (j = 0; j < s->n; j++) {
+            uint32_t a = s->at[j], b = a + s->len[j] + BS_GRACE_MS;
+            if (j == s->hit || j == s->near || j + 1u == s->near || j + 1u == s->hit || s->hit + 1u == j || (pass == 0u && j > s->hit))
+                continue;
+            if (bs_overlap(a, b, s->hit_a, s->hit_b))
+                continue;
+            c[nc++] = j;
+        }
+    if (!nc)
+        return;
+    j = c[eo_rng(rng) % nc];
+    s->hunch = (uint8_t)j;
+    s->hunch_a = s->at[j];
+    s->hunch_b = (uint16_t)(s->at[j] + s->len[j] + BS_GRACE_MS);
 }

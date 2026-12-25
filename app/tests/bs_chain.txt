@@ -1,0 +1,54 @@
+# Beep Sweep, the dig ladder: each wrong dig of a visit turns up something stranger than the last (a bottle cap, a flip-flop, a
+# tuning fork tuned to 440, a message in a bottle, his cousin Gary, a jet ski), then the old finds come round again.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 4
+expect bschain 1
+wait 9000
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 5
+wait 9000
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 7
+wait 300
+shot bs_fork440.png
+wait 9000
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 8
+wait 300
+shot bs_bottle.png
+wait 9000
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 9
+wait 300
+shot bs_gary.png
+wait 9000
+tap PLAY
+wait 2000
+expect bshitwrong 1
+wait 50
+expect bsitem 10
+expect bschain 6
+wait 300
+shot bs_jetski.png

@@ -1,0 +1,42 @@
+# Beep Sweep, his hunches (from level 2): mid-sweep he hops and shouts THIS ONE at a decoy. He is always wrong. Dig there and you
+# dig up an unhappy jellyfish (it counts as a miss, with the replay); ignore him and find the real one and he takes it well.
+wait 600
+tap HOME
+wait 50
+turn PRESET 8
+wait 50
+tap PLAY
+wait 100
+expect bstopset1 1
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect bslvl 2
+tap PLAY
+wait 300
+# the first sweep of a visit from level 2 always has one
+expect bshunch <255
+wait 1700
+expect bssweep 1
+expect bsjumphunch 1
+wait 40
+expect bshunching 1
+shot bs_hunch.png
+expect bshithunch 1
+wait 50
+expect bsph 3
+expect bshow 4
+expect bsitem 11
+shot bs_trusted.png
+wait 9000
+expect bsph 3
+expect bshunchon 1
+tap PLAY
+wait 2000
+expect bshunch <255
+expect bshitright 1
+wait 50
+expect bsph 2
+expect bsbeaten 1
+shot bs_beaten.png

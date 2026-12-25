@@ -97,6 +97,31 @@ His progress (levels passed, 0 to 8) is byte 2 of the newer games' bytes (`set.g
 at the end of the settings record (byte 0 is Tuna Tuner's). A 52-byte record from before those bytes still loads, with no
 Beep Sweep levels passed (a test checks this across a reboot).
 
+## The fun pass (0.55.306, branch claude/beep-sweep-fun, DRAFT)
+
+After the owner's first try (25 Dec: "they all work, but none of them are particularly fun"), three changes that buck the
+hear-it, name-it, ding-or-buzz loop. The crab is the one who gets things wrong, your ear is how you catch him, and a miss shows
+you a joke instead of a buzzer.
+
+1. **His hunches (flip who's wrong).** From level 2 (not on level 4, where the detector's ping is the joke), in about two sweeps
+   in five and always the first of a visit, he hops mid-sweep and shouts THIS ONE! at a decoy ("My claws are tingling. That
+   means treasure. Usually. Sometimes."). He is always wrong. Trust him and you dig up an unhappy jellyfish ("You trusted my
+   hunch! Nobody trusts my hunch."); ignore him and find the real one and he keeps score on himself: "I'm going to journal about
+   that", then "my hunches are consistent", then "Zero for three on hunches. I'm going to start hunching the other way."
+   A hunch is never the treasure, never next to it or the good-energy spot, and never close enough in time that trusting him
+   could count as a find (the native test checks every level). On a bend, he shouts at the near turn, where the tone comes
+   close and turns back.
+2. **The dig ladder (a miss is a joke worth seeing).** Each wrong dig of a visit turns up something stranger than the last: a
+   bottle cap, a flip-flop, a tuning fork tuned to 440 ("Ugh."), a message in a bottle in his own handwriting that he doesn't
+   remember writing (his near slip: it counts as the visit's one), his cousin Gary (the crab at half size), and a whole jet
+   ski. Then the old finds come round. The old one-in-eight ring is gone (the bottle took its place).
+3. **The streak, and a jackpot.** Finds in a row get him more and more impressed ("Three in a row! You're like a dolphin."
+   "Four. You're like a dolphin with a degree." "Six. I've run out of animals."). Five in a row is a JACKPOT: a treasure chest,
+   a run up the keys, and the find counts twice, so a beginner on a roll moves up fast. A miss after a streak of three or more
+   gets his callback: "The dolphin has left the beach. That's okay. Dolphins come back." The readout shows STREAK n.
+
+Not built (ideas for the owner): see docs/beep_sweep_changes_0.55.306.md.
+
 ## Open questions for the owner
 
 1. The comic rule: keep "everything is a gift from the universe", or another?

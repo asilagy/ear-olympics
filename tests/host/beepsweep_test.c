@@ -71,6 +71,26 @@ int main(void)
                 if (s.kind != BS_BEND && s.hit > 0u)   /* a dig on the beep before (in its own time) is not a find */
                     CHECK(!bs_dig_ok(&s, s.at[s.hit - 1u] + BS_EARLY_MS), "level %u seed %u: the beep before counts", level, seed);
             }
+        {                                /* his hunches: always wrong, never close enough to the treasure to count */
+            uint32_t got = 0, tries = 0;
+            for (seed = 1; seed <= 600; seed++) {
+                uint32_t rng = seed * 104729u + level;
+                bs_sweep_t s;
+                bs_generate(level, BS_REF_LO + seed % 13u, &rng, &s);
+                bs_add_hunch(&s, &rng);
+                tries++;
+                if (s.hunch == 0xFFu)
+                    continue;
+                got++;
+                CHECK(s.hunch < s.n && s.hunch != s.hit && s.hunch != s.near, "level %u seed %u: the hunch step", level, seed);
+                CHECK(!bs_overlap(s.hunch_a, s.hunch_b, s.hit_a, s.hit_b), "level %u seed %u: a hunch dig could count as a find", level, seed);
+                CHECK(!bs_dig_ok(&s, s.hunch_a) && !bs_dig_ok(&s, s.hunch_b), "level %u: the hunch window", level);
+                if (s.kind != BS_BEND)
+                    CHECK(s.key[s.hunch] != s.ref, "level %u seed %u: the hunch is a decoy", level, seed);
+            }
+            CHECK(got * 10u >= tries * 7u, "level %u: he has a hunch in most sweeps (%u of %u)", level, got, tries);
+            printf("level %u: hunches %u of %u\n", level, got, tries);
+        }
         if (lv->kind == BS_ANY)
             CHECK(kinds[0] > total / 5u && kinds[1] > total / 5u && kinds[2] > total / 5u, "level %u: every kind turns up", level);
         if (lv->near)
