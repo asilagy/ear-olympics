@@ -1,4 +1,4 @@
-# Wrong Note: the last level: a different rule each round, said first; complete ("Sincerely," and no name), and the beat stops.
+# Wrong Note: the last level, his recital: a different rule each round, said first; then the last melody once more, all of it right; complete ("Sincerely," and no name), and the beat stops.
 wait 600
 expect wntopset11 11
 tap HOME
@@ -27,6 +27,12 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+wait 1000
+shot wn_memo12c.png
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
 wait 1000
 shot wn_final_rule.png
@@ -38,11 +44,19 @@ wait 50
 expect wnhitlast 1
 wait 50
 expect wnph 4
+expect wntold 1
+shot wn_final_right.png
 key 7 down
 wait 30
 key 7 up
 wait 100
-expect wnph 8
+expect wnph 7
 expect wntop 12
+shot wn_recital.png
+wait 4000
+expect wnplay 1
+expect wnbeat 5
+wait 20000
+expect wnph 8
 expect wnbeat 0
 shot wn_done.png

@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.301)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.302)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -10,6 +10,9 @@ Voice: a by-the-books accountant writing a stiff business email. Flat, polite, p
 **The setup and the punchline are always next to each other** (owner, 25 Dec, 0.55.300): anything longer than one line is a run
 of cards, one straight after another. No story is spread over several rounds any more, and what he says to an answer is
 always about that answer. A key goes to the next card, PLAY skips the run.
+
+**The twist** (owner, 25 Dec, 0.55.302): you are the teacher, and he is the one learning. Levels 1 and 2 give nothing away. On levels 3, 5, 7 and 8
+a new "colleague" plays the wrong notes. On level 9 he admits there is no colleague. From then on he answers like a student, and level 12 is his recital.
 
 ## He introduces himself and explains the game (level 1, and once for everybody)
 
@@ -40,6 +43,9 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-010 | A round starts | Hope this finds you well. Please see the attached melody. | approved |
 | WN-011 | A round starts | Per procedure, I will play it twice. This is the standard number. | approved |
 | WN-012 | A round starts | Gentle reminder: one note has been changed. | approved |
+| WN-297 | A round starts, levels 10 and 11 | I'll play it the right way. Then I'll play it my way. | draft, 0.55.302 |
+| WN-298 | A round starts, levels 10 and 11 | The first one is the sheet. The second one is me. | draft, 0.55.302 |
+| WN-299 | A round starts, levels 10 and 11 | I've been working on this one. You'll be able to tell. Or you won't. | draft, 0.55.302 |
 | WN-013 | PLAY replays it | Just circling back on the melody. | approved |
 | WN-256 | A round starts, by what there is to find | Two notes will be wrong. Please find both. | draft, 0.55.300 |
 | WN-257 | A round starts, by what there is to find | Two notes will trade places. Please find both. | draft, 0.55.300 |
@@ -81,6 +87,14 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-203 | Right, the timing | Correct. Note # was not on time. I've asked it for a reason. | draft |
 | WN-204 | Right, ALL CLEAR | Nothing was wrong. This is the best day I've had in some time. | draft |
 | WN-205 | Right, ALL CLEAR | All clear. I'm going to sit with that for a moment. | draft |
+| WN-300 | After he tells you: right | Thank you. I'll practice that one. | draft, 0.55.302 |
+| WN-301 | After he tells you: right | Yes. That was my thumb. | draft, 0.55.302 |
+| WN-302 | After he tells you: right | You're right. I knew it as soon as I did it. | draft, 0.55.302 |
+| WN-303 | After he tells you: right | Correct. You're a good teacher. I put it in your file. | draft, 0.55.302 |
+| WN-304 | After he tells you: right, both found | Both of them. I'll go slower. | draft, 0.55.302 |
+| WN-305 | After he tells you: right, both found | Yes. And yes. The rest went well, I thought. | draft, 0.55.302 |
+| WN-306 | After he tells you: right, the timing | I rushed. Or I waited. My foot has its own opinions. | draft, 0.55.302 |
+| WN-307 | After he tells you: right, ALL CLEAR | Nothing was wrong? I played it right? I'm going to sit with that for a moment. | draft, 0.55.302 |
 
 ## Wrong answers (both versions play again)
 
@@ -94,6 +108,11 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-206 | Wrong, a line item | That line item is in order. This is the one that isn't. | draft |
 | WN-031 | Wrong, a line item | Incorrect. It happens. I have it in a spreadsheet. | approved |
 | WN-034 | Wrong, a line item | Apologies for any confusion. Please advise. | approved |
+| WN-308 | After he tells you: wrong | That one was right, actually. I was also surprised. | draft, 0.55.302 |
+| WN-309 | After he tells you: wrong | It wasn't that one. I'll play both again. I need the practice. | draft, 0.55.302 |
+| WN-310 | After he tells you: wrong | Not that one. It's okay. I miss them too. That's why we're here. | draft, 0.55.302 |
+| WN-311 | After he tells you: nothing had changed | Nothing was wrong there. I played it right. You can check. I'd like you to check. | draft, 0.55.302 |
+| WN-312 | After he tells you: ALL CLEAR, but it was not | It was not all clear. But thank you for thinking so. | draft, 0.55.302 |
 | WN-207 | Wrong: nothing had changed | Nothing was wrong there. Here it is twice. I also look for problems when it's going well. | draft |
 | WN-208 | Wrong: ALL CLEAR, but it was not | It was not all clear. It rarely is. | draft |
 | WN-271 | The explanation, a key that is not 3 | Not that one. It's the third note. Press 3. Take your time. | draft, 0.55.300 |
@@ -107,7 +126,8 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-041 | A later level passed | Congratulations. There is no cake. Cake was not approved. | approved |
 | WN-042 | A later level passed | Pleased to inform you of your promotion to level #. | approved |
 | WN-043 | A later level passed | Please review the updated terms. Best regards. | approved |
-| WN-044 | Level 12 passed. Then "Sincerely," and a blank with a blinking cursor | All twelve levels are complete. Thank you for your time. | draft, 0.55.300 |
+| WN-313 | Level 12 passed: the last melody, all of it right | One more. The right way this time. I'd just like to hear it. | draft, 0.55.302 |
+| WN-314 | The recital is over. Then "Sincerely," and a blank with a blinking cursor | That was every note. In order. Thank you for teaching me. | draft, 0.55.302 |
 
 ## A new level's news (before its first melody)
 
@@ -135,7 +155,8 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-137 | then | Slow push in, a blink | I think about that more than I should. | draft |
 | WN-138 | Level 11 | The rule on his clipboard | A longer melody, and the root will move. Tell me which line item is wrong. | draft |
 | WN-139 | then | From behind | Everything can move and still be right. I find that comforting. Or I'm trying to. | draft |
-| WN-140 | Level 12 | The rule on his clipboard | This is the final inspection. It has some of everything. I'll say which. | draft |
+| WN-275 | Level 12 | The rule on his clipboard | This is my recital. I'll play a little of everything. I'll say which. | draft, 0.55.302 |
+| WN-276 | then | Water cooler | There's one seat. You know the one. | draft, 0.55.302 |
 | WN-141 | then | Full body | I'm not nervous. This is how I stand. | draft |
 
 ## The stories (each told in one go)
@@ -168,6 +189,26 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-106 | then | From behind | I've come up with several better answers since. | draft |
 | WN-238 | Level 10, after right answer 2 | Clipboard close-up | 212 people played my game this month. The cat's game had 4,000. | draft, 0.55.300 |
 | WN-239 | then | His eyes slide away | I'm not counting. I'm an inspector. It's different. | draft, 0.55.300 |
+| WN-277 | Level 3, after right answer 4 | Desk | You may be wondering who plays the second version. | draft, 0.55.302 |
+| WN-278 | then | His eyes slide away | A colleague. They're new. Please be kind. | draft, 0.55.302 |
+| WN-279 | Level 5, after right answer 4 | Clipboard close-up | I passed your corrections along to my colleague. | draft, 0.55.302 |
+| WN-280 | then | Slow push in, a blink | They went very quiet. Then they asked if you'd be back tomorrow. | draft, 0.55.302 |
+| WN-281 | Level 7, after right answer 3 | Full body | My colleague rushes when they're nervous. They practice at night, when the building is empty. | draft, 0.55.302 |
+| WN-282 | then | His eyes slide away | That's what I heard. I wasn't here. Being here. | draft, 0.55.302 |
+| WN-283 | Level 8, after right answer 3 | Clipboard close-up | My colleague has a question for you. I'm holding it for them. | draft, 0.55.302 |
+| WN-284 | then | Desk, YES or NO | Are they getting better? | draft, 0.55.302 |
+| WN-285 | YES | Slow push in, a blink | I'll let them know. They're going to be so calm about it. | draft, 0.55.302 |
+| WN-286 | NO | His eyes slide away | That's fair. I'll tell them gently. They know. | draft, 0.55.302 |
+| WN-287 | Level 9, after right answer 2 | Desk | I need to correct the record. | draft, 0.55.302 |
+| WN-288 | then | Clipboard close-up | There is no colleague. | draft, 0.55.302 |
+| WN-289 | then | Slow push in, a blink | It's me. I play the second one. The wrong notes are mine. | draft, 0.55.302 |
+| WN-290 | then | His eyes slide away | I'm learning piano. I started in March. | draft, 0.55.302 |
+| WN-291 | then | Water cooler | The copier isn't jammed. I leave it on. It helps me keep time. | draft, 0.55.302 |
+| WN-292 | then | Full body | So you've been the teacher this whole time. I should have said. There's a form. | draft, 0.55.302 |
+| WN-293 | Level 10, after right answer 4 | Desk | I practice with two fingers. | draft, 0.55.302 |
+| WN-294 | then | Slow push in, a blink | The others are watching and learning. | draft, 0.55.302 |
+| WN-295 | Level 11, after right answer 3 | Full body | Nobody has corrected me before. They just stopped listening. | draft, 0.55.302 |
+| WN-296 | then | Slow push in, a blink | You kept pressing the number. | draft, 0.55.302 |
 
 ## The chats (about every other melody, in this order)
 
@@ -222,13 +263,14 @@ always about that answer. A key goes to the next card, PLAY skips the run.
 | WN-254 | From level 11 | Desk | It's a good game, I think. | draft, 0.55.300 |
 | WN-255 | then | Slow push in, a blink | I think. It's fine. It's fine. | draft, 0.55.300 |
 
-## Taken out in 0.55.300
+## Taken out
 
 One-liners with no setup, or lines whose joke moved into a run above. Kept here in case one is wanted back.
 
 | ID | Line | Was |
 |---|---|---|
 | WN-014 | Which position has changed. Please press its number. | new |
+| WN-044 | All twelve levels are complete. Thank you for your time. | replaced in 0.55.302: draft, 0.55.300 |
 | WN-050 | Weather's been fine. I eat lunch at my desk. Next melody. | approved |
 | WN-051 | It's my birthday. Not relevant to the melody. Proceeding. | approved |
 | WN-052 | Thanks for stopping by. Most people don't. Kind regards. | approved |
@@ -257,6 +299,7 @@ One-liners with no setup, or lines whose joke moved into a run above. Kept here 
 | WN-132 | Eight line items. About thirty notes. One is wrong. | draft |
 | WN-134 | Eight line items. Two are wrong. Please find both. | draft |
 | WN-136 | Note: the root will move between the two plays. A note is only wrong relative to the root. | was WN-016 |
+| WN-140 | This is the final inspection. It has some of everything. I'll say which. | replaced in 0.55.302: draft |
 | WN-190 | Two notes have changed. Please press both numbers. | draft |
 | WN-191 | Two notes traded places. Please press both numbers. | draft |
 | WN-192 | Which note came early or late. Please press its number. | draft |

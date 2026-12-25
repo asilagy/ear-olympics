@@ -8,12 +8,14 @@
  * its next half bar, and each right answer adds a part. The levels and the puzzles are in eo_wrongnote.h, the sounds in
  * eo_wn_sound.h; this is the round, the screen and his lines (the dialogue sheet: docs/WRONG-NOTE-LINES.md, a draft).
  * His voice: a by-the-books accountant who writes like a stiff business email. Some people say he's boring; he says he's
- * consistent, and he isn't quite sure (owner, 25 Dec). He introduces himself, and he talks before some of the melodies. */
+ * consistent, and he isn't quite sure (owner, 25 Dec). The twist (owner, 25 Dec, 0.55.302): he is the one learning, and you
+ * are the teacher. From level 3 he blames a new colleague for the wrong notes; on level 9 he admits it is him, and from then
+ * on he answers you like a student; level 12 is his recital. He introduces himself, and he talks before some of the melodies. */
 #include "eo_wrongnote.h"
 #include "eo_wn_poses.h"
 
 enum { WN_TITLE, WN_LISTEN, WN_SPOT, WN_RIGHT = 4, WN_TEACH, WN_NEXT, WN_UP, WN_DONE, WN_ASK };
-#define WL_N_ 12u                        /* room for the line sets below */
+#define WL_N_ 16u                        /* room for the line sets below */
 #define WN_HEDGEHOG 6u                   /* the hedgehog in the cast pictures (app/res/eo_cast.h) */
 #define WN_SAVE set.van_hx[2]            /* the settings record's last spare byte: the levels passed (0 to 12), and WN_MET */
 #define WN_MET 0x80u                     /* he has introduced himself */
@@ -33,7 +35,7 @@ static PLAT_POOL struct {
     wn_puzzle_t p;
     uint8_t ph, lvl, prog, pick, found, tries, playing, slip_ago, visits, said_n, sq_n, shot, shot_last, card, tag;
     uint8_t run, q_memo, chat, chat_ago;         /* what he is telling you (its first card), the level's news still to come, the last chat, and answers since he last talked */
-    uint8_t open, asked, live, replied, nod;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down */
+    uint8_t open, asked, live, replied, nod, told;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes */
     uint32_t one_at, two_at;                     /* when the two plays start in the sequence */
     uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
     int8_t look;                                 /* his eyes, in pixels to the side */
@@ -49,6 +51,7 @@ static PLAT_POOL struct {
 static const char *const WN_L_HELLO[] = {"Hello. I'll be inspecting today. Please hold all questions until the end of the melody."};
 static const char *const WN_L_BACK[] = {"You came back. Noted.", "Did you have a nice weekend. I reorganized my folders.", "You came back. I wasn't keeping track. Visit #."};
 static const char *const WN_L_ASK[] = {"Hope this finds you well. Please see the attached melody.", "Per procedure, I will play it twice. This is the standard number.", "Gentle reminder: one note has been changed."};   /* (the last: only when that is so) */
+static const char *const WN_L_ASK_ME[] = {"I'll play it the right way. Then I'll play it my way.", "The first one is the sheet. The second one is me.", "I've been working on this one. You'll be able to tell. Or you won't."};
 static const char *const WN_L_AGAIN[] = {"Just circling back on the melody."};
 /* your turn, by what there is to find */
 #define WN_T_NOTE "One of these is wrong. Press its number when you hear it."
@@ -70,6 +73,14 @@ static const char *const WN_L_RIGHT_BAR[] = {"Confirmed. There is a discrepancy 
 static const char *const WN_L_RIGHT_TWO[] = {"Both correct. I'll make two notes of it.", "Both of them. That matches my records.", "Correct, twice. I only prepared one congratulations."};
 static const char *const WN_L_RIGHT_TIME[] = {"Note #. It was off by an eighth. I felt it too.", "Correct. Note # was not on time. I've asked it for a reason."};
 static const char *const WN_L_RIGHT_CLEAR[] = {"Nothing was wrong. This is the best day I've had in some time.", "All clear. I'm going to sit with that for a moment."};
+/* after he has told you: he answers like a student */
+static const char *const WN_L_RIGHT_ME[] = {"Thank you. I'll practice that one.", "Yes. That was my thumb.", "You're right. I knew it as soon as I did it.", "Correct. You're a good teacher. I put it in your file."};
+static const char *const WN_L_TWO_ME[] = {"Both of them. I'll go slower.", "Yes. And yes. The rest went well, I thought."};
+static const char *const WN_L_WRONG_ME[] = {"That one was right, actually. I was also surprised.", "It wasn't that one. I'll play both again. I need the practice.", "Not that one. It's okay. I miss them too. That's why we're here."};
+#define WN_M_CLEAR "Nothing was wrong? I played it right? I'm going to sit with that for a moment."
+#define WN_M_TIME "I rushed. Or I waited. My foot has its own opinions."
+#define WN_M_FALSE "Nothing was wrong there. I played it right. You can check. I'd like you to check."
+#define WN_M_MISSED "It was not all clear. But thank you for thinking so."
 #define WN_U_FIRST "Congratulations. This is a sticker. I've had the pack since 2011. You're the first."   /* (level 1) */
 static const char *const WN_L_UP[] = {"You have advanced one level. Paperwork to follow.", "Congratulations. There is no cake. Cake was not approved.", "Pleased to inform you of your promotion to level #.", "Please review the updated terms. Best regards."};
 /* what he tells you: a setup and what follows it, one card after another, always together (0.55.300: before, a story came one card a
@@ -77,6 +88,7 @@ static const char *const WN_L_UP[] = {"You have advanced one level. Paperwork to
  * game; WN_AT_MEMO the level's news, before its first melody; 0 a chat, from that level on, in order, about every other melody;
  * else a story, after that many right answers on that level. "mild", "grey" and the phone are the owner's, the rest are drafts. */
 #define WN_NOCARD 0xFFu
+#define WN_TELL 9u                       /* the level where he tells you that he plays the wrong notes */
 #define WN_AT_INTRO 0xFEu
 #define WN_AT_MEMO 0xFDu
 static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
@@ -116,7 +128,8 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_PUSH, "I think about that more than I should."},
     {11, WN_AT_MEMO, WC_RULE, "A longer melody, and the root will move. Tell me which line item is wrong."},
     {0, 0, WC_BACK, "Everything can move and still be right. I find that comforting. Or I'm trying to."},
-    {12, WN_AT_MEMO, WC_RULE, "This is the final inspection. It has some of everything. I'll say which."},
+    {12, WN_AT_MEMO, WC_RULE, "This is my recital. I'll play a little of everything. I'll say which."},
+    {0, 0, WC_WIDE, "There's one seat. You know the one."},
     {0, 0, WC_FULL, "I'm not nervous. This is how I stand."},
     /* the stories */
     {1, 2, WC_CLIP, "I have a paperclip collection. I don't tell everyone that."},
@@ -140,6 +153,25 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_BACK, "I've come up with several better answers since."},
     {10, 2, WC_BOARD, "212 people played my game this month. The cat's game had 4,000."},
     {0, 0, WC_EYES, "I'm not counting. I'm an inspector. It's different."},
+    /* the colleague: who plays the wrong notes. On level 9 he tells you */
+    {3, 4, WC_DESK, "You may be wondering who plays the second version."},
+    {0, 0, WC_EYES, "A colleague. They're new. Please be kind."},
+    {5, 4, WC_BOARD, "I passed your corrections along to my colleague."},
+    {0, 0, WC_PUSH, "They went very quiet. Then they asked if you'd be back tomorrow."},
+    {7, 3, WC_FULL, "My colleague rushes when they're nervous. They practice at night, when the building is empty."},
+    {0, 0, WC_EYES, "That's what I heard. I wasn't here. Being here."},
+    {8, 3, WC_BOARD, "My colleague has a question for you. I'm holding it for them."},
+    {0, 0, WC_YESNO, "Are they getting better?"},
+    {9, 2, WC_DESK, "I need to correct the record."},
+    {0, 0, WC_BOARD, "There is no colleague."},
+    {0, 0, WC_PUSH, "It's me. I play the second one. The wrong notes are mine."},
+    {0, 0, WC_EYES, "I'm learning piano. I started in March."},
+    {0, 0, WC_WIDE, "The copier isn't jammed. I leave it on. It helps me keep time."},
+    {0, 0, WC_FULL, "So you've been the teacher this whole time. I should have said. There's a form."},
+    {10, 4, WC_DESK, "I practice with two fingers."},
+    {0, 0, WC_PUSH, "The others are watching and learning."},
+    {11, 3, WC_FULL, "Nobody has corrected me before. They just stopped listening."},
+    {0, 0, WC_PUSH, "You kept pressing the number."},
     /* the chats */
     {2, 0, WC_DESK, "You may notice my head is moving."},
     {0, 0, WC_DESK, "I'm not dancing. I'm agreeing with the copier."},
@@ -196,9 +228,10 @@ static const char *const WN_CH_YN[] = {"YES", "NO"}, *const WN_CH_GREY[] = {"GRE
 static const char *const WN_RULE_TX[WN_LEVELS][2] = {{"FIND 1", "WRONG NOTE"}, {"FIND 1", "WRONG NOTE"}, {"FIND 2", "WRONG NOTES"}, {"FIND 2", "THAT TRADED PLACES"}, {"FIND 1", "WRONG LINE ITEM"}, {"FIND 1", "OR PRESS ALL CLEAR"}, {"FIND 1", "EARLY OR LATE NOTE"}, {"FIND 1", "WRONG LINE ITEM OF 8"}, {"FIND 2", "WRONG LINE ITEMS"}, {"FIND 1", "THE ROOT MOVES"}, {"FIND 1", "LINE ITEM, ROOT MOVES"}, {"FIND 1 OR 2", "I WILL SAY WHICH"}};
 /* the rule, said while the first play goes: on every round with two to find, and on the final inspection, where it is a different one each round */
 static const char *const WN_L_RULE[WN_LEVELS] = {0, 0, "Two notes will be wrong. Please find both.", "Two notes will trade places. Please find both.", 0, "One line item is wrong. Or none.", "One note will come early, or late.", 0, "Two line items will be wrong. Please find both.", "The root will move. One note will be wrong.", "The root will move. One line item will be wrong.", 0};
-static const char *const WN_L_DONE[] = {"All twelve levels are complete. Thank you for your time."};   /* then "Sincerely," and a blank where his name goes */
+static const char *const WN_L_DONE[] = {"That was every note. In order. Thank you for teaching me."};   /* then "Sincerely," and a blank where his name goes */
 #define WN_NL(a) (sizeof(a) / sizeof(a[0]))
-enum { WL_BACK, WL_ASK, WL_RIGHT, WL_WRONG, WL_UP, WL_LIVE, WL_CLEAR, WL_TWO, WL_BAR, WL_TIME, WL_N };   /* the sets that rotate */
+#define WN_U_LAST "One more. The right way this time. I'd just like to hear it."   /* (the recital's last melody) */
+enum { WL_BACK, WL_ASK, WL_RIGHT, WL_WRONG, WL_UP, WL_LIVE, WL_CLEAR, WL_TWO, WL_BAR, WL_TIME, WL_ME_ASK, WL_ME, WL_ME_TWO, WL_ME_WRONG, WL_N };   /* the sets that rotate */
 
 static void wn_say(const char *s, uint32_t num)   /* he says it: '#' becomes num */
 {
@@ -454,6 +487,11 @@ static const char *wn_task(void)         /* your turn: what to look for */
     return r->change == WN_CH_SWAP ? WN_T_SWAP : r->change == WN_CH_TIME ? WN_T_TIME : r->wrong > 1u ? WN_T_TWO : WN_T_NOTE;
 }
 
+static uint32_t wn_told(void)            /* you know who plays the wrong notes: from the middle of level 9 */
+{
+    return wn.lvl > WN_TELL || (wn.lvl == WN_TELL && wn.told);
+}
+
 static void wn_round(void)
 {
     const wn_level_t *r;
@@ -470,6 +508,8 @@ static void wn_round(void)
     wn_beat_start();
     if (wn.lvl >= WN_LEVELS || r->wrong > 1u)
         wn_say(WN_L_RULE[wn.p.row - 1u], 0);
+    else if (wn_told())
+        wn_say(wn_pick(WL_ME_ASK, WN_L_ASK_ME, WN_NL(WN_L_ASK_ME)), 0);
     else
         wn_say(wn_pick(WL_ASK, WN_L_ASK, r->wrong == 1u && !r->clear && r->change != WN_CH_TIME ? 3u : 2u), 0);
     wn_play_both();
@@ -585,13 +625,15 @@ static void wn_card_show(uint32_t c)     /* one of his cards */
         wn_demo(wn.shot == WC_DEMO1 ? 1u : 2u);
     if (wn.shot == WC_YESNO || wn.shot == WC_QUIZ) {
         wn.ph = WN_ASK;
-        app_say(wn.shot == WC_YESNO ? "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GRAY");
+        app_say(wn.shot == WC_YESNO ? WN_CARD[wn.run].lvl > 1u ? "GETTING BETTER" : "WERE YOU LISTENING" : "FAVORITE COLOR", wn.shot == WC_YESNO ? "YES OR NO" : "GREY OR GRAY");
     }
     wn_say(WN_CARD[c].line, 0);
 }
 static void wn_run(uint32_t c)
 {
     wn.run = (uint8_t)c;
+    if (WN_CARD[c].lvl == WN_TELL && WN_CARD[c].at && WN_CARD[c].at < WN_AT_MEMO)
+        wn.told = 1;
     wn_card_show(c);
 }
 static void wn_talk_next(uint32_t skip)  /* the next card (or none of the rest), then the level's news if it is still to come, then the melody */
@@ -627,6 +669,7 @@ static uint32_t wn_chat(void)            /* before a melody he may have somethin
 static void wn_begin_level(void)
 {
     wn.prog = 0;
+    wn.told = 0;
     wn.p.n = 0;
     wn.chat_ago = 0;
     wn.card = WN_NOCARD;
@@ -672,6 +715,9 @@ static void wn_reply(uint32_t k)         /* you answered his question: a card, a
     if (quiz) {
         wn.shot = k == 2u ? WC_EYES : WC_FULL;
         wn_say(k == 2u ? "That's my second favorite. Close." : k == 1u ? "Also correct. That's the American spelling. It's a little more relaxed." : "Correct. You were listening.", 0);
+    } else if (WN_CARD[wn.run].lvl > 1u) {   /* "Are they getting better?" */
+        wn.shot = k == 0u ? WC_PUSH : WC_EYES;
+        wn_say(k == 0u ? "I'll let them know. They're going to be so calm about it." : "That's fair. I'll tell them gently. They know.", 0);
     } else {
         wn.shot = k == 0u ? WC_FULL : WC_CLIP;
         wn_say(k == 0u ? "Thank you. Nobody has ever made it to the drawer." : "Understood. I'll start over. I have a paperclip collection.", 0);
@@ -696,7 +742,9 @@ static void wn_right(void)               /* found it (or both): a right answer; 
     wn_layers();
     app_say("CORRECT", wn.live ? "CAUGHT LIVE" : "");
     wn_pick_shot();
-    if (!wn.p.bad)
+    if (wn_told() && !(wn.live && wn.p.bad))
+        wn_say(!wn.p.bad ? WN_M_CLEAR : r->change == WN_CH_TIME ? WN_M_TIME : r->wrong > 1u ? wn_pick(WL_ME_TWO, WN_L_TWO_ME, WN_NL(WN_L_TWO_ME)) : wn_pick(WL_ME, WN_L_RIGHT_ME, WN_NL(WN_L_RIGHT_ME)), 0);
+    else if (!wn.p.bad)
         wn_say(wn_pick(WL_CLEAR, WN_L_RIGHT_CLEAR, WN_NL(WN_L_RIGHT_CLEAR)), 0);
     else if (wn.live)
         wn_say(wn_pick(WL_LIVE, WN_L_LIVE, WN_NL(WN_L_LIVE)), 0);
@@ -715,9 +763,11 @@ static void wn_wrong(void)               /* both versions again, the answer mark
     wn.ph = WN_TEACH;
     wn.tries++;
     if (!wn.p.bad)
-        wn_say(WN_W_FALSE, 0);
+        wn_say(wn_told() ? WN_M_FALSE : WN_W_FALSE, 0);
     else if (wn.pick >= wn.p.nbox)
-        wn_say(WN_W_MISSED, 0);
+        wn_say(wn_told() ? WN_M_MISSED : WN_W_MISSED, 0);
+    else if (wn_told())
+        wn_say(wn_pick(WL_ME_WRONG, WN_L_WRONG_ME, WN_NL(WN_L_WRONG_ME)), 0);
     else if (wn.p.bybar)
         wn_say(wn_rule()->wrong > 1u ? wn_pick(WL_WRONG, WN_L_WRONG_BAR + 1, WN_NL(WN_L_WRONG_BAR) - 1u) : wn_pick(WL_WRONG, WN_L_WRONG_BAR, WN_NL(WN_L_WRONG_BAR)), 0);
     else
@@ -743,6 +793,15 @@ static void wn_promote(void)             /* the level is passed: the beat stops 
     wn_start_seq(i, at + 100u);
 }
 
+static void wn_finish(void)              /* the recital is over */
+{
+    wn_hush();
+    wnb_on = 0;                          /* the copier stops */
+    wn.ph = WN_DONE;
+    wn_say(WN_L_DONE[0], 0);
+    app_say("ALL LEVELS", "COMPLETE");
+}
+
 static void wn_after(void)               /* a right answer's line is done: the level is passed, or he has something to say, or the next round */
 {
     uint32_t c;
@@ -753,11 +812,12 @@ static void wn_after(void)               /* a right answer's line is done: the l
             set_dirty = 1;
             store_now();
         }
-        if (wn.lvl >= WN_LEVELS) {
-            wn.ph = WN_DONE;
-            wnb_on = 0;                  /* the copier stops */
-            wn_say(WN_L_DONE[0], 0);
-            app_say("ALL LEVELS", "COMPLETE");
+        if (wn.lvl >= WN_LEVELS) {       /* the end of his recital: the last melody once more, all of it right */
+            wn.ph = WN_UP;
+            wn.t0 = plat_ms();
+            wn_promote();
+            wn_say(WN_U_LAST, 0);
+            app_say("RECITAL", "LAST MELODY");
         } else {
             wn.ph = WN_UP;
             wn.t0 = plat_ms();
@@ -879,6 +939,10 @@ static void wn_press(uint32_t new_keys, uint32_t new_btn)
         return;
     case WN_UP:
         if (plat_ms() - wn.t0 >= 700u && (new_btn & (1u << B_PLAY))) {
+            if (wn.lvl >= WN_LEVELS) {
+                wn_finish();
+                return;
+            }
             wn_hush();
             wn.lvl++;
             wn_begin_level();
@@ -938,6 +1002,8 @@ static void wn_tick(uint32_t now)
             wn.asked = 1;
             app_say(wn.p.bybar ? "WHICH LINE ITEM" : "WHICH POSITION", "");
         }
+        else if (wn.ph == WN_UP && wn.lvl >= WN_LEVELS)
+            wn_finish();
         ui.redraw = 1;
     }
     if ((wn.ph == WN_SPOT && now - wn.t0 >= WN_CREEP_AT && now - wn.t0 < WN_CREEP_AT + WN_CREEP_MS + 200u) || ((wn.ph == WN_RIGHT || wn.ph == WN_NEXT) && (wn.shot == WC_PUSH || wn.shot == WC_FULL || wn.shot == WC_WIDE || wn.shot == WC_EYES))) {
@@ -1228,10 +1294,10 @@ static void wn_scene(uint32_t now)
         case WN_RIGHT: h = "CORRECT"; t = wn.live ? "CAUGHT LIVE" : "FILED"; tc = EO_RGB(40, 110, 50); break;
         case WN_TEACH: h = "INCORRECT"; t = wn.playing ? "FOR REFERENCE" : "ANY KEY: NEXT"; tc = EO_RGB(150, 40, 40); break;
         case WN_NEXT: 
-            h = wn.shot == WC_DEMO1 ? "PLAY 1 OF 2" : wn.shot == WC_DEMO2 ? "PLAY 2 OF 2" : wn.shot == WC_TRY ? "YOUR TURN" : wn_kind() == WN_AT_INTRO ? "HELLO" : wn_kind() == WN_AT_MEMO ? "MEMO" : "UNRELATED";
+            h = wn.shot == WC_DEMO1 ? "PLAY 1 OF 2" : wn.shot == WC_DEMO2 ? "PLAY 2 OF 2" : wn.shot == WC_TRY ? "YOUR TURN" : wn_kind() == WN_AT_INTRO ? "HELLO" : wn_kind() == WN_AT_MEMO ? "MEMO" : wn_told() && wn.lvl == WN_TELL && WN_CARD[wn.run].lvl == WN_TELL && WN_CARD[wn.run].at ? "CORRECTION" : "UNRELATED";
             t = wn.shot == WC_DEMO1 ? "ALL CORRECT" : wn.shot == WC_DEMO2 ? "1 WRONG NOTE" : wn.shot == WC_TRY ? "PRESS 3" : "ANY KEY: NEXT";
             break;
-        case WN_UP: h = "PROMOTION"; t = "PLAY: NEXT LEVEL"; tc = EO_RGB(40, 110, 50); break;
+        case WN_UP: h = wn.lvl >= WN_LEVELS ? "RECITAL" : "PROMOTION"; t = wn.lvl >= WN_LEVELS ? "LAST MELODY" : "PLAY: NEXT LEVEL"; tc = EO_RGB(40, 110, 50); break;
         case WN_ASK: h = "A QUESTION"; t = "PRESS ONE"; break;
         case WN_DONE: h = "COMPLETE"; t = "PLAY: AGAIN"; break;
         }

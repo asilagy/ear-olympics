@@ -1,0 +1,169 @@
+# Wrong Note, the twist: level 3, a new colleague plays the second version; level 8, are they getting better?; level 9, it is him. Then he answers like a student.
+wait 600
+expect wntopset2 2
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnph 1
+wait 14000
+expect wnprogset3 3
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+wait 1000
+shot wn_colleague_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+wait 1000
+shot wn_colleague_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+tap HOME
+wait 100
+expect wntopset7 7
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnlvl 8
+wait 35000
+expect wnprogset2 2
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 9
+shot wn_colleague_ask.png
+key 7 down
+wait 30
+key 7 up
+wait 1000
+expect wnph 6
+shot wn_colleague_yes.png
+tap HOME
+wait 100
+expect wntopset8 8
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnlvl 9
+expect wntold 0
+wait 35000
+expect wnprogset1 1
+expect wnhitright 1
+wait 50
+expect wnhitlast 1
+wait 50
+expect wnph 4
+expect wntold 0
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 0
+expect wntold 1
+wait 1000
+shot wn_tell_1.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 1
+expect wntold 1
+wait 1000
+shot wn_tell_2.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 2
+expect wntold 1
+wait 1000
+shot wn_tell_3.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 3
+expect wntold 1
+wait 1000
+shot wn_tell_4.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 4
+expect wntold 1
+wait 1000
+shot wn_tell_5.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 6
+expect wntalk 5
+expect wntold 1
+wait 1000
+shot wn_tell_6.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+wait 35000
+expect wnhitwrong 1
+wait 50
+expect wnph 5
+shot wn_tell_wrong.png
+tap HOME
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wntold 0

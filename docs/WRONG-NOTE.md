@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.301)
+# Wrong Note: design draft (0.55.302)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.300 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.302 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -26,6 +26,20 @@ breadcrumb table:
 
 The slips are chats and stories before a melody (0.55.300: they used to take the place of a right-answer line, and seemed to
 answer something else). He stays nameless, which is part of the joke until he is seen in the finale.
+
+**The twist: you are the teacher (owner, 25 Dec, built in 0.55.302; every line is a draft).** He says he is the inspector, but he is learning piano and
+the wrong notes are his. It comes out slowly, and every clue holds up on a second playthrough:
+
+| Levels | What you know |
+|---|---|
+| 1 and 2 | Nothing. The wrong notes are "on purpose", and the copier has been jammed since March. |
+| 3, 5, 7, 8 | A new colleague plays the second version. They rush when nervous, practise at night, and would like to know if they are getting better. |
+| 9 | "There is no colleague." He started in March, and the copier is how he keeps time. "So you've been the teacher this whole time." |
+| 10 and 11 | He answers like a student: "Thank you. I'll practice that one." |
+| 12 | His recital. There is one seat. He ends on a melody with every note right, and thanks you for teaching him. |
+
+His bigger secret (he moves the root) stays hidden: level 10 only has "I think about that more than I should." The recital plays melodies you know
+from the game, so the finale's one note of his own is still to come.
 
 **The wink (owner, 25 Dec).** The flat lines alone read as bad writing, so he introduces himself first and says it out loud:
 "Some people say I'm boring. I say I'm consistent." He has a drop of self-doubt, which is what makes him endearing. He
@@ -72,7 +86,7 @@ on the keyboard to judge it by. The question is now always the same: what change
 | 9 | 8 bars, two of them wrong | About 30 notes | Bars | 4 |
 | 10 | The root moves between the plays | Familiar tune | Notes | 6 |
 | 11 | The root moves on a long melody | 4 bars | Bars | 5 |
-| 12 | Final inspection: each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
+| 12 | His recital (the final inspection): each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
 
 From level 2 a wrong note can move by anything from a semitone to a fifth. A semitone may leave the key; anything bigger stays
 in it. On level 6 at least one round in four is all clear. Each new level opens with its rule, close up on his clipboard, and a second thought. Only
@@ -149,7 +163,6 @@ noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everyt
 - **Fix the note:** after you find it, play the note it should have been. Two lit keys for a beginner, no lights for an
   experienced player. A bonus that never blocks.
 - **Check a spot:** hold a number to hear only that note, the right way and then the wrong way.
-- **He is the one playing:** the wrong notes are his, he is secretly learning piano, and level 12 is his recital. The owner's call.
 
 ## Open choices for the owner
 

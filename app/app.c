@@ -17662,6 +17662,8 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.card - (int)wn.run;
     else if (!strcmp(what, "wnopen"))        /* Wrong Note: 1: you may answer now */
         *got = (int)wn.open;
+    else if (!strcmp(what, "wntold"))        /* 1: he has told you who plays the wrong notes */
+        *got = (int)wn_told();
     else if (!strcmp(what, "wnlive"))        /* 1: this round has not been heard to the end yet, nor replayed */
         *got = (int)wn.live;
     else if (!strcmp(what, "wnbeat"))        /* the office beat: 0 off, else how many parts (1 to 5) */
