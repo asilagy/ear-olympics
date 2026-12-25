@@ -1,5 +1,6 @@
-# Tuna Tuner: a miss. The line left sharp; locked in; the lesson plays it as it should be, then as you left it; any key: a
-# new round that does not count. A key during tuning plays it again from the root.
+# Tuna Tuner: a miss. The line left 30 cents sharp; locked in; he serenades the tuna with it as you left it, held (the
+# tuna covers its ears), then a breath, then as it should be (the tuna is relieved); any key: a new round that does not
+# count. A key during tuning plays it again from the root. Then 80 cents off: the tuna faints.
 wait 600
 tap HOME
 wait 50
@@ -24,9 +25,17 @@ wait 50
 expect ttph 3
 expect ttstep 0
 expect ttprog 0
+expect ttface 3
+wait 600
+expect ttsound 3
 shot tt_teach1.png
-wait 2000
+wait 2100
 expect ttstep 1
+expect ttsound 0
+expect ttface 3
+wait 600
+expect ttface 5
+expect ttsound 3
 shot tt_teach2.png
 tapkey 7
 wait 50
@@ -37,6 +46,12 @@ tapkey 7
 wait 100
 expect ttph 1
 expect ttprog 0
+wait 1500
+expect ttmistune80 1
+tap PLAY
+wait 300
+expect ttface 4
+shot tt_faint.png
 tap HOME
 wait 100
 expect state 10

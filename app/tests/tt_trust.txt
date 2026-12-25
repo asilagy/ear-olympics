@@ -1,0 +1,61 @@
+# Tuna Tuner: the fun pass. He always says he tuned it perfectly. A trust round: he really did, and leaving it alone and
+# pressing PLAY is right (the tuna applauds); turning it out of tune breaks it (the serenade). Level 1's first round gets
+# the explaining line; level 1 never has a trust round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 7
+wait 50
+expect tttopset2 2
+tap PLAY
+wait 100
+expect state 17
+expect ttph 0
+expect ttlvl 3
+expect tttrust 1
+tap PLAY
+wait 1500
+expect ttph 1
+expect tttrustnow 1
+expect ttc1 >-5
+expect ttc1 <5
+expect ttturned 0
+tap PLAY
+wait 50
+expect ttph 2
+expect ttprog 1
+expect ttface 1
+shot tt_trust.png
+wait 7000
+expect ttph 1
+# the next trust round: turned well out of tune, it breaks
+tap HOME
+wait 100
+expect tttrust 1
+tap PLAY
+wait 100
+tap PLAY
+wait 1500
+expect tttrustnow 1
+turn K1 9 20
+wait 100
+expect ttturned 1
+expect ttc1 >11
+tap PLAY
+wait 50
+expect ttph 3
+shot tt_trust_broke.png
+wait 6000
+expect ttstep 2
+tap HOME
+wait 100
+# an ordinary round: not a trust round, and his line is off
+expect ttnotrust 1
+tap PLAY
+wait 100
+tap PLAY
+wait 1500
+expect tttrustnow 0
+tap HOME
+wait 100
+expect state 10
