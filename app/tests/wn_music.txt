@@ -27,7 +27,7 @@ wait 100
 expect wntalk 0
 expect wnhush 0
 wait 2200
-expect wnchord 5
+expect wnchord 0
 shot wn_music_1.png
 key 7 down
 wait 30

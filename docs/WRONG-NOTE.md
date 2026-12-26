@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.310)
+# Wrong Note: design draft (0.55.311)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.310 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.311 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -43,7 +43,7 @@ from the game, so the finale's one note of his own is still to come.
 
 **The wink (owner, 25 Dec).** The flat lines alone read as bad writing, so he introduces himself first and says it out loud:
 "Some people say I'm boring. I say I'm consistent." He has a drop of self-doubt, which is what makes him endearing. He
-tries, he checks whether that was okay, and his face never changes.
+tries, he checks whether that was okay, and his face hardly ever changes (one small wince on a wrong pick).
 
 ## A round
 
@@ -121,7 +121,9 @@ eighths, as in the melodies, at the melody's speed. Everything that plays waits 
 second play and the lesson after a miss. On levels 10 and 11 the bass moves with the root. It is off on the title and stops when
 the last level is complete.
 
-**The chords (0.55.308, owner's idea: long pads on the later levels).** From level 5 a soft pad plays under everything. He says someone is on hold on line
+**The chords (0.55.308, owner's idea: long pads on the later levels).** From level 5 there is a soft pad. Since 0.55.311 (owner's note) it is a part that joins as
+you go, not from the level's first melody: after two right answers, or on level 5 after the first, when he mentions the music. In his quiet moments it
+always plays. He says someone is on hold on line
 2; on level 9 he admits nobody is, he just likes the chords. Each chord swells in over about half a second and melts into the next, and the
 bass follows it.
 
@@ -167,8 +169,9 @@ shows as a small green tag. And if you think for more than 7 seconds, he leans i
 ## Poses, eyes and stories (0.55.292)
 
 Three poses are redrawn as code from the owner's sheet (`app/eo_wn_poses.h`, about 1.9 KB): holding up a paperclip, from
-behind, and lunch at his desk. The front views take his head from the cast portrait, so his face never changes. His eyes
-can slide to the side and he can blink; nothing else on his face moves. The thumbs up comes a moment into the full-body
+behind, and lunch at his desk. The front views take his head from the cast portrait, so his face stays the same. His eyes
+can slide to the side and he can blink. On a wrong pick one eye crunches up a little for a second, where he sits, and lets go (0.55.311, owner's
+idea). Nothing else on his face moves. The thumbs up comes a moment into the full-body
 and water-cooler shots. A grey mug, one paperclip and a stapler sit on the desk when there are six positions or fewer.
 
 Once the typewriter is in the beat, his head goes down with the stapler, very slightly ("I'm not dancing. I'm agreeing with the

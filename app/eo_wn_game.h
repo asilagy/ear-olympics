@@ -29,6 +29,7 @@ enum { WC_DESK, WC_FULL, WC_WIDE, WC_PUSH, WC_BOARD, WC_TILT, WC_EYES, WC_BACK, 
 enum { WP_IDLE, WP_THUMB, WP_CLIP, WP_BACK, WP_LUNCH };   /* his poses: the first two are his cast portrait, the others are code (eo_wn_poses.h) */
 #define WN_CREEP_AT 7000u                /* thinking this long: he starts to lean in, very slowly */
 #define WN_CREEP_MS 24000u               /* and is as close as he gets after this much longer */
+#define WN_WINCE_MS 1000u                /* a wrong pick: one eye crunches up a little, and lets go */
 static uint8_t wn_force_shot;           /* a test hook: the next right answer's shot */
 
 static PLAT_POOL struct {
@@ -38,6 +39,8 @@ static PLAT_POOL struct {
     uint8_t open, asked, live, replied, nod, told, quiet, hush;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment; the music has stopped for a joke */
     uint32_t one_at, two_at;                     /* when the two plays start in the sequence */
     uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
+    uint8_t wince;                               /* a wrong pick: how far one eye is crunched up (0, 1 half, 2) */
+    uint32_t wince_at;                           /* when it began (0: he is not wincing) */
     int8_t look;                                 /* his eyes, in pixels to the side */
     uint16_t run_at;
     uint8_t sq_play[SEQ_CAP], sq_box[SEQ_CAP];   /* each sequenced note: which play (0 the root, 1, 2) and which box */
@@ -341,9 +344,9 @@ static void wn_hit(uint32_t k, float v)
     wns_vel[k] = v;
     wns_hit[k]++;
 }
-static uint32_t wn_pads(void)            /* do the pads play? from level 5, and in his quiet moments */
+static uint32_t wn_pads(void)            /* do the pads play? from level 5 they are a part that joins as you go: after two right answers (on level 5 after the first, when he mentions the music). And always in his quiet moments */
 {
-    return wn.lvl >= WN_CHORD_LV || wn.quiet;
+    return wn.quiet || (wn.lvl >= WN_CHORD_LV && wn.prog >= (wn.lvl == WN_CHORD_LV ? 1u : 2u));
 }
 static void wn_chord_set(uint32_t d)     /* the pad moves to this chord (it stays where it is, if it is the same one), and the bass with it */
 {
@@ -893,6 +896,7 @@ static void wn_right(void)               /* found it (or both): a right answer; 
 static void wn_wrong(void)               /* both versions again, the answer marked */
 {
     wn.ph = WN_TEACH;
+    wn.wince_at = plat_ms() | 1u;
     wn.tries++;
     if (!wn.p.bad)
         wn_say(wn_told() ? WN_M_FALSE : WN_W_FALSE, 0);
@@ -990,6 +994,7 @@ static void wn_try(uint32_t new_keys)    /* the explanation: press 3 */
             wn_hit(WS_BELL, 1.0f);
             wn_talk_next(0);
         } else {
+            wn.wince_at = plat_ms() | 1u;
             wn_say(WN_X_TRY, 0);
             wn_demo(2);                  /* hear it once more */
         }
@@ -1154,6 +1159,18 @@ static void wn_tick(uint32_t now)
             ui.redraw = 1;
         }
     }
+    {                                    /* a wrong pick: he winces, where he sits */
+        uint32_t t = now - wn.wince_at;
+        uint8_t w = 0;
+        if (!(wn.ph == WN_TEACH || (wn.ph == WN_NEXT && wn.shot == WC_TRY)) || (wn.wince_at && t >= WN_WINCE_MS && t < 0x80000000u))
+            wn.wince_at = 0;
+        if (wn.wince_at)
+            w = t < 0x80000000u && t >= 60u && t < WN_WINCE_MS - 160u ? 2u : 1u;
+        if (w != wn.wince) {
+            wn.wince = w;
+            ui.redraw = 1;
+        }
+    }
     if (wn.ph == WN_DONE) {              /* the blank's cursor blinks */
         static uint32_t last_bl;
         if (now / 700u != last_bl) {
@@ -1210,6 +1227,13 @@ static void wn_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
 static int32_t wn_px(const void *s, int32_t x, int32_t y)   /* one pixel of him: the pose, his portrait's head, and his eyes when they move */
 {
     static const uint8_t *const RUNS[3] = {WN_POSE_CLIP, WN_POSE_BACK, WN_POSE_LUNCH};
+    if (wn.wince && wn.pose != WP_BACK && y >= 17 && y <= 26 && x >= 53 && x <= 62) {   /* the wince: this eye only, 10 x 10, a bit a pixel: the outline, the white, the creases (the rest is his face) */
+        static const uint16_t LINE[2][10] = {{0x000, 0x000, 0x000, 0x0FC, 0x132, 0x132, 0x0FC, 0x000, 0x000, 0x000}, {0x000, 0x000, 0x000, 0x1FC, 0x166, 0x0F8, 0x000, 0x000, 0x000, 0x000}};
+        static const uint16_t WHITE[2][10] = {{0x000, 0x000, 0x000, 0x000, 0x0CC, 0x0CC, 0x000, 0x000, 0x000, 0x000}, {0x000, 0x000, 0x000, 0x000, 0x098, 0x000, 0x000, 0x000, 0x000, 0x000}};
+        static const uint16_t FOLD[2][10] = {{0x000, 0x000, 0x000, 0x000, 0x000, 0x001, 0x000, 0x001, 0x0FC, 0x000}, {0x000, 0x000, 0x000, 0x000, 0x000, 0x001, 0x002, 0x0F8, 0x000, 0x000}};
+        uint32_t w = wn.wince - 1u, b = 0x200u >> (x - 53);
+        return spr_pal[LINE[w][y - 17] & b ? 14u : WHITE[w][y - 17] & b ? 1u : FOLD[w][y - 17] & b ? 7u : 5u];
+    }
     if ((wn.look || wn.blink) && wn.pose != WP_BACK && y >= 18 && y <= 25) {
         int32_t e, c;
         for (e = 0; e < 2; e++) {
@@ -1398,7 +1422,7 @@ static void wn_scene(uint32_t now)
             uint32_t c = now - wn.t0 - WN_CREEP_AT;
             z += (int32_t)((c < WN_CREEP_MS ? c : WN_CREEP_MS) * 330u / WN_CREEP_MS);
         }
-        wn_paint(wn.ph == WN_RIGHT || wn.ph == WN_UP ? WP_THUMB : WP_IDLE, 62 - 48 * z / 256, 72 - 22 * z / 256 + (wn.nod ? 3 : 0), z, 256);
+        wn_paint(wn.ph == WN_RIGHT || wn.ph == WN_UP ? WP_THUMB : WP_IDLE, 62 - 48 * z / 256, 72 - 22 * z / 256 + (wn.nod && !wn.wince ? 3 : 0), z, 256);
     }
     mrect(0, 0, 240, 26, C_BLACK);
     mgame(4, &FONT_B, "WRONG NOTE", WN_INK);

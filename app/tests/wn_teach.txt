@@ -1,4 +1,4 @@
-# Wrong Note: a wrong position plays both versions again with the changed note lit; it does not count, and a key moves on.
+# Wrong Note: a wrong position plays both versions again with the changed note lit; it does not count, and a key moves on. He winces with one eye for a second.
 wait 600
 tap HOME
 wait 50
@@ -20,10 +20,18 @@ wait 100
 expect wnph 1
 wait 16000
 expect wnph 2
+expect wnwince 0
 expect wnhitwrong 1
-wait 50
+wait 150
 expect wnph 5
-wait 3000
+expect wnwince 2
+shot wn_wince_2.png
+wait 760
+expect wnwince 1
+shot wn_wince_1.png
+wait 300
+expect wnwince 0
+wait 1840
 shot wn_teach.png
 wait 16000
 expect wnph 5

@@ -1,4 +1,4 @@
-# Wrong Note: the pads. None on level 4; from level 5 a chord a bar under the melody, the same under both plays, and a progression of two bars a chord while he talks or you think; a miss drops them out; on level 10 they move with the root.
+# Wrong Note: the pads. None on level 4. On level 5 they join after the first right answer, when he mentions the music; on level 10 after two. From then on a chord a bar under the melody, the same under both plays, and a progression of two bars a chord while he talks or you think; a miss drops them out; on level 10 they move with the root.
 wait 600
 expect wntopset3 3
 tap HOME
@@ -28,6 +28,19 @@ expect wnchord -1
 tap PLAY
 wait 500
 expect wnph 6
+expect wnchord -1
+tap PLAY
+wait 20500
+expect wnchord -1
+expect wnhitright 1
+wait 50
+key 7 down
+wait 30
+key 7 up
+wait 400
+expect wnph 6
+expect wnprog 1
+wait 2000
 expect wnchord 0
 wait 3900
 expect wnchord 5
@@ -70,12 +83,15 @@ wait 100
 tap PLAY
 wait 100
 expect wnlvl 10
-expect wnrootmoved 1
 wait 2300
 expect wnplay 1
+expect wnchord -1
+expect wnrootmoved 1
+expect wnprogset2 2
+wait 1920
 expect wnbasskey 7
 expect wnchordok 1
-wait 5500
+wait 4300
 expect wnplay 2
 expect wnchordok 1
 expect wnbassmoved 1

@@ -63,7 +63,9 @@ wait 30
 key 7 up
 wait 100
 expect wntalk 5
+expect wnwince 2
 wait 1500
+expect wnwince 0
 expect wnplay 2
 shot wn_intro_try.png
 key 11 down
