@@ -1,0 +1,37 @@
+# Wrong Note, level 9: a hard round, and he says so before it; never on level 8.
+wait 600
+expect wntopset7 7
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnlvl 8
+tap PLAY
+wait 100
+expect wnsethard 255
+tap PLAY
+wait 100
+expect wnph 1
+expect wnhard 0
+tap HOME
+wait 100
+expect wntopset8 8
+tap PLAY
+wait 100
+expect wnlvl 9
+tap PLAY
+wait 100
+expect wnsethard 255
+tap PLAY
+wait 100
+expect wnph 1
+expect wnhard 1
+shot wn_hard.png

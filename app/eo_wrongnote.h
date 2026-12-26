@@ -20,7 +20,18 @@
 #define WN_OFF_LO (-5)                   /* a melody stays within a fifth below the root and an octave above */
 #define WN_OFF_HI 12
 
-enum { WN_CH_JUMP, WN_CH_ANY, WN_CH_SWAP, WN_CH_TIME };  /* what changes: a note jumps a third or more; a note moves, any way; two notes trade places; a note comes early or late */
+/* What changes. How easy a wrong note is to notice: out of the key is easiest, a leap is next, and a step to another note of the
+ * key is hardest (it still sounds like a tune). So a wrong note never moves by a step, unless that takes
+ * it out of the key, and where the melody gets longer the wrong note is as plain as it can be. The exception is a hard round,
+ * here and there from level 9, and he says so first (owner, 25 Dec). */
+enum {
+    WN_CH_JUMP,                          /* a note jumps a third or more, in the key */
+    WN_CH_SOUR,                          /* a note slips a semitone out of the key, and it is not a short one */
+    WN_CH_PLAIN,                         /* either of these */
+    WN_CH_ANY,                           /* or a step inside the key as well: only in the rare hard round */
+    WN_CH_SWAP,                          /* two notes trade places, a third or more apart */
+    WN_CH_TIME                           /* a note comes early or late */
+};
 
 typedef struct {
     uint8_t bars;                        /* his own melody, this many bars (0: a familiar tune) */
@@ -34,18 +45,20 @@ typedef struct {
 /* One new thing per level (owner, 24 and 25 Dec). Up to 2 bars the boxes are notes; 4 and 8 bars, they are bars. */
 static const wn_level_t WN_LV[WN_LEVELS] = {
     /* 1*/ {0, WN_CH_JUMP, 1, 0, 0, 5},  /* a tune you know, one wrong note */
-    /* 2*/ {2, WN_CH_ANY, 1, 0, 0, 6},   /* his own melody, uneven rhythm */
-    /* 3*/ {2, WN_CH_ANY, 2, 0, 0, 6},   /* two wrong notes */
+    /* 2*/ {2, WN_CH_PLAIN, 1, 0, 0, 6},   /* his own melody, uneven rhythm */
+    /* 3*/ {2, WN_CH_PLAIN, 2, 0, 0, 6},   /* two wrong notes */
     /* 4*/ {2, WN_CH_SWAP, 2, 0, 0, 6},  /* two notes traded places */
-    /* 5*/ {4, WN_CH_ANY, 1, 0, 0, 5},   /* a long melody: which bar? */
-    /* 6*/ {4, WN_CH_ANY, 1, 1, 0, 6},   /* sometimes nothing is wrong */
+    /* 5*/ {4, WN_CH_SOUR, 1, 0, 0, 5},   /* a long melody: which bar? */
+    /* 6*/ {4, WN_CH_PLAIN, 1, 1, 0, 6},   /* sometimes nothing is wrong */
     /* 7*/ {2, WN_CH_TIME, 1, 0, 0, 6},  /* the timing is wrong, not the note */
-    /* 8*/ {8, WN_CH_ANY, 1, 0, 0, 4},   /* 8 bars, about 30 notes */
-    /* 9*/ {8, WN_CH_ANY, 2, 0, 0, 4},   /* 8 bars, two of them wrong */
-    /*10*/ {0, WN_CH_ANY, 1, 0, 1, 6},   /* the root moves */
-    /*11*/ {4, WN_CH_ANY, 1, 0, 1, 5},   /* the root moves on a long melody */
+    /* 8*/ {8, WN_CH_SOUR, 1, 0, 0, 4},   /* 8 bars, about 30 notes */
+    /* 9*/ {8, WN_CH_PLAIN, 2, 0, 0, 4},   /* 8 bars, two of them wrong */
+    /*10*/ {0, WN_CH_PLAIN, 1, 0, 1, 6},   /* the root moves */
+    /*11*/ {4, WN_CH_SOUR, 1, 0, 1, 5},   /* the root moves on a long melody */
     /*12*/ {0, WN_CH_ANY, 1, 0, 0, 8},   /* the final inspection: each round is one of the levels in WN_MIX */
 };
+#define WN_HARD_LV 9u                    /* from this level a round is hard here and there: */
+#define WN_HARD_GAP 3u                   /* never before this many others */
 static const uint8_t WN_MIX[7] = {3, 4, 6, 7, 9, 10, 11};
 
 static inline const wn_level_t *wn_level(uint32_t level)   /* 1-based, clamped */
@@ -92,18 +105,44 @@ typedef struct {
     int8_t td;                           /* and how: 1 late, -1 early, 0 not at all (in ticks) */
     uint8_t root1, root2;                /* the keys of the two plays' roots (the same unless the level shifts) */
     uint8_t tune;                        /* which tune (0xFF: one of his own). This, row and dry carry over to the next puzzle */
+    uint8_t open;                        /* how his melody opens (WN_OPEN, from 1; 0: none yet) */
+    uint8_t hard, soft;                  /* a hard round: a wrong note may be a step inside the key; and the rounds since the last one */
     uint8_t dry;                         /* rounds since the last ALL CLEAR */
 } wn_puzzle_t;
 
-/* His own melodies: a bar's rhythm at a time (ticks; 0x80: a rest), then a walk on the major scale. */
+/* His own melodies are put together from written bars, never from random notes (owner, 25 Dec: "unmusical, nothing to latch on
+ * to"). Each bar is one idea: a rhythm and a shape you can sing, with notes of the chord on the strong beats. Lengths are in
+ * ticks (8 to a bar; WN_R: its first tick is a rest), notes in steps of the major scale (0 is do, 7 the do above). */
 #define WN_R 0x80u
-#define WN_RHYTHMS 8u
-#define WN_ENDINGS 4u
-static const uint8_t WN_RHY[WN_RHYTHMS][6] = {
-    {3, 1, 2, 2, 0, 0}, {1, 1, 2, 4, 0, 0}, {2, 1, 1, 2, 2, 0}, {1, 2, 1, 2, 2, 0},
-    {4, 1, 1, 2, 0, 0}, {2, WN_R | 1, 1, 2, 2, 0}, {1, 1, 1, 1, 4, 0}, {3, 3, 2, 0, 0, 0},
+typedef struct { uint8_t len[5]; int8_t deg[5]; } wn_idea_t;    /* (a length of 0: no more notes) */
+#define WN_OPENS 16u
+static const wn_idea_t WN_OPEN[WN_OPENS] = {      /* a: how it opens */
+    {{3, 1, 2, 2, 0}, {0, 0, 1, 2, 0}},      {{3, 1, 2, 2, 0}, {4, 4, 3, 2, 0}},
+    {{2, 1, 1, 2, 2}, {0, 1, 2, 4, 2}},      {{2, 1, 1, 4, 0}, {4, 3, 2, 4, 0}},
+    {{3, 3, 2, 0, 0}, {0, 2, 4, 0, 0}},      {{3, 3, 2, 0, 0}, {7, 5, 4, 0, 0}},
+    {{1, 1, 2, 4, 0}, {0, 1, 2, 4, 0}},      {{4, 1, 1, 2, 0}, {4, 5, 4, 2, 0}},
+    {{2, 2, 1, 1, 2}, {0, 4, 4, 3, 2}},      {{4, 2, 2, 0, 0}, {0, 4, 3, 0, 0}},
+    {{1, 1, 1, 1, 4}, {0, 1, 2, 3, 4}},      {{1, 1, 1, 1, 4}, {4, 3, 2, 1, 0}},
+    {{2, WN_R | 2, 2, 2, 0}, {4, 4, 5, 4, 0}}, {{1, 2, 1, 2, 2}, {2, 3, 4, 2, 0}},
+    {{3, 1, 4, 0, 0}, {0, 2, 4, 0, 0}},      {{2, 2, 2, 2, 0}, {0, 2, 4, 5, 0}},
 };
-static const uint8_t WN_END[WN_ENDINGS][6] = {{3, 1, 4, 0, 0, 0}, {2, 2, 4, 0, 0, 0}, {1, 1, 6, 0, 0, 0}, {1, 3, 4, 0, 0, 0}};
+#define WN_ANSWERS 11u
+static const struct { uint8_t len[4]; int8_t half[4], home[4]; } WN_ANSWER[WN_ANSWERS] = {   /* b stops halfway, on re or sol; c starts the same, and comes home to do */
+    {{2, 2, 4, 0}, {2, 0, 1, 0}, {2, 1, 0, 0}},  {{3, 1, 4, 0}, {2, 2, 1, 0}, {2, 1, 0, 0}},
+    {{2, 1, 1, 4}, {4, 3, 2, 1}, {4, 2, 1, 0}},  {{2, 1, 1, 4}, {5, 5, 5, 4}, {5, 5, 6, 7}},
+    {{2, 2, 4, 0}, {3, 2, 1, 0}, {3, 1, 0, 0}},  {{1, 1, 2, 4}, {3, 4, 2, 1}, {3, 2, 1, 0}},
+    {{2, 2, 4, 0}, {1, 2, 4, 0}, {1, -1, 0, 0}}, {{2, 2, 4, 0}, {0, 2, 1, 0}, {0, -1, 0, 0}},
+    {{3, 1, 4, 0}, {4, 5, 4, 0}, {4, 6, 7, 0}},  {{3, 1, 4, 0}, {5, 3, 4, 0}, {5, 6, 7, 0}},
+    {{1, 1, 2, 4}, {2, 3, 2, 1}, {2, 3, 1, 0}},
+};
+#define WN_MIDS 10u
+static const struct { wn_idea_t d; int8_t seq; } WN_MID[WN_MIDS] = {   /* d: something else, higher up; then the same again, a step lower or higher */
+    {{{3, 1, 2, 2, 0}, {5, 5, 4, 3, 0}}, -1}, {{{2, 1, 1, 4, 0}, {5, 6, 5, 4, 0}}, -1},
+    {{{2, 2, 4, 0, 0}, {5, 7, 5, 0, 0}}, -1}, {{{1, 1, 2, 4, 0}, {3, 4, 5, 3, 0}}, 1},
+    {{{3, 3, 2, 0, 0}, {7, 5, 3, 0, 0}}, -1}, {{{4, 2, 2, 0, 0}, {5, 4, 3, 0, 0}}, -1},
+    {{{1, 1, 1, 1, 4}, {5, 4, 3, 4, 5}}, -1}, {{{2, 2, 2, 2, 0}, {3, 5, 4, 3, 0}}, -1},
+    {{{2, 1, 1, 2, 2}, {7, 7, 6, 5, 4}}, -1}, {{{3, 1, 4, 0, 0}, {3, 3, 5, 0, 0}}, 1},
+};
 
 static inline int32_t wn_deg_off(int32_t d)  /* a scale degree (0 the root) to semitones */
 {
@@ -113,74 +152,72 @@ static inline int32_t wn_deg_off(int32_t d)  /* a scale degree (0 the root) to s
     while (d >= 7) { d -= 7; o += 12; }
     return o + S[d];
 }
-static inline int32_t wn_near(int32_t d, uint32_t set)   /* the degree (0 to 7) nearest d that is in the set */
+/* Put a melody together. A long one says its ideas again, as a song does, so eight bars are only four ideas:
+ *   2 bars: a b, or a c    4 bars: a b, a c    8 bars: a b, a c, d d', a c */
+static inline void wn_bar(wn_puzzle_t *p, uint32_t bar, const uint8_t *len, const int8_t *deg, uint32_t max, int32_t up)
 {
-    int32_t k;
-    for (k = 0; k < 8; k++) {
-        if (d - k >= 0 && (set >> (d - k) & 1u))
-            return d - k;
-        if (d + k <= 7 && (set >> (d + k) & 1u))
-            return d + k;
+    uint32_t k, t = bar * WN_BAR;
+    for (k = 0; k < max && len[k]; k++) {
+        p->at[p->n] = (uint8_t)(len[k] & WN_R ? t + 1u : t);   /* (a rest of one tick) */
+        p->dur[p->n] = len[k] & WN_R ? 1u : len[k];
+        p->a[p->n++] = (int8_t)wn_deg_off(deg[k] + up);
+        t += len[k] & 0x7Fu;
     }
-    return 0;
+}
+static inline uint32_t wn_count_len(const uint8_t *len, uint32_t max)
+{
+    uint32_t n = 0;
+    while (n < max && len[n])
+        n++;
+    return n;
 }
 static inline void wn_gen(uint32_t bars, uint32_t *rng, wn_puzzle_t *p)
 {
-    static const uint8_t START[3] = {0, 2, 4};   /* do, mi, sol */
-    int32_t d = START[eo_rng(rng) % 3u], dir = (eo_rng(rng) & 1u) ? 1 : -1;
-    uint32_t bar, n = 0, first = 0, same = 0;     /* first: the notes in bar 1 */
-    for (bar = 0; bar < bars; bar++) {
-        uint32_t end = (bar & 1u) && (bar % 4u == 1u || bar + 1u == bars) ? 1u : 0u, t = bar * WN_BAR, k, n0 = n;
-        const uint8_t *r = end ? WN_END[eo_rng(rng) % WN_ENDINGS] : WN_RHY[eo_rng(rng) % WN_RHYTHMS];
-        if (bar == 2u || bar == 6u) {    /* the opening bar comes back, as in a song */
-            for (k = 0; k < first; k++, n++) {
-                p->a[n] = p->a[k];
-                p->at[n] = (uint8_t)(p->at[k] + t);
-                p->dur[n] = p->dur[k];
-            }
-            d = wn_near(4, 1u << 4);     /* and the next bar goes on from sol */
-            continue;
+    const wn_idea_t *a;
+    uint32_t o, w, m = eo_rng(rng) % WN_MIDS, na;
+    do {                                 /* (not the opening of the one before) */
+        o = eo_rng(rng) % WN_OPENS;
+    } while (o + 1u == p->open);
+    p->open = (uint8_t)(o + 1u);
+    a = &WN_OPEN[o];
+    na = wn_count_len(a->len, 5u);
+    do {                                 /* an answer that goes on from it: a third away at the most, and a number for each note in a short one */
+        w = eo_rng(rng) % WN_ANSWERS;
+    } while (wn_abs(WN_ANSWER[w].half[0] - a->deg[na - 1u]) > 2 || (bars <= 2u && na + wn_count_len(WN_ANSWER[w].len, 4u) > WN_MAX_BOX));
+    p->n = 0;
+    wn_bar(p, 0, a->len, a->deg, 5u, 0);
+    wn_bar(p, 1, WN_ANSWER[w].len, bars > 2u || (eo_rng(rng) & 1u) ? WN_ANSWER[w].half : WN_ANSWER[w].home, 4u, 0);
+    if (bars <= 2u) {
+        int32_t lo = 99, hi = -99;
+        for (m = 0; m < p->n; m++) {
+            lo = p->a[m] < lo ? p->a[m] : lo;
+            hi = p->a[m] > hi ? p->a[m] : hi;
         }
-        for (k = 0; k < 6u && r[k]; k++) {
-            if (r[k] & WN_R) {
-                t += r[k] & 0x7Fu;
-                continue;
-            }
-            if (n) {
-                uint32_t q = eo_rng(rng) % 10u;
-                int32_t mv = q < 1u && !same ? 0 : q < 7u ? 1 : q < 9u ? 2 : 3;   /* mostly steps, some thirds, now and then a fourth, a note said twice */
-                if (eo_rng(rng) % 4u == 0u)
-                    dir = -dir;
-                if (d + dir * mv < 0 || d + dir * mv > 7)
-                    dir = -dir;
-                same = mv == 0;
-                d += dir * mv;
-            }
-            p->at[n] = (uint8_t)t;
-            p->dur[n] = r[k];
-            p->a[n++] = (int8_t)wn_deg_off(d);
-            t += r[k];
+        if (hi - lo < 4) {               /* it hardly moves (sol and la only): come home instead */
+            p->n = (uint8_t)na;
+            wn_bar(p, 1, WN_ANSWER[w].len, WN_ANSWER[w].home, 4u, 0);
         }
-        if (end) {                       /* where a phrase ends: on do at the very end of a long one, on re or sol halfway, on do, mi or sol in a short one */
-            uint32_t last = bar + 1u == bars;
-            d = wn_near(d, last ? (bars > 2u ? 0x81u : 0x95u) : 0x12u);
-            p->a[n - 1u] = (int8_t)wn_deg_off(d);
-            p->a[n - 2u] = (int8_t)wn_deg_off(d ? d - 1 : 1);   /* and a step into it */
-        }
-        if (!bar)
-            first = n - n0;
+        return;
     }
-    p->n = (uint8_t)n;
+    wn_bar(p, 2, a->len, a->deg, 5u, 0);
+    wn_bar(p, 3, WN_ANSWER[w].len, WN_ANSWER[w].home, 4u, 0);
+    if (bars <= 4u)
+        return;
+    wn_bar(p, 4, WN_MID[m].d.len, WN_MID[m].d.deg, 5u, 0);
+    wn_bar(p, 5, WN_MID[m].d.len, WN_MID[m].d.deg, 5u, WN_MID[m].seq);
+    wn_bar(p, 6, a->len, a->deg, 5u, 0);
+    wn_bar(p, 7, WN_ANSWER[w].len, WN_ANSWER[w].home, 4u, 0);
 }
 
-static inline int wn_change_ok(uint32_t change, int32_t was, int32_t now)
+static inline int wn_change_ok(uint32_t change, int32_t was, int32_t now, uint32_t len)   /* may this note (len: its length) become that one? */
 {
     int32_t d = wn_abs(now - was);
+    int sour = d == 1 && !wn_in_scale(now) && (len >= 2u || change == WN_CH_ANY), jump = wn_in_scale(now) && d >= 3 && d <= (change == WN_CH_JUMP ? 9 : 7);
     if (now == was || now < WN_OFF_LO || now > WN_OFF_HI)
         return 0;
-    if (change == WN_CH_JUMP)
-        return wn_in_scale(now) && d >= 3 && d <= 9;
-    return d <= 7 && (wn_in_scale(now) || d == 1);
+    if (change == WN_CH_ANY)
+        return sour || (wn_in_scale(now) && d <= 7);
+    return (sour && change != WN_CH_JUMP) || (jump && change != WN_CH_SOUR);
 }
 
 static inline uint32_t wn_box(const wn_puzzle_t *p, uint32_t i)   /* the box a note is in */
@@ -193,8 +230,8 @@ static inline uint32_t wn_box(const wn_puzzle_t *p, uint32_t i)   /* the box a n
 static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_puzzle_t *p)
 {
     const wn_level_t *lv;
-    uint32_t i, left, tries;
-    if (level >= WN_LEVELS) {            /* the final inspection: one level's rule at a time */
+    uint32_t i, left, tries, change, last = level >= WN_LEVELS;
+    if (last) {            /* the final inspection: one level's rule at a time */
         uint32_t m = WN_MIX[eo_rng(rng) % sizeof WN_MIX];
         while (m == p->row)
             m = WN_MIX[eo_rng(rng) % sizeof WN_MIX];
@@ -202,6 +239,18 @@ static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_
     }
     lv = wn_level(level);
     p->row = (uint8_t)level;
+    change = lv->change;
+    p->hard = 0;
+    if (change == WN_CH_SOUR || change == WN_CH_PLAIN) {
+        if (last || level >= WN_HARD_LV) {
+            if (p->soft == 255u || (p->soft >= WN_HARD_GAP && (eo_rng(rng) & 1u))) {   /* (255: a test asks for one) */
+                p->hard = 1;
+                p->soft = 0;
+                change = WN_CH_ANY;
+            } else if (p->soft < 254u)
+                p->soft++;
+        }
+    }
     if (root < (uint32_t)WN_ROOT_LO || root > (uint32_t)WN_ROOT_HI)
         root = (uint32_t)WN_ROOT_LO;
     p->root1 = p->root2 = (uint8_t)root;
@@ -249,22 +298,24 @@ static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_
         int32_t was = p->a[k], now = was + (int32_t)(eo_rng(rng) % 19u) - 9;
         if (p->bad >> x & 1u)
             continue;
-        if (lv->change == WN_CH_TIME) {  /* late: it starts a tick after its place; early: a tick before, into the end of the note before it */
+        if (change == WN_CH_PLAIN && (eo_rng(rng) & 1u))
+            now = was + ((eo_rng(rng) & 1u) ? 1 : -1);   /* (as many slips out of the key as leaps) */
+        if (change == WN_CH_TIME) {  /* late: it starts a tick after its place; early: a tick before, into the end of the note before it */
             int32_t late = (int32_t)(eo_rng(rng) & 1u);
             if (!k || (late ? p->dur[k] < 2u : (uint32_t)p->at[k - 1u] + 2u > p->at[k]))
                 continue;
             p->tk = (uint8_t)k;
             p->td = late ? 1 : -1;
-        } else if (lv->change == WN_CH_SWAP) {
+        } else if (change == WN_CH_SWAP) {
             uint32_t j = eo_rng(rng) % p->n;
-            if (j == k || wn_abs(p->a[j] - was) < 2)
+            if (j == k || wn_abs(p->a[j] - was) < 3)
                 continue;
             p->b[k] = p->a[j];
             p->b[j] = (int8_t)was;
             p->bad |= (uint8_t)(1u << j);
             left--;
         } else {
-            if (!wn_change_ok(lv->change, was, now))
+            if (!wn_change_ok(change, was, now, p->dur[k]))
                 continue;
             p->b[k] = (int8_t)now;
         }

@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.311)
+# Wrong Note: design draft (0.55.312)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.311 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.312 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -88,8 +88,11 @@ on the keyboard to judge it by. The question is now always the same: what change
 | 11 | The root moves on a long melody | 4 bars | Bars | 5 |
 | 12 | His recital (the final inspection): each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
 
-From level 2 a wrong note can move by anything from a semitone to a fifth. A semitone may leave the key; anything bigger stays
-in it. On level 6 at least one round in four is all clear. Each new level opens with its rule, close up on his clipboard, and a second thought. Only
+**How plain the wrong note is (0.55.312, owner, 25 Dec).** A wrong note never moves by a step unless that takes it out of the key. It
+either slips a semitone out of the key, on a note that is not a short one, or leaps a third to a fifth inside the key. Where the
+melody gets longer (levels 5 and 8) it is always out of the key. A step inside the key, the hardest to hear, comes only in a *hard
+round*: about one in seven from level 9, never two close together, and he says so first. Traded notes are a third or more apart.
+On level 6 at least one round in four is all clear. Each new level opens with its rule, close up on his clipboard, and a second thought. Only
 first tries count. The rounds per level are defaults.
 
 Passing a level saves it in `van_hx[2]`: the low 4 bits are the levels passed, the top bit says he has introduced himself.
@@ -104,9 +107,11 @@ note sounds different, but only one is wrong *relative to the root*. The new roo
   opening phrases, all traditional or published before 1929: Twinkle Twinkle, Mary Had a Little Lamb, Ode to Joy,
   Frere Jacques, Hot Cross Buns, London Bridge, Row Your Boat, Yankee Doodle, Jingle Bells, Au Clair de la Lune. The
   tune's name is printed small on his clipboard. The same tune never comes twice in a row.
-- **His own melodies**, 2, 4 or 8 bars. Each bar takes one of eight uneven rhythms (long notes, quick runs, a rest, off the
-  beat), and phrases end on a long note. The tune walks the major scale, mostly in steps with some thirds and fourths. In a
-  long melody the opening bar comes back in bar 3, halfway it rests on re or sol, and it ends on do.
+- **His own melodies** (0.55.312; before, a random walk, which gave nothing to latch on to). They are put together from bars written by
+  hand (`WN_OPEN`, `WN_ANSWER`, `WN_MID`): a rhythm and a shape you can sing, with chord notes on the strong beats. 16 openings, 11
+  pairs of answers (one stops halfway on re or sol, the other starts the same and comes home to do) and 10 contrasts, each said again a step
+  away. 2 bars: opening and answer. 4 bars: a b, a c. 8 bars: a b, a c, d d', a c. So eight bars are only four ideas, and three of the
+  bars come back exactly.
 
 The roots are C4 to G4, the same as Copycat's chosen root (the root setting is used). Every note of both plays stays
 on the keyboard (F3 to G5); `tests/host/wrongnote_test.c` checks that, and every rule above, for every level, root and
@@ -183,6 +188,11 @@ noise complaint (4), the stapler (5), the elevator (8), the numbers (10). Everyt
 
 **He finds the music distracting (level 5, 0.55.310, owner's line).** "...but nobody took that into consideration." And the music stops. He does not like that
 either: "I can hear myself now. Please put it back." It is back with the next melody, and on level 9 he admits he likes the chords.
+
+**Two bars at a time (0.55.312, owner's idea).** Nobody holds thirty new notes in their head, so on a long melody PLAY goes two bars at a
+time: the right way, then the other way, then the next two. PLAY again skips ahead, and you can answer at any time. He offers it when level 5
+and level 8 start, and again if you think for six seconds (three rounds a level at the most, and not once you have used it). Where the root
+moves (level 11), PLAY still plays the whole thing.
 
 **His opinions (0.55.310, owner's idea).** He gives reviews nobody asked for. On level 2 the first melody was "so-so. Average." Then: "I wrote it."
 Five more are among the chats between melodies, from level 3 on.

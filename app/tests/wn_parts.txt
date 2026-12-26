@@ -1,0 +1,62 @@
+# Wrong Note, level 8: he reminds you of PLAY when you think for long; PLAY goes two bars at a time, right way then the other, and PLAY again skips to the next two; you can answer at any time.
+wait 600
+expect wntopset7 7
+tap HOME
+wait 50
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+turn PRESET 1
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect wnlvl 8
+expect wnpart 0
+wait 34000
+expect wnph 2
+expect wnnudged 0
+shot wn_part_spot.png
+wait 5500
+expect wnnudged 1
+shot wn_part_nudge.png
+tap PLAY
+wait 60
+expect wnph 1
+wait 2500
+expect wnpart 1
+expect wnplay 1
+shot wn_part_1.png
+wait 4800
+expect wnpart 1
+expect wnplay 2
+shot wn_part_2.png
+tap PLAY
+wait 60
+wait 2500
+expect wnpart 3
+expect wnplay 1
+shot wn_part_3.png
+wait 9800
+expect wnpart 5
+tap PLAY
+wait 60
+wait 2500
+expect wnpart 7
+tap PLAY
+wait 60
+wait 2500
+expect wnpart 1
+wait 42000
+expect wnph 2
+expect wnpart 0
+tap PLAY
+wait 60
+wait 5000
+expect wnhitright 1
+wait 50
+expect wnph 4

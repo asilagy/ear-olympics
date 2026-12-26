@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.311)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.312)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -62,6 +62,10 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-264 | Two wrong line items | Two line items are wrong. Press both numbers. | draft, 0.55.300 |
 | WN-265 | One, or none | Press the line item that is wrong. Or ALL CLEAR, if everything is in order. | draft, 0.55.300 |
 | WN-196 | The first of two found | Correct. That is one. There is another. | draft |
+| WN-357 | You think for six seconds: a short melody | Not sure? Press PLAY. I'll play both again. I have nowhere to be. | draft, 0.55.312 |
+| WN-358 | You think for six seconds: a long melody | Not sure? Press PLAY. I'll go two line items at a time. Nobody remembers all of it. | draft, 0.55.312 |
+| WN-359 | PLAY on a long melody | Two line items at a time. The right way, then the other way. PLAY skips ahead. | draft, 0.55.312 |
+| WN-360 | A hard round starts, from level 9 | This one is hard. I'm telling you now, so it isn't awkward later. | draft, 0.55.312 |
 
 ## Right answers
 
@@ -142,6 +146,7 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-228 | Level 4 | The rule on his clipboard | Two notes have traded places. Please find both of them. | draft, 0.55.300 |
 | WN-125 | then | Water cooler | Nobody has ever asked to trade places with me. I did check. | draft |
 | WN-126 | Level 5 | The rule on his clipboard | This one is longer. It has four line items. Tell me which line item is wrong. | draft |
+| WN-353 | then | Clipboard close-up | If you lose track, press PLAY. I'll go two line items at a time. | draft, 0.55.312 |
 | WN-127 | then | His eyes slide away | I was told people like long songs. I was told that by a long person. | draft |
 | WN-128 | Level 6 | The rule on his clipboard | Sometimes nothing will be wrong. If so, press ALL CLEAR. | draft |
 | WN-129 | then | Slow push in, a blink | I've always wanted to press it. | draft |
@@ -149,7 +154,10 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-131 | then | Clipboard close-up | I've been late once. 2009. I still send them a card. | draft |
 | WN-229 | Level 8 | The rule on his clipboard | Eight line items. About thirty notes. One line item is wrong. | draft, 0.55.300 |
 | WN-133 | then | Thriller tilt | I had to get permission for this one. I gave it to myself. I was very firm. | draft |
+| WN-354 | then | Slow push in, a blink | Nobody can hold thirty notes in their head. I tried. I had to lie down. | draft, 0.55.312 |
+| WN-355 | then | Clipboard close-up | So press PLAY and take two line items at a time. There's no limit. | draft, 0.55.312 |
 | WN-230 | Level 9 | The rule on his clipboard | Eight line items. Now two are wrong. You need to find both. | draft, 0.55.300 |
+| WN-356 | then | Clipboard close-up | Some line items come back later. You can check one against the other. | draft, 0.55.312 |
 | WN-135 | then | Water cooler | If it gets to be too much, I'm right here. I'm always right here. | draft |
 | WN-231 | Level 10 | The rule on his clipboard | The root will move between the two plays. A note is only wrong relative to the root. | draft, 0.55.300 |
 | WN-137 | then | Slow push in, a blink | I think about that more than I should. | draft |

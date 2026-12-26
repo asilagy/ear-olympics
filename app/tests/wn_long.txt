@@ -27,6 +27,14 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
 expect wnboxes 8
 wait 14000
@@ -36,7 +44,7 @@ shot wn_long_listen.png
 wait 9000
 expect wnplay 2
 expect wnlitok 1
-wait 9500
+wait 10500
 expect wnph 2
 expect wnhitright 1
 wait 50
@@ -62,8 +70,12 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
-wait 32500
+wait 33500
 expect wnph 2
 expect wnleft 2
 expect wnhitright 1

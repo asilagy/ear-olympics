@@ -17675,6 +17675,14 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.quiet;
     else if (!strcmp(what, "wnwince"))       /* one eye crunched up after a wrong pick: 0, 1 half, 2 */
         *got = (int)wn.wince;
+    else if (!strcmp(what, "wnpart"))        /* PLAY on a long melody: the first bar (from 1) of the two that sound (0: it is not in parts) */
+        *got = wn.ph == WN_LISTEN && wn.part ? (int)wn_part_now() + 1 : 0;
+    else if (!strcmp(what, "wnnudged"))      /* 1: he has reminded you of PLAY this round */
+        *got = (int)wn.nudged;
+    else if (!strcmp(what, "wnsethard"))     /* the next round is a hard one, if the level has them */
+        *got = (int)(wn.p.soft = 255u);
+    else if (!strcmp(what, "wnhard"))        /* 1: this is a hard round, and he has said so */
+        *got = wn.p.hard && wn.line[0] == 'T' && wn.line[5] == 'o';
     else if (!strcmp(what, "wnhush"))        /* 1: the music has stopped for a joke */
         *got = (int)wn.hush;
     else if (!strcmp(what, "wntold"))        /* 1: he has told you who plays the wrong notes */

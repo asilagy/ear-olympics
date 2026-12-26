@@ -29,6 +29,8 @@ enum { WC_DESK, WC_FULL, WC_WIDE, WC_PUSH, WC_BOARD, WC_TILT, WC_EYES, WC_BACK, 
 enum { WP_IDLE, WP_THUMB, WP_CLIP, WP_BACK, WP_LUNCH };   /* his poses: the first two are his cast portrait, the others are code (eo_wn_poses.h) */
 #define WN_CREEP_AT 7000u                /* thinking this long: he starts to lean in, very slowly */
 #define WN_CREEP_MS 24000u               /* and is as close as he gets after this much longer */
+#define WN_NUDGE_AT 6000u                /* thinking this long: he reminds you of PLAY, */
+#define WN_NUDGES 3u                     /* in this many rounds of a level at the most, and not once you have used it */
 #define WN_WINCE_MS 1000u                /* a wrong pick: one eye crunches up a little, and lets go */
 static uint8_t wn_force_shot;           /* a test hook: the next right answer's shot */
 
@@ -36,7 +38,7 @@ static PLAT_POOL struct {
     wn_puzzle_t p;
     uint8_t ph, lvl, prog, pick, found, tries, playing, slip_ago, visits, said_n, sq_n, shot, shot_last, card, tag;
     uint8_t run, q_memo, chat, chat_ago;         /* what he is telling you (its first card), the level's news still to come, the last chat, and answers since he last talked */
-    uint8_t open, asked, live, replied, nod, told, quiet, hush;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment; the music has stopped for a joke */
+    uint8_t open, asked, live, replied, nod, told, quiet, hush, part, nudged, nudges;     /* you may answer; he has said what to look for; you answered before the first second play was over; a card is his answer to yours; his head is down; he has told you who plays the wrong notes; a quiet moment; the music has stopped for a joke; it plays two bars at a time; and his reminder that PLAY plays it again: said this round, and how often on this level */
     uint32_t one_at, two_at;                     /* when the two plays start in the sequence */
     uint8_t pose, blink, row_y, row_pose, run_left, run_col, row[96];   /* the pose painter: the row it last unpacked */
     uint8_t wince;                               /* a wrong pick: how far one eye is crunched up (0, 1 half, 2) */
@@ -64,6 +66,10 @@ static const char *const WN_L_AGAIN[] = {"Just circling back on the melody."};
 #define WN_T_BAR "One line item is wrong. Press its number when you hear it."
 #define WN_T_BARS "Two line items are wrong. Press both numbers."
 #define WN_T_CLEAR "Press the line item that is wrong. Or ALL CLEAR, if everything is in order."
+#define WN_T_PARTS "Two line items at a time. The right way, then the other way. PLAY skips ahead."
+#define WN_T_NUDGE "Not sure? Press PLAY. I'll play both again. I have nowhere to be."
+#define WN_T_NUDGE_BAR "Not sure? Press PLAY. I'll go two line items at a time. Nobody remembers all of it."
+#define WN_T_HARD "This one is hard. I'm telling you now, so it isn't awkward later."
 #define WN_T_MORE "Correct. That is one. There is another."
 /* caught while the second play is still going */
 static const char *const WN_L_LIVE[] = {"Caught in the act. I hadn't even finished.", "You interrupted me. That's allowed. I checked.", "That was fast. I'm adding a column for that."};
@@ -120,6 +126,7 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {4, WN_AT_MEMO, WC_RULE, "Two notes have traded places. Please find both of them."},
     {0, 0, WC_WIDE, "Nobody has ever asked to trade places with me. I did check."},
     {5, WN_AT_MEMO, WC_RULE, "This one is longer. It has four line items. Tell me which line item is wrong."},
+    {0, 0, WC_BOARD, "If you lose track, press PLAY. I'll go two line items at a time."},
     {0, 0, WC_EYES, "I was told people like long songs. I was told that by a long person."},
     {6, WN_AT_MEMO, WC_RULE, "Sometimes nothing will be wrong. If so, press ALL CLEAR."},
     {0, 0, WC_PUSH, "I've always wanted to press it."},
@@ -127,7 +134,10 @@ static const struct { uint8_t lvl, at, shot; const char *line; } WN_CARD[] = {
     {0, 0, WC_BOARD, "I've been late once. 2009. I still send them a card."},
     {8, WN_AT_MEMO, WC_RULE, "Eight line items. About thirty notes. One line item is wrong."},
     {0, 0, WC_TILT, "I had to get permission for this one. I gave it to myself. I was very firm."},
+    {0, 0, WC_PUSH, "Nobody can hold thirty notes in their head. I tried. I had to lie down."},
+    {0, 0, WC_BOARD, "So press PLAY and take two line items at a time. There's no limit."},
     {9, WN_AT_MEMO, WC_RULE, "Eight line items. Now two are wrong. You need to find both."},
+    {0, 0, WC_BOARD, "Some line items come back later. You can check one against the other."},
     {0, 0, WC_WIDE, "If it gets to be too much, I'm right here. I'm always right here."},
     {10, WN_AT_MEMO, WC_RULE, "The root will move between the two plays. A note is only wrong relative to the root."},
     {0, 0, WC_PUSH, "I think about that more than I should."},
@@ -525,7 +535,7 @@ static void wn_seq_new(void)             /* before a sequence is filled: its cho
     wnc_bars = (uint8_t)wn_harmony(&wn.p, wn.lvl, wnc_ch);
 }
 
-static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play, uint32_t bar)   /* the melody, or one bar of it (when the root moved: the new root alone first, before the second play): -> the time after it */
+static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play, uint32_t bar, uint32_t bars)   /* the melody, or some bars of it (when the root moved: the new root alone first, before the second play): -> the time after it */
 {
     uint32_t tick = wn_unit() / 2u, k, t0 = bar == WN_ALL ? 0u : bar * WN_BAR, end = 0;
     if (play == 2u && wn.p.root2 != wn.p.root1) {
@@ -534,10 +544,10 @@ static uint32_t wn_add_play(uint32_t *i, uint32_t at, uint32_t play, uint32_t ba
         wn_seg(at, 0u, 1u, 1u);
         at += 4u * tick;
     }
-    wn_seg(at, bar == WN_ALL ? 0u : bar, bar == WN_ALL ? wnc_bars : 1u, play == 2u);
+    wn_seg(at, bar == WN_ALL ? 0u : bar, bar == WN_ALL ? wnc_bars : bars, play == 2u);
     for (k = 0; k < wn.p.n; k++) {
         uint32_t t = wn_at(&wn.p, play, k), len = wn_len(&wn.p, play, k);
-        if (bar != WN_ALL && wn_box(&wn.p, k) != bar)
+        if (bar != WN_ALL && (wn_box(&wn.p, k) < bar || wn_box(&wn.p, k) >= bar + bars))
             continue;
         wn_note(i, at + (t - t0) * tick, len * tick * 85u / 100u, wn_key(&wn.p, play, k), play, wn_box(&wn.p, k));
         end = t - t0 + len;
@@ -562,15 +572,46 @@ static void wn_start_seq(uint32_t n, uint32_t end)
     eo_seq_start(0, 0);                  /* (his own lights: each note's answer key, as it sounds: wn_key_levels) */
 }
 
+static uint32_t wn_in_parts(void)        /* is PLAY on this melody two bars at a time? a long one (not where the root moves: that needs the whole of it) */
+{
+    return wn.p.bybar && wn.p.root1 == wn.p.root2;
+}
+static uint32_t wn_part_now(void)        /* the first bar of the part that is sounding */
+{
+    uint32_t k = wnc_n;
+    while (k > 1u && seq_pos < wnc_seg[k - 1u].at)
+        k--;
+    return k ? wnc_seg[k - 1u].first : 0u;
+}
+static void wn_play_parts(uint32_t from) /* two bars the first way, the same two the second way, then the next two, to the end */
+{
+    uint32_t i = 0, at, t = 0, b, tick = wn_unit() / 2u, end = 0;
+    wn_hush();
+    wn_seq_new();
+    wn.part = 1;
+    at = wn.one_at = wn_sync(200u);
+    for (b = from; b < wn.p.nbox && at + (4u * WN_BAR + 12u) * tick < 65000u; b += 2u) {   /* (as much as the sequencer's clock holds, at a slow speed) */
+        t = at;
+        at = wn_gap(wn_add_play(&i, at, 1u, b, 2u), t);
+        if (b == from)
+            wn.two_at = at;
+        t = at;
+        end = wn_add_play(&i, at, 2u, b, 2u);
+        at = wn_gap(end, t);
+    }
+    wn_start_seq(i, end + 100u);
+}
+
 static void wn_play_both(void)           /* the original, then the changed one, on the beat */
 {
     uint32_t i = 0, at;
     wn_hush();
     wn_seq_new();
+    wn.part = 0;
     wn.one_at = wn_sync(200u);
-    at = wn_add_play(&i, wn.one_at, 1u, WN_ALL);
+    at = wn_add_play(&i, wn.one_at, 1u, WN_ALL, 1u);
     wn.two_at = wn_gap(at, wn.one_at);
-    at = wn_add_play(&i, wn.two_at, 2u, WN_ALL);
+    at = wn_add_play(&i, wn.two_at, 2u, WN_ALL, 1u);
     wn_start_seq(i, at + 100u);
 }
 
@@ -588,9 +629,9 @@ static void wn_play_lesson(void)         /* a miss: a low, dull thud and the bea
         if (!wn.p.bybar || (m >> b & 1u)) {
             uint32_t bar = wn.p.bybar ? b : WN_ALL;
             t = at;
-            at = wn_gap(wn_add_play(&i, at, 1u, bar), t);
+            at = wn_gap(wn_add_play(&i, at, 1u, bar, 1u), t);
             t = at;
-            end = wn_add_play(&i, at, 2u, bar);
+            end = wn_add_play(&i, at, 2u, bar, 1u);
             at = wn_gap(end, t);
             if (!wn.p.bybar)
                 break;
@@ -630,10 +671,13 @@ static void wn_round(void)
     wn.pick = 0xFFu;
     wn.open = 0;
     wn.asked = 0;
+    wn.nudged = 0;
     wn.live = 1;
     wn.ph = WN_LISTEN;
     wn_beat_start();
-    if (wn.lvl >= WN_LEVELS || r->wrong > 1u)
+    if (wn.p.hard)
+        wn_say(WN_T_HARD, 0);            /* (what there is to find is on his clipboard, and he says it again) */
+    else if (wn.lvl >= WN_LEVELS || r->wrong > 1u)
         wn_say(WN_L_RULE[wn.p.row - 1u], 0);
     else if (wn_told())
         wn_say(wn_pick(WL_ME_ASK, WN_L_ASK_ME, WN_NL(WN_L_ASK_ME)), 0);
@@ -732,7 +776,7 @@ static void wn_demo(uint32_t play)       /* four notes to explain the game with:
     wn_seq_new();
     i = 0;
     {
-        uint32_t end = wn_add_play(&i, wn_sync(900u), play, WN_ALL);
+        uint32_t end = wn_add_play(&i, wn_sync(900u), play, WN_ALL, 1u);
         wn_start_seq(i, end + 100u);
     }
 }
@@ -802,6 +846,7 @@ static void wn_begin_level(void)
     wn.prog = 0;
     wn.quiet = wn.hush = 0;
     wn.told = 0;
+    wn.nudges = 0;
     wn.p.n = 0;
     wn.chat_ago = 0;
     wn.card = WN_NOCARD;
@@ -925,7 +970,7 @@ static void wn_promote(void)             /* the level is passed: the beat stops 
         wn.sq_play[k] = 0xFFu;
         wn.sq_box[k] = 0;
     }
-    at = wn_add_play(&i, at + 8u * per, 1u, WN_ALL);
+    at = wn_add_play(&i, at + 8u * per, 1u, WN_ALL, 1u);
     wn_start_seq(i, at + 100u);
 }
 
@@ -1020,9 +1065,18 @@ static void wn_press(uint32_t new_keys, uint32_t new_btn)
         /* fall through */
     case WN_SPOT:
         if (new_btn & (1u << B_PLAY)) {  /* both again: it starts on the beat */
+            wn.nudges = WN_NUDGES;       /* (you know about PLAY) */
+            wn.live = 0;
+            if (wn_in_parts()) {         /* a long one: two bars at a time, and PLAY again goes on to the next two */
+                uint32_t from = wn.ph == WN_LISTEN && wn.part ? (wn_part_now() + 2u) % wn.p.nbox : 0u;
+                wn_say(WN_T_PARTS, 0);
+                wn.ph = WN_LISTEN;
+                wn.asked = 1;            /* (what he just said stays) */
+                wn_play_parts(from);
+                return;
+            }
             wn_say(WN_L_AGAIN[0], 0);
             wn.ph = WN_LISTEN;
-            wn.live = 0;
             wn.asked = 0;
             wn_play_both();
             return;
@@ -1144,6 +1198,11 @@ static void wn_tick(uint32_t now)
         else if (wn.ph == WN_UP && wn.lvl >= WN_LEVELS)
             wn_finish();
         ui.redraw = 1;
+    }
+    if (wn.ph == WN_SPOT && !wn.nudged && wn.nudges < WN_NUDGES && !wn.found && now - wn.t0 >= WN_NUDGE_AT) {
+        wn.nudged = 1;
+        wn.nudges++;
+        wn_say(wn_in_parts() ? WN_T_NUDGE_BAR : WN_T_NUDGE, 0);
     }
     if ((wn.ph == WN_SPOT && now - wn.t0 >= WN_CREEP_AT && now - wn.t0 < WN_CREEP_AT + WN_CREEP_MS + 200u) || ((wn.ph == WN_RIGHT || wn.ph == WN_NEXT) && (wn.shot == WC_PUSH || wn.shot == WC_FULL || wn.shot == WC_WIDE || wn.shot == WC_EYES))) {
         static uint32_t last_cam;        /* a moving camera: about ten pictures a second */
@@ -1444,7 +1503,21 @@ static void wn_scene(uint32_t now)
         uint16_t tc = EO_RGB(60, 60, 60);
         switch (wn.ph) {
         case WN_TITLE: h = "INSPECTION"; t = "PLAY: BEGIN"; break;
-        case WN_LISTEN: h = s >= 0 && pl == 2u ? "PLAY 2 OF 2" : s >= 0 && pl == 1u ? "PLAY 1 OF 2" : "LISTEN"; t = wn_look(); break;
+        case WN_LISTEN:
+            if (wn.part) {               /* which two bars, and which way */
+                uint32_t k = wnc_n, b;
+                while (k > 1u && seq_pos < wnc_seg[k - 1u].at)
+                    k--;
+                b = wn_part_now();
+                lb[0] = 0;
+                text_cat(lb, "LINES 1-2");
+                lb[6] = (char)('1' + b);
+                lb[8] = (char)('2' + b);
+                h = lb;
+                t = k && wnc_seg[k - 1u].second ? "THE OTHER WAY" : "THE RIGHT WAY";
+                break;
+            }
+            h = s >= 0 && pl == 2u ? "PLAY 2 OF 2" : s >= 0 && pl == 1u ? "PLAY 1 OF 2" : "LISTEN"; t = wn_look(); break;
         case WN_SPOT:
             h = wn.found ? "AND WHICH" : wn.p.bybar ? wn_rule()->wrong > 1u ? "WHICH LINES" : "WHICH LINE" : wn_rule()->wrong > 1u ? "WHICH TWO" : "WHICH ONE";
             t = wn.found ? "OTHER ONE?" : wn.p.bybar ? wn_rule()->wrong > 1u ? "ARE WRONG?" : "IS WRONG?" : wn_rule()->change == WN_CH_SWAP ? "TRADED PLACES?" : wn_rule()->change == WN_CH_TIME ? "WAS OFF TIME?" : "CHANGED?";
@@ -1462,7 +1535,11 @@ static void wn_scene(uint32_t now)
         mtext(184 - text_w(&FONT_S, h) / 2, 46, &FONT_S, h, EO_RGB(30, 30, 30));
         mrect(138, 66, 92, 1, EO_RGB(170, 170, 160));
         mtext(184 - text_w(&FONT_XS, t) / 2, 74, &FONT_XS, t, tc);
-        if (wn.ph == WN_NEXT) {
+        if (wn.ph == WN_LISTEN && wn.part && wn_rule()->wrong < 2u) {
+            mtext(184 - text_w(&FONT_XS, "PLAY: NEXT TWO") / 2, 88, &FONT_XS, "PLAY: NEXT TWO", EO_RGB(110, 110, 100));
+        } else if (wn.ph == WN_SPOT && wn.p.tune == 0xFFu && wn_rule()->wrong < 2u) {
+            mtext(184 - text_w(&FONT_XS, "PLAY: HEAR AGAIN") / 2, 88, &FONT_XS, "PLAY: HEAR AGAIN", EO_RGB(110, 110, 100));
+        } else if (wn.ph == WN_NEXT) {
             mtext(184 - text_w(&FONT_XS, "PLAY: SKIP") / 2, 88, &FONT_XS, "PLAY: SKIP", EO_RGB(110, 110, 100));
         } else if (wn.ph == WN_TITLE) {
             mtext(184 - text_w(&FONT_XS, "K1: LEVEL") / 2, 88, &FONT_XS, "K1: LEVEL", EO_RGB(110, 110, 100));

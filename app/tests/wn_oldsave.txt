@@ -36,6 +36,14 @@ key 7 down
 wait 30
 key 7 up
 wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
+key 7 down
+wait 30
+key 7 up
+wait 100
 expect wnph 1
 expect wntop 7
 tap HOME

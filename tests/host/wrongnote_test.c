@@ -22,17 +22,18 @@ int main(void)
             CHECK(wn_in_scale(t->off[j]), "tune %u: note %u not in the key", i, j);
         }
     }
-    for (i = 0; i < WN_RHYTHMS + WN_ENDINGS; i++) {   /* every rhythm fills its bar, with 3 to 5 notes */
-        const uint8_t *r = i < WN_RHYTHMS ? WN_RHY[i] : WN_END[i - WN_RHYTHMS];
-        uint32_t k, sum = 0, n = 0;
-        for (k = 0; k < 6u && r[k]; k++) {
+    for (i = 0; i < WN_OPENS + WN_ANSWERS + WN_MIDS; i++) {   /* every written bar is full, and has a long enough note for a slip out of the key */
+        const uint8_t *r = i < WN_OPENS ? WN_OPEN[i].len : i < WN_OPENS + WN_ANSWERS ? WN_ANSWER[i - WN_OPENS].len : WN_MID[i - WN_OPENS - WN_ANSWERS].d.len;
+        uint32_t k, sum = 0, n = 0, slow = 0, max = i >= WN_OPENS && i < WN_OPENS + WN_ANSWERS ? 4u : 5u;
+        for (k = 0; k < max && r[k]; k++) {
             sum += r[k] & 0x7Fu;
-            n += !(r[k] & WN_R);
+            slow += r[k] >= 2u && !(r[k] & WN_R);
+            n++;
         }
-        CHECK(sum == WN_BAR && n >= 3 && n <= (i < WN_RHYTHMS ? 5u : 3u), "rhythm %u", i);
+        CHECK(sum == WN_BAR && n >= 3 && slow, "written bar %u: %u ticks, %u notes", i, sum, n);
     }
     for (level = 1; level <= WN_LEVELS; level++) {
-        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0, fit = 0, fits = 0, home = 0;
+        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0, fit = 0, fits = 0, home = 0, step = 0, sour = 0, changes = 0, hard = 0, gap = 99, moves = 0, small = 0;
         wn_puzzle_t p = {0};
         p.tune = 0xFFu;
         CHECK(wn_level(level)->rounds >= 3 && wn_level(level)->rounds <= 12, "level %u: rounds", level);
@@ -71,10 +72,36 @@ int main(void)
                         box |= 1u << x;
                         CHECK(x < p.nbox, "level %u: box %u", level, x);
                         if (lv->change != WN_CH_SWAP && lv->change != WN_CH_TIME)
-                            CHECK(wn_change_ok(lv->change, p.a[k], p.b[k]), "level %u seed %u: change %d -> %d", level, seed, p.a[k], p.b[k]);
+                            CHECK(wn_change_ok(p.hard ? WN_CH_ANY : lv->change, p.a[k], p.b[k], p.dur[k]), "level %u seed %u: change %d -> %d", level, seed, p.a[k], p.b[k]);
                         seen[x]++;
+                        if (lv->change != WN_CH_SWAP && lv->change != WN_CH_TIME) {
+                            CHECK(p.hard || !(wn_in_scale(p.b[k]) && wn_abs(p.b[k] - p.a[k]) <= 2), "level %u seed %u: a step inside the key", level, seed);
+                            step += wn_in_scale(p.b[k]) && wn_abs(p.b[k] - p.a[k]) <= 2;
+                            sour += !wn_in_scale(p.b[k]);
+                            changes++;
+                        }
                     }
                 }
+                if (lv->bars) {
+                    for (k = 1; k < p.n; k++) {
+                        moves++;
+                        small += wn_abs(p.a[k] - p.a[k - 1u]) <= 4;
+                    }
+                }
+                if (lv->bars > 2u) {      /* a long one says its ideas again: which bars are the same */
+                    static const uint8_t SAME[8] = {0, 1, 0, 3, 4, 5, 0, 3};
+                    uint32_t b, i0, i1, t;
+                    for (b = 0; b < lv->bars; b++)
+                        for (t = 0; t < WN_BAR; t++) {
+                            for (i0 = 0; i0 < p.n && p.at[i0] != b * WN_BAR + t; i0++) {}
+                            for (i1 = 0; i1 < p.n && p.at[i1] != SAME[b] * WN_BAR + t; i1++) {}
+                            CHECK((i0 < p.n) == (i1 < p.n) && (i0 == p.n || (p.a[i0] == p.a[i1] && p.dur[i0] == p.dur[i1])), "level %u seed %u: bar %u is not bar %u again", level, seed, b + 1u, SAME[b] + 1u);
+                        }
+                    CHECK(p.a[p.n - 1u] % 12 == 0, "level %u seed %u: it does not end on do", level, seed);
+                }
+                CHECK(!p.hard || (level >= WN_HARD_LV && gap >= WN_HARD_GAP), "level %u: a hard round after %u others", level, gap);
+                hard += p.hard;
+                gap = p.hard ? 0u : gap + 1u;
                 CHECK(box == p.bad, "level %u seed %u: the wrong boxes %x, marked %x", level, seed, box, p.bad);
                 if (p.bad)
                     CHECK(wrong == lv->wrong && bits(p.bad) == lv->wrong, "level %u seed %u: %u wrong", level, seed, wrong);
@@ -122,6 +149,15 @@ int main(void)
             }
         for (i = 0; i < (level == 5 || level == 6 || level == 11 ? 4u : 5u); i++)   /* the change lands everywhere */
             CHECK(seen[i] > 0 || (level == 7 && !i), "level %u: box %u never changes", level, i + 1);
+        if (changes) {                   /* the curve: a step inside the key only in a hard round; only out of the key on 5 and 8 */
+            printf("          wrong notes: %u%% out of the key, %u%% a step inside it; %u%% of the rounds are hard\n", sour * 100u / changes, step * 100u / changes, hard * 100u / total);
+            CHECK(level < WN_HARD_LV || step, "level %u: the hard rounds are not hard", level);
+            CHECK((level != 5 && level != 8) || sour == changes, "level %u: %u of %u out of the key", level, sour, changes);
+        }
+        if (moves) {
+            printf("          melody: %u%% steps and thirds\n", small * 100u / moves);
+            CHECK(small * 100u / moves >= 90u, "level %u: too many leaps", level);
+        }
         if (level == 6)
             CHECK(clears * 100u / total >= 30u && clears * 100u / total <= 50u, "level 6: %u of %u all clear", clears, total);
         if (level == 7)
