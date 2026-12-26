@@ -1,0 +1,59 @@
+# Transpose Echo: the goat's title, a round (his yodel, then the start note rings like a bell and its key lights), you
+# play the whole melody from the start note (its key glows until you do), he tops it with a yodel, his line, the next round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+expect sel 10
+shot te_select.png
+tap PLAY
+wait 100
+expect state 21
+expect teph 0
+expect telvl 1
+expect tetop 0
+expect teage 41
+expect tefit 1
+shot te_title.png
+tap PLAY
+wait 100
+expect teph 1
+expect telen 3
+expect tespotnow 0
+expect tecur 0
+expect teend 3
+expect tesaid 2
+wait 700
+shot te_yodel.png
+wait 1900
+expect telitsong 2
+shot te_bell.png
+wait 900
+expect teph 2
+expect tedimstart 1
+shot te_turn.png
+expect tehitright 1
+wait 50
+expect teph 2
+expect tecur 1
+shot te_turn2.png
+expect terepall 1
+wait 50
+expect teph 3
+wait 500
+shot te_finish.png
+wait 1500
+expect teph 4
+expect teprog 1
+expect testreak 1
+expect teage 40
+shot te_right.png
+tap PLAY
+wait 100
+expect teph 1
+expect teprog 1
+tap HOME
+wait 100
+expect state 10
+expect sel 10
