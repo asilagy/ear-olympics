@@ -1,87 +1,76 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
 /* Transpose Echo: the yodeling goat's game (THE G.O.A.T.). Included into app.c (one unity build) after Tweet Sheet,
- * before the select's "go". The far peak echoes everything a fourth higher; he trains to beat it to the echo. He yodels a
- * phrase over its root, the root jumps up a fourth (HUP!), and he sings the phrase again from there, confidently, until
- * one note, where he strains and holds it, shaking. You spot him: play what that note should be (it is usually wrong;
- * now and then he had it right and only lost his nerve, so you play the same note). Later he cramps sooner and you
- * finish the rep, then sing the whole echo. A right answer: he finishes with a yodel, takes the credit, and his watch
- * says his vocal age went down. A wrong one: he trusts his spotter completely and belts the rest of the phrase from your
- * note, ending somewhere else entirely, and then the mountain answers with the real echo, quietly, keys lit. Every
- * mistake plays the right answer. Untimed. The levels and the rounds are in eo_transecho.h; this is the round, the
- * screen and his lines (the dialogue sheet: docs/TRANSPOSE-ECHO-LINES.md, all drafts).
+ * before the select's "go". He yodels a short melody. Then you are given the note it starts on, somewhere else (it rings
+ * and its key glows), and you play the whole melody back from there: the same shape from a new starting pitch. The far
+ * peak is his rival: it echoes everything, perfectly. A right echo: he tops it with a yodel, takes the credit, and his
+ * watch says his vocal age went down. A wrong note: he trusts your note completely and belts the rest of the melody from
+ * it, ending somewhere else entirely in a bleat, and then the mountain answers with the real echo, quietly, keys lit.
+ * Now and then (from level 3) he goes first: he sings the echo himself from the start note, strains on one note, and
+ * you spot him by playing what that note should be (usually he has it wrong; sometimes he had it right and lost his
+ * nerve). Every mistake plays the right answer. Untimed. The levels and the rounds are in eo_transecho.h; this is the
+ * round, the screen and his lines (the dialogue sheet: docs/TRANSPOSE-ECHO-LINES.md, all drafts).
  * His rule (a proposal, DRAFT): he is always improving. Every mistake is a technique he meant, every number on his watch
  * says he is getting younger, and he will not rest. Underneath: the echo always comes back a little quieter, and he
  * trains so he doesn't have to think about that (the rare slips say it; the last line lets it go). */
 #include "eo_transecho.h"
 
-enum { TE_TITLE, TE_LISTEN, TE_SPOT, TE_FINISH, TE_RIGHT, TE_MISS, TE_MEMO, TE_UP, TE_DONE };
-enum { TQ_NONE, TQ_HOME, TQ_HIS, TQ_STRAIN, TQ_YOU, TQ_BELT, TQ_ECHO, TQ_FLOUR };   /* what a sequenced note is */
+enum { TE_TITLE, TE_LISTEN, TE_TURN, TE_FINISH, TE_RIGHT, TE_MISS, TE_MEMO, TE_UP, TE_DONE };
+enum { TQ_NONE, TQ_HOME, TQ_START, TQ_HIS, TQ_STRAIN, TQ_YOU, TQ_BELT, TQ_ECHO, TQ_FLOUR };   /* what a sequenced note is */
 #define TE_GOAT 8u                       /* the goat in the cast pictures (app/res/eo_cast.h) */
 #define TE_TOP set.gx2[0]                /* the saved progress: levels passed (0 to 10), in the second block of newer games' bytes */
-#define TE_ROOT_MS 700u                  /* the root alone before he yodels, and again after the HUP */
-#define TE_STRAIN_MS 2400u               /* the note he strains on, held and wobbling */
-#define TE_RESTRAIN_MS 7000u             /* waiting on you this long: he strains on it again */
+#define TE_PRE_MS 400u                   /* a breath before he yodels */
+#define TE_GAP_MS 600u                   /* after his yodel, before the start note */
+#define TE_START_MS 900u                 /* the start note, given */
+#define TE_STRAIN_MS 2400u               /* (when he goes first) the note he strains on, held and wobbling */
+#define TE_AGAIN_MS 9000u                /* waiting on you this long: the start note (or his strained one) again */
 #define TE_AGE0 41u                      /* his vocal age the first time (by his watch) */
 #define TE_AGE_MIN 19u
 #define TE_ECHO_VOL 55u                  /* the mountain's echo: quieter (percent; his own notes are 90) */
 static const uint8_t TE_VOICE = V_WARM;  /* his voice; the mountain's echo is the same voice, quieter */
+static const uint8_t TE_GIVEN = V_BELL;  /* the start note rings like a bell: it is given, not sung */
 
 static PLAT_POOL struct {
     te_round_t r;
-    uint8_t ph, lvl, prog, cur, end, step, visits, said_n, streak, extra, trust, trust_ago, conf, rounds_lv, ever, slip_ago;
-    uint8_t wrong_key, sq_n, playing, hup;   /* the key you missed with; the notes in the sequence; a sequence is playing; the root has jumped */
+    uint8_t ph, lvl, prog, cur, end, step, visits, said_n, streak, extra, spot_ago, trust_n, rounds_lv, ever, slip_ago;
+    uint8_t wrong_key, sq_n, playing;    /* the key you missed with; the notes in the sequence; a sequence is playing */
     uint8_t sq_tag[SEQ_CAP], sq_idx[SEQ_CAP];
     uint8_t last_line[16];
-    uint32_t t0, hup_at, strain_at, wait_t0;
+    uint32_t t0, start_at, strain_at, wait_t0;
     const char *line;
     char buf[140];
 } te;
 static uint8_t te_age = TE_AGE0;          /* kept between visits (until the power goes) */
-static uint8_t te_force_trust, te_force_conf;   /* test hooks: 1 = the next round is one, 2 = it is not */
+static uint8_t te_force_spot, te_force_trust;   /* test hooks: 1 = the next round is one, 2 = it is not */
 
 /* ---- his lines (all DRAFT, for Andrew to shape: docs/TRANSPOSE-ECHO-LINES.md; '#' is a number, usually his vocal age) */
-static const char *const TE_L_HELLO[] = {"Morning! That peak echoes everything I sing, a fourth higher. I'm training to beat it there. You're my spotter. Deal? Deal."};
+static const char *const TE_L_HELLO[] = {"Morning! That peak echoes everything I sing, perfectly. My rival. I yodel, you echo it from where the bell rings."};
 static const char *const TE_L_BACK[] = {"Back for another session! My vocal age is down since you left. I measured. Twice.", "Visit #. Consistency. That's the whole secret. That and cold plunges."};
-static const char *const TE_L_FIRST[] = {"I yodel it, then HUP, the root jumps up a fourth and I sing it again from there. If I wobble on a note, play what it should be."};
-static const char *const TE_L_ASK[] = {"Warm-up set. Yo-de-lay. Watch the form.", "Today I'm ten percent more efficient. I cut out breathing.", "Raw egg, two lemons, a pinch of gravel. Vocal smoothie. Let's go.", "Slept nine hours with my mouth taped shut. Feeling elite.", "Personal best attempt. They all are.", "The echo's beaten me all week. Not today, mountain."};
-static const char *const TE_L_CONF[] = {"Muscle confusion! If I don't know what I'm doing, my muscles can't either.", "Switching it up. The mountain hates when I do this.", "New interval. Keeps the vocal cords guessing. Also me."};
+static const char *const TE_L_FIRST[] = {"I yodel a little tune. Then a bell gives you a new first note. Play my tune from there. Same shape, new spot."};
+static const char *const TE_L_ASK[] = {"Warm-up set. Yo-de-lay. Watch the form.", "Today I'm ten percent more efficient. I cut out breathing.", "Raw egg, two lemons, a pinch of gravel. Vocal smoothie. Let's go.", "Slept nine hours with my mouth taped shut. Feeling elite.", "Personal best attempt. They all are.", "The mountain's beaten me all week. Not today."};
+static const char *const TE_L_TURN[] = {"Your echo. Start on the bell. Same shape.", "From there. The tune doesn't care where it starts. Neither do muscles.", "New starting line. Same race. Go.", "Start where it rings. I'll be stretching."};
+static const char *const TE_L_GOFIRST[] = {"Watch this. I'll do the echo myself. Spot me.", "My turn first. I've been visualizing. Spot me."};
 static const char *const TE_L_STRAIN[] = {"Hnnngh. Spot me. SPOT ME.", "Is this... the note? It feels like... the note.", "Fine. I'm fine. Totally fine. Spot me.", "This is where... the gains... happen."};
-static const char *const TE_L_CRAMP[] = {"CRAMP. Cramp cramp cramp. Finish the rep for me!", "Vocal hamstring's gone. You take it from here.", "Tapping out. Bring it home!"};
-static const char *const TE_L_WHOLE[] = {"Full-body cramp. Sing the whole echo. I'll supervise. Lying down.", "Rest day. Not mine. My throat's. You sing the whole thing.", "I'll yodel, you echo. I'm saving myself for the cool-down."};
-static const char *const TE_L_HABIT[] = {"Ah. I sang it where it was. Old habit. Old me. Old me is slow.", "Forgot to move it up. Recovery-day brain. Thanks for the spot."};
+static const char *const TE_L_HABIT[] = {"Ah. I sang it where it was in mine. Old habit. Old me. Old me is slow.", "Forgot to move it. Recovery-day brain. Thanks for the spot."};
 static const char *const TE_L_OVER[] = {"A step too high? That's not a mistake. That's extra reps.", "Overshot it. Too strong. It's a curse. Thanks for the spot."};
 static const char *const TE_L_SHORT[] = {"Half a step flat. I was saving energy. Efficiency! You fixed it anyway.", "I shaved off a half step. Marginal gains. Marginal losses, apparently."};
 static const char *const TE_L_SCALE[] = {"Wrong rung of the ladder. Right ladder, though. That's basically right.", "One rung off. The rungs moved. I didn't. Probably."};
 static const char *const TE_L_KEPT[] = {"Wait, it WAS right? I knew that. My watch knew that. Thanks for confirming.", "You played the same note. So I nailed it. Write that down. Somewhere."};
-static const char *const TE_L_REP[] = {"Rep finished! Your form was perfect. I'll take partial credit.", "You beat the echo! A team effort. Mostly me.", "Vocal age #. I'm reversing. Thanks to you. Mostly to the gravel."};
-static const char *const TE_L_WEIGHT[] = {"Three clean reps. Adding weight: one more note. Progressive overload, baby."};
-static const char *const TE_L_BELT[] = {"Trusting my spotter. FULL VOLUME.", "You say that one? Then THAT ONE. Committing!", "If my spotter says so, the mountain can deal with it."};
+static const char *const TE_L_REP[] = {"Clean echo! The mountain's furious. Look at it. Seething.", "You beat the mountain! A team effort. Mostly me.", "Vocal age #. I'm reversing. Thanks to you. Mostly to the gravel.", "Same tune, new start, no mistakes. That's called range. I'm taking it."};
+static const char *const TE_L_WEIGHT[] = {"Three clean echoes. Adding weight: one more note. Progressive overload, baby."};
+static const char *const TE_L_BELT[] = {"Trusting my spotter. FULL VOLUME.", "You say that one? Then THAT ONE. Committing!", "If you say so, the mountain can deal with it."};
 static const char *const TE_L_ECHO[] = {"...The mountain is wrong. ...The mountain is never wrong. Hm.", "Even the echo's embarrassed for us. That's the right one, lit up.", "The mountain did it quieter. And correct. Show-off.", "Vocal age #. Up three. Rocks don't age. That's why it's smug."};
-static const char *const TE_L_UP[] = {"Level #! I'd celebrate, but I'm doing calf raises.", "New personal best. New level. New supplement.", "Level #. The echo's getting nervous. I can tell. Rocks get nervous."};
+static const char *const TE_L_UP[] = {"Level #! I'd celebrate, but I'm doing calf raises.", "New personal best. New level. New supplement.", "Level #. The mountain's getting nervous. I can tell. Rocks get nervous."};
 static const char *const TE_L_SLIP[] = {"My dad yodeled till he was ninety. Then one morning the echo came back and he didn't. Anyway. I train a lot.", "If I stop, I slow down. If I slow down... let's not.", "Ever notice the echo always comes back a bit quieter? Every time. I try not to listen for it."};
 static const char *const TE_L_DONE[] = {"All ten levels. The echo still comes back quieter. Maybe that's fine. Maybe that's what makes the next one count."};
 #define TE_NL(a) (sizeof(a) / sizeof(a[0]))
-enum { TL_E_BACK, TL_E_ASK, TL_E_CONF, TL_E_STRAIN, TL_E_CRAMP, TL_E_WHOLE, TL_E_RIGHT, TL_E_REP, TL_E_BELT, TL_E_ECHO, TL_E_UP, TL_E_SLIP };
+enum { TL_E_BACK, TL_E_ASK, TL_E_TURN, TL_E_GOFIRST, TL_E_STRAIN, TL_E_RIGHT, TL_E_REP, TL_E_BELT, TL_E_ECHO, TL_E_UP, TL_E_SLIP };
 static const struct { uint8_t lvl; const char *line; } TE_MEMO_L[] = {
-    {4, "Leg day was yesterday. My vocal legs are gone. When I cramp, finish the last two notes. You're my legs now."},
-    {6, "New programme: muscle confusion. Sometimes I go up a step, or a fifth, or down. The root shows you where. Follow the root."},
-    {7, "Total cramp. I yodel it, the root jumps, and you sing the whole echo. I'll be down here. Stretching."},
-    {10, "My yodel's been a bit flat lately. Age, probably. So today: confusion every round. We fight it."},
+    {2, "Bigger gaps now. The bell can be a third or a fourth away from my first note. Same tune, longer jump."},
+    {3, "Sometimes I'll go first and do the echo myself. If I wobble on a note, spot me: play what it should be."},
+    {4, "Anywhere now. A half step away, a fifth, up or down. Follow the shape, not the keys."},
+    {10, "My yodel's been a bit flat lately. Age, probably. So today: longest tunes, and I go first more. We fight it."},
 };
-
-static const char *te_iv_name(int32_t iv)   /* the interval's name on the screen */
-{
-    switch (iv) {
-    case 2: return "UP A STEP";
-    case 4: return "UP A THIRD";
-    case 5: return "UP A FOURTH";
-    case 7: return "UP A FIFTH";
-    case -2: return "DOWN A STEP";
-    case -5: return "DOWN A FOURTH";
-    }
-    return "";
-}
 
 static void te_say(const char *s, uint32_t num)   /* he says it: '#' becomes num */
 {
@@ -117,12 +106,12 @@ static uint32_t te_open(void)            /* the highest level you may pick */
     return top + 1u > TE_LEVELS ? TE_LEVELS : top + 1u;
 }
 
-/* ---- the sound: a sequence of his notes (each tagged), the drone for the root */
+/* ---- the sound: a sequence of tagged notes */
 static void te_note(uint32_t *i, uint32_t at, uint32_t len, uint32_t key, uint32_t tag, uint32_t idx, int32_t c0, int32_t c1)
 {
     if (*i >= SEQ_CAP)
         return;
-    mv_sfx(*i, at, len, key > 30u ? 30u : key, TE_VOICE);
+    mv_sfx(*i, at, len, key > 30u ? 30u : key, tag == TQ_START ? TE_GIVEN : TE_VOICE);
     seq_c0[*i] = (int16_t)c0;
     seq_c1[*i] = (int16_t)c1;
     te.sq_tag[*i] = (uint8_t)tag;
@@ -164,9 +153,9 @@ static uint32_t te_u(void)               /* a note's length, at the chosen speed
     return u > 760u ? 760u : u;
 }
 
-static void te_listen(void)              /* the round's sound: the root, his yodel, HUP, his echo up to the note he strains on */
+static void te_listen(void)              /* the round's sound: his yodel, the start note; when he goes first, his echo up to the note he strains on */
 {
-    uint32_t i = 0, k, at = TE_ROOT_MS, u = te_u();
+    uint32_t i = 0, k, at = TE_PRE_MS, u = te_u();
     for (k = 0; k < te.r.n; k++) {       /* the yodel: on the last note his voice flips up and back (yo-de-LAY) */
         if (k + 1u == te.r.n) {
             te_note(&i, at, 70, te_home_key(&te.r, k) + 12u, TQ_HOME, k, 0, 0);
@@ -177,25 +166,32 @@ static void te_listen(void)              /* the round's sound: the root, his yod
             at += u;
         }
     }
-    te.hup_at = at + 250u;               /* HUP: the root jumps */
-    at = te.hup_at + TE_ROOT_MS;
-    for (k = 0; k < te.r.at; k++) {
-        te_note(&i, at, u * 85u / 100u, te_echo_key(&te.r, k), TQ_HIS, k, 0, 0);
-        at += u;
+    te.start_at = at + TE_GAP_MS;        /* the start note, given */
+    te_note(&i, te.start_at, TE_START_MS, te_start_key(&te.r), TQ_START, 0, 0, 0);
+    at = te.start_at + TE_START_MS;
+    te.strain_at = 0xFFFFu;
+    if (te.r.spot) {                     /* he goes first: from the start note, up to the one he strains on */
+        at += 200u;
+        for (k = 0; k < te.r.at; k++) {
+            te_note(&i, at, u * 85u / 100u, te_echo_key(&te.r, k), TQ_HIS, k, 0, 0);
+            at += u;
+        }
+        te.strain_at = at;
+        at = te_strain_notes(&i, at, te.r.strain, TE_STRAIN_MS);
     }
-    te.strain_at = at;
-    at = te_strain_notes(&i, at, te.r.strain, TE_STRAIN_MS);
-    te.hup = 0;
     te_start(i, at + 50u, 0);
-    eo_drone_set(KEY_NOTE0 + (int32_t)te.r.home, 1.0f);
 }
 
-static void te_restrain(void)            /* waiting on you: the strained note again */
+static void te_again(void)               /* waiting on you: the start note again (or the note he strains on) */
 {
     uint32_t i = 0;
-    te_strain_notes(&i, 0, te.r.strain, TE_STRAIN_MS * 2u / 3u);
-    te_start(i, TE_STRAIN_MS * 2u / 3u + 50u, 0);
-    te.strain_at = 0;
+    if (te.r.spot) {
+        te_strain_notes(&i, 0, te.r.strain, TE_STRAIN_MS * 2u / 3u);
+        te_start(i, TE_STRAIN_MS * 2u / 3u + 50u, 0);
+    } else {
+        te_note(&i, 0, TE_START_MS, te_start_key(&te.r), TQ_START, 0, 0, 0);
+        te_start(i, TE_START_MS + 50u, 0);
+    }
     te.wait_t0 = plat_ms();
 }
 
@@ -203,25 +199,23 @@ static void te_restrain(void)            /* waiting on you: the strained note ag
 static void te_round(void)
 {
     const te_level_t *lv = te_level(te.lvl);
-    uint32_t trust, conf;
+    uint32_t spot, trust;
     eo_seed_once();
-    trust = te_force_trust == 1u || (te_force_trust == 0u && te.lvl >= 3u && te.rounds_lv > 0u && te.trust_ago >= 2u && eo_rng(&eo_seed) % 4u == 0u);
-    conf = te_force_conf == 1u || (te_force_conf == 0u && lv->confuse && ((te.lvl == 6u && te.rounds_lv == 0u) || eo_rng(&eo_seed) % lv->confuse == 0u));
-    te_force_trust = te_force_conf = 0;
-    te_generate(te.lvl, &eo_seed, te.r.home, te.extra, trust, conf, &te.r);
-    te.trust = (uint8_t)trust;
-    te.conf = (uint8_t)conf;
-    te.trust_ago = (uint8_t)(trust ? 0u : te.trust_ago < 99u ? te.trust_ago + 1u : 99u);
+    spot = te_force_spot == 1u || (te_force_spot == 0u && lv->spot && ((te.lvl == 3u && te.rounds_lv == 0u) || (te.rounds_lv > 0u && te.spot_ago >= 2u && eo_rng(&eo_seed) % lv->spot == 0u)));
+    trust = te_force_trust == 1u || (te_force_trust == 0u && spot && te.rounds_lv > 0u && eo_rng(&eo_seed) % 3u == 0u);
+    te_force_spot = te_force_trust = 0;
+    te_generate(te.lvl, &eo_seed, te.r.n ? te_start_key(&te.r) : 0xFFu, te.extra, spot, trust, &te.r);
+    te.spot_ago = (uint8_t)(te.r.spot ? 0u : te.spot_ago < 99u ? te.spot_ago + 1u : 99u);
     te.rounds_lv++;
-    te.cur = te.r.at;
-    te.end = (uint8_t)(lv->take == 1u ? te.r.at + 1u : te.r.n);   /* the notes you play: [at, end) */
+    te.cur = te.r.spot ? te.r.at : 0u;
+    te.end = (uint8_t)(te.r.spot ? te.r.at + 1u : te.r.n);   /* the notes you play: [cur, end) */
     te.wrong_key = 0xFFu;
     te.ph = TE_LISTEN;
     te.t0 = plat_ms();
     if (te.ever++ == 0u && te.lvl == 1u)
         te_say(TE_L_FIRST[0], 0);
-    else if (te.conf)
-        TE_SAY(TL_E_CONF, TE_L_CONF, 0);
+    else if (te.r.spot)
+        TE_SAY(TL_E_GOFIRST, TE_L_GOFIRST, 0);
     else
         TE_SAY(TL_E_ASK, TE_L_ASK, 0);
     te_listen();
@@ -232,7 +226,6 @@ static void te_title(void)
 {
     te.ph = TE_TITLE;
     te.playing = 0;
-    eo_drone_set(-1, 0.0f);
     if (te.visits <= 1u)
         te_say(TE_L_HELLO[0], 0);
     else if (te.visits >= 3u)
@@ -254,11 +247,11 @@ static void te_enter(void)
         set_dirty = 1;
     }
     te.lvl = (uint8_t)te_open();
-    te.trust_ago = 2;
+    te.spot_ago = 2;
     te.slip_ago = 9;
-    te.r.home = 0xFFu;
     ui.state = ST_TE;
     ui.text = TX_READY;
+    eo_drone_set(-1, 0.0f);
     te_title();
     app_say("TRANSPOSE ECHO", "");
 }
@@ -269,7 +262,6 @@ static void te_end(void)
     seq_lit = 0;
     voice_note = -1;
     te.playing = 0;
-    eo_drone_set(-1, 0.0f);
     if (set_dirty && !bu_held)
         store_now();
     sel_enter();
@@ -293,10 +285,9 @@ static void te_begin_level(void)
     te.streak = 0;
     te.extra = 0;
     for (i = 0; i < TE_NL(TE_MEMO_L); i++)
-        if (TE_MEMO_L[i].lvl == te.lvl) {  /* something new: he says so first */
+        if (TE_MEMO_L[i].lvl == te.lvl) {   /* something new: he says so first */
             te.ph = TE_MEMO;
             te.playing = 0;
-            eo_drone_set(-1, 0.0f);
             te_say(TE_MEMO_L[i].line, 0);
             app_say("MEMO", "");
             return;
@@ -304,33 +295,32 @@ static void te_begin_level(void)
     te_round();
 }
 
-static void te_spot(void)                /* he strains: your turn */
+static void te_turn(void)                /* your turn: the whole echo from the start note, or (he went first) the note he strains on */
 {
-    const te_level_t *lv = te_level(te.lvl);
-    te.ph = TE_SPOT;
+    te.ph = TE_TURN;
     te.wait_t0 = plat_ms();
-    if (lv->take == 0u)
-        TE_SAY(TL_E_WHOLE, TE_L_WHOLE, 0);
-    else if (lv->take >= 2u)
-        TE_SAY(TL_E_CRAMP, TE_L_CRAMP, 0);
-    else
+    if (te.r.spot) {
         TE_SAY(TL_E_STRAIN, TE_L_STRAIN, 0);
-    app_say("SPOT HIM", lv->take == 1u ? "PLAY THE NOTE" : "FINISH THE REP");
+        app_say("SPOT HIM", "PLAY THE NOTE");
+    } else {
+        if (te.ever > 1u || te.lvl > 1u)
+            TE_SAY(TL_E_TURN, TE_L_TURN, 0);
+        app_say("YOUR ECHO", "START ON THE BELL");
+    }
 }
 
-static void te_right(void)               /* you got it all: he finishes the phrase himself, and a yodel to top it */
+static void te_right(void)               /* you got it: (he went first) he finishes the echo himself, and a yodel to top it */
 {
-    uint32_t i = 0, k, at = 60u, u = te_u(), root = te_echo_root(&te.r);
-    eo_drone_set(KEY_NOTE0 + (int32_t)root, 0.5f);
+    uint32_t i = 0, k, at = 60u, u = te_u(), s = te_start_key(&te.r);
     for (k = te.end; k < te.r.n; k++) {
         te_note(&i, at, u * 85u / 100u, te_echo_key(&te.r, k), TQ_HIS, k, 0, 0);
         at += u;
     }
-    at += 120u;                          /* yo-DEL-ay-HEE: the root, a flip up the octave, the fifth, the octave held */
-    te_note(&i, at, 160, root, TQ_FLOUR, 0xFFu, 0, 0);
-    te_note(&i, at + 160u, 60, root + 12u, TQ_FLOUR, 0xFFu, 0, 0);
-    te_note(&i, at + 220u, 160, root + 7u, TQ_FLOUR, 0xFFu, 0, 0);
-    te_note(&i, at + 380u, 520, root + 12u, TQ_FLOUR, 0xFFu, 0, 18);
+    at += 120u;                          /* yo-DEL-ay-HEE: the start note, a flip up the octave, the fifth, the octave held */
+    te_note(&i, at, 160, s, TQ_FLOUR, 0xFFu, 0, 0);
+    te_note(&i, at + 160u, 60, s + 12u, TQ_FLOUR, 0xFFu, 0, 0);
+    te_note(&i, at + 220u, 160, s + 7u, TQ_FLOUR, 0xFFu, 0, 0);
+    te_note(&i, at + 380u, 520, s + 12u, TQ_FLOUR, 0xFFu, 0, 18);
     te_start(i, at + 950u, 0);
     te.ph = TE_FINISH;
     te.prog++;
@@ -344,7 +334,7 @@ static void te_right(void)               /* you got it all: he finishes the phra
     } else if (te.lvl >= 4u && te.slip_ago >= 4u && eo_rng(&eo_seed) % 6u == 0u) {
         te.slip_ago = 0;                 /* now and then, the thing underneath */
         TE_SAY(TL_E_SLIP, TE_L_SLIP, 0);
-    } else if (te_level(te.lvl)->take != 1u)
+    } else if (!te.r.spot)
         TE_SAY(TL_E_REP, TE_L_REP, te_age);
     else
         switch (te.r.wrong) {
@@ -354,10 +344,10 @@ static void te_right(void)               /* you got it all: he finishes the phra
         case TE_WK_SCALE: TE_SAY(TL_E_RIGHT, TE_L_SCALE, 0); break;
         default: TE_SAY(TL_E_RIGHT, TE_L_KEPT, 0); break;
         }
-    app_say("SPOTTED", "");
+    app_say(te.r.spot ? "SPOTTED" : "CLEAN ECHO", "");
 }
 
-static void te_wrong(uint32_t key)       /* a wrong key: he takes it, gladly, and belts the rest of the phrase from it */
+static void te_wrong(uint32_t key)       /* a wrong key: he takes it, gladly, and belts the rest of the melody from it */
 {
     uint32_t i = 0, k, at = 60u, u = te_u();
     int32_t d = (int32_t)key - (int32_t)te_echo_key(&te.r, te.cur);
@@ -387,7 +377,7 @@ static void te_wrong(uint32_t key)       /* a wrong key: he takes it, gladly, an
     app_say("TRUSTING", "HIS SPOTTER");
 }
 
-static void te_echo(void)                /* the mountain answers: the real echo, quieter, lit */
+static void te_echo(void)                /* the mountain answers: the real echo from the start note, quieter, lit */
 {
     uint32_t i = 0, k, at = 0, u = te_u();
     for (k = 0; k < te.r.n; k++) {
@@ -395,7 +385,6 @@ static void te_echo(void)                /* the mountain answers: the real echo,
         at += u;
     }
     te_start(i, at + 300u, TE_ECHO_VOL);
-    eo_drone_vol = 0.35f;                /* (the root, softer under the far-away echo) */
     te.step = 1;
     TE_SAY(TL_E_ECHO, TE_L_ECHO, te_age);
     app_say("THE MOUNTAIN", "ECHOES");
@@ -412,6 +401,7 @@ static void te_key(uint32_t k)           /* a key on your turn */
     te_start(i, 400u, 0);
     te.playing = 0;                      /* (you may play on while it sounds) */
     te.cur++;
+    te.wait_t0 = plat_ms();
     ui.redraw = 1;
     if (te.cur >= te.end)
         te.ph = TE_FINISH, te.step = 9;  /* (his finish starts when your note is done: te_tick) */
@@ -421,7 +411,6 @@ static void te_after(void)               /* the right answer's line is done: the
 {
     if (te.prog >= te_level(te.lvl)->rounds) {
         uint32_t i = 0, r = 12u;
-        eo_drone_set(-1, 0.0f);
         if (TE_TOP < te.lvl) {           /* a level passed is kept, now, in the quiet */
             TE_TOP = te.lvl;
             set_dirty = 1;
@@ -434,7 +423,7 @@ static void te_after(void)               /* the right answer's line is done: the
             app_say("ALL LEVELS", "COMPLETE");
             return;
         }
-        te.ph = TE_UP;                   /* a big yodel, and the mountain answers it a fourth up, quieter: they agree for once */
+        te.ph = TE_UP;                   /* a big yodel */
         te_note(&i, 0, 200, r, TQ_FLOUR, 0xFFu, 0, 0);
         te_note(&i, 200, 70, r + 12u, TQ_FLOUR, 0xFFu, 0, 0);
         te_note(&i, 270, 200, r + 7u, TQ_FLOUR, 0xFFu, 0, 0);
@@ -460,20 +449,22 @@ static void te_press(uint32_t new_keys, uint32_t new_btn)
             te_begin_level();
         return;
     case TE_LISTEN:
-    case TE_SPOT:
-        if (new_btn & (1u << B_PLAY)) {  /* all of it again, from his yodel */
-            te.cur = te.r.at;
+    case TE_TURN:
+        if (new_btn & (1u << B_PLAY)) {  /* all of it again, from his yodel; your echo starts over */
+            te.cur = te.r.spot ? te.r.at : 0u;
             te.ph = TE_LISTEN;
             te_listen();
             return;
         }
-        if (te.ph == TE_LISTEN && (!seq_on || seq_pos < te.strain_at))
-            return;                      /* (listening: keys count once he strains) */
+        if (te.ph == TE_LISTEN && (!seq_on || seq_pos < (te.r.spot ? te.strain_at : te.start_at)))
+            return;                      /* (listening: keys count once the start note rings, or once he strains) */
         for (k = 0; k <= 26u; k++)
             if (new_keys & (1u << k)) {
                 if (te.ph == TE_LISTEN) {
-                    seq_on = 0;          /* (he stops straining: you have him) */
-                    te_spot();
+                    seq_on = 0;          /* (the start note, or his strain, stops: you are on) */
+                    te.playing = 0;
+                    te.ph = TE_TURN;
+                    te.wait_t0 = plat_ms();
                 }
                 te_key(k);
                 return;
@@ -512,22 +503,12 @@ static void te_tick(uint32_t now)
         last_s = s;
         ui.redraw = 1;
     }
-    if (te.ph == TE_LISTEN && te.playing && seq_on && !te.hup && seq_pos >= te.hup_at) {
-        te.hup = 1;                      /* HUP: the root jumps */
-        eo_drone_set(KEY_NOTE0 + (int32_t)te_echo_root(&te.r), 1.0f);
-        app_say("HUP!", te_iv_name(te.r.iv));
-        ui.redraw = 1;
-    }
-    if (te.ph == TE_LISTEN && te.playing && seq_on && seq_pos >= te.hup_at + TE_ROOT_MS)
-        eo_drone_vol = 0.5f;             /* (soft under his notes) */
-    else if (te.ph == TE_LISTEN && te.playing && seq_on && seq_pos >= TE_ROOT_MS && !te.hup)
-        eo_drone_vol = 0.5f;
-    if (te.ph == TE_LISTEN && te.playing && !seq_on) {   /* he is straining and can't finish: your turn */
+    if (te.ph == TE_LISTEN && te.playing && !seq_on) {   /* the start note has rung (or he can't finish): your turn */
         te.playing = 0;
-        te_spot();
+        te_turn();
     }
-    if (te.ph == TE_SPOT && te.cur == te.r.at && !seq_on && now - te.wait_t0 >= TE_RESTRAIN_MS)
-        te_restrain();                   /* (still waiting: he strains on it again, so you can hear it) */
+    if (te.ph == TE_TURN && te.cur == (te.r.spot ? te.r.at : 0u) && !seq_on && now - te.wait_t0 >= TE_AGAIN_MS)
+        te_again();                      /* (still waiting: it rings again, so you can hear it) */
     if (te.ph == TE_FINISH && te.step == 9u && !seq_on) {
         te.step = 0;
         te_right();
@@ -535,7 +516,6 @@ static void te_tick(uint32_t now)
         te.ph = TE_RIGHT;
         te.t0 = now;
         te.playing = 0;
-        eo_drone_set(-1, 0.0f);
     }
     if (te.ph == TE_RIGHT && now - te.t0 >= 1800u + (uint32_t)eo_strlen(te.line) * 30u)
         te_after();
@@ -544,13 +524,12 @@ static void te_tick(uint32_t now)
     else if (te.ph == TE_MISS && te.step == 1u && !seq_on) {
         te.step = 2;
         te.playing = 0;
-        eo_drone_set(-1, 0.0f);
         app_say("ANY KEY", "NEXT ROUND");
         ui.redraw = 1;
     }
     if (te.ph == TE_UP && te.playing && !seq_on)
         te.playing = 0;
-    if (te.ph == TE_SPOT || te.ph == TE_LISTEN || te.ph == TE_MISS || te.ph == TE_FINISH) {
+    if (te.ph == TE_TURN || te.ph == TE_LISTEN || te.ph == TE_MISS || te.ph == TE_FINISH) {
         static uint32_t last;            /* he shakes, the echo rings: about 20 pictures a second */
         if (now / 50u != last) {
             last = now / 50u;
@@ -565,13 +544,13 @@ static void te_key_levels(uint32_t *bright, uint32_t *mid, uint32_t *dim)
     *bright = ui.keys;
     *mid = 0u;
     *dim = 0u;
-    if (te.ph == TE_LISTEN || te.ph == TE_SPOT || te.ph == TE_MISS)   /* the root's key, steady: the old one, then the new */
-        *mid = 1u << (te.ph == TE_LISTEN && !te.hup ? te.r.home : te_echo_root(&te.r));
     if (s >= 0 && seq_key[s] <= 26u) {
         uint32_t tag = te.sq_tag[s];
-        if (tag == TQ_ECHO || tag == TQ_YOU || (tag == TQ_HIS && (te_level(te.lvl)->lit || te.ph == TE_FINISH)) || (tag == TQ_HOME && te_level(te.lvl)->lit))
+        if (tag == TQ_START || tag == TQ_ECHO || (tag == TQ_HIS && (te_level(te.lvl)->lit || te.ph == TE_FINISH)) || (tag == TQ_HOME && te_level(te.lvl)->lit))
             *bright |= 1u << seq_key[s];
     }
+    if (te.ph == TE_TURN && !te.r.spot && te.cur == 0u)
+        *dim |= 1u << te_start_key(&te.r);   /* the start note's key glows until you play it */
 }
 
 #ifdef PLAT_HOST
@@ -612,8 +591,8 @@ static uint32_t te_lines(const char *s)  /* how many lines of his box a line tak
 }
 static uint32_t te_fit(void)             /* 1: every line fits his box (four lines); otherwise prints the ones that do not */
 {
-    static const char *const *const SETS[] = {TE_L_HELLO, TE_L_BACK, TE_L_FIRST, TE_L_ASK, TE_L_CONF, TE_L_STRAIN, TE_L_CRAMP, TE_L_WHOLE, TE_L_HABIT, TE_L_OVER, TE_L_SHORT, TE_L_SCALE, TE_L_KEPT, TE_L_REP, TE_L_WEIGHT, TE_L_BELT, TE_L_ECHO, TE_L_UP, TE_L_SLIP, TE_L_DONE};
-    static const uint8_t N[] = {TE_NL(TE_L_HELLO), TE_NL(TE_L_BACK), TE_NL(TE_L_FIRST), TE_NL(TE_L_ASK), TE_NL(TE_L_CONF), TE_NL(TE_L_STRAIN), TE_NL(TE_L_CRAMP), TE_NL(TE_L_WHOLE), TE_NL(TE_L_HABIT), TE_NL(TE_L_OVER), TE_NL(TE_L_SHORT), TE_NL(TE_L_SCALE), TE_NL(TE_L_KEPT), TE_NL(TE_L_REP), TE_NL(TE_L_WEIGHT), TE_NL(TE_L_BELT), TE_NL(TE_L_ECHO), TE_NL(TE_L_UP), TE_NL(TE_L_SLIP), TE_NL(TE_L_DONE)};
+    static const char *const *const SETS[] = {TE_L_HELLO, TE_L_BACK, TE_L_FIRST, TE_L_ASK, TE_L_TURN, TE_L_GOFIRST, TE_L_STRAIN, TE_L_HABIT, TE_L_OVER, TE_L_SHORT, TE_L_SCALE, TE_L_KEPT, TE_L_REP, TE_L_WEIGHT, TE_L_BELT, TE_L_ECHO, TE_L_UP, TE_L_SLIP, TE_L_DONE};
+    static const uint8_t N[] = {TE_NL(TE_L_HELLO), TE_NL(TE_L_BACK), TE_NL(TE_L_FIRST), TE_NL(TE_L_ASK), TE_NL(TE_L_TURN), TE_NL(TE_L_GOFIRST), TE_NL(TE_L_STRAIN), TE_NL(TE_L_HABIT), TE_NL(TE_L_OVER), TE_NL(TE_L_SHORT), TE_NL(TE_L_SCALE), TE_NL(TE_L_KEPT), TE_NL(TE_L_REP), TE_NL(TE_L_WEIGHT), TE_NL(TE_L_BELT), TE_NL(TE_L_ECHO), TE_NL(TE_L_UP), TE_NL(TE_L_SLIP), TE_NL(TE_L_DONE)};
     uint32_t a, i, ok = 1;
     for (a = 0; a < sizeof N; a++)
         for (i = 0; i < N[a]; i++)
@@ -653,7 +632,7 @@ static void te_peak(uint32_t glow, uint32_t now)   /* the far peak, on the right
 static void te_scene(uint32_t now)
 {
     int32_t y, gx = 0, gy = 46;
-    uint32_t k, strain = te.ph == TE_SPOT || (te.ph == TE_LISTEN && te.playing && seq_on && seq_pos >= te.strain_at);
+    uint32_t k, strain = te.r.spot && (te.ph == TE_TURN || (te.ph == TE_LISTEN && te.playing && seq_on && seq_pos >= te.strain_at));
     int32_t s = te_sounding();
     char lb[24];
     mrect(0, 26, 240, 40, EO_RGB(150, 196, 236));   /* the sky, lighter toward the hills */
@@ -688,26 +667,23 @@ static void te_scene(uint32_t now)
         mtext(112, 40, &FONT_B, "BAAA!", EO_RGB(200, 40, 40));   /* (the bleat at the end of his belt: his voice cracks) */
     if (te.ph == TE_MISS && te.step >= 1u)
         mtext(96, 46, &FONT_B, "?!", EO_RGB(40, 60, 100));   /* (he stares at the mountain) */
-    if (te.ph == TE_LISTEN || te.ph == TE_SPOT || te.ph == TE_FINISH || te.ph == TE_MISS) {
-        const char *iv = te_iv_name(te.r.iv);
-        if (te.ph != TE_LISTEN || te.hup) {   /* the interval, by the peak */
-            if (te.conf) {
-                mtext(240 - text_w(&FONT_XS, "CONFUSION!") - 4, 30, &FONT_XS, "CONFUSION!", EO_RGB(200, 40, 140));
-            }
-            mtext(240 - text_w(&FONT_XS, iv) - 4, te.conf ? 40 : 30, &FONT_XS, iv, EO_RGB(40, 60, 100));
-        }
-        if (te.ph == TE_LISTEN && te.hup && seq_pos < te.hup_at + TE_ROOT_MS)
-            mtext(150, 96, &FONT_B, "HUP!", EO_RGB(200, 40, 40));
-        if (te.ph == TE_SPOT && te.end > te.r.at + 1u) {   /* your rep: a dot per note */
-            for (k = te.r.at; k < te.end; k++)
-                mrect(200 - (int32_t)(te.end - te.r.at) * 6 + (int32_t)(k - te.r.at) * 12, 128, 8, 8, k < te.cur ? TE_GOLD : EO_RGB(60, 80, 60));
-        }
+    if (!te.r.spot && ((s >= 0 && te.sq_tag[s] == TQ_START) || (te.ph == TE_TURN && te.cur == 0u))) {   /* the start note: a bell rings by the peak */
+        int32_t bx = 178, by = 84, sw = s >= 0 && te.sq_tag[s] == TQ_START ? ((now / 90u) & 1u ? 2 : -2) : 0;
+        mrect(bx - 6 + sw, by, 12, 4, TE_GOLD);
+        mrect(bx - 8 + sw, by + 4, 16, 8, TE_GOLD);
+        mrect(bx - 10 + sw, by + 12, 20, 3, TE_GOLD);
+        mrect(bx - 2 + sw * 2, by + 15, 4, 3, EO_RGB(150, 110, 40));
+        mrect(152, 104, 76, 12, EO_RGB(40, 52, 40));
+        mtext(190 - text_w(&FONT_XS, "START HERE") / 2, 106, &FONT_XS, "START HERE", TE_GOLD);
     }
+    if (te.ph == TE_TURN && !te.r.spot && te.r.n > 1u)   /* your echo: a dot per note, gold once played */
+        for (k = 0; k < te.r.n; k++)
+            mrect(190 - (int32_t)te.r.n * 6 + (int32_t)k * 12, 124, 8, 8, k < te.cur ? TE_GOLD : EO_RGB(60, 80, 60));
     {
         const char *h = 0;
         switch (te.ph) {
         case TE_TITLE: h = "PLAY: BEGIN   K1: LEVEL"; break;
-        case TE_SPOT: h = te.end > te.r.at + 1u ? "PLAY THE REST   PLAY: AGAIN" : "PLAY THE NOTE   PLAY: AGAIN"; break;
+        case TE_TURN: h = te.r.spot ? "SPOT HIM   PLAY: AGAIN" : "PLAY IT FROM THE BELL   PLAY: AGAIN"; break;
         case TE_MISS: h = te.step >= 2u ? "ANY KEY: NEXT ROUND" : 0; break;
         case TE_MEMO: h = "ANY KEY: GO ON"; break;
         case TE_UP: h = "PLAY: NEXT LEVEL"; break;

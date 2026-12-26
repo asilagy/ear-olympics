@@ -15031,7 +15031,7 @@ static const char *const sel_desc[SEL_N][2] = {
     {"Turn the knob till his line is in tune.", "He's sorry. About everything."},
     {"Hear the tone. Dig when it comes back.", "Everything is energy, man."},
     {"Read the birds on the wires. Play them.", "A dog, a fish and a horse. Allegedly."},
-    {"He sings it up a fourth. Spot him.", "Never skips leg day. Or yodel day."},
+    {"He sings it. You echo it from the bell.", "Never skips leg day. Or yodel day."},
 };
 
 static void sel_arrow(int32_t x, int32_t cy, int left, uint16_t c)
@@ -17789,7 +17789,7 @@ int app_expect(const char *what, int *got)
         *got = (int)wn.said_n;
     else if (!strcmp(what, "tefit"))         /* Transpose Echo: 1 when every line of his fits his box */
         *got = (int)te_fit();
-    else if (!strcmp(what, "teph"))          /* Transpose Echo: the phase (0 title, 1 listen, 2 spot, 3 finish, 4 right, 5 miss, 6 memo, 7 level up, 8 done) */
+    else if (!strcmp(what, "teph"))          /* Transpose Echo: the phase (0 title, 1 listen, 2 your turn, 3 finish, 4 right, 5 miss, 6 memo, 7 level up, 8 done) */
         *got = (int)te.ph;
     else if (!strcmp(what, "telvl"))
         *got = (int)te.lvl;
@@ -17811,12 +17811,17 @@ int app_expect(const char *what, int *got)
         *got = (int)te.r.strain;
     else if (!strcmp(what, "tewrong"))       /* how he got it wrong (0: he got it right) */
         *got = (int)te.r.wrong;
-    else if (!strcmp(what, "teiv"))          /* the interval (5: up a fourth) */
+    else if (!strcmp(what, "teiv"))          /* half steps from his melody to yours */
         *got = (int)te.r.iv;
-    else if (!strcmp(what, "tehup"))         /* 1: the root has jumped */
-        *got = (int)te.hup;
-    else if (!strcmp(what, "tedrone"))       /* the drone's key (-1: off) */
-        *got = eo_drone_note >= 0 ? eo_drone_note - KEY_NOTE0 : -1;
+    else if (!strcmp(what, "tespotnow"))     /* 1: this round he goes first */
+        *got = (int)te.r.spot;
+    else if (!strcmp(what, "testart"))       /* the start note's key */
+        *got = (int)te_start_key(&te.r);
+    else if (!strcmp(what, "tedimstart")) {  /* 1: the only dim key is the start note's */
+        uint32_t b, m, d;
+        te_key_levels(&b, &m, &d);
+        *got = d == 1u << te_start_key(&te.r);
+    }
     else if (!strcmp(what, "teage"))         /* his vocal age */
         *got = (int)te_age;
     else if (!strcmp(what, "testreak"))
@@ -17833,29 +17838,22 @@ int app_expect(const char *what, int *got)
         uint32_t b, m, d;
         te_key_levels(&b, &m, &d);
         *got = (int)(b & ~ui.keys);
-    } else if (!strcmp(what, "telitsong")) {   /* the kind of note sounding now (te's TQ_*: 2 his, 6 the echo), when its key is lit (0: none lit) */
+    } else if (!strcmp(what, "telitsong")) {   /* the kind of note sounding now (te's TQ_*: 2 the start note, 3 his, 7 the echo), when its key is lit (0: none lit) */
         uint32_t b, m, d;
         int32_t sn = te_sounding();
         te_key_levels(&b, &m, &d);
         *got = sn >= 0 && (b & (1u << seq_key[sn])) ? (int)te.sq_tag[sn] : 0;
-    } else if (!strcmp(what, "temid")) {     /* the root's key lit (mid) now (-1: none) */
-        uint32_t b, m, d, k2;
-        te_key_levels(&b, &m, &d);
-        *got = -1;
-        for (k2 = 0; k2 < 27u; k2++)
-            if (m == 1u << k2)
-                *got = (int)k2;
-    } else if (!strcmp(what, "tetrust")) {   /* test hooks: the next round he gets the note right / wrong; with / without confusion */
+    } else if (!strcmp(what, "tespot")) {    /* test hooks: the next round he goes first / does not; (then) he gets the note right / wrong */
+        te_force_spot = 1;
+        *got = 1;
+    } else if (!strcmp(what, "tenospot")) {
+        te_force_spot = 2;
+        *got = 1;
+    } else if (!strcmp(what, "tetrust")) {
         te_force_trust = 1;
         *got = 1;
     } else if (!strcmp(what, "tenotrust")) {
         te_force_trust = 2;
-        *got = 1;
-    } else if (!strcmp(what, "teconf")) {
-        te_force_conf = 1;
-        *got = 1;
-    } else if (!strcmp(what, "tenoconf")) {
-        te_force_conf = 2;
         *got = 1;
     } else if (!strcmp(what, "tehitright")) {   /* as a key pressed: the note to play, or the one a half step above it */
         te_press(1u << te_echo_key(&te.r, te.cur), 0);
@@ -17863,11 +17861,11 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "tehitwrong")) {
         te_press(1u << (te_echo_key(&te.r, te.cur) + 1u), 0);
         *got = 1;
-    } else if (!strcmp(what, "tehitstrain")) {  /* the key he strains on (right on a trust round, wrong otherwise) */
+    } else if (!strcmp(what, "tehitstrain")) {  /* (he went first) the key he strains on: right on a trust round, wrong otherwise */
         te_press(1u << te.r.strain, 0);
         *got = 1;
     } else if (!strcmp(what, "terepall")) {     /* every note you play, right */
-        while ((te.ph == TE_SPOT || te.ph == TE_LISTEN) && te.cur < te.end)
+        while ((te.ph == TE_TURN || te.ph == TE_LISTEN) && te.cur < te.end)
             te_press(1u << te_echo_key(&te.r, te.cur), 0);
         *got = 1;
     } else if (!strcmp(what, "teoldsave")) {    /* the settings saved as the record from before gx2 (56 bytes) */

@@ -1,5 +1,5 @@
-# Transpose Echo: the goat's title, a round (the root, his yodel, HUP, his echo up a fourth, the note he strains on), you
-# spot him, he finishes with a yodel, his line, the next round. The root's key is lit: the first root, then the new one.
+# Transpose Echo: the goat's title, a round (his yodel, then the start note rings like a bell and its key lights), you
+# play the whole melody from the start note (its key glows until you do), he tops it with a yodel, his line, the next round.
 wait 600
 tap HOME
 wait 50
@@ -14,33 +14,36 @@ expect teph 0
 expect telvl 1
 expect tetop 0
 expect teage 41
+expect tefit 1
 shot te_title.png
-expect tenotrust 1
 tap PLAY
 wait 100
 expect teph 1
 expect telen 3
-expect teat 2
+expect tespotnow 0
+expect tecur 0
 expect teend 3
-expect teiv 5
-expect tehup 0
 expect tesaid 2
+wait 700
 shot te_yodel.png
-wait 2600
-expect tehup 1
-shot te_hup.png
-wait 1300
-shot te_strain.png
-wait 2500
+wait 1900
+expect telitsong 2
+shot te_bell.png
+wait 900
 expect teph 2
-expect tecur 2
-shot te_spot.png
+expect tedimstart 1
+shot te_turn.png
 expect tehitright 1
+wait 50
+expect teph 2
+expect tecur 1
+shot te_turn2.png
+expect terepall 1
 wait 50
 expect teph 3
 wait 500
 shot te_finish.png
-wait 3000
+wait 1500
 expect teph 4
 expect teprog 1
 expect testreak 1

@@ -30,7 +30,6 @@ wait 3000
 tap PLAY
 wait 100
 expect telen 4
-expect teat 3
 wait 7500
 expect teph 2
 expect tehitwrong 1
@@ -52,4 +51,4 @@ wait 1500
 tap PLAY
 wait 100
 expect telvl 2
-expect teph 1
+expect teph 6
