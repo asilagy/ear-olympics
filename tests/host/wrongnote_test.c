@@ -33,14 +33,18 @@ int main(void)
         CHECK(sum == WN_BAR && n >= 3 && slow, "written bar %u: %u ticks, %u notes", i, sum, n);
     }
     for (level = 1; level <= WN_LEVELS; level++) {
-        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0, fit = 0, fits = 0, home = 0, step = 0, sour = 0, changes = 0, hard = 0, gap = 99, moves = 0, small = 0;
+        uint32_t seen[WN_MAX_BOX] = {0}, rows[256] = {0}, total = 0, clears = 0, run = 0, notes = 0, late = 0, early = 0, fit = 0, fits = 0, home = 0, sort[3] = {0}, changes = 0, hard = 0, moves = 0, small = 0;
         wn_puzzle_t p = {0};
         p.tune = 0xFFu;
+        for (i = 1; i < wn_level(level)->rounds; i++)      /* never two peaks running, and the last round is not one */
+            CHECK(!(WN_ARC[level - 1u][i] == WN_STEP && (WN_ARC[level - 1u][i - 1u] == WN_STEP || i + 1u == wn_level(level)->rounds)), "level %u: round %u", level, i + 1u);
         CHECK(wn_level(level)->rounds >= 3 && wn_level(level)->rounds <= 12, "level %u: rounds", level);
         for (root = WN_ROOT_LO; root <= (uint32_t)WN_ROOT_HI; root++)
             for (seed = 1; seed <= 500; seed++) {
-                uint32_t rng = seed * 7919u + root, k, prev = p.tune, prow = p.row, wrong = 0, box = 0;
+                uint32_t rng = seed * 7919u + root, k, prev = p.tune, prow = p.row, wrong = 0, box = 0, of = 0;
                 const wn_level_t *lv;
+                p.round = (uint8_t)(seed % wn_level(level)->rounds);
+                p.miss = seed % 11u == 0u ? 2u : 0u;
                 wn_generate(level, root, &rng, &p);
                 lv = wn_level(p.row);
                 total++;
@@ -71,13 +75,15 @@ int main(void)
                     if (diff) {
                         box |= 1u << x;
                         CHECK(x < p.nbox, "level %u: box %u", level, x);
-                        if (lv->change != WN_CH_SWAP && lv->change != WN_CH_TIME)
-                            CHECK(wn_change_ok(p.hard ? WN_CH_ANY : lv->change, p.a[k], p.b[k], p.dur[k]), "level %u seed %u: change %d -> %d", level, seed, p.a[k], p.b[k]);
                         seen[x]++;
-                        if (lv->change != WN_CH_SWAP && lv->change != WN_CH_TIME) {
-                            CHECK(p.hard || !(wn_in_scale(p.b[k]) && wn_abs(p.b[k] - p.a[k]) <= 2), "level %u seed %u: a step inside the key", level, seed);
-                            step += wn_in_scale(p.b[k]) && wn_abs(p.b[k] - p.a[k]) <= 2;
-                            sour += !wn_in_scale(p.b[k]);
+                        if (lv->change == WN_CH_NOTE) {
+                            uint32_t in = (uint32_t)wn_in_scale(p.b[k]), d = (uint32_t)wn_abs(p.b[k] - p.a[k]);
+                            uint32_t kd = !in ? WN_OUT : d <= 2u ? WN_STEP : WN_LEAP;
+                            CHECK(wn_change_ok(kd, p.a[k], p.b[k], p.dur[k]), "level %u seed %u: change %d -> %d", level, seed, p.a[k], p.b[k]);
+                            CHECK(kd == p.kind || (lv->wrong > 1u && kd == WN_LEAP), "level %u seed %u: a %u in a %u round", level, seed, kd, p.kind);
+                            CHECK(kd != WN_STEP || !p.bybar || (p.hard && wn_twice(p.nbox, x)), "level %u seed %u: a step in bar %u", level, seed, x + 1u);
+                            sort[kd]++;
+                            of += kd == p.kind;
                             changes++;
                         }
                     }
@@ -99,9 +105,13 @@ int main(void)
                         }
                     CHECK(p.a[p.n - 1u] % 12 == 0, "level %u seed %u: it does not end on do", level, seed);
                 }
-                CHECK(!p.hard || (level >= WN_HARD_LV && gap >= WN_HARD_GAP), "level %u: a hard round after %u others", level, gap);
                 hard += p.hard;
-                gap = p.hard ? 0u : gap + 1u;
+                CHECK(lv->change != WN_CH_NOTE || !p.bad || of, "level %u seed %u: no wrong note of kind %u", level, seed, p.kind);
+                {                         /* the arc: this round's kind, easier after two misses (and one OUT in three leaps) */
+                    uint32_t want = WN_ARC[level - 1u][p.round];
+                    want -= p.miss && want;
+                    CHECK(p.kind == want || (want == WN_OUT && p.kind == WN_LEAP), "level %u round %u: kind %u", level, p.round, p.kind);
+                }
                 CHECK(box == p.bad, "level %u seed %u: the wrong boxes %x, marked %x", level, seed, box, p.bad);
                 if (p.bad)
                     CHECK(wrong == lv->wrong && bits(p.bad) == lv->wrong, "level %u seed %u: %u wrong", level, seed, wrong);
@@ -149,10 +159,9 @@ int main(void)
             }
         for (i = 0; i < (level == 5 || level == 6 || level == 11 ? 4u : 5u); i++)   /* the change lands everywhere */
             CHECK(seen[i] > 0 || (level == 7 && !i), "level %u: box %u never changes", level, i + 1);
-        if (changes) {                   /* the curve: a step inside the key only in a hard round; only out of the key on 5 and 8 */
-            printf("          wrong notes: %u%% out of the key, %u%% a step inside it; %u%% of the rounds are hard\n", sour * 100u / changes, step * 100u / changes, hard * 100u / total);
-            CHECK(level < WN_HARD_LV || step, "level %u: the hard rounds are not hard", level);
-            CHECK((level != 5 && level != 8) || sour == changes, "level %u: %u of %u out of the key", level, sour, changes);
+        if (changes) {
+            printf("          wrong notes: %u%% out of the key, %u%% leap, %u%% a step inside it; %u%% of the rounds are hard\n", sort[WN_OUT] * 100u / changes, sort[WN_LEAP] * 100u / changes, sort[WN_STEP] * 100u / changes, hard * 100u / total);
+            CHECK(sort[WN_OUT] && sort[WN_LEAP] && sort[WN_STEP], "level %u: every kind comes", level);
         }
         if (moves) {
             printf("          melody: %u%% steps and thirds\n", small * 100u / moves);

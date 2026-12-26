@@ -17679,8 +17679,10 @@ int app_expect(const char *what, int *got)
         *got = wn.ph == WN_LISTEN && wn.part ? (int)wn_part_now() + 1 : 0;
     else if (!strcmp(what, "wnnudged"))      /* 1: he has reminded you of PLAY this round */
         *got = (int)wn.nudged;
-    else if (!strcmp(what, "wnsethard"))     /* the next round is a hard one, if the level has them */
-        *got = (int)(wn.p.soft = 255u);
+    else if (!strcmp(what, "wnkind"))        /* this round's wrong note: 0 out of the key, 1 a leap, 2 a step */
+        *got = (int)wn.p.kind;
+    else if (!strcmp(what, "wnmissed"))      /* misses in a row */
+        *got = (int)wn.missed;
     else if (!strcmp(what, "wnhard"))        /* 1: this is a hard round, and he has said so */
         *got = wn.p.hard && wn.line[0] == 'T' && wn.line[5] == 'o';
     else if (!strcmp(what, "wnhush"))        /* 1: the music has stopped for a joke */

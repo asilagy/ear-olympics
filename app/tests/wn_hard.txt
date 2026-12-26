@@ -1,6 +1,6 @@
-# Wrong Note, level 9: a hard round, and he says so before it; never on level 8.
+# Wrong Note, level 5: a hard round comes in the fourth, and he says so; the last one is easy again; two misses in a row make it easier, and he says to press PLAY.
 wait 600
-expect wntopset7 7
+expect wntopset4 4
 tap HOME
 wait 50
 turn PRESET 1
@@ -13,25 +13,42 @@ tap PLAY
 wait 100
 tap PLAY
 wait 100
-expect wnlvl 8
+expect wnlvl 5
+expect wnprogset3 3
 tap PLAY
 wait 100
-expect wnsethard 255
-tap PLAY
-wait 100
-expect wnph 1
-expect wnhard 0
-tap HOME
-wait 100
-expect wntopset8 8
-tap PLAY
-wait 100
-expect wnlvl 9
-tap PLAY
-wait 100
-expect wnsethard 255
+expect wnprogset3 3
 tap PLAY
 wait 100
 expect wnph 1
+expect wnkind 2
 expect wnhard 1
 shot wn_hard.png
+wait 20500
+expect wnhitwrong 1
+wait 20000
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnmissed 1
+expect wnkind 2
+wait 20500
+expect wnhitwrong 1
+wait 20000
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wnph 1
+expect wnmissed 2
+expect wnkind 1
+expect wnhard 0
+shot wn_misses.png
+wait 20500
+expect wnhitright 1
+wait 50
+expect wnph 4
+expect wnmissed 0
+expect wnprog 4

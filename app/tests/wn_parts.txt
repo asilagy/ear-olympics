@@ -24,6 +24,9 @@ shot wn_part_spot.png
 wait 5500
 expect wnnudged 1
 shot wn_part_nudge.png
+wait 14500
+expect wnnudged 2
+shot wn_part_long.png
 tap PLAY
 wait 60
 expect wnph 1

@@ -1,4 +1,4 @@
-# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.312)
+# Wrong Note: the hedgehog's dialogue sheet (DRAFT, 0.55.313)
 
 **Read me.** Every line the hedgehog says in Wrong Note, as it is in `app/eo_wn_game.h`. Status: all lines are drafts
 for review. Lines marked *approved* are the drafts the owner liked in chat on 25 Dec. `#` is filled in with the position or
@@ -24,8 +24,9 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-217 | then | Desk, four notes play | The first time, every note is right. Each note has a number. | draft, 0.55.300 |
 | WN-218 | then | Desk, the third is wrong | The second time, one note is wrong. Did you hear it? | draft, 0.55.300 |
 | WN-219 | then | Desk, waits for key 3 | It was number 3. Press 3. It's the lit key. | draft, 0.55.300 |
-| WN-220 | then | Full body | That's the whole job. You can press it while I'm still playing. I won't be offended. | draft, 0.55.300 |
-| WN-221 | then | Clipboard close-up | If you're not sure, press PLAY. I'll play both again. There's no limit. I looked. | draft, 0.55.300 |
+| WN-361 | then | Desk, waits for PLAY | You can always press PLAY to hear both again. Try it now, if you like. | draft, 0.55.313 |
+| WN-362 | then | Clipboard close-up | Any time. As often as you want. There's no limit. I looked. | draft, 0.55.313 |
+| WN-363 | then | Full body | That's the whole job. You can answer while I'm still playing. I won't be offended. | draft, 0.55.313 |
 | WN-112 | then | Full body | Some people say I'm boring. | owner's line |
 | WN-113 | then | Slow push in, a blink | I say I'm consistent. | owner's line |
 | WN-114 | then | His eyes slide away | I practiced saying that in the mirror. The mirror also seemed tired. | draft |
@@ -65,7 +66,11 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-357 | You think for six seconds: a short melody | Not sure? Press PLAY. I'll play both again. I have nowhere to be. | draft, 0.55.312 |
 | WN-358 | You think for six seconds: a long melody | Not sure? Press PLAY. I'll go two line items at a time. Nobody remembers all of it. | draft, 0.55.312 |
 | WN-359 | PLAY on a long melody | Two line items at a time. The right way, then the other way. PLAY skips ahead. | draft, 0.55.312 |
-| WN-360 | A hard round starts, from level 9 | This one is hard. I'm telling you now, so it isn't awkward later. | draft, 0.55.312 |
+| WN-360 | A hard round starts: a step inside the key, in a long melody (from level 5) | This one is hard. I'm telling you now, so it isn't awkward later. | draft, 0.55.312 |
+| WN-364 | You think for twenty seconds: a short melody | Take your time. PLAY still works. I pressed it myself earlier. | draft, 0.55.313 |
+| WN-365 | You think for twenty seconds: a long melody | PLAY still works. Two line items at a time. I'll wait. I'm good at it. | draft, 0.55.313 |
+| WN-366 | The introduction: you press PLAY | Yes. Like that. The first time is right, the second time is not. | draft, 0.55.313 |
+| WN-367 | A round starts, after two misses in a row | Press PLAY as often as you like. I don't keep a tally. I did, but I shredded it. | draft, 0.55.313 |
 
 ## Right answers
 
@@ -154,7 +159,7 @@ a new "colleague" plays the wrong notes. On level 9 he admits there is no collea
 | WN-131 | then | Clipboard close-up | I've been late once. 2009. I still send them a card. | draft |
 | WN-229 | Level 8 | The rule on his clipboard | Eight line items. About thirty notes. One line item is wrong. | draft, 0.55.300 |
 | WN-133 | then | Thriller tilt | I had to get permission for this one. I gave it to myself. I was very firm. | draft |
-| WN-354 | then | Slow push in, a blink | Nobody can hold thirty notes in their head. I tried. I had to lie down. | draft, 0.55.312 |
+| WN-354 | then | Slow push in, a blink | Nobody can hold thirty notes in their head. I tried. I had to lie down. | approved, 25 Dec |
 | WN-355 | then | Clipboard close-up | So press PLAY and take two line items at a time. There's no limit. | draft, 0.55.312 |
 | WN-230 | Level 9 | The rule on his clipboard | Eight line items. Now two are wrong. You need to find both. | draft, 0.55.300 |
 | WN-356 | then | Clipboard close-up | Some line items come back later. You can check one against the other. | draft, 0.55.312 |
@@ -362,6 +367,8 @@ One-liners with no setup, or lines whose joke moved into a run above. Kept here 
 | WN-209 | Two notes will be wrong. | draft |
 | WN-210 | Two notes will trade places. | draft |
 | WN-213 | Two line items will be wrong. | draft |
+| WN-220 | That's the whole job. You can press it while I'm still playing. I won't be offended. | replaced in 0.55.313: draft, 0.55.300 |
+| WN-221 | If you're not sure, press PLAY. I'll play both again. There's no limit. I looked. | replaced in 0.55.313: draft, 0.55.300 |
 | WN-235 | Also correct. I put it in twice so you'd have a good chance. | replaced in 0.55.301, when the second answer became GRAY |
 
 ## Not used yet

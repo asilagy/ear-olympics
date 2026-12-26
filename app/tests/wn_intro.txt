@@ -75,32 +75,44 @@ wait 100
 expect wntalk 6
 wait 2000
 shot wn_intro_7.png
-key 7 down
-wait 30
-key 7 up
-wait 100
+# (PLAY: he plays both again, and goes on by himself)
+tap PLAY
+wait 1350
+expect wntalk 6
+expect wnplay 1
+shot wn_intro_again.png
+wait 2950
+expect wntalk 6
+expect wnplay 2
+wait 2600
 expect wntalk 7
-wait 1300
-shot wn_intro_8.png
+shot wn_intro_7b.png
 key 7 down
 wait 30
 key 7 up
 wait 100
 expect wntalk 8
 wait 1300
-shot wn_intro_9.png
+shot wn_intro_8.png
 key 7 down
 wait 30
 key 7 up
 wait 100
 expect wntalk 9
 wait 1300
-shot wn_intro_10.png
+shot wn_intro_9.png
 key 7 down
 wait 30
 key 7 up
 wait 100
 expect wntalk 10
+wait 1300
+shot wn_intro_10.png
+key 7 down
+wait 30
+key 7 up
+wait 100
+expect wntalk 11
 wait 1300
 shot wn_intro_11.png
 expect wnbeat 0
@@ -108,7 +120,7 @@ key 7 down
 wait 30
 key 7 up
 wait 100
-expect wntalk 11
+expect wntalk 12
 expect wnbeat 1
 wait 1300
 shot wn_intro_12.png
@@ -116,7 +128,7 @@ key 7 down
 wait 30
 key 7 up
 wait 100
-expect wntalk 12
+expect wntalk 13
 wait 1300
 shot wn_intro_13.png
 key 7 down

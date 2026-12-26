@@ -20,16 +20,9 @@
 #define WN_OFF_LO (-5)                   /* a melody stays within a fifth below the root and an octave above */
 #define WN_OFF_HI 12
 
-/* What changes. How easy a wrong note is to notice: out of the key is easiest, a leap is next, and a step to another note of the
- * key is hardest (it still sounds like a tune). So a wrong note never moves by a step, unless that takes
- * it out of the key, and where the melody gets longer the wrong note is as plain as it can be. The exception is a hard round,
- * here and there from level 9, and he says so first (owner, 25 Dec). */
-enum {
-    WN_CH_JUMP,                          /* a note jumps a third or more, in the key */
-    WN_CH_SOUR,                          /* a note slips a semitone out of the key, and it is not a short one */
-    WN_CH_PLAIN,                         /* either of these */
-    WN_CH_ANY,                           /* or a step inside the key as well: only in the rare hard round */
-    WN_CH_SWAP,                          /* two notes trade places, a third or more apart */
+enum {                                   /* what changes */
+    WN_CH_NOTE,                          /* a note is another note: how far, see WN_ARC */
+    WN_CH_SWAP,                          /* two notes trade places */
     WN_CH_TIME                           /* a note comes early or late */
 };
 
@@ -44,21 +37,43 @@ typedef struct {
 
 /* One new thing per level (owner, 24 and 25 Dec). Up to 2 bars the boxes are notes; 4 and 8 bars, they are bars. */
 static const wn_level_t WN_LV[WN_LEVELS] = {
-    /* 1*/ {0, WN_CH_JUMP, 1, 0, 0, 5},  /* a tune you know, one wrong note */
-    /* 2*/ {2, WN_CH_PLAIN, 1, 0, 0, 6},   /* his own melody, uneven rhythm */
-    /* 3*/ {2, WN_CH_PLAIN, 2, 0, 0, 6},   /* two wrong notes */
+    /* 1*/ {0, WN_CH_NOTE, 1, 0, 0, 5},  /* a tune you know, one wrong note */
+    /* 2*/ {2, WN_CH_NOTE, 1, 0, 0, 6},   /* his own melody, uneven rhythm */
+    /* 3*/ {2, WN_CH_NOTE, 2, 0, 0, 6},   /* two wrong notes */
     /* 4*/ {2, WN_CH_SWAP, 2, 0, 0, 6},  /* two notes traded places */
-    /* 5*/ {4, WN_CH_SOUR, 1, 0, 0, 5},   /* a long melody: which bar? */
-    /* 6*/ {4, WN_CH_PLAIN, 1, 1, 0, 6},   /* sometimes nothing is wrong */
+    /* 5*/ {4, WN_CH_NOTE, 1, 0, 0, 5},   /* a long melody: which bar? */
+    /* 6*/ {4, WN_CH_NOTE, 1, 1, 0, 6},   /* sometimes nothing is wrong */
     /* 7*/ {2, WN_CH_TIME, 1, 0, 0, 6},  /* the timing is wrong, not the note */
-    /* 8*/ {8, WN_CH_SOUR, 1, 0, 0, 4},   /* 8 bars, about 30 notes */
-    /* 9*/ {8, WN_CH_PLAIN, 2, 0, 0, 4},   /* 8 bars, two of them wrong */
-    /*10*/ {0, WN_CH_PLAIN, 1, 0, 1, 6},   /* the root moves */
-    /*11*/ {4, WN_CH_SOUR, 1, 0, 1, 5},   /* the root moves on a long melody */
-    /*12*/ {0, WN_CH_ANY, 1, 0, 0, 8},   /* the final inspection: each round is one of the levels in WN_MIX */
+    /* 8*/ {8, WN_CH_NOTE, 1, 0, 0, 4},   /* 8 bars, about 30 notes */
+    /* 9*/ {8, WN_CH_NOTE, 2, 0, 0, 4},   /* 8 bars, two of them wrong */
+    /*10*/ {0, WN_CH_NOTE, 1, 0, 1, 6},   /* the root moves */
+    /*11*/ {4, WN_CH_NOTE, 1, 0, 1, 5},   /* the root moves on a long melody */
+    /*12*/ {0, WN_CH_NOTE, 1, 0, 0, 8},   /* the final inspection: each round is one of the levels in WN_MIX */
 };
-#define WN_HARD_LV 9u                    /* from this level a round is hard here and there: */
-#define WN_HARD_GAP 3u                   /* never before this many others */
+
+/* A level has its ups and downs (owner, 25 Dec: flat gets boring; a game has easy and hard moments). What each round's wrong note
+ * does, in order: it warms up, climbs, peaks in the last round but one or before, and lets you breathe.
+ *   OUT    it slips a semitone out of the key: the easiest, you hear it even in a tune you don't know (one in three leaps instead)
+ *   LEAP   it leaps a third to a fifth, and stays in the key
+ *   STEP   it moves one step, and stays in the key: fine in a short tune you can sing. In a long one it is a hard round: he says so
+ *          first, and the wrong bar is one that comes back, so the melody itself gives it away
+ * Two trading places: OUT and LEAP a third or more apart, STEP next to each other. With two wrong notes only the first one is so;
+ * the other leaps. */
+enum { WN_OUT, WN_LEAP, WN_STEP };
+static const uint8_t WN_ARC[WN_LEVELS][8] = {
+    /* 1*/ {WN_LEAP, WN_OUT, WN_LEAP, WN_STEP, WN_LEAP},
+    /* 2*/ {WN_LEAP, WN_OUT, WN_STEP, WN_LEAP, WN_STEP, WN_LEAP},
+    /* 3*/ {WN_OUT, WN_LEAP, WN_STEP, WN_LEAP, WN_STEP, WN_OUT},
+    /* 4*/ {WN_LEAP, WN_LEAP, WN_STEP, WN_LEAP, WN_STEP, WN_LEAP},
+    /* 5*/ {WN_OUT, WN_LEAP, WN_LEAP, WN_STEP, WN_OUT},
+    /* 6*/ {WN_LEAP, WN_OUT, WN_LEAP, WN_STEP, WN_LEAP, WN_LEAP},
+    /* 7*/ {WN_LEAP, WN_LEAP, WN_LEAP, WN_LEAP, WN_LEAP, WN_LEAP},   /* (the timing: no notes change) */
+    /* 8*/ {WN_OUT, WN_LEAP, WN_STEP, WN_LEAP},
+    /* 9*/ {WN_OUT, WN_LEAP, WN_STEP, WN_LEAP},
+    /*10*/ {WN_LEAP, WN_OUT, WN_STEP, WN_LEAP, WN_STEP, WN_LEAP},
+    /*11*/ {WN_OUT, WN_LEAP, WN_LEAP, WN_STEP, WN_LEAP},
+    /*12*/ {WN_LEAP, WN_STEP, WN_OUT, WN_LEAP, WN_STEP, WN_LEAP, WN_STEP, WN_LEAP},
+};
 static const uint8_t WN_MIX[7] = {3, 4, 6, 7, 9, 10, 11};
 
 static inline const wn_level_t *wn_level(uint32_t level)   /* 1-based, clamped */
@@ -106,7 +121,8 @@ typedef struct {
     uint8_t root1, root2;                /* the keys of the two plays' roots (the same unless the level shifts) */
     uint8_t tune;                        /* which tune (0xFF: one of his own). This, row and dry carry over to the next puzzle */
     uint8_t open;                        /* how his melody opens (WN_OPEN, from 1; 0: none yet) */
-    uint8_t hard, soft;                  /* a hard round: a wrong note may be a step inside the key; and the rounds since the last one */
+    uint8_t round, miss;                 /* set before a puzzle is made: how many rounds of the level are found, and misses in a row (two or more: it gets a step easier) */
+    uint8_t kind, hard;                  /* this round's wrong note (WN_OUT, ...); and it is a hard one: a step in a long melody */
     uint8_t dry;                         /* rounds since the last ALL CLEAR */
 } wn_puzzle_t;
 
@@ -209,15 +225,14 @@ static inline void wn_gen(uint32_t bars, uint32_t *rng, wn_puzzle_t *p)
     wn_bar(p, 7, WN_ANSWER[w].len, WN_ANSWER[w].home, 4u, 0);
 }
 
-static inline int wn_change_ok(uint32_t change, int32_t was, int32_t now, uint32_t len)   /* may this note (len: its length) become that one? */
+static inline int wn_change_ok(uint32_t kind, int32_t was, int32_t now, uint32_t len)   /* may this note (len: its length) become that one? */
 {
     int32_t d = wn_abs(now - was);
-    int sour = d == 1 && !wn_in_scale(now) && (len >= 2u || change == WN_CH_ANY), jump = wn_in_scale(now) && d >= 3 && d <= (change == WN_CH_JUMP ? 9 : 7);
     if (now == was || now < WN_OFF_LO || now > WN_OFF_HI)
         return 0;
-    if (change == WN_CH_ANY)
-        return sour || (wn_in_scale(now) && d <= 7);
-    return (sour && change != WN_CH_JUMP) || (jump && change != WN_CH_SOUR);
+    if (kind == WN_LEAP)
+        return wn_in_scale(now) && d >= 3 && d <= 7;
+    return len >= 2u && (kind == WN_STEP ? wn_in_scale(now) && d <= 2 : !wn_in_scale(now) && d == 1);   /* (never on a short note, in passing) */
 }
 
 static inline uint32_t wn_box(const wn_puzzle_t *p, uint32_t i)   /* the box a note is in */
@@ -225,12 +240,17 @@ static inline uint32_t wn_box(const wn_puzzle_t *p, uint32_t i)   /* the box a n
     return p->bybar ? p->at[i] / WN_BAR : i;
 }
 
+static inline int wn_twice(uint32_t bars, uint32_t b)   /* does this bar of a long melody come more than once, note for note? (see wn_gen) */
+{
+    return bars == 4u ? b == 0u || b == 2u : b == 0u || b == 2u || b == 3u || b >= 6u;
+}
+
 /* Build a puzzle for a level: the melody, the change, the roots. p carries over from the puzzle before (start it with tune
  * 0xFF and the rest 0), so the same tune or the same mixed rule never comes twice running. */
 static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_puzzle_t *p)
 {
     const wn_level_t *lv;
-    uint32_t i, left, tries, change, last = level >= WN_LEVELS;
+    uint32_t i, left, tries, change, kind, last = level >= WN_LEVELS;
     if (last) {            /* the final inspection: one level's rule at a time */
         uint32_t m = WN_MIX[eo_rng(rng) % sizeof WN_MIX];
         while (m == p->row)
@@ -240,17 +260,13 @@ static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_
     lv = wn_level(level);
     p->row = (uint8_t)level;
     change = lv->change;
+    kind = WN_ARC[last ? WN_LEVELS - 1u : level - 1u][p->round & 7u];
+    if (p->miss >= 2u && kind != WN_OUT)
+        kind--;
+    if (change == WN_CH_NOTE && kind == WN_OUT && eo_rng(rng) % 3u == 0u)
+        kind = WN_LEAP;
+    p->kind = (uint8_t)kind;
     p->hard = 0;
-    if (change == WN_CH_SOUR || change == WN_CH_PLAIN) {
-        if (last || level >= WN_HARD_LV) {
-            if (p->soft == 255u || (p->soft >= WN_HARD_GAP && (eo_rng(rng) & 1u))) {   /* (255: a test asks for one) */
-                p->hard = 1;
-                p->soft = 0;
-                change = WN_CH_ANY;
-            } else if (p->soft < 254u)
-                p->soft++;
-        }
-    }
     if (root < (uint32_t)WN_ROOT_LO || root > (uint32_t)WN_ROOT_HI)
         root = (uint32_t)WN_ROOT_LO;
     p->root1 = p->root2 = (uint8_t)root;
@@ -292,14 +308,13 @@ static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_
         }
         p->dry++;
     }
+    p->hard = change == WN_CH_NOTE && kind == WN_STEP && p->bybar;
     left = lv->wrong;
     for (tries = 0; left && tries < 20000u; tries++) {   /* (every melody has an answer: see the test) */
         uint32_t k = eo_rng(rng) % p->n, x = wn_box(p, k);
         int32_t was = p->a[k], now = was + (int32_t)(eo_rng(rng) % 19u) - 9;
         if (p->bad >> x & 1u)
             continue;
-        if (change == WN_CH_PLAIN && (eo_rng(rng) & 1u))
-            now = was + ((eo_rng(rng) & 1u) ? 1 : -1);   /* (as many slips out of the key as leaps) */
         if (change == WN_CH_TIME) {  /* late: it starts a tick after its place; early: a tick before, into the end of the note before it */
             int32_t late = (int32_t)(eo_rng(rng) & 1u);
             if (!k || (late ? p->dur[k] < 2u : (uint32_t)p->at[k - 1u] + 2u > p->at[k]))
@@ -308,14 +323,15 @@ static inline void wn_generate(uint32_t level, uint32_t root, uint32_t *rng, wn_
             p->td = late ? 1 : -1;
         } else if (change == WN_CH_SWAP) {
             uint32_t j = eo_rng(rng) % p->n;
-            if (j == k || wn_abs(p->a[j] - was) < 3)
+            int32_t far = wn_abs(p->a[j] - was);
+            if (!far || (kind == WN_STEP ? far > 2 : far < 3))
                 continue;
             p->b[k] = p->a[j];
             p->b[j] = (int8_t)was;
             p->bad |= (uint8_t)(1u << j);
             left--;
         } else {
-            if (!wn_change_ok(change, was, now, p->dur[k]))
+            if (!wn_change_ok(left == lv->wrong ? kind : (uint32_t)WN_LEAP, was, now, p->dur[k]) || (p->hard && left == lv->wrong && !wn_twice(p->nbox, x)))
                 continue;
             p->b[k] = (int8_t)now;
         }

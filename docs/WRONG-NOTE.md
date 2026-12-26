@@ -1,6 +1,6 @@
-# Wrong Note: design draft (0.55.312)
+# Wrong Note: design draft (0.55.313)
 
-**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.312 is checked in the host simulator and builds for the device, but
+**Status: DRAFT.** The version on `claude/intro-retime`. 0.55.313 is checked in the host simulator and builds for the device, but
 has not run on an FM-1 yet. Every choice marked *default* is a placeholder for the owner to keep or change.
 
 Wrong Note is the hedgehog inspector's game: error detection in a melody. It sits in the Mi compilation (melody and
@@ -88,10 +88,32 @@ on the keyboard to judge it by. The question is now always the same: what change
 | 11 | The root moves on a long melody | 4 bars | Bars | 5 |
 | 12 | His recital (the final inspection): each round is the rule of level 3, 4, 6, 7, 9, 10 or 11, never the same twice running. He says which | | | 8 |
 
-**How plain the wrong note is (0.55.312, owner, 25 Dec).** A wrong note never moves by a step unless that takes it out of the key. It
-either slips a semitone out of the key, on a note that is not a short one, or leaps a third to a fifth inside the key. Where the
-melody gets longer (levels 5 and 8) it is always out of the key. A step inside the key, the hardest to hear, comes only in a *hard
-round*: about one in seven from level 9, never two close together, and he says so first. Traded notes are a third or more apart.
+**Ups and downs inside a level (0.55.313, owner, 25 Dec).** Flat gets boring, so each round of a level has its own kind of wrong note
+(`WN_ARC`): it warms up, climbs, peaks near the end, and the last round lets you breathe.
+
+| Kind | What it does | Where it is fair |
+|---|---|---|
+| OUT | Slips a semitone out of the key. The easiest: you hear it even in a tune you don't know, so it is rare, and one in three leaps instead | Warm-ups, a breather |
+| LEAP | Leaps a third to a fifth, inside the key | Anywhere |
+| STEP | Moves one step, inside the key | A short tune you can sing. In a long one it is a *hard round*, and the wrong bar is one that comes back |
+
+| Level | Round by round (O out, L leap, **S** step) |
+|---|---|
+| 1 | L O L **S** L |
+| 2 | L O **S** L **S** L |
+| 3 (the first of the two; the other leaps) | O L **S** L **S** O |
+| 4 (trades: S is two notes next to each other, else a third or more apart) | L L **S** L **S** L |
+| 5 | O L L **S** O |
+| 6 | L O L **S** L L |
+| 7 | only the timing changes |
+| 8 | O L **S** L |
+| 9 | O L **S** L |
+| 10 | L O **S** L **S** L |
+| 11 | O L L **S** L |
+| 12 | L **S** O L **S** L **S** L |
+
+A hard round comes from level 5, and he says so first. After two misses in a row the round gets one kind easier, until you find one.
+Nobody is told.
 On level 6 at least one round in four is all clear. Each new level opens with its rule, close up on his clipboard, and a second thought. Only
 first tries count. The rounds per level are defaults.
 
@@ -191,8 +213,12 @@ either: "I can hear myself now. Please put it back." It is back with the next me
 
 **Two bars at a time (0.55.312, owner's idea).** Nobody holds thirty new notes in their head, so on a long melody PLAY goes two bars at a
 time: the right way, then the other way, then the next two. PLAY again skips ahead, and you can answer at any time. He offers it when level 5
-and level 8 start, and again if you think for six seconds (three rounds a level at the most, and not once you have used it). Where the root
+and level 8 start. Where the root
 moves (level 11), PLAY still plays the whole thing.
+
+**When he mentions PLAY (0.55.313, owner's idea).** In the introduction he asks you to try it: PLAY, and he plays both again. After that: if you
+think for six seconds (three rounds a level at the most, and not once you have used it); if you think for twenty, always; and at the
+start of a round after two misses in a row.
 
 **His opinions (0.55.310, owner's idea).** He gives reviews nobody asked for. On level 2 the first melody was "so-so. Average." Then: "I wrote it."
 Five more are among the chats between melodies, from level 3 on.
