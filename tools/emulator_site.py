@@ -43,17 +43,18 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     (out / "install").mkdir(parents=True)
     (out / "install" / "index.html").write_text(CLOSED, encoding="utf-8")
-    landing = out / "_landing.md"
-    landing.write_text((APP / "site" / "landing.md").read_text(encoding="utf-8").replace("{{VERSION}}", version),
-                       encoding="utf-8")
-    make_site.page(landing, out / "index.html", conf, True)
-    landing.unlink()
+    # the front page is written by hand (app/site/index.html, with its clips, pictures and lettering); landing.md is the
+    # older text, which fm1-base's own site builder still reads
+    front = (APP / "site" / "index.html").read_text(encoding="utf-8").replace("{{VERSION}}", version)
+    (out / "index.html").write_text(front, encoding="utf-8")
     shutil.copytree(APP / "site" / "img", out / "img")
+    shutil.copytree(APP / "site" / "clips", out / "clips")
     (out / "manual").mkdir()
     make_site.page(APP / "docs" / "MANUAL.md", out / "manual" / "index.html", conf, False)
     shutil.copytree(APP / "docs" / "img", out / "manual" / "img")
     shutil.copytree(APP / "build" / "emu", out / "emu", ignore=shutil.ignore_patterns("o2", "web"))
     shutil.copytree(BASE / "web" / "fonts", out / "fonts")
+    shutil.copytree(APP / "site" / "fonts", out / "fonts", dirs_exist_ok=True)
     if (APP / "web" / "words").is_dir():
         shutil.copytree(APP / "web" / "words", out / "words")
     for p, html in make_site.tool_pages(APP, conf).items():

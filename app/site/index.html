@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ear Olympics</title>
+<meta name="claude:search" content="Front page of Ear Olympics, an ear-training arcade for the M-VAVE FM-1. Twelve small music games, each hosted by an odd pixel-art character, with a playable clip and a short blurb for each, plus the story prologue video. Black page with rainbow lettering and bright colour bands.">
+<meta name="description" content="Ear Olympics is an ear-training arcade for the M-VAVE FM-1: twelve small games, hosted by a cast who are brilliant at music and hopeless at everything else. Play it in your browser.">
+<meta property="og:title" content="Ear Olympics">
+<meta property="og:description" content="Twelve ear-training games, twelve odd hosts. Play it in your browser.">
+<meta property="og:image" content="https://asilagy.github.io/ear-olympics/img/title-art.png">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face{font-family:Titan;src:url(fonts/TitanOne-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/Barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/Barlow-600.woff2) format("woff2");font-display:swap}
+/* the colours are the title screen's own letters; one look, day and night */
+:root{color-scheme:dark;--red:#ff4136;--orange:#ff8a00;--yellow:#ffd60a;--green:#5cf64a;--cyan:#1fd8ff;--blue:#1f8bff;--violet:#b65cff;--pink:#ff62cf}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#000;color:#fff;font:400 18px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Titan,"Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,5vw,52px)}
+p{margin:0}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px #000}
+.skip{position:absolute;left:16px;top:-100px;background:#fff;color:#000;padding:10px 16px;z-index:2}
+.skip:focus{top:0}
+.in{max-width:1160px;margin-inline:auto;padding-inline:max(20px,4vw)}
+
+/* first screen */
+.hero{text-align:center;padding-block:20px 56px}
+.hero img{display:block;width:min(100%,680px,78vh);height:auto;margin:0 auto 12px}
+.hero p{font-size:clamp(19px,2.2vw,23px);max-width:34em;margin-inline:auto;text-wrap:pretty}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:26px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:8px 26px;border-radius:999px;font-weight:600;font-size:19px;text-decoration:none;background:var(--yellow);color:#000}
+.btn.quiet{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.btn:hover{background:#fff;color:#000}
+
+/* the prologue */
+.film{padding-block:64px;background:linear-gradient(#000,#251c5e 45%,#8a4a78)}
+.film .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:clamp(24px,5vw,72px);align-items:center}
+.film p{margin-top:16px;max-width:26em}
+.film video{width:100%;aspect-ratio:1;display:block;background:#000;border-radius:14px}
+
+.part{padding-block:72px 40px}
+.part p{margin-top:14px;max-width:38em;font-size:20px}
+
+/* a game: a band in its own colour */
+.game{background:var(--bg);color:var(--ink);padding-block:clamp(36px,5vw,64px)}
+.game .in{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.game:nth-of-type(even) .in{grid-template-columns:minmax(0,1fr) minmax(0,440px)}
+.game:nth-of-type(even) .clip{order:2}
+.who{font-weight:600;margin-top:8px}
+.say{margin-top:18px;font-size:clamp(20px,2.1vw,24px);line-height:1.4;max-width:25em;text-wrap:pretty}
+.learn{margin-top:18px;max-width:32em}
+.learn b{font-weight:600}
+.note{margin-top:8px;max-width:32em;opacity:.85}
+
+/* a clip, in the FM-1's square screen */
+.clip{position:relative;background:#111;border-radius:16px;padding:10px}
+.clip video{display:block;width:100%;aspect-ratio:1;border-radius:7px;background:#000}
+.snd{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:8px;background:#2a2a2a;color:#fff;font:600 16px Barlow,Arial,sans-serif;cursor:pointer}
+.snd:hover{background:#444}
+.snd[aria-pressed=true]{background:var(--yellow);color:#000}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:44px 32px;padding-block:72px}
+.lead{grid-column:span 2;align-self:center}
+.lead p{margin-top:16px;font-size:clamp(20px,2.1vw,24px);line-height:1.45;max-width:29em}
+.grid h3{font-size:27px;color:var(--c)}
+.grid .clip{margin-bottom:18px}
+.grid .who{margin-top:4px}
+.grid .say{font-size:18px;margin-top:10px}
+.grid .learn{margin-top:10px;font-size:17px}
+
+.end{background:var(--yellow);color:#000;padding-block:64px;text-align:center}
+.end p{margin:14px auto 0;max-width:36em}
+.end .btn{background:#000;color:#fff}
+.end .btn:hover{background:#fff;color:#000}
+footer{padding-block:36px 48px;font-size:16px;color:#cfcfcf}
+footer p+p{margin-top:8px}
+@media(max-width:760px){
+ .lead{grid-column:auto}
+ .film .in,.game .in,.game:nth-of-type(even) .in{grid-template-columns:minmax(0,1fr)}
+ .game:nth-of-type(even) .clip{order:0}
+ .part{padding-block:56px 32px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#games">Skip to the games</a>
+
+<header class="hero in">
+<h1><img src="img/title-art.png" width="1000" height="833" alt="Ear Olympics"></h1>
+<p>Twelve ear-training games for the M-VAVE FM-1, hosted by a cast who are brilliant at music and hopeless at everything else.</p>
+<div class="go"><a class="btn" href="emu/">Play it in your browser</a><a class="btn quiet" href="#prologue">Watch the prologue</a></div>
+</header>
+
+<section class="film" id="prologue">
+<div class="in">
+<div>
+<h2>How it all began</h2>
+<p>A long time ago, before games, there was just space, and silence. Then, for no reason at all, a note.</p>
+<p>Three and a half minutes. Sound on, please. It’s an ear-training game.</p>
+</div>
+<video controls playsinline preload="none" poster="img/prologue.jpg" src="clips/prologue.mp4" aria-label="The Ear Olympics prologue"></video>
+</div>
+</section>
+
+<main id="games">
+<div class="part in">
+<h2 style="color:var(--green)">Start here</h2>
+<p>The four most developed games. Every question starts from a root note, so you learn how notes sit against each other. If you miss, you hear the right answer.</p>
+</div>
+
+<section class="game" style="--bg:#d99a72;--ink:#1d0f08">
+<div class="in">
+<div class="clip"><video data-clip="van" aria-label="Van plays a retro videogame on his TV and says the couch is nine steps away"></video></div>
+<div>
+<h2>Name That Interval</h2>
+<p class="who">with Van, an alien surveyor</p>
+<p class="say">“Sup. I measure how far apart things are. Mostly me and the snacks. I play two notes, you tell me the distance. Or we just watch TV. No rush, dude.”</p>
+<p class="learn"><b>You learn</b> intervals: first which note is higher, then the name of the distance between them.</p>
+</div>
+</div>
+</section>
+
+<section class="game" style="--bg:#5b2fa8;--ink:#fff">
+<div class="in">
+<div class="clip"><video data-clip="pitch" aria-label="SpeakHer streams a baroque song in a powdered wig while the chat scrolls"></video></div>
+<div>
+<h2>Pitch Please</h2>
+<p class="who">with SpeakHer, a drive-through speaker who streams now</p>
+<p class="say">“oh! hi! welcome to the stream. i play a note, you play it back, and there’s a whole song under us. i was a menu for 9 hours today. please stay”</p>
+<p class="learn"><b>You learn</b> to feel where a note sits in a key, and which one sounds like home.</p>
+</div>
+</div>
+</section>
+
+<section class="game" style="--bg:#12808c;--ink:#fff">
+<div class="in">
+<div class="clip"><video data-clip="simone" aria-label="Simoné the goldfish sees herself in her crystal ball, then the notes appear as words"></video></div>
+<div>
+<h2>Simoné Says</h2>
+<p class="who">with Simoné, a goldfish clairvoyant</p>
+<p class="say">“Four notes, my darling, one more every round.<br>Play Simoné back every drip, every sound.<br>The future is clear, and the water is blue.<br>Simoné remembers it all. …Who are you?”</p>
+<p class="learn"><b>You learn</b> musical memory: holding on to a longer and longer line of notes.</p>
+<p class="note">More levels and challenges may come later.</p>
+</div>
+</div>
+</section>
+
+<section class="game" style="--bg:#ff8a00;--ink:#1c0d00">
+<div class="in">
+<div class="clip"><video data-clip="copycat" aria-label="Meow sings, you sing it back, and Meow puts on sunglasses for a level up"></video></div>
+<div>
+<h2>Copycat</h2>
+<p class="who">with Meow, a cat with perfect pitch</p>
+<p class="say">“I sing. You play it back. Three notes. A kitten could do it. I was that kitten. I have perfect pitch, by the way. You’ll be hearing about that.”</p>
+<p class="learn"><b>You learn</b> to play a melody by ear, from three notes up to a root that moves.</p>
+<p class="note">A very basic game, but its 34 levels are carefully thought out.</p>
+</div>
+</div>
+</section>
+
+<div class="part in">
+<h2 style="color:var(--cyan)">Coming along</h2>
+<p>Still a work in progress, but it’s getting there.</p>
+</div>
+
+<section class="game" style="--bg:#cfc8b4;--ink:#1b1a16">
+<div class="in">
+<div class="clip"><video data-clip="wrong" aria-label="The hedgehog says: Some people say I'm boring. I say I'm consistent."></video></div>
+<div>
+<h2>Wrong Note</h2>
+<p class="who">with the hedgehog, an inspector</p>
+<p class="say">“Hello. I will play a short melody two times. The second time, one note is wrong. Please report its number. I hope this blurb finds you well. Regards.”</p>
+<p class="learn"><b>You learn</b> to catch the one note that changed in a melody.</p>
+</div>
+</div>
+</section>
+
+<div class="grid in" id="alpha">
+<div class="lead">
+<h2 style="color:var(--pink)">Pre-alpha</h2>
+<p>These seven say IN DEVELOPMENT in the game, and they mean it. They’re rough first versions, with odd difficulty and placeholder dialogue. I’m still working out what each one is at heart, and how to make it fun and challenging, so expect drastic changes.</p>
+</div>
+</div>
+</main>
+
+<section class="end">
+<div class="in">
+<h2>Your turn</h2>
+<p>The browser version runs the same code as the FM-1, with sound, so you don’t need one to play. A MIDI keyboard works too. Installing on a real FM-1 isn’t open yet.</p>
+<div class="go"><a class="btn" href="emu/">Play it in your browser</a></div>
+</div>
+</section>
+
+<footer class="in">
+<p>Version {{VERSION}}. <a href="https://github.com/asilagy/ear-olympics">Source on GitHub</a>, under MPL-2.0. <a href="manual/">Manual</a> (Copycat only, so far).</p>
+<p>Built on fm1-base and felucca-bsp, which come from Felucca by Leo Kuroshita, Hügelton Instruments.</p>
+<p>M-VAVE and FM-1 are trademarks of their owners. Ear Olympics is not affiliated with M-VAVE.</p>
+</footer>
+
+<script>
+{
+const alpha=[
+ ["dogtor","Chord Dogtor","Dr. Diggie, a very serious dog in a white coat","“The patient is a chord. Major is stable. Minor is under the weather. Listen closely and give me your diagnosis. I’m fine. This is my third coffee.”","to tell chords apart by how they feel.","--cyan","Dr. Diggie hears a wrong diagnosis, then a right one"],
+ ["detective","Chord Detective","a raccoon in a trench coat","“You. Over here. Same chords, same order, EVERY song. Coincidence? Pick the right ones out of the lineup. Trust no one. Except you. Probably.”","to recognize whole chord progressions, like I IV V.","--red","The raccoon shouts AND YOU'RE RIGHT"],
+ ["tuna","Tuna Tuner","a bear who’d rather not hurt anyone","“I tuned my line myself. It’s perfect. Could you check it? If it wobbles, turn the knob, gently. And tell the tuna I’m sorry.”","to tune by ear, by listening for the wobble to stop.","--orange","The bear serenades a suffering tuna, out of tune"],
+ ["beep","Beep Sweep","a crab with a metal detector","“Namaste, friend. Hold this tone in your heart. When the beach sings it back, dig. A bottle cap is treasure too. I’m doing great, by the way.”","to remember one pitch and spot it when it returns.","--yellow","The crab digs up an unhappy jellyfish"],
+ ["tweet","Tweet Sheet","three birds on a wire","“I’m a dog. I guard the music.” “I’m a fish. The wires are my river.” “Horse. Read us left to right.”","to read notes on a treble staff.","--blue","Three birds sing the notes on the telephone wires"],
+ ["snail","Scale Racer","THE Swift, a snail","“I race up a scale, you name the road. Major’s the beach. Minor’s the woods. I already know which. I got there yesterday. Go go go.”","to tell scales and modes apart by their mood.","--green","The snail takes a turbo lap, then repeats it at snail speed"],
+ ["goat","Transpose Echo","a goat who never skips yodel day","“I yodel a tune. A bell gives you a new first note. Same shape, new spot. It’s cardio for your ears. My vocal age is 41 and dropping.”","to move a melody to a new starting note.","--violet","The goat commits to a wrong note and the mountain corrects him"]
+];
+document.getElementById("alpha").insertAdjacentHTML("beforeend",alpha.map(([id,name,who,say,learn,c,alt])=>
+ `<article style="--c:var(${c})"><div class="clip"><video data-clip="${id}" aria-label="${alt}"></video></div><h3>${name}</h3><p class="who">with ${who}</p><p class="say">${say}</p><p class="learn"><b>You learn</b> ${learn}</p></article>`).join(""));
+
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const clips=[...document.querySelectorAll("video[data-clip]")],film=document.querySelector(".film video");
+const quiet=v=>{v.muted=true;v._b.setAttribute("aria-pressed","false");v._b.textContent="Play with sound"};
+const go=v=>v.play().catch(()=>{});
+for(const v of clips){
+ const id=v.dataset.clip,b=v._b=document.createElement("button");
+ v.muted=v.loop=v.playsInline=true;v.preload="none";v.poster=`img/${id}.jpg`;v.src=`clips/${id}.mp4`;
+ b.type="button";b.className="snd";b.id="snd-"+id;v.after(b);quiet(v);
+ b.setAttribute("aria-label",`Sound for this clip: ${v.getAttribute("aria-label")}`);
+ b.onclick=()=>{
+  if(!v.muted){quiet(v);if(still)v.pause();return}
+  clips.forEach(quiet);film.pause();
+  v.muted=false;v.currentTime=0;b.setAttribute("aria-pressed","true");b.textContent="Mute";go(v);
+ };
+}
+film.addEventListener("play",()=>clips.forEach(quiet));
+/* a clip runs while it's on screen, and goes quiet when it leaves */
+const io=new IntersectionObserver(es=>{for(const e of es){const v=e.target;if(e.isIntersecting){if(!still)go(v)}else{v.pause();quiet(v)}}},{threshold:.35});
+clips.forEach(v=>io.observe(v));
+}
+</script>
+</body>
+</html>
