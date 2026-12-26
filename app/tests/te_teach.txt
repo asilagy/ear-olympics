@@ -1,0 +1,40 @@
+# Transpose Echo: a miss. You play the wrong note; he trusts his spotter and belts the rest of the phrase from it, ending
+# in a bleat; then the mountain answers with the real echo, quieter, its keys lit; then any key starts a new round, and
+# the missed one does not count. His vocal age goes up three.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+expect tenotrust 1
+tap PLAY
+wait 100
+expect teph 1
+wait 6500
+expect teph 2
+expect tehitwrong 1
+wait 50
+expect teph 5
+expect testep 0
+expect teage 44
+expect testreak 0
+wait 300
+shot te_belt.png
+wait 500
+shot te_baaa.png
+wait 1500
+expect testep 1
+expect tevol 55
+wait 200
+shot te_echo.png
+expect telitsong 6
+wait 1500
+expect testep 2
+shot te_after_miss.png
+expect teprog 0
+tap PLAY
+wait 100
+expect teph 1
+expect teprog 0

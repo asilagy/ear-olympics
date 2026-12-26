@@ -1,0 +1,37 @@
+# Transpose Echo, level 3: a trust round. He strains on a note he actually had right; you play the same note, and that
+# is right. (A round he gets wrong: the note he strains on is a miss.)
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+expect tetopset2 2
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect telvl 3
+expect tetrust 1
+tap PLAY
+wait 100
+expect teph 1
+expect tewrong 0
+wait 7000
+expect teph 2
+expect tehitstrain 1
+wait 50
+expect teph 3
+wait 3600
+expect teph 4
+expect teprog 1
+expect tenotrust 1
+tap PLAY
+wait 100
+expect teph 1
+wait 7000
+expect teph 2
+expect tehitstrain 1
+wait 50
+expect teph 5

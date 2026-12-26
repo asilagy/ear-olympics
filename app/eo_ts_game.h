@@ -296,7 +296,7 @@ static void ts_end(void)
     if (set_dirty && !bu_held)
         store_now();
     sel_enter();
-    sel_cur = (uint8_t)(SEL_N - 1u);     /* back on their page of the select (the last) */
+    sel_cur = 9;                         /* back on their page of the select */
 }
 
 static void ts_level_step(int32_t d)     /* K1 on the title: the level, among the open ones */

@@ -1,0 +1,33 @@
+# Transpose Echo, level 6: muscle confusion. After the memo, the first round goes another interval; the drone jumps by
+# it at HUP, and the key you play is from the new root.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+expect tetopset5 5
+tap HOME
+wait 100
+tap PLAY
+wait 100
+expect telvl 6
+tap PLAY
+wait 100
+expect teph 6
+tap PLAY
+wait 100
+expect teph 1
+expect tehup 0
+wait 3600
+expect tehup 1
+shot te_confusion.png
+wait 4000
+expect teph 2
+shot te_conf_spot.png
+expect terepall 1
+wait 50
+expect teph 3
+wait 3600
+expect teph 4
