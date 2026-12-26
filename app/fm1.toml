@@ -12,6 +12,8 @@ cpu2 = true                    # the second core renders Pitch Please's chords, 
 cpu2_fallback = true           # if it ever fails, carry on with one core instead of restarting
 cpu2_stack = 6144              # bytes for its jobs (the band render): check plat_cpu2_stack() on the FM-1
 
+app_end = 0x9F000              # where the app's own area stops and the resource region starts (the base's is 0x93000): 48 KiB more for code. app.h APP_RES_BASE moves with it (docs/RESOURCE-REGION.md)
+
 backup = true                  # backup and restore of the saved settings over USB; the resource region's write is the restore's transfer (needs these)
 gen = ["gen_res.py {gen}"]     # packs app/res/eo_*.h into {gen}/eo_res.bin and eo_res_map.h before the build
 resources = "{gen}/eo_res.bin" # the read-only art and sound live in the resource region (app.h APP_RES_BASE), not in the app image

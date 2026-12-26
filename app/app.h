@@ -9,7 +9,7 @@
 #define APP_SPLASH
 void app_splash(void);
 #define APP_NAME "EAR OLYMPICS"
-#define EO_VERSION "0.55.314"
+#define EO_VERSION "0.55.315"
 #define APP_SPLASH_RGB RGB(255, 196, 64)
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_TICK                         /* 1 kHz, in the timer interrupt: the melodies are played on this clock */
@@ -20,10 +20,10 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
 
 /* the resource region (fm1.toml resources; fm1-base device/res.c): the read-only art and sound live in the flash outside the image,
- * 0x97000 to 0xDBFFF (the panel calibration object starts at 0xDC000, so the region stops there): 69 sectors of 4 KiB, a
+ * 0x9F000 to 0xDBFFF (from the end of the app's own area, fm1.toml app_end, to the panel calibration object at 0xDC000): 61 sectors of 4 KiB, a
  * 32-byte header and then the payload (app/gen_res.py packs it from app/res/eo_*.h; eo_res.h reads it). tools/budget.py checks the fit. */
-#define APP_RES_BASE 0x97000u
-#define APP_RES_SECTORS 69u
+#define APP_RES_BASE 0x9F000u            /* = fm1.toml app_end: move the two together (docs/RESOURCE-REGION.md) */
+#define APP_RES_SECTORS 61u
 
 /* backup and restore over USB (fm1.toml backup = true: the base's resource transfer is the restore's): the saved settings only */
 #define APP_BACKUP_OBJS {OBJ_SETTINGS}

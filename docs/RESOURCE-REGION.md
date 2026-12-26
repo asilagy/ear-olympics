@@ -5,11 +5,19 @@ there, and since 0.55.299 the words of six games (Pitch Please's chat and ads si
 
 | Where | What | Size |
 | --- | --- | --- |
-| App slot (0x8DFBC bytes) | code, fonts, cat head, game tables | data 63,061 B (10.8% of the slot); the device build prints the real image size |
-| Resource region, 0x97000 to 0xDBFFF | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the games' words (82,543 B) | 225,304 B of 282,592 B (79.7%), after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| App slot, up to 0x9EFFF (630,716 B; 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 577,676 B in 0.55.315 (91.6%): 53,040 B left |
+| Resource region, 0x9F000 to 0xDBFFF (from 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the games' words (82,543 B) | 225,304 B of 249,824 B (90.2%): 24,520 B left; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
+
+## The wall between the two (0.55.315)
+
+`app_end` in `app/fm1.toml` is where the app slot stops, and `APP_RES_BASE` in `app/app.h` is where the region starts. They are the
+same address, 0x9F000. To move the wall, change both and `APP_RES_SECTORS` (so that the region still ends at 0xDC000), on a 4 KiB
+(0x1000) boundary, then the numbers in `tests/res_test.py`. What one side gains, the other loses. An install writes both sides
+again, and never touches the saved settings (0xFC000) or the panel calibration (0xDC000), which sit above both.
+Changes and measurements: docs/slot_changes_0.55.315.md.
 
 ## How it works
 
@@ -67,7 +75,7 @@ git submodule update --init --recursive
 base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  225,304 B`, a line `res  ... at 0x97000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  225,304 B`, a line `res  ... at 0x9f000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.

@@ -6,8 +6,8 @@
     python3 tools/budget.py            # from the repo root
 
 Two places in the FM-1's flash hold our data:
-  the app slot (0x8DFBC = 581,564 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
-  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0x97000..0xDBFFF, 282,592
+  the app slot (fm1.toml app_end: 630,716 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
+  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0x9F000..0xDBFFF, 249,824
   bytes after a 32-byte header, holding the read-only art and sound. app/gen_res.py packs it from app/res/*.h and this tool asks it
   for the real sizes, so what is printed is what is built. The panel-calibration object sits at 0xDC000, where the region stops.
 
@@ -22,8 +22,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 import gen_res                                   # noqa: E402  (the packer: the sizes below are the ones it builds)
 
-SLOT = 0x8DFBC                                  # the app slot: the code, and what the app needs to start
-DATA_LO, DATA_HI = 0x97000, 0xE0000             # fm1-base plat.h PLAT_DATA_LO / PLAT_DATA_HI: where data may live (no app_end here)
+
+
+def app_end():
+    """the end of the app's own area: fm1.toml app_end, or fm1-base's normal 0x93000"""
+    m = re.search(r"^app_end\s*=\s*(0[xX][0-9A-Fa-f]+|\d+)", (ROOT / "app/fm1.toml").read_text(), re.M)
+    return int(m[1], 0) if m else 0x93000
+
+
+APP_END = app_end()
+SLOT = APP_END - 0x5044                         # the app slot (fm1-base fm1pkg_make.app_slot): the code, and what the app needs to start
+DATA_LO, DATA_HI = max(APP_END, 0x97000), 0xE0000   # fm1-base plat.h PLAT_DATA_LO / PLAT_DATA_HI: where data may live
 SECTOR, HEAD = 0x1000, 32                       # a flash sector; the region's header (res.c RES_HEAD)
 SIZES = {"uint8_t": 1, "int8_t": 1, "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4}
 
@@ -43,7 +52,7 @@ def store_map():
 RES_BASE, RES_SECTORS = app_h_number("APP_RES_BASE"), app_h_number("APP_RES_SECTORS")
 RES_LO = RES_BASE or 0
 RES_HI = RES_LO + (RES_SECTORS or 0) * SECTOR      # the region's end (exclusive): 0xDC000, where the panel's object starts
-RES = (RES_SECTORS or 0) * SECTOR - HEAD            # 282,592 bytes (276 KB) after the 32-byte header
+RES = (RES_SECTORS or 0) * SECTOR - HEAD            # what the region holds after the 32-byte header
 
 
 def layout_errors():
