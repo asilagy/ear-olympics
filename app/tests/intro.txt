@@ -132,8 +132,8 @@ tap HOME
 wait 100
 expect state 10
 expect sel 8
-# the tenth and last tile is Tweet Sheet (state 19, 0.55.297); the cursor stops there; HOME comes back to its page
-turn PRESET 3
+# the tenth tile is Tweet Sheet (state 19, 0.55.297); HOME comes back to its page
+turn PRESET 1
 wait 30
 expect sel 9
 shot select_tweetsheet.png
@@ -144,7 +144,19 @@ tap HOME
 wait 100
 expect state 10
 expect sel 9
-turn PRESET -9
+# the eleventh and last tile is Scale Racer (state 21, 0.55.316); the cursor stops there; HOME comes back to its page
+turn PRESET 3
+wait 30
+expect sel 10
+shot select_scaleracer.png
+tap PLAY
+wait 100
+expect state 21
+tap HOME
+wait 100
+expect state 10
+expect sel 10
+turn PRESET -10
 wait 30
 expect sel 0
 # Copycat: its intro, the controls, the game

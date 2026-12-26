@@ -1,0 +1,53 @@
+# Scale Racer: the last lap of level 1 passes it (saved at once), the victory lap, level 2's memo; and level 8's last lap ends the game.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect srph 2
+expect srprogset4 4
+wait 4500
+expect srph 3
+expect srhitright 1
+wait 100
+expect srprog 5
+wait 6000
+expect srph 7
+expect srtop 1
+shot sr_levelup.png
+tap PLAY
+wait 100
+expect srlvl 2
+expect srph 1
+expect srmemo 11
+shot sr_memo2.png
+tap HOME
+wait 100
+expect state 10
+tap PLAY
+wait 100
+expect srtopset7 7
+turn K1 9
+wait 50
+expect srlvl 8
+tap PLAY
+wait 100
+expect srph 1
+tap PLAY
+wait 100
+expect srph 2
+expect srprogset5 5
+wait 7000
+expect srph 3
+shot sr_lick.png
+expect srhitright 1
+wait 7000
+expect srph 8
+expect srtop 8
+shot sr_done.png
