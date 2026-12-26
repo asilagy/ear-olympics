@@ -1,0 +1,43 @@
+# Scale Racer: a wrong pick. The skid and the honk, he drives proudly to your place, the action replay (the real road, then yours), then any key for the next round. A miss gives no lap.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+expect srtopset1 1
+expect srforce24 24
+turn K1 1
+wait 50
+expect srlvl 2
+tap PLAY
+wait 100
+expect srph 1
+tap PLAY
+wait 100
+expect srph 2
+expect sropt 3
+wait 4500
+expect srph 3
+shot sr_pick3.png
+expect srhitwrong 1
+wait 100
+expect srph 5
+expect srpart 0
+expect srprog 0
+shot sr_wrong.png
+wait 2300
+expect srpart 1
+shot sr_replay_real.png
+wait 3600
+expect srpart 2
+shot sr_replay_yours.png
+wait 4000
+expect srph 6
+expect srgl 1
+shot sr_after.png
+tapkey 16
+wait 100
+expect srph 2
+expect srprog 0

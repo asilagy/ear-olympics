@@ -1,0 +1,55 @@
+# Scale Racer: his title, the memo and its test drives, a round (the root, his call, the run over the root held), the fork, a right pick, his line, the next round.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+expect sel 10
+shot sr_select.png
+tap PLAY
+wait 100
+expect state 20
+expect srph 0
+expect srlvl 1
+expect srtop 0
+shot sr_title.png
+tap PLAY
+wait 100
+expect srph 1
+expect srmemo 12
+expect srdrone 1
+wait 1500
+shot sr_memo.png
+wait 9000
+expect srmemo 22
+wait 200
+shot sr_memo_done.png
+expect srforce20 20
+tapkey 16
+wait 100
+expect srph 2
+expect sropt 2
+expect srdrone 1
+shot sr_root.png
+wait 1300
+shot sr_run.png
+wait 3500
+expect srph 3
+expect srdrone 0
+expect srdimok 1
+shot sr_pick.png
+expect srhitright 1
+wait 100
+expect srph 4
+expect srprog 1
+shot sr_arrive.png
+wait 300
+expect srgl 1
+wait 1000
+tap PLAY
+wait 100
+expect srph 2
+tap HOME
+wait 100
+expect state 10
+expect sel 10

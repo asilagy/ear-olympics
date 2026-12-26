@@ -1,0 +1,61 @@
+# Scale Racer, the surprises: a turbo lap (PLAY replays it at snail speed), a backward run, his call when you pick it and it is wrong, the glacier taking the lead.
+wait 600
+tap HOME
+wait 50
+turn PRESET 10
+wait 50
+tap PLAY
+wait 100
+expect srtopset4 4
+turn K1 3
+wait 50
+expect srlvl 4
+expect srforce17 17
+tap PLAY
+wait 100
+expect srph 1
+tap PLAY
+wait 100
+expect srph 2
+expect srturbo 1
+expect sropt 4
+wait 1400
+shot sr_turbo.png
+wait 1500
+expect srph 3
+tap PLAY
+wait 100
+expect srph 2
+expect srslow 1
+wait 1500
+shot sr_snailcam.png
+wait 8000
+expect srph 3
+expect srforce26 26
+expect srhitright 1
+wait 100
+expect srph 4
+wait 6000
+expect srph 2
+expect srdown 1
+expect srturbo 0
+wait 1200
+shot sr_backward.png
+wait 3000
+expect srph 3
+expect srforce24 24
+expect srhitcall 1
+wait 100
+expect srph 5
+shot sr_wrong_same.png
+wait 14000
+expect srph 6
+tapkey 16
+wait 100
+expect srforce24 24
+wait 4500
+expect srhitwrong 1
+wait 14000
+expect srph 6
+expect srgl 3
+shot sr_glacier_ahead.png
