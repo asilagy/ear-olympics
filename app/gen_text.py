@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FILES = ["eo_interval.h", "eo_van_game.h", "eo_van_jam.h", "eo_van_hard.h", "eo_wn_game.h", "eo_cd_game.h", "eo_chorddet.h",
-         "eo_tt_game.h", "eo_bs_game.h", "eo_ts_game.h", "eo_pp_chat.h", "eo_pp_ads.h", "eo_prologue.h", "eo_prologue_scenes.h", "eo_prologue_play.h", "eo_sr_game.h"]
+         "eo_tt_game.h", "eo_bs_game.h", "eo_ts_game.h", "eo_pp_chat.h", "eo_pp_ads.h", "eo_prologue.h", "eo_prologue_scenes.h", "eo_prologue_play.h", "eo_sr_game.h", "eo_te_game.h"]
 TOKEN = re.compile(r"""/\*.*?\*/|//[^\n]*|^[ \t]*\#[ \t]*include[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*\"""", re.S | re.M)
 SPACE = re.compile(r"(?:\s|/\*.*?\*/|//[^\n]*)*", re.S)
 ARRAY = re.compile(r"\bchar\s+\w+\s*(?:\[[^\]]*\]\s*)+(?:PLAT_POOL\s*)?=\s*(?:\{[^{};]*)?$")

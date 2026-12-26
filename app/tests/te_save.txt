@@ -1,0 +1,49 @@
+# Transpose Echo: a level passed is saved in the second block of the newer games' bytes and survives a restart; a record
+# from before them (56 bytes) still loads, its other fields kept, Transpose Echo's progress zero.
+# Scale Racer's byte (gx[1]) is in the older part: both games' progress is kept side by side, and the old record keeps his.
+wait 600
+tap HOME
+wait 50
+turn PRESET 11
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect teprogset4 4
+wait 6500
+expect terepall 1
+wait 8000
+expect teph 7
+expect tetop 1
+expect dirty 0
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 11
+wait 50
+tap PLAY
+wait 100
+expect state 22
+expect tetop 1
+expect telvl 2
+expect srtop 0
+expect srtopset3 3
+expect tetop 1
+tap HOME
+wait 100
+expect teoldsave 0
+reboot
+wait 600
+tap HOME
+wait 50
+turn PRESET 11
+wait 50
+tap PLAY
+wait 100
+expect state 22
+expect tetop 0
+expect telvl 1
+expect srtop 3
+expect game 1

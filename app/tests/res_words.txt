@@ -19,36 +19,59 @@ res 0
 wait 100
 expect state 10
 shot res_words_missing.png
-turn PRESET 1
-turn PRESET 1
-turn PRESET 1
+# none of the games with words opens: from Van's page (3) to the last (11, Transpose Echo)
+expect sel 0
+turn PRESET 3
 wait 50
-tap PLAY
-wait 300
-expect state 10
-turn PRESET 1
-turn PRESET 1
-wait 50
+expect sel 3
 tap PLAY
 wait 300
 expect state 10
 turn PRESET 1
 wait 50
+expect sel 4
 tap PLAY
 wait 300
 expect state 10
 turn PRESET 1
 wait 50
+expect sel 5
 tap PLAY
 wait 300
 expect state 10
 turn PRESET 1
 wait 50
+expect sel 6
 tap PLAY
 wait 300
 expect state 10
 turn PRESET 1
 wait 50
+expect sel 7
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+expect sel 8
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+expect sel 9
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+expect sel 10
+tap PLAY
+wait 300
+expect state 10
+turn PRESET 1
+wait 50
+expect sel 11
 tap PLAY
 wait 300
 expect state 10
@@ -56,11 +79,9 @@ wait 50
 shot res_words_missing2.png
 res 1
 wait 100
-turn PRESET -1
-turn PRESET -1
-turn PRESET -1
-turn PRESET -1
+turn PRESET -6
 wait 50
+expect sel 5
 tap PLAY
 wait 100
 expect state 15

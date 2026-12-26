@@ -82,7 +82,7 @@ turns into natural minor on the way down.
 ## Save
 
 Scale Racer's levels passed are byte 1 of the newer games' field at the end of the settings record (`gx[1]`; Tuna Tuner has byte
-0, Beep Sweep byte 2, Tweet Sheet byte 3). That was the last spare byte: the next game needs a new field. A record saved before
+0, Beep Sweep byte 2, Tweet Sheet byte 3). That was the last spare byte: 0.55.317 adds a new field for the next games (`gx2`, Transpose Echo first). A record saved before
 still loads, with Scale Racer at level 1.
 
 ## Open for Andrew

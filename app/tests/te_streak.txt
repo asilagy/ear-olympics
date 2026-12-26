@@ -1,0 +1,54 @@
+# Transpose Echo: three right in a row and he adds weight: one more note in the next phrases, until a miss. Then a level
+# passed: his yodel, LEVEL UP, the next level; the level passed is saved.
+wait 600
+tap HOME
+wait 50
+turn PRESET 11
+wait 50
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect telen 3
+wait 6500
+expect terepall 1
+wait 3600
+expect testreak 1
+tap PLAY
+wait 6500
+expect terepall 1
+wait 3600
+expect testreak 2
+tap PLAY
+wait 6500
+expect terepall 1
+wait 600
+expect testreak 3
+expect teextra 1
+shot te_weight.png
+wait 3000
+tap PLAY
+wait 100
+expect telen 4
+wait 7500
+expect teph 2
+expect tehitwrong 1
+expect teextra 0
+expect testreak 0
+wait 5000
+tap PLAY
+wait 100
+expect telen 3
+expect teprogset4 4
+wait 6500
+expect terepall 1
+wait 8000
+expect teph 7
+expect tetop 1
+expect dirty 0
+shot te_levelup.png
+wait 1500
+tap PLAY
+wait 100
+expect telvl 2
+expect teph 6

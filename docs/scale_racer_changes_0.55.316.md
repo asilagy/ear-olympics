@@ -1,6 +1,6 @@
 # Scale Racer: changes in 0.55.316 (first build)
 
-Host simulator only; not run on an FM-1. Device size not measured. Built on claude/intro-retime 0.55.310, then moved onto 0.55.315 (the prologue and the bigger app slot); not merged.
+Host simulator only; not run on an FM-1. Device size not measured. Built on claude/intro-retime 0.55.310, then moved onto 0.55.315 (the prologue and the bigger app slot). Merged in 0.55.317 (docs/merge_changes_0.55.317.md).
 
 - New game, the eleventh and last select tile: Scale Racer, the snail's scale and mode game (state ST_SR = 21, select slot
   SEL_SR = 107). Eight levels, from major and minor to all eleven scales as licks. You co-drive: he calls the road before the

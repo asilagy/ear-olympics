@@ -238,7 +238,7 @@ comes back with the next melody. They are stories in `WN_CARD` with `WN_QUIET`, 
 1. The rounds per level (4 to 8).
 2. How often he talks before a melody (about every other one).
 3. Which of the new lines stay (docs/WRONG-NOTE-LINES.md, all marked draft).
-4. Whether the select tile should say IN DEVELOPMENT, as Pitch Please's does.
+4. (Settled 0.55.317: his tile does not say IN DEVELOPMENT; the owner's list is in `SEL_DEV`, app.c.)
 
 ## Not done yet
 

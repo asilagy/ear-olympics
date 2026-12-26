@@ -10,8 +10,7 @@ wait 100
 expect tstopset3 3
 tap HOME
 wait 100
-# (HOME came back to their page)
-wait 50
+expect sel 9
 tap PLAY
 wait 100
 expect tslvl 4
