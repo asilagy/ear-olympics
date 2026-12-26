@@ -61,6 +61,15 @@ If the FM-1 is not found while it runs M-VAVE's own firmware, switch it off, hol
 Open https://thefirmwarehub.com/ in Chrome or Edge and use **Back to official V15**. If an FM-1 will not start,
 see the Firmware Hub's Rescue page.
 
+## The public install page
+
+https://asilagy.github.io/ear-olympics/install/ installs Ear Olympics from Chrome or Edge. To put a new version there:
+commit and push it, then run `tools/publish_installer.sh`. It builds the release package (`tools/release_package.py`), puts
+the page around it (`tools/installer_site.py`: fm1-base's installer with our warnings) and changes only `install/`, `firmware/`
+and `backup/` on the site. `tools/publish_emulator.sh` publishes the front page, the manual and the emulator, and leaves those three alone.
+`node tests/site/installer_page_test.cjs` presses the page through in Chrome against a simulated FM-1 with the real update loader.
+A public package's identity is FM-1_29 and the version as six digits (0.55.321: FM-1_29055321); a build of your own is FM-1_2900.
+
 ## The resource region (0.23.0 on)
 
 The art is not in the app image (the intro music is: it is played from notes); they live in a region of the FM-1's flash that the update package writes
