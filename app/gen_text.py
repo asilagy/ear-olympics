@@ -12,16 +12,17 @@ EO_TX(n) is a plain constant address, so tables of strings work as before: on th
 directly; in the simulator a buffer that eo_res_refresh (eo_res.h) fills from the region, or with # when the region is missing.
 So a game in FILES may only run while eo_res_ok() (app.c EO_NEEDS_TEXT keeps the select from opening one, and leaves one that loses it).
 
-Left as they are: #include lines, and a string that fills a char array (char x[] = "..."). A sizeof of a string is refused."""
+Left as they are: #include lines, a string that fills a char array (char x[] = "..."), and a _Static_assert's message. A sizeof of a string is refused."""
 import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FILES = ["eo_interval.h", "eo_van_game.h", "eo_van_jam.h", "eo_van_hard.h", "eo_wn_game.h", "eo_cd_game.h", "eo_chorddet.h",
-         "eo_tt_game.h", "eo_bs_game.h", "eo_ts_game.h"]
+         "eo_tt_game.h", "eo_bs_game.h", "eo_ts_game.h", "eo_pp_chat.h", "eo_pp_ads.h", "eo_prologue.h", "eo_prologue_scenes.h", "eo_prologue_play.h"]
 TOKEN = re.compile(r"""/\*.*?\*/|//[^\n]*|^[ \t]*\#[ \t]*include[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*\"""", re.S | re.M)
 SPACE = re.compile(r"(?:\s|/\*.*?\*/|//[^\n]*)*", re.S)
 ARRAY = re.compile(r"\bchar\s+\w+\s*(?:\[[^\]]*\]\s*)+(?:PLAT_POOL\s*)?=\s*(?:\{[^{};]*)?$")
+ASSERT = re.compile(r"\b_Static_assert\s*\([^;]*$")
 SIMPLE = {"n": 10, "t": 9, "r": 13, "0": 0, "a": 7, "b": 8, "f": 12, "v": 11, "\\": 92, '"': 34, "'": 39, "?": 63}
 
 
@@ -72,7 +73,7 @@ def build(files=None, here=None):
                 continue
             where = f"app/{name}:{src.count(chr(10), 0, m.start()) + 1}"
             before = re.sub(r"/\*.*?\*/", " ", src[max(0, m.start() - 400):m.start()], flags=re.S)
-            if ARRAY.search(before):
+            if ARRAY.search(before) or ASSERT.search(before):
                 out.append(m[0])
                 continue
             if re.search(r"\bsizeof\s*\(?\s*$", before):

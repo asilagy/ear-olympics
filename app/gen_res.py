@@ -53,6 +53,13 @@ ITEMS = [
     ("LOOK_ARC", "eo_look.h", "EO_LOOK_ARC", "u8"),
     ("LOOK_MUG_PAL", "eo_look.h", "EO_LOOK_MUG_PAL", "u16"),
     ("LOOK_MUG", "eo_look.h", "EO_LOOK_MUG", "u8"),
+    ("PL_NOISE", "eo_prologue.h", "EO_PL_NOISE", "u8"),                  # the prologue: noise, city, stars and hills, figures, two faces, the score (tools/gen_prologue.py)
+    ("PL_CITY", "eo_prologue.h", "EO_PL_CITY", "u8"),
+    ("PL_LAYOUT", "eo_prologue.h", "EO_PL_LAYOUT", "u8"),
+    ("PL_ART", "eo_prologue.h", "EO_PL_ART", "u8"),
+    ("PL_F26", "eo_prologue.h", "EO_PL_F26", "u8"),
+    ("PL_F38", "eo_prologue.h", "EO_PL_F38", "u8"),
+    ("PL_NOTES", "eo_prologue.h", "EO_PL_NOTES", "u8"),
 ]
 SIZE = {"u8": 1, "u16": 2, "char": 1}
 # The pictures are stored compressed, each on its own (raw DEFLATE, RFC 1951), so the game can unpack just the one it is drawing:

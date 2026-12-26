@@ -1,12 +1,12 @@
 # The resource region (Ear Olympics 0.23.0)
 
 The FM-1's flash has a parking area for data a game does not need in order to start. Ear Olympics keeps its read-only art
-there, and since 0.55.299 the words of six games, so the app image holds code, fonts, tables and the older games' words.
+there, and since 0.55.299 the words of six games (Pitch Please's chat and ads since 0.55.314), so the app image holds code, fonts, tables and the older games' words.
 
 | Where | What | Size |
 | --- | --- | --- |
 | App slot (0x8DFBC bytes) | code, fonts, cat head, game tables | data 63,061 B (10.8% of the slot); the device build prints the real image size |
-| Resource region, 0x97000 to 0xDBFFF | cast sprites, title and presents art, Dogtor sprites, the words of six games (53,416 B) | 161,496 B of 282,592 B (57.1%), after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| Resource region, 0x97000 to 0xDBFFF | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the games' words (82,543 B) | 225,304 B of 282,592 B (79.7%), after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
@@ -27,10 +27,10 @@ An install that did not write it, a torn write, or another build's file: the app
 
 ## The games' words (0.55.299)
 
-Name That Interval, Wrong Note, Chord Detective, Tuna Tuner, Beep Sweep and Tweet Sheet keep their words in the region. **Nothing changes in how a line is written:** it stays an ordinary string in the game's header. On every build `app/gen_text.py` copies those headers to `app/build/gen/text/`, puts each string in one block (the `TEXT` item) and leaves its address in the copy. `app.c` includes the copies. The words are stored plain and read straight from flash, so nothing is unpacked and no RAM is used. This freed 51,852 B of the app slot.
+Name That Interval, Wrong Note, Chord Detective, Tuna Tuner, Beep Sweep and Tweet Sheet keep their words in the region, and since 0.55.314 Pitch Please its chat and ads (`app/eo_pp_chat.h`, `app/eo_pp_ads.h`, cut from `app.c` for this) and the prologue its captions. **Nothing changes in how a line is written:** it stays an ordinary string in the game's header. On every build `app/gen_text.py` copies those headers to `app/build/gen/text/`, puts each string in one block (the `TEXT` item) and leaves its address in the copy. `app.c` includes the copies. The words are stored plain and read straight from flash, so nothing is unpacked and no RAM is used. This freed 51,852 B of the app slot.
 
 - **A new game:** add its headers to `FILES` in `app/gen_text.py`, include them in `app.c` as `"text/NAME"`, and add its state to `EO_NEEDS_TEXT` and `sel_go` in `app.c`.
-- **Not moved:** the words in `app.c` itself (Copycat, Simoné, Dogtor, Pitch Please, the menus), and a string that fills a char array.
+- **Not moved:** the words in `app.c` itself (Copycat, Simoné, Dogtor, the menus, the rest of Pitch Please), a string that fills a char array, and a `_Static_assert`'s message.
 - **An install writes the region whenever a line has changed,** because the region's file is then a new one.
 - **The address is fixed.** On the FM-1 the app checks at start that the region is where the addresses say. If not, it says ART NOT INSTALLED.
 
@@ -67,7 +67,7 @@ git submodule update --init --recursive
 base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  161,496 B`, a line `res  ... at 0x97000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  225,304 B`, a line `res  ... at 0x97000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.

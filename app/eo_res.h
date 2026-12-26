@@ -71,6 +71,14 @@ static void eo_res_refresh(void)
 #define EO_LOOK_ARC EO_RES_AT(EO_RES_OFF_LOOK_ARC)
 #define EO_LOOK_MUG_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_MUG_PAL))
 #define EO_LOOK_MUG EO_RES_AT(EO_RES_OFF_LOOK_MUG)
+/* the prologue (app/eo_prologue.h; made by tools/gen_prologue.py): bytes */
+#define EO_PL_NOISE EO_RES_AT(EO_RES_OFF_PL_NOISE)
+#define EO_PL_CITY EO_RES_AT(EO_RES_OFF_PL_CITY)
+#define EO_PL_LAYOUT EO_RES_AT(EO_RES_OFF_PL_LAYOUT)
+#define EO_PL_ART EO_RES_AT(EO_RES_OFF_PL_ART)
+#define EO_PL_F26 EO_RES_AT(EO_RES_OFF_PL_F26)
+#define EO_PL_F38 EO_RES_AT(EO_RES_OFF_PL_F38)
+#define EO_PL_NOTES EO_RES_AT(EO_RES_OFF_PL_NOTES)
 
 /* THE SPRITES: EO_CASTP(who, pose), EO_VANP(i), EO_MEOWXP(i) give a picture's 4-bit pixels (EO_CAST_W x EO_CAST_H, two to a byte,
  * as the arrays in app/res/ hold them); EO_DOGP(pose) gives Dogtor's rows of letters ([EO_DOG_H][EO_DOG_W + 1]). Each is unpacked the

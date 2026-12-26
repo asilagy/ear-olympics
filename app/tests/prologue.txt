@@ -1,0 +1,93 @@
+# The prologue, drawn and played live (hidden): the highest key plays it, on the power-on title and on the game select. Any key or
+# button leaves it for the select; REC shows the readout (pictures a second, the slowest, how busy the sound keeps the chip); knob 1
+# skips five seconds. What it borrows (the picture cache, Van's room, the reverbs) is given back marked empty.
+# States: 9 movie, 10 select, 20 the prologue.
+wait 600
+expect state 9
+expect pl_time -1
+# ---- 1. from the title
+key 26 down
+wait 60
+key 26 up
+wait 200
+expect state 20
+wait 3000
+expect state 20
+expect pl_time >2
+expect pl_pics >20
+shot prologue_opening.png
+# ---- 2. the readout
+expect pl_borrowed 0
+expect pl_show 0
+tap REC
+wait 1200
+expect pl_show 1
+shot prologue_readout.png
+tap REC
+wait 100
+expect pl_show 0
+expect state 20
+# ---- 3. knob 1 skips, both ways
+turn K1 5
+wait 1000
+shot prologue_key.png
+expect pl_time >25
+peakreset
+wait 6000
+expect peak_db_min -40
+expect peak_db_max 0
+turn K1 27
+wait 1000
+shot prologue_city.png
+expect pl_time >160
+expect pl_lit >10
+turn K1 -40
+wait 200
+expect pl_time <3
+# ---- 4. any button leaves, and what it borrowed is given back
+tap HOME
+wait 100
+expect state 10
+expect pl_time -1
+expect pl_borrowed 0
+wait 500
+shot prologue_select_after.png
+# ---- 5. from the select, and a key leaves
+key 26 down
+wait 60
+key 26 up
+wait 300
+expect state 20
+key 5 down
+wait 60
+key 5 up
+wait 100
+expect state 10
+expect pl_borrowed 0
+# ---- 6. it ends by itself
+key 26 down
+wait 60
+key 26 up
+wait 300
+turn K1 60
+wait 2500
+expect state 10
+# ---- 7. other keys do nothing on the select; without the art, neither does the highest
+key 25 down
+wait 60
+key 25 up
+wait 100
+expect state 10
+res 0
+reboot
+wait 300
+expect state 10
+key 26 down
+wait 60
+key 26 up
+wait 200
+expect state 10
+expect pl_time -1
+res 1
+wait 200
+expect state 10

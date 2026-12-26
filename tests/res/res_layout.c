@@ -16,6 +16,7 @@
 #include "../../app/res/eo_dog.h"
 #include "../../app/res/eo_van.h"
 #include "../../app/res/eo_look.h"
+#include "../../app/res/eo_prologue.h"
 #include "eo_res_map.h"
 #define EO_TX_ONLY_LEN
 #include "eo_text.h"
@@ -145,6 +146,13 @@ int main(int argc, char **argv)
     check("LOOK_ARC", EO_RES_OFF_LOOK_ARC, EO_LOOK_ARC, sizeof EO_LOOK_ARC);
     check("LOOK_MUG_PAL", EO_RES_OFF_LOOK_MUG_PAL, EO_LOOK_MUG_PAL, sizeof EO_LOOK_MUG_PAL);
     check("LOOK_MUG", EO_RES_OFF_LOOK_MUG, EO_LOOK_MUG, sizeof EO_LOOK_MUG);
+    check("PL_NOISE", EO_RES_OFF_PL_NOISE, EO_PL_NOISE, sizeof EO_PL_NOISE);
+    check("PL_CITY", EO_RES_OFF_PL_CITY, EO_PL_CITY, sizeof EO_PL_CITY);
+    check("PL_LAYOUT", EO_RES_OFF_PL_LAYOUT, EO_PL_LAYOUT, sizeof EO_PL_LAYOUT);
+    check("PL_ART", EO_RES_OFF_PL_ART, EO_PL_ART, sizeof EO_PL_ART);
+    check("PL_F26", EO_RES_OFF_PL_F26, EO_PL_F26, sizeof EO_PL_F26);
+    check("PL_F38", EO_RES_OFF_PL_F38, EO_PL_F38, sizeof EO_PL_F38);
+    check("PL_NOTES", EO_RES_OFF_PL_NOTES, EO_PL_NOTES, sizeof EO_PL_NOTES);
     {                                            /* the games' words (app/gen_text.py): whole strings, no empty stretch, starting where a line of dialogue does */
         uint32_t i, strings = 0, off = EO_RES_OFF_TEXT;
         int ok = off % 4u == 0 && off >= cursor && off - cursor < 4u && off + EO_TX_LEN <= bin_n && EO_TX_LEN > 1000u;

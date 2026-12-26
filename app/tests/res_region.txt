@@ -81,3 +81,25 @@ expect res 1
 expect state 9
 wait 2200
 expect smp 1
+# ---- 4. Pitch Please keeps its chat and ads in the region: without it, the select does not open it, and an open one goes back
+tap HOME
+wait 300
+expect state 10
+turn PRESET 4
+wait 100
+tap PLAY
+wait 500
+expect state 14
+res 0
+wait 100
+expect state 10
+turn PRESET 4
+wait 100
+tap PLAY
+wait 500
+expect state 10
+res 1
+wait 100
+tap PLAY
+wait 500
+expect state 14
