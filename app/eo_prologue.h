@@ -40,7 +40,21 @@ _Static_assert(CV_MAX * 2u >= 57600u + 240u * PL_STRIP * 4u, "the canvas holds t
 _Static_assert(sizeof van_room_ix >= 32768u, "Van's room holds the paint table");
 _Static_assert(sizeof eo_pic_buf >= EO_PL_NOISE_BYTES + EO_PL_CITY_BYTES, "the picture cache holds the noise and the city");
 
-static float pl_ex[514] PLAT_POOL, pl_sn[257] PLAT_POOL;          /* e^-x for x 0 to 8, and one turn of a sine */
+/* and the games' words (eo_tx_ram: no game is open while it plays, and the next one unpacks its own): the prologue's bigger tables, one after another */
+enum { PLT_SIN, PLT_STR, PLT_FLU, PLT_CHO, PLT_HARP, PLT_SAW, PLT_C0, PLT_N = PLT_C0 + 10 };     /* the waves: C0.. the chord's, five registers, dull and bright */
+#define PL_NSPOT 110
+typedef struct { float x, y, k, iv; pl_c c; } pl_spot_t;
+#define PL_LENT(type, dims, at) (*(type(*) dims)(void *)(eo_tx_ram + (at)))
+#define PL_AFTER(at, x) ((at) + ((uint32_t)sizeof(x) + 7u) / 8u * 8u)
+#define PL_AT_SN PL_AFTER(0u, float[514])
+#define PL_AT_RGB PL_AFTER(PL_AT_SN, float[257])
+#define PL_AT_WT PL_AFTER(PL_AT_RGB, pl_c[96])
+#define PL_AT_SPOT PL_AFTER(PL_AT_WT, int16_t[PLT_N][257])
+#define PL_AT_CHS PL_AFTER(PL_AT_SPOT, pl_spot_t[PL_NSPOT])
+#define PL_AT_SC PL_AFTER(PL_AT_CHS, pl_chord[3])
+#define PL_AT_END PL_AFTER(PL_AT_SC, pl_scene[2])                 /* (eo_prologue_sound.h checks that they fit) */
+#define pl_ex PL_LENT(float, [514], 0u)                           /* e^-x for x 0 to 8 */
+#define pl_sn PL_LENT(float, [257], PL_AT_SN)                     /* one turn of a sine */
 static uint16_t pl_pal[256] PLAT_POOL;                            /* 0-59 the paints; 64-79 white letters (the caption's fade); 80-95 flat colours; 128-255 the lit letters */
 static uint32_t pl_row[2][2][PL_W + 2] PLAT_POOL;                 /* two rows of light, red << 16 | blue and green, 0..1984 each, with a spare at each end */
 static pl_c pl_L[PL_W] PLAT_POOL, pl_L2[PL_W] PLAT_POOL;          /* the row being worked out, and the other scene's during a dissolve */
@@ -146,7 +160,7 @@ static uint32_t pl_near(float r, float g, float b, uint32_t x, uint32_t y, float
 static uint8_t pl_clip[PL_W] PLAT_POOL;                           /* the first row the land hides, for each pair of columns (255: nothing hides) */
 static float pl_dk;                                               /* how far the picture is dimmed behind the lines that matter */
 #define PL_DARK PLC(7, 5, 14)
-static pl_c pl_rgb[96] PLAT_POOL;                                 /* the first colours of the palette as numbers, to blend over */
+#define pl_rgb PL_LENT(pl_c, [96], PL_AT_RGB)                                 /* the first colours of the palette as numbers, to blend over */
 static void pl_flat(uint32_t i, pl_c c)                           /* palette place 80 + i: a colour as it is, not one of the paints */
 {
     pl_rgb[80u + i] = c;
@@ -398,7 +412,7 @@ PL_SUM pl_c pl_orb(pl_c c, const pl_light *o, float X, float Y, float t) { retur
 
 /* ---- the chord as it is written, its three notes sliding off the stem as it slips ---- */
 typedef struct { float cx, cy, s, k, drain, glowk, slip, gx[6][PL_W], gy[6], ga[6], gsy[6], gcy[6]; uint8_t on; } pl_chord;
-static pl_chord pl_chs[3] PLAT_POOL;                              /* the shot's, the next shot's during a dissolve, and the one behind the line that matters */
+#define pl_chs PL_LENT(pl_chord, [3], PL_AT_CHS)                            /* the shot's, the next shot's during a dissolve, and the one behind the line that matters */
 static const float PL_NOTE[3][3] = {{-18, -9, -5}, {3, -21, 3}, {24, 17, 7}};
 static void pl_chord_at(pl_chord *h, float ex, float cx, float cy, float s, float k, float drain, float glowk)   /* where it is in this picture; its glow, as six soft spots */
 {
@@ -517,8 +531,7 @@ static void pl_chord_draw(const pl_chord *h, float al)
 }
 
 /* ---- soft spots of light, added to the half-size rows (sparks, the comet, the sweep) ---- */
-#define PL_NSPOT 110
-static struct { float x, y, k, iv; pl_c c; } pl_spot[PL_NSPOT] PLAT_POOL;
+#define pl_spot PL_LENT(pl_spot_t, [PL_NSPOT], PL_AT_SPOT)
 static uint32_t pl_nspot;
 static void pl_spot_add(float x, float y, float sig2, pl_c c, float k)    /* e^-(d2 / sig2) */
 {

@@ -6,6 +6,8 @@
  *   - the same picture twice in a row (a pixel loop) and a picture again after others came and went
  *   - a picture that does not exist, a stream that will not unpack and a directory that points outside the file give a blank
  *     picture (clear pixels; dots for Dogtor), never stray bytes, and never spoil the next good one
+ *   - the games' words (eo_tx_load): each game's block, in any order, is what the decoder gives for it alone; asking again changes
+ *     nothing; a damaged one is refused and leaves empty lines; with no region there are none
  *   - the region going away (no art installed) and coming back: nothing from before is shown, and then the art is right again
  *   cc -std=c99 -Wall -Wextra -Werror -DPLAT_HOST -Ibase/include -Iapp/build/gen -Iapp -o app/build/host/pic_cache_test tests/res/pic_cache_test.c
  *   app/build/host/pic_cache_test app/build/gen/eo_res.bin */
@@ -151,6 +153,42 @@ int main(int argc, char **argv)
           "the picture before a bad entry is neither blank nor right");
     printf("  ok   %-34s\n", "a directory entry outside the file");
     memcpy(bin, clean, bin_n);
+
+    /* the games' words */
+    {
+        static const uint32_t LEN[EO_TXG_N] = EO_TXG_LENS;
+        static uint8_t want[EO_TX_CAP];
+        uint32_t k, g, a, z, bad = 0;
+        eo_res_base = 0;
+        eo_res_refresh();
+        for (k = 0; k < 4u * EO_TXG_N; k++) {
+            g = k * 5u % EO_TXG_N;
+            a = eo_le32(bin + EO_RES_OFF_TEXT + g * 4u);
+            z = eo_le32(bin + EO_RES_OFF_TEXT + g * 4u + 4u);
+            CHECK(eo_inflate(bin + EO_RES_OFF_TEXT + a, z - a, want, sizeof want) == LEN[g], "game %u's words do not unpack", (unsigned)g);
+            bad += !eo_tx_load(g) || eo_tx_have != g + 1u || memcmp(eo_tx_ram, want, LEN[g]);
+            bad += !eo_tx_load(g) || memcmp(eo_tx_ram, want, LEN[g]);
+        }
+        CHECK(!bad, "%u times a game's words were wrong", (unsigned)bad);
+        CHECK(!eo_tx_load(EO_TXG_N), "a game that does not exist has words");
+        g = EO_TXG_VAN;
+        (void)eo_tx_load(EO_TXG_WN);
+        bin[EO_RES_OFF_TEXT + g * 4u + 4u] ^= 0x10;            /* Van's stream now ends in the wrong place */
+        bin[EO_RES_OFF_TEXT + eo_le32(bin + EO_RES_OFF_TEXT + g * 4u)] ^= 0xFF;
+        CHECK(!eo_tx_load(g) && !eo_tx_have, "damaged words were taken");
+        for (k = 0, bad = 0; k < EO_TX_CAP; k++)
+            bad += eo_tx_ram[k] != 0;
+        CHECK(!bad, "damaged words left %u bytes", (unsigned)bad);
+        memcpy(bin, clean, bin_n);
+        CHECK(eo_tx_load(g), "Van's words are not back");
+        region_on = 0;
+        eo_res_refresh();
+        CHECK(!eo_tx_load(g) && !eo_tx_have, "words with no region");
+        region_on = 1;
+        eo_res_refresh();
+        CHECK(eo_tx_load(g) && !memcmp(eo_tx_ram + LEN[g] - 1u, "", 1), "no words after the region came back");
+        printf("  ok   %-34s\n", "the games' words");
+    }
 
     /* the region goes away and comes back */
     {

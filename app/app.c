@@ -14401,13 +14401,43 @@ static void sim_scene(uint32_t now)
 #include "text/eo_prologue.h"                      /* the prologue, drawn and played live */
 #include "text/eo_prologue_play.h"
 
-/* the games whose words are in the resource region (gen_text.py FILES): without it they cannot run (the select says ART NOT INSTALLED) */
-#define EO_NEEDS_TEXT(st) ((st) == ST_VAN || (st) == ST_WN || (st) == ST_CD || (st) == ST_TT || (st) == ST_BS || (st) == ST_TS || (st) == ST_SR || (st) == ST_TE || ((st) == ST_LOOK && pp_on))
+/* the games whose words are in the resource region (gen_text.py GROUPS): whose words a state shows, and whose a game on the select will
+ * need (EO_TXG_*), or -1. They are unpacked when the game is opened; without the region it cannot run (the select says ART NOT INSTALLED) */
+static int32_t eo_text_of_state(uint32_t st)
+{
+    switch (st) {
+    case ST_VAN: return EO_TXG_VAN;
+    case ST_WN: return EO_TXG_WN;
+    case ST_CD: return EO_TXG_CD;
+    case ST_TT: return EO_TXG_TT;
+    case ST_BS: return EO_TXG_BS;
+    case ST_TS: return EO_TXG_TS;
+    case ST_SR: return EO_TXG_SR;
+    case ST_TE: return EO_TXG_TE;
+    case ST_LOOK: return pp_on ? EO_TXG_PP : -1;
+    default: return -1;
+    }
+}
+static int32_t eo_text_of_sel(int32_t g)
+{
+    switch (g) {
+    case SEL_VAN: return EO_TXG_VAN;
+    case SEL_WN: return EO_TXG_WN;
+    case SEL_CD: return EO_TXG_CD;
+    case SEL_TT: return EO_TXG_TT;
+    case SEL_BS: return EO_TXG_BS;
+    case SEL_TS: return EO_TXG_TS;
+    case SEL_SR: return EO_TXG_SR;
+    case SEL_TE: return EO_TXG_TE;
+    case SEL_PITCH: return EO_TXG_PP;
+    default: return -1;
+    }
+}
 
 static void sel_go(void)
 {
-    int32_t g = sel_game[sel_cur];
-    if (g < 0 || (!eo_res_ok() && (g == SEL_VAN || g == SEL_WN || g == SEL_CD || g == SEL_TT || g == SEL_BS || g == SEL_TS || g == SEL_PITCH || g == SEL_SR || g == SEL_TE))) {   /* not made yet, or its words are missing: a small wah-wah */
+    int32_t g = sel_game[sel_cur], words = eo_text_of_sel(g);
+    if (g < 0 || (words >= 0 && !eo_tx_load((uint32_t)words))) {   /* not made yet, or its words are missing: a small wah-wah */
         seq_on = 0;
         mv_sfx(0, 0, 140, 12, V_TRI);
         mv_sfx(1, 150, 260, 7, V_TRI);
@@ -15503,7 +15533,7 @@ void app_frame(void)
     static uint32_t last_pct, last_bright, last_tx;
     uint32_t now = plat_ms(), pct = plat_master() * 100u / 4096u, bright, mid, dim, tx;
     eo_res_refresh();                    /* (a resource transfer can finish while the game runs) */
-    if (!eo_res_ok() && EO_NEEDS_TEXT(ui.state)) {   /* (or begin: the words are being replaced) */
+    if (eo_text_of_state(ui.state) >= 0 && !eo_tx_load((uint32_t)eo_text_of_state(ui.state))) {   /* (or begin: the words are being replaced; they stay unpacked, so this only asks) */
         app_panic();
         if (pp_on)
             pp_exit();
@@ -15828,7 +15858,9 @@ int app_expect(const char *what, int *got)
             n += pl_fb[i] != 0u;
         *got = (int)(n / 576u);
     } else if (!strcmp(what, "pl_borrowed"))     /* the memory it borrows is marked empty (0): Van's room, and while it plays the picture cache; or something still trusts it */
-        *got = van_room_ix_ok || (pl_run && (eo_pic_id[0] || eo_pic_id[1]));
+        *got = van_room_ix_ok || (pl_run && (eo_tx_have || eo_pic_id[0] || eo_pic_id[1]));
+    else if (!strcmp(what, "words"))     /* whose words are unpacked (gen_text.py GROUPS, from 1), or 0 */
+        *got = eo_tx_have;
     else if (!strcmp(what, "unpacks"))   /* the most pictures unpacked in one frame of the movie's cast build-up */
         *got = mv_unp_max;
     else if (!strcmp(what, "smp"))

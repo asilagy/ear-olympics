@@ -10,8 +10,8 @@
 #define PL_NVOICE 26
 #define PL_INC(hz) ((uint32_t)((hz) * 194783.6f))       /* a pitch as a step of the 32-bit phase */
 
-enum { PLT_SIN, PLT_STR, PLT_FLU, PLT_CHO, PLT_HARP, PLT_SAW, PLT_C0, PLT_N = PLT_C0 + 10 };     /* the waves: C0.. the chord's, five registers, dull and bright */
-static int16_t pl_wt[PLT_N][257] PLAT_POOL;                         /* (8192 is 1) */
+#define pl_wt PL_LENT(int16_t, [PLT_N][257], PL_AT_WT)          /* the waves, one turn of each (8192 is 1) */
+_Static_assert(PL_AT_END <= EO_TX_CAP, "the games' words' buffer holds what the prologue borrows (gen_text.py ROOM)");
 typedef struct { float t0, len, g, e, hz; uint32_t p[2], inst; } pl_voice;
 static pl_voice pl_vo[PL_NVOICE] PLAT_POOL;
 typedef struct { uint32_t p[3], inc[3]; float a[3], d[3], n, w; } pl_hit;      /* something struck: three tones that die away, and a click */

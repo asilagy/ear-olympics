@@ -6,7 +6,7 @@ there, and since 0.55.299 the games' words (eight games as of 0.55.317; Pitch Pl
 | Where | What | Size |
 | --- | --- | --- |
 | App slot, up to 0x9EFFF (630,716 B; 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 597,808 B in 0.55.317 (94.8%): 32,908 B left |
-| Resource region, 0x9F000 to 0xDBFFF (from 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the games' words (82,543 B) | 234,020 B of 249,824 B (93.7%): 15,804 B left; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| Resource region, 0x9F000 to 0xDBFFF (from 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the words (91,822 B, packed to 41,428 B since 0.55.331) | 184,188 B of 249,824 B (73.7%): 65,636 B left in 0.55.331; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
@@ -35,12 +35,17 @@ An install that did not write it, a torn write, or another build's file: the app
 
 ## The games' words (0.55.299)
 
-Name That Interval, Wrong Note, Chord Detective, Tuna Tuner, Beep Sweep, Tweet Sheet, Scale Racer and Transpose Echo keep their words in the region, and since 0.55.314 Pitch Please its chat and ads (`app/eo_pp_chat.h`, `app/eo_pp_ads.h`, cut from `app.c` for this) and the prologue its captions. **Nothing changes in how a line is written:** it stays an ordinary string in the game's header. On every build `app/gen_text.py` copies those headers to `app/build/gen/text/`, puts each string in one block (the `TEXT` item) and leaves its address in the copy. `app.c` includes the copies. The words are stored plain and read straight from flash, so nothing is unpacked and no RAM is used. This freed 51,852 B of the app slot.
+Name That Interval, Wrong Note, Chord Detective, Tuna Tuner, Beep Sweep, Tweet Sheet, Scale Racer and Transpose Echo keep their words in the region, and since 0.55.314 Pitch Please its chat and ads (`app/eo_pp_chat.h`, `app/eo_pp_ads.h`, cut from `app.c` for this) and the prologue its captions. **Nothing changes in how a line is written:** it stays an ordinary string in the game's header. On every build `app/gen_text.py` copies those headers to `app/build/gen/text/`, puts each string in one block (the `TEXT` item) and leaves its address in the copy. `app.c` includes the copies. This freed 51,852 B of the app slot.
 
-- **A new game:** add its headers to `FILES` in `app/gen_text.py`, include them in `app.c` as `"text/NAME"`, and add its state to `EO_NEEDS_TEXT` and `sel_go` in `app.c`.
+**Since 0.55.331 they are stored compressed.** Each game's words are one DEFLATE stream (`GROUPS` in `app/gen_text.py`), and `eo_tx_load` (`app/eo_res.h`) unpacks them into one shared buffer, `eo_tx_ram`, when the game is opened: 90,162 B of words take 39,768 B. The buffer is 33,536 B of the big-buffer pool, but it costs nothing there, because the prologue's bigger tables (which had their own room before) now borrow it: no game is open while the prologue plays. The prologue's own captions (`PLAIN`, 1,660 B) stay uncompressed for that reason.
+
+- **A new line is packed by the next build.** If one game's words grow past 33,536 B (Name That Interval has 32,132), the buffer grows with them and takes pool.
+- **Only the open game's words are there.** A game may not show another game's lines, and the select and the menus may not show a game's. `app/tests/words_swap.txt` opens them all in turn.
+
+- **A new game:** add a line to `GROUPS` in `app/gen_text.py`, include its headers in `app.c` as `"text/NAME"`, and add its state and its place on the select to `eo_text_of_state` and `eo_text_of_sel` in `app.c`.
 - **Not moved:** the words in `app.c` itself (Copycat, Simoné, Dogtor, the menus, the rest of Pitch Please), a string that fills a char array, and a `_Static_assert`'s message.
 - **An install writes the region whenever a line has changed,** because the region's file is then a new one.
-- **The address is fixed.** On the FM-1 the app checks at start that the region is where the addresses say. If not, it says ART NOT INSTALLED.
+- **The captions' address is fixed.** On the FM-1 the app checks at start that the region is where the addresses say. If not, it says ART NOT INSTALLED.
 
 ## Adding art or sound
 
@@ -75,7 +80,7 @@ git submodule update --init --recursive
 base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  234,020 B` (0.55.317), a line `res  ... at 0x9f000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  184,188 B` (0.55.331), a line `res  ... at 0x9f000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.

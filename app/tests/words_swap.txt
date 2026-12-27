@@ -1,0 +1,189 @@
+# The games' words are stored compressed and unpacked when a game is opened, one game's at a time (app/gen_text.py, eo_res.h eo_tx_load).
+# Every game that has some, one after another, shows its own; so does Van's again after the others, and after the prologue, which borrows
+# the buffer. "words" is whose are unpacked (gen_text.py GROUPS, from 1): 1 Van, 2 Wrong Note, 3 Chord Detective, 4 Tuna Tuner, 5 Beep Sweep,
+# 6 Tweet Sheet, 7 Pitch Please, 8 Scale Racer, 9 Transpose Echo.
+wait 600
+expect words 0
+tap HOME
+wait 50
+expect state 10
+# ---- van
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+expect sel 3
+tap PLAY
+wait 60
+expect words 1
+wait 1500
+shot words_van.png
+wait 2500
+shot words_van2.png
+tap HOME
+wait 200
+expect state 10
+# ---- wn
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+expect sel 5
+tap PLAY
+wait 60
+expect words 2
+wait 1500
+shot words_wn.png
+wait 2500
+shot words_wn2.png
+tap HOME
+wait 200
+expect state 10
+# ---- pitch
+turn PRESET -1
+wait 20
+expect sel 4
+tap PLAY
+wait 60
+expect words 7
+wait 1500
+shot words_pitch.png
+wait 2500
+shot words_pitch2.png
+tap HOME
+wait 200
+expect state 10
+# ---- cd (from Pitch Please the select comes back at its first page)
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+expect sel 6
+tap PLAY
+wait 60
+expect words 3
+wait 1500
+shot words_cd.png
+wait 2500
+shot words_cd2.png
+tap HOME
+wait 200
+expect state 10
+# ---- tt
+turn PRESET 1
+wait 20
+expect sel 7
+tap PLAY
+wait 60
+expect words 4
+wait 1500
+shot words_tt.png
+wait 2500
+shot words_tt2.png
+tap HOME
+wait 200
+expect state 10
+# ---- bs
+turn PRESET 1
+wait 20
+expect sel 8
+tap PLAY
+wait 60
+expect words 5
+wait 1500
+shot words_bs.png
+wait 2500
+shot words_bs2.png
+tap HOME
+wait 200
+expect state 10
+# ---- ts
+turn PRESET 1
+wait 20
+expect sel 9
+tap PLAY
+wait 60
+expect words 6
+wait 1500
+shot words_ts.png
+wait 2500
+shot words_ts2.png
+tap HOME
+wait 200
+expect state 10
+# ---- sr
+turn PRESET 1
+wait 20
+expect sel 10
+tap PLAY
+wait 60
+expect words 8
+wait 1500
+shot words_sr.png
+wait 2500
+shot words_sr2.png
+tap HOME
+wait 200
+expect state 10
+# ---- te
+turn PRESET 1
+wait 20
+expect sel 11
+tap PLAY
+wait 60
+expect words 9
+wait 1500
+shot words_te.png
+wait 2500
+shot words_te2.png
+tap HOME
+wait 200
+expect state 10
+# ---- the prologue borrows the buffer, then Van's words are unpacked again
+key 26 down
+wait 60
+key 26 up
+wait 1000
+expect state 20
+expect words 0
+expect pl_borrowed 0
+turn K1 5
+wait 1000
+shot words_prologue1.png
+turn K1 10
+wait 1000
+shot words_prologue2.png
+turn K1 12
+wait 3000
+shot words_prologue3.png
+tap HOME
+wait 200
+expect state 10
+expect words 0
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+turn PRESET 1
+wait 20
+expect sel 3
+tap PLAY
+wait 60
+expect words 1
+wait 1500
+shot words_van_again.png
+wait 2500
+shot words_van_again2.png
+tap HOME
+wait 200
+expect state 10

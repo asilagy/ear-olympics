@@ -33,7 +33,7 @@ typedef struct {
     /* the sky's clock */
     float day, rate, bl, ages, gone, ck, chy, ax[2], ay[2];
 } pl_scene;
-static pl_scene pl_sc[2] PLAT_POOL;
+#define pl_sc PL_LENT(pl_scene, [2], PL_AT_SC)
 static float pl_hilly[PL_W] PLAT_POOL;   /* the near hill, by column */
 
 PL_IN float pl_powt_i(const pl_scene *q, float x)        /* x (0..1) to the shot's own power, by table */

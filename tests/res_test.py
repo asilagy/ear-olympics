@@ -87,11 +87,24 @@ for n, pics in (("CAST", 22), ("VAN", 7), ("MEOWX", 4), ("DOG", 7)):
 
 # the games' words (gen_text.py): put back into the copies, they give the headers again
 import gen_text                                  # noqa: E402
-blob, copies = gen_text.build()
-check("the words in the payload are the words in the headers",
-      a["payload"][a["offsets"]["TEXT"]:a["offsets"]["TEXT"] + len(blob)] == blob)
-for name, copy in copies.items():
-    where = [int(x) for x in re.findall(r"EO_TX\((\d+)u\)", copy)]
+text = gen_text.build_all()
+item = a["payload"][a["offsets"]["TEXT"]:a["offsets"]["TEXT"] + a["sizes"]["TEXT"]]
+st = struct.unpack("<%dI" % (len(text["groups"]) + 1), item[:(len(text["groups"]) + 1) * 4])
+check("the words in the payload, unpacked a game at a time, are the words in the headers",
+      st[-1] == len(item) and [zlib.decompress(item[x:y], -15) for x, y in zip(st, st[1:])] == [b for _, b in text["groups"]])
+check("the prologue's words are in the payload as they are",
+      a["payload"][a["offsets"]["TEXTP"]:a["offsets"]["TEXTP"] + len(text["plain"])] == text["plain"])
+check("the words are stored packed: under 60% of their size", a["sizes"]["TEXT"] < 0.6 * a["raw_sizes"]["TEXT"], f'{a["sizes"]["TEXT"]:,} of {a["raw_sizes"]["TEXT"]:,} B')
+cap = gen_text.buffer_size(text["groups"])
+check("the buffer holds the longest game's words", all(len(b) <= cap for _, b in text["groups"]) and cap % 8 == 0 and
+      f"#define EO_TX_CAP {cap}u" in (ROOT / "app/build/gen/eo_text.h").read_text(), str(cap))
+check("every game's words are asked for by its state and by the select (app.c)",
+      all(len(re.findall(rf"\bEO_TXG_{n}\b", appc)) == 2 for n, _ in gen_text.GROUPS))
+home = {f: b for (n, files), (_, b) in zip(gen_text.GROUPS, text["groups"]) for f in files}
+for name, copy in text["copies"].items():
+    blob, macro = (home[name], "EO_TX") if name in home else (text["plain"], "EO_TP")
+    where = [int(x) for x in re.findall(macro + r"\((\d+)u\)", copy)]
+    check(f"{name}: only its own kind of address", ("EO_TP(" if macro == "EO_TX" else "EO_TX(") not in copy)
     src = re.sub(r"/\*.*?\*/|//[^\n]*|^[ \t]*#[ \t]*include[^\n]*", " ", (ROOT / "app" / name).read_text(), flags=re.S | re.M)
     kept = "".join(re.findall(r'"((?:[^"\\\n]|\\.)*)"', re.sub(r"/\*.*?\*/|//[^\n]*|^[ \t]*#[^\n]*", " ", copy, flags=re.S | re.M)))
     written = b"".join(gen_text.literal(x, name) for x in re.findall(r'"((?:[^"\\\n]|\\.)*)"', src))

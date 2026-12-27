@@ -153,15 +153,28 @@ int main(int argc, char **argv)
     check("PL_F26", EO_RES_OFF_PL_F26, EO_PL_F26, sizeof EO_PL_F26);
     check("PL_F38", EO_RES_OFF_PL_F38, EO_PL_F38, sizeof EO_PL_F38);
     check("PL_NOTES", EO_RES_OFF_PL_NOTES, EO_PL_NOTES, sizeof EO_PL_NOTES);
-    {                                            /* the games' words (app/gen_text.py): whole strings, no empty stretch, starting where a line of dialogue does */
-        uint32_t i, strings = 0, off = EO_RES_OFF_TEXT;
-        int ok = off % 4u == 0 && off >= cursor && off - cursor < 4u && off + EO_TX_LEN <= bin_n && EO_TX_LEN > 1000u;
-        for (i = 0; ok && i < EO_TX_LEN; i++)
-            strings += !bin[off + i];
-        ok = ok && !bin[off + EO_TX_LEN - 1u];
-        printf("  %s TEXT       at %7u, %6u bytes, %u strings\n", ok ? "ok" : "FAIL", off, EO_TX_LEN, strings);
+    {                                            /* the games' words (app/gen_text.py), a stream a game: each unpacks, with the game's own decoder, to whole strings and to the length the game expects */
+        static const uint32_t LEN[EO_TXG_N] = EO_TXG_LENS;
+        static uint8_t out[EO_TX_CAP];
+        uint32_t g, i, strings = 0, off = EO_RES_OFF_TEXT, end = (EO_TXG_N + 1u) * 4u;
+        int ok = off % 4u == 0 && off >= cursor && off - cursor < 4u && off + end <= bin_n;
+        for (g = 0; ok && g < EO_TXG_N; g++) {
+            uint32_t a = le32(bin + off + g * 4u), z = le32(bin + off + g * 4u + 4u);
+            ok = a == end && z > a && off + z <= bin_n && LEN[g] > 1000u && eo_inflate(bin + off + a, z - a, out, sizeof out) == LEN[g] && !out[LEN[g] - 1u];
+            for (i = 0; ok && i < LEN[g]; i++)
+                strings += !out[i];
+            end = z;
+        }
+        printf("  %s TEXT       at %7u, %u games' words packed to %u bytes, %u strings\n", ok ? "ok" : "FAIL", off, (unsigned)EO_TXG_N, end, strings);
         fails += !ok;
-        cursor = off + EO_TX_LEN;
+        cursor = off + end;
+    }
+    {                                            /* the prologue's words, plain: whole strings */
+        uint32_t off = EO_RES_OFF_TEXTP;
+        int ok = off % 4u == 0 && off >= cursor && off - cursor < 4u && off + EO_TP_LEN <= bin_n && !bin[off + EO_TP_LEN - 1u];
+        printf("  %s TEXTP      at %7u, %6u bytes\n", ok ? "ok" : "FAIL", off, EO_TP_LEN);
+        fails += !ok;
+        cursor = off + EO_TP_LEN;
     }
     if (EO_RES_LEN != bin_n || (EO_RES_LEN - cursor) >= 4u) {
         printf("FAIL the file is %zu bytes, the map says %u, the arrays end at %zu\n", bin_n, EO_RES_LEN, cursor);

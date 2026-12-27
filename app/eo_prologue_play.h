@@ -29,6 +29,9 @@ PL_ONCE void pl_borrow(void)                                          /* the mem
     for (i = 0; i < EO_PIC_SLOTS; i++)
         eo_pic_id[i] = 0;
     van_room_ix_ok = 0;
+    eo_tx_have = 0;
+    for (i = 0; i < EO_TX_CAP; i++)
+        eo_tx_ram[i] = 0;
     for (j = 0; j < 3u; j++) {
         for (i = 0; i < RV_N; i++)
             eo_rv[j][i] = eo_rv2[j][i] = 0.0f;
