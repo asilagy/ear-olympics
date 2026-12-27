@@ -3,7 +3,7 @@
 # Publish the front page, the manual and the browser emulator. The install page with its firmware and the backup page
 # stay as they are on the site: tools/publish_installer.sh puts a new version there. (Not base/tools/publish_site.sh: it
 # would replace the front page with the old landing.md, and it can't take our version numbers.)
-#   tools/publish_emulator.sh [VERSION]      (default: app/app.h's EO_VERSION. Needs Emscripten; no Docker.
+#   tools/publish_emulator.sh [VERSION]      (default: app/app.h's EO_VERSION. Needs Zig (base/tools/setup_toolchain.sh --only zig); no Docker.
 #                                             PYTHON defaults to base/.venv/bin/python)
 # It adds a commit to gh-pages, so an earlier site can be brought back; the screen reader's older words files stay.
 set -e

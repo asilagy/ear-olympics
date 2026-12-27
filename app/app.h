@@ -4,12 +4,16 @@
  * contract with fm1-base (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
+/* sine, exp, log, tan and square root by the CPU's own copex instruction (base/include/fastmath.h, FM-1 only; the simulator
+ * keeps the polynomials, so only an FM-1 can play this). About 26 KB less code than the polynomials copied in at each use.
+ * To go back to the polynomials, take this line out. Before plat.h: nothing may include fastmath.h ahead of it */
+#define FM_COPEX 1
 #include "plat.h"
 
 #define APP_SPLASH
 void app_splash(void);
 #define APP_NAME "EAR OLYMPICS"
-#define EO_VERSION "0.55.321"
+#define EO_VERSION "0.55.330"
 #define APP_SPLASH_RGB RGB(255, 196, 64)
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_TICK                         /* 1 kHz, in the timer interrupt: the melodies are played on this clock */

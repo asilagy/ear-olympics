@@ -31,6 +31,14 @@ build runs inside Docker; the simulator is native.
 6. **The installer's MIDI libraries:** `base/.toolchain/uv/uv sync --frozen --group device` run inside `base/`
    (that is: `cd base && .toolchain/uv/uv sync --frozen --group device && cd ..`).
 
+7. **upkr**, which packs part of the firmware (`boot_pack` in `app/fm1.toml`). It is built from source with Rust
+   (https://rustup.rs), once, from the repo's folder:
+   ```
+   cargo install --locked --root base/.toolchain/upkr --git https://github.com/exoticorn/upkr \
+     --rev a9e56d9d50d1f64cab7590f2c584a12b173e7715 upkr
+   ```
+   Only `./build.sh` for the FM-1 needs it; the simulator and the emulator don't.
+
 ## Build and test
 
 ```

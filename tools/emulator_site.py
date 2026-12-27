@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Build the browser emulator and the site around it, without any firmware package: app/build/site.
 
-  tools/emulator_site.py [VERSION]        (default: app/app.h's EO_VERSION; needs Emscripten's emcc, not Docker)
+  tools/emulator_site.py [VERSION]        (default: app/app.h's EO_VERSION; needs Zig, from base/tools/setup_toolchain.sh --only zig; not Docker)
 
 fm1-base's release build takes at most two digits per version part, because they go into the FM-1's package identity.
 The emulator has no such identity, so this sets the version directly and any EO_VERSION works. tools/publish_emulator.sh
