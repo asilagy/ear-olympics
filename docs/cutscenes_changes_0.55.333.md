@@ -20,7 +20,7 @@ Time to draw a picture against 0.55.332: wide shots with the Key 2.4 to 6.6 time
 
 ## Room
 
-App image 654,480 B of 655,292 B: **812 B left** (6,012 B in 0.55.332). Art and words 221,224 B of 225,248 B: 4,024 B left. RAM 76,604 B of 98,304 B, pool 327,660 B of 344,064 B. The next thing that adds code must first make room.
+App image 654,480 B of 655,292 B: **812 B left** (6,012 B in 0.55.332). Art and words are the same file as 0.55.332's (4,056 B left). RAM 76,604 B of 98,304 B, pool 327,660 B of 344,064 B. The next thing that adds code must first make room.
 
 ## Not checked: only an FM-1 can
 
