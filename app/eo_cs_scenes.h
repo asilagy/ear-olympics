@@ -40,21 +40,28 @@ CS_FN void cs_listen(void)
         }
     }
 }
+#ifdef PLAT_HOST
+static uint32_t cs_capsize;                                       /* (the tests: the letters' size in the card now, 0 the largest) */
+#endif
 CS_FN void cs_words(void)                                        /* the card, on the black bar */
 {
-    uint32_t n = 0, i, size = 0;
+    uint32_t n = 0, i, size;
     if (cs_y0 + CS_SH <= 194 || cs_card < 0)
         return;
     while ((uint32_t)cs_card + n < cs_nsaid && cs_said[cs_card + (int32_t)n].shot == cs_shot && cs_said[cs_card + (int32_t)n].card == cs_said[cs_card].card)
         n++;
-    for (i = 0; i < n && n < 3u; i++)                                /* the whole card in a smaller size, when one of its lines would not fit */
-        while (size < 2u && cs_cw(cs_face(size), cs_said[cs_card + (int32_t)i].s) > 232 * 16)
+    size = n > 2u ? 2u : 0u;                                         /* (three lines only fit in the smallest) */
+    for (i = 0; i < n; i++)                                          /* the whole card in a smaller size, when one of its lines would not fit */
+        while (size < 2u && cs_cw(cs_face(size), cs_said[cs_card + (int32_t)i].s) > 238 * 16)
             size++;
+#ifdef PLAT_HOST
+    cs_capsize = size;
+#endif
     for (i = 0; i < n; i++) {
         const cs_say *q = &cs_said[cs_card + (int32_t)i];
         float u = cs_t - (float)q->at * 0.01f;
         if (u > 0.0f)
-            cs_caption(q->s, (int32_t)(u * (float)q->cps), n == 1u ? 210 : n == 2u ? 201 + (int32_t)i * 16 : 196 + (int32_t)i * 14, size);
+            cs_caption(q->s, (int32_t)(u * (float)q->cps), n == 1u ? 207 : n == 2u ? 196 + (int32_t)i * 22 : 191 + (int32_t)i * 15, size);
     }
 }
 PL_SUM const char *cs_loud(void) { return cs_card < 0 ? "" : cs_said[cs_card].s; }                /* the raccoon's lettering, when that is what the shot has */
@@ -1130,7 +1137,10 @@ CS_FN void cs_scene3(void)
 {
     float t = cs_t, u, k, g;
     int32_t x, y, h = cs_tk ? cs_hop2(2) : cs_bob();
-    uint32_t two = cs_card >= 0 && (uint32_t)cs_card + 1u < cs_nsaid && cs_said[cs_card + 1].shot == cs_shot && t * 100.0f >= (float)cs_said[cs_card + 1].at - 20.0f;      /* the second line has (nearly) begun */
+    uint32_t two = cs_card < 0 ? 0u : (uint32_t)cs_card;
+    while (two + 1u < cs_nsaid && cs_said[two + 1u].shot == cs_shot)
+        two++;
+    two = cs_card >= 0 && t * 100.0f >= (float)cs_said[two].at - 20.0f;      /* the last line has (nearly) begun */
     cs_sp s;
     g = cs_ease((cs_T - 34.6f) / 6.6f);                              /* static and gray rise across the cuts, until everything stops at 41.2 */
     switch (cs_shot) {
@@ -1688,7 +1698,7 @@ CS_FN void cs_dream(float t)
         cs_fade(cs_ease((t - 0.2f) / 2.2f));
     }
     if (cs_card >= 0 && cs_t * 100.0f > (float)cs_said[cs_card].at)
-        cs_caption(cs_said[cs_card].s, (int32_t)((t - (float)cs_said[cs_card].at * 0.01f) * (float)cs_said[cs_card].cps), 212, 0);
+        cs_caption(cs_said[cs_card].s, (int32_t)((t - (float)cs_said[cs_card].at * 0.01f) * (float)cs_said[cs_card].cps), 209, 0);
 }
 CS_FN void cs_push(float u, float z)                             /* the camera goes for her eyes, faster and faster; the room comes along at half the rate */
 {

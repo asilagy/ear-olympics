@@ -15870,6 +15870,8 @@ int app_expect(const char *what, int *got)
         *got = (int)cs_shot;
     else if (!strcmp(what, "cs_held"))   /* pictures that went to the screen whole; and how many of those something wrote over (0) */
         *got = (int)cs_held;
+    else if (!strcmp(what, "cs_capsize"))   /* the captions' letters in the card now: 0 the largest (19 pixels), 1, 2 */
+        *got = (int)cs_capsize;
     else if (!strcmp(what, "cs_spoilt"))
         *got = (int)cs_spoilt;
     else if (!strncmp(what, "cs_at_", 6)) {   /* cs_at_4500: holds the cutscene at 45 seconds, to look at one picture */

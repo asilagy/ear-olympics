@@ -196,7 +196,7 @@ PL_SUM void cs_fade(float k)                                      /* the whole p
 }
 
 /* ---- letters ---- */
-/* the cutscenes' own faces: 0 to 2 the captions' (11, 10 and 9 pixels), 3 the big one (22) */
+/* the cutscenes' own faces: 0 to 2 the captions' (19, 17 and 15 pixels; their letters stand 15 rows below y), 3 the big one (22) */
 PL_SUM const uint8_t *cs_face(uint32_t n)
 {
     const uint8_t *f = EO_CS_FACE;
@@ -231,7 +231,7 @@ CS_FN void cs_caption(const char *s, int32_t n, int32_t y, uint32_t size)      /
 {
     const uint8_t *f = cs_face(size);
     int32_t x = (240 * 16 - cs_cw(f, s)) / 2;
-    if (y + 16 < cs_y0 || y > cs_y0 + CS_SH)
+    if (y + 20 < cs_y0 || y > cs_y0 + CS_SH)
         return;
     for (; *s && n > 0; s++) {
         if (*s == '|') {                                             /* a breath: twelve letters' time at 30 a second */
