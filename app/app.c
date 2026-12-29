@@ -23,6 +23,7 @@
 #include "eo_theme.h"               /* the intro music, played from notes by its own small synth (the 4-bit recording it replaced is
                                        gone since 0.55.272: in git before that, with its ADPCM player and app/gen_intro.py) */
 #include "eo_thlevel_data.h"        /* the figures of the Ear Olympics theme level, cut from the intro's own notes (tools/gen_thlevel.py) */
+#include "eo_more.h"                /* the second art area: the prologue's and the cutscenes' art and scores */
 #include "eo_res.h"                 /* the cast, the title art and Dogtor: in the resource region (app/res/eo_*.h) */
 
 enum { GAME_SIMON, GAME_COPYCAT, GAME_DOGTOR, GAMES };
@@ -341,7 +342,7 @@ static volatile int32_t eo_sk_tr;                  /* (the same, for the tests) 
 static volatile uint32_t eo_sk_changes;
 static uint8_t sk_kind[SK_V], sk_st = 255u;
 static float sk_bv[2], sk_be[2], sk_bdc[2], sk_hpl, sk_bpl, sk_acc;
-static int16_t sk_dl[SK_DL] PLAT_POOL;   /* (10.8 KB: in the big-buffer pool, not the 96 KB of ordinary RAM) */
+static int16_t sk_dl[SK_DL] PLAT_POOL;   /* (lent to the cutscenes: Van's room, eo_cs.h cs_van_rle; 10.8 KB: in the big-buffer pool, not the 96 KB of ordinary RAM) */
 
 static void sk_note(uint8_t kind, int32_t midi, float secs, float vel)
 {
@@ -6684,6 +6685,9 @@ void app_init(void)                      /* boot: the settings, and a quiet star
 {
     (void)plat_cpu2_set(1);              /* the second core renders Pitch Please's band; -1 (one core) is fine: the render does it all itself */
     settings_load();
+#ifdef PLAT_HOST
+    eo_more_sim();
+#endif
     eo_res_refresh();                    /* the art and music: in the resource region, if this FM-1 holds this build's */
     eo_tones_init();
     {
@@ -6738,6 +6742,26 @@ int app_backup_playing(void)
         chord |= eo_chord_note[j] >= 0;
     return seq_on || eo_smp_run || ui.state == ST_MOVIE || ui.state == ST_PROLOGUE || voice_note >= 0 || eo_drone_note >= 0 || chord || eo_tt_on;
 }
+static void more_show(uint32_t pct)      /* the story's art is coming over USB: a bar */
+{
+    if (!pct)
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+    lcd_fill(20, 116, 2 * (pct > 100u ? 100 : (int)pct), 8, C_WHITE);
+}
+void app_usb_cmd(const uint8_t *d, uint32_t n)       /* our own USB command: a piece of the second art area (tools/install.py) */
+{
+    uint8_t b[8];
+    uint32_t rc;
+    if (n != 19u || d[2] != EO_MORE_CMD)
+        return;
+    if (ui.state == ST_MOVIE)            /* (it plays after every start, so after every update: over now) */
+        mv_end();
+    plat_host_patience(2000u, 120000u);
+    rc = eo_more_rx(eo_more_u32(d + 6), eo_more_u32(d + 10), eo_more_u32(d + 14), more_show);
+    plat_host_patience(0, 0);
+    (void)plat_host_read(rc ? EO_MORE_FAIL | rc : EO_MORE_DONE, b, 8);
+    app_ui_init();
+}
 void app_backup_flush(void)              /* stopped: what is not saved yet, saved */
 {
     if (set_dirty)
@@ -6780,6 +6804,7 @@ static void eo_debug_tap(uint32_t new_btn, uint32_t now)   /* GLO three times in
 }
 
 static uint8_t pl_want;                  /* a film's key was pressed (1: the prologue; 2 to 6: that scene): it starts at the next frame, when nothing is being drawn */
+static uint32_t pl_gone;                 /* until then the select says STORY NOT INSTALLED: a film was asked for and its art is not here (0: not) */
 static void pl_poll(void);               /* the prologue (eo_prologue_play.h) */
 static void input(void)
 {
@@ -8279,10 +8304,11 @@ static void mv_montage(uint32_t tm)
         mrect(0, 0, 240, 240, C_WHITE);
 }
 
-static void art_paint(const uint8_t *rle, const uint16_t *row, const uint16_t *pal, int32_t ox, int32_t oy, uint32_t fade)
+static void art_paint(uint32_t still, const uint16_t *row, const uint16_t *pal, int32_t ox, int32_t oy, uint32_t fade)
 {
     int32_t y;
-    if (!eo_res_ok())
+    const uint8_t *rle = eo_res_ok() ? eo_still_runs(still) : 0;
+    if (!rle)
         return;
     for (y = 0; y < 240; y++) {          /* a 240 x 240 picture in colour runs; black (0) is the background already */
         int32_t py = oy + y - mv_oy, x = 0;
@@ -8360,7 +8386,7 @@ static void mv_finale(uint32_t tm)                       /* the title lands on t
         mrect(0, 0, 240, 240, C_WHITE);
         return;
     }
-    art_paint(EO_TITLE_RLE, EO_TITLE_ROW, EO_TITLE_PAL, sh, -sh / 2, 8u);
+    art_paint(EO_ST_TITLE, EO_TITLE_ROW, EO_TITLE_PAL, sh, -sh / 2, 8u);
     if (tf > 400u && ((tm / 400u) & 1u))
         mctext(212, &FONT_B, "PRESS PLAY", C_WHITE);
 }
@@ -8370,7 +8396,7 @@ static void mv_scene(uint32_t now)
     uint32_t t = now - mv_t0;
     if (t < MV_PRES_MS) {                /* ASilagy presents: up, still, then a fast block dissolve to black */
         uint32_t a = t < 500u ? t * 8u / 500u : 8u;
-        art_paint(EO_PRES_RLE, EO_PRES_ROW, EO_PRES_PAL, 0, 0, a);
+        art_paint(EO_ST_PRES, EO_PRES_ROW, EO_PRES_PAL, 0, 0, a);
         if (t >= 1400u)
             mv_dissolve((t - 1400u) * 16u / (MV_PRES_MS - 1400u));
     } else if (t < MV_MUSIC_MS) {        /* a beat of black before the music */
@@ -14601,6 +14627,11 @@ static void sel_scene(uint32_t now)                      /* one game at a time, 
         mctext(74, &FONT_S, "ART NOT INSTALLED", C_WHITE);
         mctext(94, &FONT_XS, "Run the install tool again", C_GRAY);
     }
+    else if (pl_gone && (int32_t)(pl_gone - now) > 0) {  /* a hidden key, and no story to play (eo_more.h) */
+        mrect(20, 64, 200, 56, C_BLACK);
+        mctext(74, &FONT_S, "STORY NOT INSTALLED", C_WHITE);
+        mctext(94, &FONT_XS, "Run the install tool again", C_GRAY);
+    }
     mrect(0, 0, 240, 28, C_BLACK);                       /* the header: the game */
     mgame(SEL_DEV(cur) ? 0 : 5, &FONT_B, cur >= 0 ? c->game : "COMING SOON", a);
     if (set.pad & 1u)
@@ -15557,6 +15588,12 @@ void app_frame(void)
         return;
     }
     input();
+    if (pl_want && !eo_more_ok()) {      /* the story's art is not in this FM-1 (or another build's is): say so, on the select */
+        if (ui.state == ST_MOVIE)
+            mv_end();
+        pl_want = 0;
+        pl_gone = now + 4000u;
+    }
     if (pl_want) {
         if (pl_want > 1u)
             cs_enter(pl_want);
@@ -15893,11 +15930,13 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "pl_borrowed"))     /* the memory it borrows is marked empty (0): Van's room, and while it plays the picture cache; or something still trusts it */
         *got = van_room_ix_ok || (pl_run && (eo_tx_have || eo_pic_id[0] || eo_pic_id[1]));
     else if (!strcmp(what, "words"))     /* whose words are unpacked (gen_text.py GROUPS, from 1), or 0 */
-        *got = eo_tx_have;
+        *got = eo_tx_have >= EO_ST_HAVE ? 0 : eo_tx_have;
     else if (!strcmp(what, "unpacks"))   /* the most pictures unpacked in one frame of the movie's cast build-up */
         *got = mv_unp_max;
     else if (!strcmp(what, "smp"))
         *got = eo_smp_run;
+    else if (!strcmp(what, "story"))     /* the second art area (the prologue, the cutscenes) is there: 1 or 0 */
+        *got = eo_more_ok();
     else if (!strcmp(what, "res"))       /* the resource region (art and music) is there: 1 or 0 */
         *got = eo_res_ok();
     else if (!strcmp(what, "padon"))        /* the select's pad is swelling (over 5%) */

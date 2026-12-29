@@ -5,11 +5,13 @@
 
     python3 tools/budget.py            # from the repo root
 
-Two places in the FM-1's flash hold our data:
-  the app slot (fm1.toml app_end: 655,292 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
-  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0xA5000..0xDBFFF, 225,248
+Three places in the FM-1's flash hold our data:
+  the app slot (fm1.toml app_end: 692,156 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
+  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0xAE000..0xDBFFF, 188,384
   bytes after a 32-byte header, holding the read-only art and sound. app/gen_res.py packs it from app/res/*.h and this tool asks it
-  for the real sizes, so what is printed is what is built. The panel-calibration object sits at 0xDC000, where the region stops.
+  for the real sizes, so what is printed is what is built;
+  the second art area (app/gen_res.py MORE, app/eo_more.h): 80 KB in two pieces above the region, for the story's art and scores.
+  The panel-calibration object sits at 0xDC000, where the region stops.
 
 This tool counts the DATA in the app's headers; it cannot see the compiled code, which only the device build knows. After
 ./build.sh the image app/build/earolympics.bin and the package are measured too. Exit status is 1 when something is flagged, so a
@@ -156,6 +158,9 @@ def main():
         print(f"{name:56} {b:9,} {b * 100 / room:7.1f}% {cap:9,}{flag}   [{where}]")
     print(f"{'DATA TOTAL IN THE APP SLOT':56} {in_slot:9,} {in_slot * 100 / SLOT:7.1f}%")
     print(f"{'RESOURCE REGION: payload (with 4-byte alignment)':56} {in_res:9,} {in_res * 100 / RES:7.1f}%   room left {RES - in_res:,} B")
+    for n, m in (packed["more"] if packed else {}).items():
+        room = m["sectors"] * SECTOR
+        print(f"{'SECOND ART AREA ' + n + ' at ' + hex(m['at']) + ', with its header':56} {len(m['file']):9,} {len(m['file']) * 100 / room:7.1f}%   room left {room - len(m['file']):,} B")
     for e in errors:
         print(f"  <-- LAYOUT: {e}")
         flagged += 1

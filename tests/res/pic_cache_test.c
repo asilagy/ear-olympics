@@ -92,6 +92,23 @@ int main(int argc, char **argv)
     CHECK(bin_n == EO_RES_LEN, "the file is %u bytes, the map says %u", (unsigned)bin_n, (unsigned)EO_RES_LEN);
     eo_res_refresh();
     CHECK(eo_res_ok(), "the region is not seen as this build's");
+    {                                                     /* the big stills: right whatever came before, never mistaken for a game's words, none from a damaged stream */
+        static uint8_t room[EO_RAW_ROOM_RLE + 1];
+        const uint8_t *p = eo_still_runs(EO_ST_PRES);
+        CHECK(p && !memcmp(p, EO_PRES_RLE, sizeof EO_PRES_RLE), "the presents picture's runs");
+        p = eo_still_runs(EO_ST_TITLE);
+        CHECK(p && !memcmp(p, EO_TITLE_RLE, sizeof EO_TITLE_RLE), "the title's runs");
+        CHECK(eo_still_runs(EO_ST_TITLE) == p && eo_tx_load(0) && eo_tx_have == 1u, "a game's words after the title");
+        p = eo_still_runs(EO_ST_PRES);
+        CHECK(p && !memcmp(p, EO_PRES_RLE, sizeof EO_PRES_RLE), "the presents picture after a game's words");
+        room[EO_RAW_ROOM_RLE] = 0xA5;
+        CHECK(eo_still(EO_ST_ROOM, room) && !memcmp(room, EO_ROOM_RLE, sizeof EO_ROOM_RLE) && room[EO_RAW_ROOM_RLE] == 0xA5, "Van's room's runs");
+        bin[EO_RES_OFF_TITLE_RLE] ^= 0xFF;
+        CHECK(!eo_still_runs(EO_ST_TITLE) && !eo_tx_have, "a damaged title is drawn");
+        bin[EO_RES_OFF_TITLE_RLE] ^= 0xFF;
+        CHECK(eo_still_runs(EO_ST_TITLE) != 0, "the title is not back");
+        eo_tx_have = 0;
+    }
 
     ask_all("every picture, in order", 1);
     ask_all("every picture, striding (evicting)", 5);

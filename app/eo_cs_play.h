@@ -232,6 +232,7 @@ PL_ONCE void cs_enter(uint32_t n)
     cs_van_y = -1;
     cs_DO = PLC(255, 174, 66);
     cs_SOL = PLC(84, 206, 240);
+    (void)eo_still(EO_ST_ROOM, cs_van_rle);
     p = cs_pic(13, &len);
     eo_inflate(p, len, cs_coin, sizeof cs_coin);
     cs_on = n;

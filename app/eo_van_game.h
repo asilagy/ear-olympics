@@ -3697,21 +3697,15 @@ static uint8_t van_room_ix[240 * 144] PLAT_POOL;   /* the room as palette number
 static uint8_t van_room_ix_ok;
 static void van_room_ix_build(void)
 {
-    int32_t y, x;
-    const uint8_t *rle = EO_ROOM_RLE;
-    const uint16_t *row = EO_ROOM_ROW;
-    if (van_room_ix_ok || !eo_res_ok())
+    uint8_t *to = van_room_ix, *p = van_room_ix + sizeof van_room_ix - EO_RAW_ROOM_RLE, *e = van_room_ix + sizeof van_room_ix;
+    if (van_room_ix_ok || !eo_res_ok() || !eo_still(EO_ST_ROOM, p))      /* its colour runs at the end of the room's own buffer ... */
         return;
-    for (y = 0; y < 144; y++) {
-        const uint8_t *p = rle + row[y], *e = rle + row[y + 1];
-        x = 0;
-        while (p < e) {
-            int32_t k;
-            for (k = 0; k < p[1] && x + k < 240; k++)
-                van_room_ix[y * 240 + x + k] = p[0];
-            x += p[1];
-            p += 2;
-        }
+    while (p < e) {                      /* ... and rolled out from its start: never past the runs still to be read (gen_res.py check_room) */
+        uint32_t n = p[1];
+        uint8_t v = p[0];
+        p += 2;
+        while (n--)
+            *to++ = v;
     }
     van_room_ix_ok = 1;
 }
@@ -3984,29 +3978,32 @@ static void van_hand(int32_t ex, int32_t ty, uint32_t t)   /* his hand comes up 
 static void van_room(int32_t num, int32_t den, int32_t px, int32_t py)   /* the room, punched in: scale num/den, window starts at px,py */
 {
     int32_t y;
-    const uint8_t *rle = EO_ROOM_RLE;
-    const uint16_t *row = EO_ROOM_ROW, *pal = EO_ROOM_PAL;
+    const uint16_t *pal = EO_ROOM_PAL;
     if (!eo_res_ok())
+        return;
+    van_room_ix_build();                 /* (once: it stays unpacked while his game is open) */
+    if (!van_room_ix_ok)
         return;
     for (y = 0; y < 144; y++) {
         int32_t sy = (y + py) * den / num, dy = y - mv_oy, x = 0;
-        const uint8_t *p, *e;
+        const uint8_t *p;
         if (dy < 0 || dy >= mv_h || sy < 0 || sy >= (int32_t)EO_ROOM_ROWS)
             continue;
-        p = rle + row[sy];
-        e = rle + row[sy + 1];
-        while (p < e) {
-            if (p[0]) {
-                int32_t x0 = x * num / den - px, x1 = (x + p[1]) * num / den - px;
+        p = van_room_ix + sy * 240;
+        while (x < 240) {
+            int32_t n = 1;
+            while (x + n < 240 && p[x + n] == p[x])
+                n++;
+            if (p[x]) {
+                int32_t x0 = x * num / den - px, x1 = (x + n) * num / den - px;
                 if (x1 > 240)
                     x1 = 240;
                 if (x0 < 0)
                     x0 = 0;
                 if (x1 > x0)
-                    cv_rect(x0, dy, x1 - x0, 1, pal[p[0]]);
+                    cv_rect(x0, dy, x1 - x0, 1, pal[p[x]]);
             }
-            x += p[1];
-            p += 2;
+            x += n;
         }
     }
 }

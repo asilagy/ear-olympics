@@ -1,0 +1,56 @@
+# The second art area (app/eo_more.h): the prologue's and the cutscenes' art and scores, outside the region the games' art is in. With it the
+# hidden keys play their films; without it (or damaged) they say so on the select, and the games and their art are untouched.
+# States: 9 movie, 10 select, 20 a film.
+wait 600
+expect state 9
+expect story 1
+expect res 1
+# ---- 1. there: scene 3 plays, and leaves
+key 1 down
+wait 60
+key 1 up
+wait 1500
+expect state 20
+expect cs_on 3
+tap HOME
+wait 200
+expect state 10
+# ---- 2. the big piece gone: the highest key and the lowest say so, and nothing starts
+data_erase 0xEA000
+expect story 0
+key 26 down
+wait 60
+key 26 up
+wait 200
+expect state 10
+shot story_missing.png
+wait 4500
+shot story_missing_after.png
+key 0 down
+wait 60
+key 0 up
+wait 200
+expect state 10
+expect cs_on 0
+expect res 1
+# a game plays as ever
+tap PLAY
+wait 800
+expect state 7
+tap HOME
+wait 100
+# ---- 3. from the title too: the select, with the notice
+reboot
+wait 600
+expect state 9
+key 2 down
+wait 60
+key 2 up
+wait 200
+expect state 10
+shot story_missing_title.png
+# ---- 4. one byte wrong in the small piece is as good as none
+reboot
+wait 600
+data_write 0xE5100 00
+expect story 0

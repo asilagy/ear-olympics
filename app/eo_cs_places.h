@@ -644,9 +644,9 @@ CS_FN void cs_van_line(int32_t y, uint32_t clean)                /* a row of the
         return;
     cs_van_y = y + (clean ? 1000 : 0);
     for (i = EO_ROOM_ROW[y]; i < EO_ROOM_ROW[y + 1]; i += 2) {
-        int32_t n = EO_ROOM_RLE[i + 1];
+        int32_t n = cs_van_rle[i + 1];
         while (n-- && x < 240)
-            cs_van_row[x++] = EO_ROOM_RLE[i];
+            cs_van_row[x++] = cs_van_rle[i];
     }
     if (clean)
         for (x = 30; x < 149; x++)

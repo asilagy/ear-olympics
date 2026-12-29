@@ -61,15 +61,12 @@ static void eo_res_refresh(void)
 #define EO_CAST_PAL ((const uint16_t(*)[16])EO_RES_AT(EO_RES_OFF_CAST_PAL))
 #define EO_PRES_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_PRES_PAL))
 #define EO_PRES_ROW ((const uint16_t *)EO_RES_AT(EO_RES_OFF_PRES_ROW))
-#define EO_PRES_RLE EO_RES_AT(EO_RES_OFF_PRES_RLE)
 #define EO_TITLE_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_TITLE_PAL))
 #define EO_TITLE_ROW ((const uint16_t *)EO_RES_AT(EO_RES_OFF_TITLE_ROW))
-#define EO_TITLE_RLE EO_RES_AT(EO_RES_OFF_TITLE_RLE)
 /* Van's game (not drawn yet: the game comes next): his poses and Meow's extra ones, 96 x 72 in the cast palettes (cast 2 and 10),
- * and his room, 240 x 144 in colour runs like the title pictures (colour 0 = skip). */
+ * and his room, 240 x 144 in colour runs like the title pictures (colour 0 = skip): the runs are packed, see eo_still. */
 #define EO_ROOM_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_ROOM_PAL))
 #define EO_ROOM_ROW ((const uint16_t *)EO_RES_AT(EO_RES_OFF_ROOM_ROW))
-#define EO_ROOM_RLE EO_RES_AT(EO_RES_OFF_ROOM_RLE)
 /* the Pitch Live look test (the hidden screen): SpeakHer once (80 x 125, 4 bits a pixel) with six face patches and two arc patches over her,
  * and the mug (the room is drawn in code) 22 x 18; each picture has its own 16-colour palette (colour 0 of the body, faces, arcs and mug = clear) */
 #define EO_LOOK_BODY_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_BODY_PAL))
@@ -78,20 +75,20 @@ static void eo_res_refresh(void)
 #define EO_LOOK_ARC EO_RES_AT(EO_RES_OFF_LOOK_ARC)
 #define EO_LOOK_MUG_PAL ((const uint16_t *)EO_RES_AT(EO_RES_OFF_LOOK_MUG_PAL))
 #define EO_LOOK_MUG EO_RES_AT(EO_RES_OFF_LOOK_MUG)
-/* the prologue (app/eo_prologue.h; made by tools/gen_prologue.py): bytes */
-#define EO_PL_NOISE EO_RES_AT(EO_RES_OFF_PL_NOISE)
-#define EO_PL_CITY EO_RES_AT(EO_RES_OFF_PL_CITY)
-#define EO_PL_LAYOUT EO_RES_AT(EO_RES_OFF_PL_LAYOUT)
-#define EO_PL_ART EO_RES_AT(EO_RES_OFF_PL_ART)
-#define EO_PL_F26 EO_RES_AT(EO_RES_OFF_PL_F26)
-#define EO_PL_F38 EO_RES_AT(EO_RES_OFF_PL_F38)
-#define EO_PL_NOTES EO_RES_AT(EO_RES_OFF_PL_NOTES)
+/* the prologue (app/eo_prologue.h; made by tools/gen_prologue.py): bytes. In the second art area (eo_more.h), as the cutscenes': only after eo_more_ok() */
+#define EO_PL_NOISE (eo_more_b + EO_MORE_OFF_PL_NOISE)
+#define EO_PL_CITY (eo_more_b + EO_MORE_OFF_PL_CITY)
+#define EO_PL_LAYOUT (eo_more_a + EO_MORE_OFF_PL_LAYOUT)
+#define EO_PL_ART (eo_more_a + EO_MORE_OFF_PL_ART)
+#define EO_PL_F26 (eo_more_b + EO_MORE_OFF_PL_F26)
+#define EO_PL_F38 (eo_more_a + EO_MORE_OFF_PL_F38)
+#define EO_PL_NOTES (eo_more_b + EO_MORE_OFF_PL_NOTES)
 /* the cutscenes (app/eo_cs.h; made by tools/gen_cutscenes.py): bytes */
-#define EO_CS_FACE EO_RES_AT(EO_RES_OFF_CS_FACE)
-#define EO_CS_PICS EO_RES_AT(EO_RES_OFF_CS_PICS)
-#define EO_CS_BOX EO_RES_AT(EO_RES_OFF_CS_BOX)
-#define EO_CS_SKY EO_RES_AT(EO_RES_OFF_CS_SKY)
-#define EO_CS_NOTES EO_RES_AT(EO_RES_OFF_CS_NOTES)
+#define EO_CS_FACE (eo_more_b + EO_MORE_OFF_CS_FACE)
+#define EO_CS_PICS (eo_more_b + EO_MORE_OFF_CS_PICS)
+#define EO_CS_BOX (eo_more_b + EO_MORE_OFF_CS_BOX)
+#define EO_CS_SKY (eo_more_b + EO_MORE_OFF_CS_SKY)
+#define EO_CS_NOTES (eo_more_b + EO_MORE_OFF_CS_NOTES)
 
 /* THE SPRITES: EO_CASTP(who, pose), EO_VANP(i), EO_MEOWXP(i) give a picture's 4-bit pixels (EO_CAST_W x EO_CAST_H, two to a byte,
  * as the arrays in app/res/ hold them); EO_DOGP(pose) gives Dogtor's rows of letters ([EO_DOG_H][EO_DOG_W + 1]). Each is unpacked the
@@ -192,6 +189,33 @@ static int eo_tx_load(uint32_t g)
     }
     eo_tx_have = (uint8_t)(g + 1u);
     return 1;
+}
+
+/* THE BIG STILLS (ASILAGY PRESENTS, the title, Van's room): their colour runs are one compressed stream each. eo_still unpacks one into
+ * dst: 1 when it is all there. The two of the power-on movie go where the games' words do (eo_still_runs: no game is open while the
+ * movie plays, and the next one opened unpacks its own); whichever was drawn last stays. */
+enum { EO_ST_PRES, EO_ST_TITLE, EO_ST_ROOM };
+#define EO_ST_HAVE 0xF0u                 /* eo_tx_have: not a game's words but this still, EO_ST_HAVE + EO_ST_* */
+_Static_assert(EO_TXG_N < EO_ST_HAVE && EO_RAW_TITLE_RLE <= EO_TX_CAP && EO_RAW_PRES_RLE <= EO_TX_CAP, "the movie's stills fit the words' buffer");
+static int eo_still(uint32_t k, uint8_t *dst)
+{
+    static const struct { uint32_t off, z, raw; } S[3] = {
+        {EO_RES_OFF_PRES_RLE, EO_RES_Z_PRES_RLE, EO_RAW_PRES_RLE},
+        {EO_RES_OFF_TITLE_RLE, EO_RES_Z_TITLE_RLE, EO_RAW_TITLE_RLE},
+        {EO_RES_OFF_ROOM_RLE, EO_RES_Z_ROOM_RLE, EO_RAW_ROOM_RLE},
+    };
+    const uint8_t *base = eo_res_base;
+    return base && eo_inflate(base + S[k].off, S[k].z, dst, S[k].raw) == S[k].raw;
+}
+static const uint8_t *eo_still_runs(uint32_t k)      /* PRES or TITLE, or 0 */
+{
+    if (eo_tx_have != EO_ST_HAVE + k) {
+        eo_tx_have = 0;
+        if (!eo_still(k, (uint8_t *)eo_tx_ram))
+            return 0;
+        eo_tx_have = (uint8_t)(EO_ST_HAVE + k);
+    }
+    return (const uint8_t *)eo_tx_ram;
 }
 
 /* Chord Dogtor: the poses (the pictures are the region's Dogtor poses, EO_DOGP, in this order) and the colour of each letter */

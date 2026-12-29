@@ -38,7 +38,7 @@ for t in app/tests/*.txt; do
 done
 # the resource region: the packed file against the source headers (C's own reading of them), then the set-up and layout rules
 if cc -std=c99 -Wall -Wextra -Werror -Iapp/build/gen -o app/build/host/res_layout tests/res/res_layout.c 2> app/build/host/res_layout.cc.log &&
-   app/build/host/res_layout app/build/gen/eo_res.bin > app/build/host/res_layout.log 2>&1; then
+   app/build/host/res_layout app/build/gen/eo_res.bin app/build/gen/eo_more_a.bin app/build/gen/eo_more_b.bin > app/build/host/res_layout.log 2>&1; then
     echo "  ok   res_layout"
 else
     echo "  FAIL res_layout (see app/build/host/res_layout.cc.log and res_layout.log)"
@@ -54,6 +54,25 @@ else
     cat app/build/host/pic_cache_test.cc.log app/build/host/pic_cache_test.log | head -10 | sed 's/^/       /'
     FAIL=1
 fi
+# the second art area (app/eo_more.h): checked, and sent over USB onto a flash that fails at every step
+if cc -std=c99 -Wall -Wextra -Werror -DPLAT_HOST -Ibase/include -Iapp/build/gen -Iapp -o app/build/host/more_test tests/res/more_test.c 2> app/build/host/more_test.cc.log &&
+   app/build/host/more_test app/build/gen/eo_more_a.bin app/build/gen/eo_more_b.bin > app/build/host/more_test.log 2>&1; then
+    echo "  ok   more_test"
+else
+    echo "  FAIL more_test (see app/build/host/more_test.cc.log and more_test.log)"
+    cat app/build/host/more_test.cc.log app/build/host/more_test.log | head -10 | sed 's/^/       /'
+    FAIL=1
+fi
+# which functions the device build makes small (app/size_fns.py), and the installer (tools/install.py) against a pretend FM-1
+for t in size_fns_test install_test; do
+    if python3 tests/$t.py > app/build/host/$t.log 2>&1; then
+        echo "  ok   $t"
+    else
+        echo "  FAIL $t (see app/build/host/$t.log)"
+        grep -E "FAIL|Error" app/build/host/$t.log | head -10 | sed 's/^/       /'
+        FAIL=1
+    fi
+done
 if python3 tests/res_test.py > app/build/host/res_test.log 2>&1; then
     echo "  ok   res_test"
 else

@@ -5,16 +5,17 @@ there, and since 0.55.299 the games' words (eight games as of 0.55.317; Pitch Pl
 
 | Where | What | Size |
 | --- | --- | --- |
-| App slot, up to 0xA4FFF (655,292 B; 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 654,752 B in 0.55.334 (99.9%): 540 B left (6,012 B in 0.55.332) |
-| Resource region, 0xA5000 to 0xDBFFF (from 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score, the cutscenes' (docs/cutscenes_changes_0.55.332.md), the words (packed since 0.55.331) | 224,604 B of 225,248 B (99.7%): 644 B left in 0.55.334 (4,056 B in 0.55.333); after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| App slot, up to 0xADFFF (692,156 B; 655,292 B before 0.55.335, 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 623,776 B in 0.55.335 (90.1%): 68,380 B left (540 B in 0.55.334) |
+| Resource region, 0xAE000 to 0xDBFFF (from 0xA5000 before 0.55.335, 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the words (packed since 0.55.331) | 127,312 B of 188,384 B (67.6%): 61,072 B left in 0.55.335 (644 B in 0.55.334); after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| Second art area, 0xE5000 to 0xE6FFF and 0xEA000 to 0xFBFFF (since 0.55.335; `app/eo_more.h`, `MORE` in `app/gen_res.py`) | the story: the prologue's and the cutscenes' art and scores | 7,832 of 8,192 B and 62,116 of 73,728 B. **Never use 0xE7000 to 0xE9FFF:** M-VAVE's Bluetooth calibration |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
 
-## The wall between the two (0.55.315, moved again in 0.55.332)
+## The wall between the two (0.55.315, moved again in 0.55.332 and 0.55.335)
 
 `app_end` in `app/fm1.toml` is where the app slot stops, and `APP_RES_BASE` in `app/app.h` is where the region starts. They are the
-same address, 0xA5000. To move the wall, change both and `APP_RES_SECTORS` (so that the region still ends at 0xDC000), on a 4 KiB
+same address, 0xAE000. To move the wall, change both and `APP_RES_SECTORS` (so that the region still ends at 0xDC000), on a 4 KiB
 (0x1000) boundary, then the numbers in `tests/res_test.py`. What one side gains, the other loses. An install writes both sides
 again, and never touches the saved settings (0xFC000) or the panel calibration (0xDC000), which sit above both.
 Changes and measurements: docs/slot_changes_0.55.315.md.
@@ -49,7 +50,7 @@ Name That Interval, Wrong Note, Chord Detective, Tuna Tuner, Beep Sweep, Tweet S
 
 ## Adding art or sound
 
-Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/gen_res.py` and a pointer in `app/eo_res.h` (a new sprite kind: also `ZITEMS` and `eo_pic`), then run `tests/run_tests.sh`. It checks every array byte for byte against what the C compiler reads (a compressed picture: unpacked with the game's own decoder first), and `tools/budget.py` shows the room left. Anything the game needs before the region can be read (fonts, tables) stays in the app.
+Put it in a header in `app/res/` in the same shape, add it to `ITEMS` in `app/gen_res.py` (and, for the story, to a piece of `MORE`) and a pointer in `app/eo_res.h` (a new sprite kind: also `ZITEMS` and `eo_pic`), then run `tests/run_tests.sh`. It checks every array byte for byte against what the C compiler reads (a compressed picture: unpacked with the game's own decoder first), and `tools/budget.py` shows the room left. Anything the game needs before the region can be read (fonts, tables) stays in the app.
 
 **Changing the intro music.** Since 0.55.272 it is not in the region at all: the movie plays the theme from notes (`app/eo_theme.h`, `app/gen_theme.py`), see docs/THEME.md. The old 4-bit recording, its player and its generator are in git at 0.55.271.
 
@@ -77,12 +78,12 @@ git checkout claude/intro-retime
 git pull origin claude/intro-retime
 git submodule update --init --recursive
 ./build.sh
-base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
+base/.venv/bin/python tools/install.py
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  224,604 B` (0.55.334), a line `res  ... at 0xa5000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  127,312 B` (0.55.335), a line `res  ... at 0xae000`, two lines `extra`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
-3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
+3. If the screen says ART NOT INSTALLED or STORY NOT INSTALLED, run `base/.venv/bin/python tools/install.py --check` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.
 5. Run `python3 tools/budget.py`; it now also reads `app/build/earolympics.bin` for the true image size.
 6. Settings still save and load (change the root, press SAVE, power-cycle).

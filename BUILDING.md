@@ -58,7 +58,7 @@ that use MIDI. Then, from `base/`:
 ```
 cd base
 .venv/bin/python tools/fm1_install.py --info                       # read-only: finds the FM-1?
-.venv/bin/python tools/fm1_install.py ../app/build/earolympics.fwsc
+.venv/bin/python ../tools/install.py                               # installs app/build/earolympics.fwsc, then checks that all of it arrived
 ```
 
 If the FM-1 is not found while it runs M-VAVE's own firmware, switch it off, hold **OCT-** while switching it on
@@ -81,8 +81,8 @@ A public package's identity is FM-1_29 and the version as six digits (0.55.321: 
 ## The resource region (0.23.0 on)
 
 The art is not in the app image (the intro music is: it is played from notes); they live in a region of the FM-1's flash that the update package writes
-after the app. `./build.sh` also writes `app/build/earolympics-res.bin`. If the screen says ART NOT INSTALLED after an install,
-write it by hand: `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin`. Details and the device
+after the app. `./build.sh` also writes `app/build/earolympics-res.bin`. If the screen says ART NOT INSTALLED or STORY NOT INSTALLED after an install,
+run `base/.venv/bin/python tools/install.py --check`. Details and the device
 checklist: docs/RESOURCE-REGION.md. `python3 tools/budget.py` shows how full each place is.
 
 ## The dev size report

@@ -16,6 +16,12 @@ The sprites (the cast, Van and Meow's extra poses, Dogtor) are stored compressed
 After the arrays come the words (gen_text.py, which also writes GEN_DIR/text/), each string with its 0 byte: TEXT, the games', compressed one
 game at a time with the same kind of directory as the sprites, and TEXTP, the prologue's captions, plain.
 
+The story's items (MORE below: the prologue's and the cutscenes' art and scores) do not go in the region but in the second art area: two
+more places in the flash, a file each, which the update loader writes too (fm1.toml extras) and app/eo_more.h checks and reads:
+
+    eo_more_a.bin, eo_more_b.bin    a 32-byte header (magic "EOS1", the payload's length and CRC-32, the header's CRC-32), then the payload
+    eo_more_data.h                  the same bytes for the simulator, which has no loader to write them
+
 The numbers are checked as they are read: an array that does not have the size its declaration says, or a row table that does
 not end where its picture ends, stops the build with a message rather than packing a broken picture. tools/budget.py and
 tests/res_test.py import this file, so the size they report is the size that is built."""
@@ -74,6 +80,18 @@ SIZE = {"u8": 1, "u16": 2, "char": 1}
 #     the n streams, one after another (no padding between them)
 # n pictures of PICTURE bytes each (CAST: 11 characters x 2 poses; VAN: 7; MEOWX: 4; DOG: 7 poses of rows of letters).
 ZITEMS = ("CAST", "VAN", "MEOWX", "DOG")
+# The big stills' colour runs: one DEFLATE stream each, no directory; the map says how long it is (EO_RES_Z_*) and what it unpacks to
+# (EO_RAW_*). Their row tables stay as they are: they say where each row's runs start once unpacked.
+STILLS = ("PRES_RLE", "TITLE_RLE", "ROOM_RLE")
+# THE SECOND ART AREA: two pieces of flash above the update's own staging. Not 0xE7000..0xE9FFF between them: M-VAVE's firmware keeps its
+# Bluetooth calibration there (fm1-base docs/bt/BLE-HW-FACTS.md section 15), and never past 0xFBFFF: the saved settings are at 0xFC000.
+# (name, address, 4 KiB sectors, what it holds). New story art goes in B first; everything else keeps going in the region.
+MORE = [
+    ("A", 0xE5000, 2, ("PL_F38", "PL_LAYOUT", "PL_ART")),
+    ("B", 0xEA000, 18, ("PL_NOISE", "PL_CITY", "PL_F26", "PL_NOTES", "CS_FACE", "CS_PICS", "CS_BOX", "CS_SKY", "CS_NOTES")),
+]
+MORE_MAGIC, MORE_HEAD, SECTOR = 0x31534F45, 32, 0x1000            # "EOS1"
+MORE_ITEMS = {i for _, _, _, items in MORE for i in items}
 NUM = re.compile(r"(?<![\w.])(0[xX][0-9a-fA-F]+|\d+)(?![\w.])")
 
 
@@ -158,6 +176,18 @@ def check_rows(items):
             raise ResError(f"{pre}: this picture has {nrows} rows (the row table has {len(rows) - 1})")
 
 
+def check_room(rle, pixels):
+    """Van's room is unpacked at the end of the buffer it is then painted into from the start (eo_van_game.h van_room_ix_build): the
+    painting must never catch up with the runs still to be read"""
+    done = 0
+    for i in range(0, len(rle), 2):
+        done += rle[i + 1]
+        if done > pixels - len(rle) + i + 2:
+            raise ResError(f"ROOM: its colour runs cannot be unrolled in place (run {i // 2})")
+    if done != pixels:
+        raise ResError(f"ROOM: its colour runs fill {done} dots, not {pixels}")
+
+
 def picture_bytes(name, defs):
     """the size of one picture of a compressed item, from the source headers' own numbers"""
     if name == "DOG":
@@ -195,8 +225,32 @@ def pack_blocks(blocks):
     return struct.pack("<%dI" % (n + 1), *starts) + b"".join(streams)
 
 
+def pack_more(items):
+    """the second art area -> {piece: {"at", "sectors", "file" (header and payload), "payload", "offsets"}}"""
+    out = {}
+    for name, at, sectors, wanted in MORE:
+        for pad in range(0, 256, ALIGN):                 # (nearly always 0)
+            payload, offsets = bytearray(pad), {}
+            for i in wanted:
+                payload += b"\0" * (-len(payload) % ALIGN)
+                offsets[i] = len(payload)
+                payload += items[i][0]
+            payload += b"\0" * (-len(payload) % ALIGN)
+            head = struct.pack("<3I16x", MORE_MAGIC, len(payload), zlib.crc32(payload))
+            data = head + struct.pack("<I", zlib.crc32(head)) + bytes(payload)
+            # the update loader wipes what looks like an update's record ("AT" 0xF06 bytes into a sector): move everything on a little
+            if all(data[s + 0xF06:s + 0xF08] != b"AT" for s in range(0, len(data), SECTOR)):
+                break
+        else:
+            raise ResError(f"second art area {name}: every shift leaves an update record's mark in it")
+        if len(data) > sectors * SECTOR:
+            raise ResError(f"second art area {name}: {len(data):,} B do not fit its {sectors * SECTOR:,} B")
+        out[name] = {"at": at, "sectors": sectors, "file": data, "payload": bytes(payload), "offsets": offsets}
+    return out
+
+
 def build():
-    """-> dict with 'payload' (bytes), 'offsets' ({name: offset}), 'sizes' ({name: bytes in the payload}), 'raw_sizes' ({name: bytes
+    """-> dict with 'more' (pack_more's), 'payload' (bytes), 'offsets' ({name: offset}), 'sizes' ({name: bytes in the payload}), 'raw_sizes' ({name: bytes
     unpacked}), 'defines' (the #defines copied)"""
     items, defs = {}, {}
     for name, fname, symbol, kind in ITEMS:
@@ -208,8 +262,13 @@ def build():
     raw_sizes = {n: len(items[n][0]) for n in items}
     for name in ZITEMS:
         items[name] = (pack_pictures(name, items[name][0], picture_bytes(name, defs)), items[name][1], items[name][2])
+    check_room(items["ROOM_RLE"][0], 240 * 144)
+    for name in STILLS:
+        items[name] = (deflate(items[name][0]), items[name][1], items[name][2])
     payload, offsets = bytearray(), {}
     for name, _, _, _ in ITEMS:
+        if name in MORE_ITEMS:
+            continue
         payload += b"\0" * (-len(payload) % ALIGN)
         offsets[name] = len(payload)
         payload += items[name][0]
@@ -225,7 +284,7 @@ def build():
         payload += b"\0" * (-len(payload) % ALIGN)
         raw_sizes[name] = raw
         items[name] = (data, len(data), [len(data)])
-    return {"text": text, "payload": bytes(payload), "offsets": offsets, "sizes": {n: len(items[n][0]) for n in items}, "raw_sizes": raw_sizes,
+    return {"text": text, "more": pack_more(items), "payload": bytes(payload), "offsets": offsets, "sizes": {n: len(items[n][0]) for n in items}, "raw_sizes": raw_sizes,
             "defines": defs, "dims": {n: items[n][2] for n in items}}
 
 
@@ -235,8 +294,24 @@ def map_header(b):
     lines += [f"#define {k} {v}" for k, v in sorted(b["defines"].items())]
     lines += [f"#define EO_DOG_POSES {b['dims']['DOG'][0]}", "/* where each array starts, in bytes from the payload's start (CAST, VAN, MEOWX, DOG and TEXT: a directory of compressed blocks, see gen_res.py) */"]
     lines += [f"#define EO_RES_OFF_{n} {o}u" for n, o in b["offsets"].items()]
+    lines += [f"#define EO_RES_Z_{n} {b['sizes'][n]}u\n#define EO_RAW_{n} {b['raw_sizes'][n]}u" for n in STILLS]
+    lines += ["/* the second art area (app/eo_more.h): each piece's place, its payload's length and CRC-32, and where each array starts in it */"]
+    for n, m in b["more"].items():
+        lines += [f"#define EO_MORE_{n} {m['at']:#x}u", f"#define EO_MORE_{n}_SECTORS {m['sectors']}u", f"#define EO_MORE_{n}_LEN {len(m['payload'])}u",
+                  f"#define EO_MORE_{n}_CRC {zlib.crc32(m['payload']):#010x}u"]
+        lines += [f"#define EO_MORE_OFF_{i} {o}u" for i, o in m["offsets"].items()]
     lines += [f"#define EO_RES_LEN {len(b['payload'])}u      /* the payload: the build checks it against the base tool's */", ""]
     return "\n".join(lines)
+
+
+def more_header(b):
+    """the second art area for the simulator"""
+    out = ["/* generated by app/gen_res.py: the second art area's files, for the simulator (app/eo_more.h). Never in the FM-1's image. */", "#pragma once"]
+    for n, m in b["more"].items():
+        d = m["file"]
+        rows = [",".join(map(str, d[i:i + 40])) for i in range(0, len(d), 40)]
+        out.append(f"static const uint8_t EO_MORE_{n}_DATA[{len(d)}] = {{\n" + ",\n".join(rows) + "};")
+    return "\n".join(out) + "\n"
 
 
 def write_if_changed(path, data):
@@ -258,9 +333,13 @@ def main(argv):
         return 1
     write_if_changed(out / "eo_res.bin", b["payload"])
     write_if_changed(out / "eo_res_map.h", map_header(b).encode())
+    for n, m in b["more"].items():
+        write_if_changed(out / f"eo_more_{n.lower()}.bin", m["file"])
+    write_if_changed(out / "eo_more_data.h", more_header(b).encode())
     gen_text.write(out, b["text"], write_if_changed)
-    z_raw, z_now = sum(b["raw_sizes"][n] for n in ZITEMS), sum(b["sizes"][n] for n in ZITEMS)
+    z_raw, z_now = sum(b["raw_sizes"][n] for n in ZITEMS + STILLS), sum(b["sizes"][n] for n in ZITEMS + STILLS)
     print(f"gen_res  {len(b['payload']):,} B of art and words for the resource region (the pictures: {z_raw:,} B packed to {z_now:,} B; the words: {b['raw_sizes']['TEXT'] + b['raw_sizes']['TEXTP']:,} B packed to {b['sizes']['TEXT'] + b['sizes']['TEXTP']:,} B)")
+    print("gen_res  the second art area: " + ", ".join(f"{len(m['file']):,} of {m['sectors'] * SECTOR:,} B at {m['at']:#x}" for m in b["more"].values()))
     return 0
 
 

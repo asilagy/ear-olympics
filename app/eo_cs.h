@@ -52,6 +52,8 @@ _Static_assert(sizeof(cs_work) <= sizeof eo_td_buf, "the cutscenes' working memo
 #define cs_coin cs_w.coin
 #define cs_tem cs_w.tem
 #define cs_van_row cs_w.van
+#define cs_van_rle ((uint8_t *)(void *)sk_dl)                     /* Van's room, its colour runs unpacked when a scene begins, where the select's pad keeps its echoes (silent meanwhile) */
+_Static_assert(sizeof sk_dl >= EO_RAW_ROOM_RLE, "Van's room fits the pad's echoes");
 #define cs_edge cs_w.edge                                         /* in each row of the strip, where the rainbow ends and the game's screen begins */
 
 static int32_t cs_y0, cs_h, cs_dx, cs_dy;                         /* the strip's first row; how many rows the picture has (194 over the captions' bar, or 240); everything moved by this */

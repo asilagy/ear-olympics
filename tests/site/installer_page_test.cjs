@@ -10,7 +10,7 @@ const fs = require("fs"), http = require("http"), os = require("os"), path = req
 const { chromium } = require("playwright");
 const ROOT = path.resolve(__dirname, "../.."), SITE = path.join(ROOT, "app/build/installer"), BASE = path.join(ROOT, "base");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "eo-inst-")), SHOTS = process.argv[2];
-const END = 0xA5000, CAL = 0xDC000, SAVES = 0xFC000;
+const END = 0xAE000, CAL = 0xDC000, SAVES = 0xFC000;
 let fails = 0;
 const check = (ok, what) => { console.log(`${what.padEnd(88)} ${ok ? "ok" : "FAIL"}`); if (!ok) fails++; };
 

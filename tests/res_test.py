@@ -49,14 +49,14 @@ check("the backup leaves out the panel's calibration", re.search(r"APP_BACKUP_OB
 # 2. the region's place in the flash
 check("the region sits in the data area, whole sectors, clear of the store, below the panel object",
       not budget.layout_errors(), "; ".join(budget.layout_errors()))
-check("the region is 0xA5000..0xDBFFF", (budget.RES_LO, budget.RES_HI) == (0xA5000, 0xDC000), f"{budget.RES_LO:#x}..{budget.RES_HI:#x}")
+check("the region is 0xAE000..0xDBFFF", (budget.RES_LO, budget.RES_HI) == (0xAE000, 0xDC000), f"{budget.RES_LO:#x}..{budget.RES_HI:#x}")
 check("the app's area ends exactly where the region starts (fm1.toml app_end, app.h APP_RES_BASE)", budget.APP_END == budget.RES_LO,
       f"{budget.APP_END:#x} and {budget.RES_LO:#x}")
-check("the app slot is 655,292 bytes, as fm1-base works it out", budget.SLOT == fm1pkg_make.app_slot(budget.APP_END) == 655_292, str(budget.SLOT))
+check("the app slot is 692,156 bytes, as fm1-base works it out", budget.SLOT == fm1pkg_make.app_slot(budget.APP_END) == 692_156, str(budget.SLOT))
 check("the saved settings and the panel calibration are where they were, above both areas", budget.store_map() == [0xFC000, 0xDC000],
       str([hex(v) for v in budget.store_map()]))
 check("the panel object is at 0xDC000 and the region ends there", 0xDC000 in budget.store_map() and budget.RES_HI == 0xDC000)
-check("the region holds 225,248 bytes after its header", budget.RES == 225_248, str(budget.RES))
+check("the region holds 188,384 bytes after its header", budget.RES == 188_384, str(budget.RES))
 
 # 3. the packer
 a, b = gen_res.build(), gen_res.build()
@@ -84,6 +84,34 @@ for n, pics in (("CAST", 22), ("VAN", 7), ("MEOWX", 4), ("DOG", 7)):
     pic = (49 * 64) if n == "DOG" else 3456
     ok = ok and all(len(zlib.decompress(blob[st[i]:st[i + 1]], -15)) == pic for i in range(pics))
     check(f"{n}: {pics} pictures, a stream each, every one unpacks to {pic} bytes", ok)
+
+for n in gen_res.STILLS:
+    blob = a["payload"][a["offsets"][n]:a["offsets"][n] + a["sizes"][n]]
+    raw = gen_res.read_item(*next(i for i in gen_res.ITEMS if i[0] == n))[0]
+    check(f"{n}: one stream, that unpacks to the source's colour runs", zlib.decompress(blob, -15) == raw and a["raw_sizes"][n] == len(raw))
+for runs, why in ((b"\1\2" * 5310, "too few dots"), (b"\1\xff" * 100 + b"\1\1" * 9060, "the painting would catch up")):
+    try:
+        gen_res.check_room(runs, 34560)
+        check(f"a room that cannot be unrolled in place is refused ({why})", False, "it was packed")
+    except gen_res.ResError:
+        check(f"a room that cannot be unrolled in place is refused ({why})", True)
+
+# the second art area (gen_res.py MORE, fm1.toml extras, app/eo_more.h)
+extras = re.search(r"^extras\s*=\s*\[(.*?)\]", toml, re.M)
+want = [f"{{gen}}/eo_more_{n.lower()}.bin@{m['at']:#x}" for n, m in a["more"].items()]
+check("fm1.toml extras: the two pieces, where gen_res.py puts them", extras and [x.lower() for x in re.findall(r'"([^"]*)"', extras[1])] == [w.lower() for w in want], str(want))
+for n, m in a["more"].items():
+    end = m["at"] + m["sectors"] * 0x1000
+    check(f"piece {n}: between the update's staging and the saves, clear of the Bluetooth calibration", 0xE5000 <= m["at"] and end <= 0xFC000 and (end <= 0xE7000 or m["at"] >= 0xEA000))
+    check(f"piece {n}: fits", len(m["file"]) <= m["sectors"] * 0x1000, str(len(m["file"])))
+    check(f"piece {n}: the base's package maker takes it", bool(fm1pkg_make.extra_region(m["file"], m["at"])))
+    check(f"piece {n}: header", struct.unpack_from("<3I", m["file"]) == (gen_res.MORE_MAGIC, len(m["payload"]), zlib.crc32(m["payload"])) and
+          struct.unpack_from("<I", m["file"], 28)[0] == zlib.crc32(m["file"][:28]))
+    check(f"piece {n}: no update record's mark", all(m["file"][s + 0xF06:s + 0xF08] != b"AT" for s in range(0, len(m["file"]), 0x1000)))
+    f = ROOT / f"app/build/gen/eo_more_{n.lower()}.bin"
+    check(f"piece {n}: the built file is what the packer builds now", f.exists() and f.read_bytes() == m["file"], "run ./build.sh --host")
+check("a story item is in the second area or the region, never both", not set(a["offsets"]) & gen_res.MORE_ITEMS and
+      set(a["offsets"]) | gen_res.MORE_ITEMS >= {i[0] for i in gen_res.ITEMS})
 
 # the games' words (gen_text.py): put back into the copies, they give the headers again
 import gen_text                                  # noqa: E402
@@ -163,6 +191,13 @@ with tempfile.TemporaryDirectory() as d:
         check("the untouched copy still packs", gen_res.build()["payload"] == a["payload"])
     finally:
         gen_res.RES = real
+
+# an update record's mark in a piece: everything moves on until there is none
+probe = {i: (b"\0" * 4, 1, [1]) for i in gen_res.MORE_ITEMS}
+probe["PL_F38"] = (b"\0" * (0xF06 - 32) + b"AT" + b"\0" * 2, 1, [1])
+moved = gen_res.pack_more(probe)["A"]
+check("a piece with the mark is moved on, and its map with it", moved["file"][0xF06:0xF08] != b"AT" and
+      moved["payload"][moved["offsets"]["PL_F38"]:].startswith(probe["PL_F38"][0]))
 
 # 5. the source headers stay out of the image
 for h in ("eo_cast.h", "eo_title.h", "eo_dog.h", "eo_van.h"):
