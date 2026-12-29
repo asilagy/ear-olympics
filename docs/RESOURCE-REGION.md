@@ -5,8 +5,8 @@ there, and since 0.55.299 the games' words (eight games as of 0.55.317; Pitch Pl
 
 | Where | What | Size |
 | --- | --- | --- |
-| App slot, up to 0xA4FFF (655,292 B; 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 649,280 B in 0.55.332 (99.1%): 6,012 B left |
-| Resource region, 0xA5000 to 0xDBFFF (from 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score, the cutscenes' (docs/cutscenes_changes_0.55.332.md), the words (packed since 0.55.331) | 221,192 B of 225,248 B (98.2%): 4,056 B left in 0.55.332; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| App slot, up to 0xA4FFF (655,292 B; 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 654,480 B in 0.55.333 (99.9%): 812 B left (6,012 B in 0.55.332) |
+| Resource region, 0xA5000 to 0xDBFFF (from 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score, the cutscenes' (docs/cutscenes_changes_0.55.332.md), the words (packed since 0.55.331) | 221,224 B of 225,248 B (98.2%): 4,024 B left in 0.55.333; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
@@ -80,7 +80,7 @@ git submodule update --init --recursive
 base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  221,192 B` (0.55.332), a line `res  ... at 0xa5000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  221,224 B` (0.55.333), a line `res  ... at 0xa5000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.

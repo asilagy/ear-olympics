@@ -25,13 +25,28 @@ CS_FN float cs_noise2(const uint8_t *g, int32_t n, float x, float y)      /* fno
 PL_SUM float cs_cloud(float x, float y) { return 0.6f * cs_noise2(EO_CS_SKY, 5, x, y) + 0.4f * cs_noise2(EO_CS_SKY + 30, 13, x, y); }
 #define CS_STARS (EO_CS_SKY + 212)
 /* the dust of nothingness: how bright a dot is, 0..1.1 (about .22): slow clouds of quick grain */
-CS_FN float cs_dust(int32_t x, int32_t y, uint32_t frame)
+CS_QK float cs_dust(int32_t x, int32_t y, uint32_t frame)         /* (asked for dot after dot: a row's part of the sum and a grain, two dots wide, are kept from the last time) */
 {
-    const uint8_t *g = CS_STARS + 2 + 92;
-    float u = (float)(x & 255) * (14.0f / 256.0f), v = (float)((uint32_t)y % 194u) * (11.0f / 194.0f);
-    int32_t a = (int32_t)u, b = (int32_t)v;
-    float c = pl_mix(pl_mix((float)g[b * 15 + a], (float)g[b * 15 + a + 1], u - (float)a), pl_mix((float)g[b * 15 + a + 15], (float)g[b * 15 + a + 16], u - (float)a), v - (float)b) * (0.8f / 255.0f);
-    return c * (0.35f + 1.3f * (float)(cs_hash((uint32_t)(x >> 1) + (uint32_t)(y >> 1) * 251u + frame * 40503u) & 255u) * (1.0f / 255.0f));
+    static float row[15], grain;
+    static int32_t wy = -1;
+    static uint32_t wk;
+    uint32_t k = (uint32_t)(x >> 1) + (uint32_t)(y >> 1) * 251u + frame * 40503u;
+    float u = (float)(x & 255) * (14.0f / 256.0f);
+    int32_t a = (int32_t)u;
+    if (y != wy) {
+        const uint8_t *g = CS_STARS + 2 + 92;
+        float v = (float)((uint32_t)y % 194u) * (11.0f / 194.0f);
+        int32_t b = (int32_t)v, i;
+        for (i = 0; i < 15; i++)
+            row[i] = pl_mix((float)g[b * 15 + i], (float)g[b * 15 + i + 15], v - (float)b) * (0.8f / 255.0f);
+        wy = y;
+        wk = ~k;
+    }
+    if (k != wk) {
+        grain = 0.35f + 1.3f * (float)(cs_hash(k) & 255u) * (1.0f / 255.0f);
+        wk = k;
+    }
+    return pl_mix(row[a], row[a + 1], u - (float)a) * grain;
 }
 CS_FN pl_c cs_orb(pl_c c, float X, float Y, float x, float y, float r, pl_c col, float k, float t)
 {
@@ -49,14 +64,17 @@ CS_FN pl_c cs_orb(pl_c c, float X, float Y, float x, float y, float r, pl_c col,
     return c;
 }
 /* stone or grass in the cold light, with Do's gold from the left and Sol's blue from the right (light); face: which way it faces, -1..1 */
+PL_IN pl_c cs_shone(pl_c al, float face, float fd, float fs)      /* (fd, fs: how much of each reaches it) */
+{
+    float l = pl_avg(al);
+    fd *= (0.55f + 0.75f * pl_max(face, -0.4f)) * 1.7f;
+    fs *= (0.55f + 0.75f * pl_max(-face, -0.4f)) * 1.5f;
+    return (pl_c){l * 0.22f + al.r * (fd + fs * 0.329f), l * 0.30f + al.g * (fd * 0.682f + fs * 0.808f), l * 0.56f + al.b * (fd * 0.259f + fs * 0.941f)};
+}
 CS_FN pl_c cs_shine(pl_c al, float face, float X, float Y, float kd, float ks)
 {
-    float l = pl_avg(al), y = (Y - 40.0f) * 0.8f, fd = 0.0f, fs = 0.0f;
-    if (kd > 0.0f)
-        fd = pl_e_i(pl_sqrt_i((X - 52.0f) * (X - 52.0f) + y * y) * (1.0f / 95.0f)) * (0.55f + 0.75f * pl_max(face, -0.4f)) * kd * 1.7f;
-    if (ks > 0.0f)
-        fs = pl_e_i(pl_sqrt_i((X - 188.0f) * (X - 188.0f) + y * y) * (1.0f / 95.0f)) * (0.55f + 0.75f * pl_max(-face, -0.4f)) * ks * 1.5f;
-    return (pl_c){l * 0.22f + al.r * (fd + fs * 0.329f), l * 0.30f + al.g * (fd * 0.682f + fs * 0.808f), l * 0.56f + al.b * (fd * 0.259f + fs * 0.941f)};
+    float y = (Y - 40.0f) * 0.8f;
+    return cs_shone(al, face, kd > 0.0f ? pl_e_i(pl_sqrt_i((X - 52.0f) * (X - 52.0f) + y * y) * (1.0f / 95.0f)) * kd : 0.0f, ks > 0.0f ? pl_e_i(pl_sqrt_i((X - 188.0f) * (X - 188.0f) + y * y) * (1.0f / 95.0f)) * ks : 0.0f);
 }
 #define CS_TW 192
 #define CS_TH 76
@@ -83,58 +101,100 @@ CS_FN void cs_open_temple(void)                                  /* its picture,
             to[i] = to[h + i];
     }
 }
-/* the kept view: sky, hills, the makers, grass, and the temple if `temple`. gone: the far hills are not there any more */
+/* the kept view: sky, hills, the makers, grass, and the temple if `temple`. gone: the far hills are not there any more. The clouds and the
+ * makers' light change slowly, so they are worked out at every fourth dot of every fourth row and drawn out between; the tables are in the strip, which is empty then */
+#define CS_GX 61
+CS_FN void cs_wide_grid(float *g, int32_t y)
+{
+    int32_t i, k;
+    float Y = (float)y, q = (Y - 40.0f) * 0.8f;
+    q *= q;
+    for (i = 0; i < CS_GX; i++) {
+        float X = (float)(4 * i);
+        g[i] = cs_cloud(X, Y);
+        for (k = 0; k < 2; k++) {
+            float dx = X - (k ? 188.0f : 52.0f), d;
+            dx *= dx;
+            g[(1 + k) * CS_GX + i] = pl_e_i(pl_sqrt_i(dx + q) * (1.0f / 95.0f));
+            d = pl_sqrt_i(dx + (Y - 42.0f) * (Y - 42.0f)) * (1.0f / 11.0f);
+            g[(3 + k) * CS_GX + i] = pl_e_i(d * (1.0f / 1.76f)) * 0.75f + pl_e_i(d * (1.0f / 6.4f)) * 0.35f;
+        }
+    }
+}
 CS_FN void cs_make_wide(float dok, float solk, uint32_t temple, uint32_t gone)
 {
-    uint32_t id = 1u | (uint32_t)(dok * 24.0f) << 1 | (uint32_t)(solk * 24.0f) << 8 | temple << 16 | gone << 17, i;
+    uint32_t id = 1u | (uint32_t)(dok * 24.0f) << 1 | (uint32_t)(solk * 24.0f) << 8 | temple << 16 | gone << 17, i, star[8];
     int32_t x, y;
     const uint8_t *st = CS_STARS;
+    float *hf = (float *)(void *)cs_px, *h1 = hf + 240, *h2 = h1 + 240, *g0 = h2 + 240, *g1 = g0 + 5 * CS_GX, *g = g1 + 5 * CS_GX;
+    _Static_assert(720 + 15 * CS_GX <= 240 * CS_SH, "the tables fit the strip");
     if (cs_back_id == id)
         return;
     if (temple)
         cs_open_temple();
     cs_back_id = id;
+    for (x = 0; x < 240; x++) {
+        float X = (float)x;
+        hf[x] = 112.0f + 3.0f * pl_s(X / 33.0f) + 2.0f * pl_s(X / 14.0f + 1.0f);
+        h1[x] = 104.0f - 14.0f * (0.5f + 0.5f * pl_s(X / 19.0f + 3.0f) * pl_s(X / 43.0f + 6.0f)) - 3.0f * pl_abs(pl_s(X / 7.0f + 3.0f));
+        h2[x] = 112.0f - 10.0f * (0.5f + 0.5f * pl_s(X / 19.0f + 9.0f) * pl_s(X / 43.0f + 18.0f)) - 3.0f * pl_abs(pl_s(X / 7.0f + 9.0f));
+    }
+    cs_wide_grid(g1, 0);
     for (y = 0; y < 194; y++) {
         uint16_t *o = cs_keep(y);
-        float Y = (float)y, k = pl_pow(pl_cl(Y / 112.0f), 1.2f);
+        float Y = (float)y, d = pl_cl((Y - 112.0f) / 80.0f), v = (float)(y & 3) * 0.25f;
+        pl_c sky = pl_lerp(PLC(9, 12, 34), PLC(33, 46, 94), pl_pow(pl_cl(Y / 112.0f), 1.2f));
+        if (!(y & 3)) {
+            float *w = g0;
+            g0 = g1;
+            g1 = w;
+            cs_wide_grid(g1, y + 4);
+        }
+        for (i = 0; i < 5u * CS_GX; i++)
+            g[i] = g0[i] + (g1[i] - g0[i]) * v;
+        for (i = 0; i < 8u; i++)
+            star[i] = 0;
+        for (i = gone ? st[0] : 0u; y < 70 && i < (uint32_t)st[0] + st[1]; i++)      /* (the ones that go out are drawn live, when they do) */
+            if (st[3u + 2u * i] == y)
+                star[st[2u + 2u * i] >> 5] |= 1u << (st[2u + 2u * i] & 31u);
         for (x = 0; x < 240; x++) {
-            float X = (float)x, cl, h1, h2, hf = 112.0f + 3.0f * pl_s_i(X / 33.0f) + 2.0f * pl_s_i(X / 14.0f + 1.0f);
-            pl_c c = pl_lerp_i(PLC_I(9, 12, 34), PLC_I(33, 46, 94), k);
-            cl = cs_cloud(X, Y);
-            if (Y > hf) {
-                float d = pl_cl((Y - 112.0f) / 80.0f);
-                c = cs_shine(pl_mul_i(PLC_I(84, 150, 74), (0.72f + 0.5f * cl) * (1.0f - 0.45f * d)), 0.0f, X, Y, dok * 0.7f, solk * 0.7f);
-            } else {
-                c = pl_add_i(c, PLC_I(110, 130, 210), pl_max(cl - 0.5f, 0.0f) * 0.28f);
-                h1 = 104.0f - 14.0f * (0.5f + 0.5f * pl_s_i(X / 19.0f + 3.0f) * pl_s_i(X / 43.0f + 6.0f)) - 3.0f * pl_abs(pl_s_i(X / 7.0f + 3.0f));
-                h2 = 112.0f - 10.0f * (0.5f + 0.5f * pl_s_i(X / 19.0f + 9.0f) * pl_s_i(X / 43.0f + 18.0f)) - 3.0f * pl_abs(pl_s_i(X / 7.0f + 9.0f));
-                if (!gone) {
-                    if (Y > h1)
-                        c = PLC_I(24, 32, 72);
-                    if (Y > h2)
-                        c = PLC_I(17, 24, 56);
-                }
-                if (Y < 70.0f)
-                    for (i = gone ? st[0] : 0u; i < (uint32_t)st[0] + st[1]; i++)      /* (the ones that go out are drawn live, when they do) */
-                        if (st[2u + 2u * i] == x && st[3u + 2u * i] == y)
-                            c = PLC_I(150, 170, 230);
-                c = cs_orb(c, X, Y, 52.0f, 42.0f, 11.0f, cs_DO, dok, 0.0f);
-                c = cs_orb(c, X, Y, 188.0f, 42.0f, 11.0f, cs_SOL, solk, 1.0f);
+            const float *q = g + (x >> 2);
+            float X = (float)x, u = (float)(x & 3) * 0.25f, cl = pl_mix(q[0], q[1], u), e0 = 0.0f, e1 = 0.0f;
+            uint32_t t = temple && y >= 58 && y < 134 && x >= 24 && x < 216 ? cs_temple[(y - 58) * CS_TW + x - 24] : 0u;
+            pl_c c;
+            if (t || Y > hf[x]) {
+                e0 = pl_mix(q[CS_GX], q[CS_GX + 1], u);
+                e1 = pl_mix(q[2 * CS_GX], q[2 * CS_GX + 1], u);
             }
-            if (temple && y >= 58 && y < 134 && x >= 24 && x < 216) {
-                uint32_t q = cs_temple[(y - 58) * CS_TW + x - 24];
-                const uint8_t *e = cs_tem + 1u + 4u * q;
-                if (q)
-                    c = cs_shine(cs_un(cs_rgb3(e)), (float)((int32_t)e[3] - 63) * (1.0f / 63.0f), X, Y, dok * 1.15f, solk * 1.15f);
+            if (t) {
+                const uint8_t *e = cs_tem + 1u + 4u * t;
+                c = cs_shone(cs_un((uint32_t)e[0] << 16 | (uint32_t)e[1] << 8 | e[2]), (float)((int32_t)e[3] - 63) * (1.0f / 63.0f), e0 * dok * 1.15f, e1 * solk * 1.15f);
+            } else if (Y > hf[x])
+                c = cs_shone(pl_mul_i(PLC_I(84, 150, 74), (0.72f + 0.5f * cl) * (1.0f - 0.45f * d)), 0.0f, e0 * dok * 0.7f, e1 * solk * 0.7f);
+            else {
+                c = pl_add_i(sky, PLC_I(110, 130, 210), pl_max(cl - 0.5f, 0.0f) * 0.28f);
+                if (!gone && Y > h1[x])
+                    c = PLC_I(24, 32, 72);
+                if (!gone && Y > h2[x])
+                    c = PLC_I(17, 24, 56);
+                if (star[x >> 5] >> (x & 31) & 1u)
+                    c = PLC_I(150, 170, 230);
+                if (y >= 14 && y < 70 && pl_abs(X - 52.0f) < 28.0f)
+                    c = cs_orb(c, X, Y, 52.0f, 42.0f, 11.0f, cs_DO, dok, 0.0f);
+                else if (dok > 0.0f)
+                    c = pl_add_i(c, cs_DO, pl_mix(q[3 * CS_GX], q[3 * CS_GX + 1], u) * dok * (1.0f - 0.92f * pl_pow(pl_cl(pl_avg(c)), 0.8f)));
+                if (y >= 14 && y < 70 && pl_abs(X - 188.0f) < 28.0f)
+                    c = cs_orb(c, X, Y, 188.0f, 42.0f, 11.0f, cs_SOL, solk, 1.0f);
+                else if (solk > 0.0f)
+                    c = pl_add_i(c, cs_SOL, pl_mix(q[4 * CS_GX], q[4 * CS_GX + 1], u) * solk * (1.0f - 0.92f * pl_pow(pl_cl(pl_avg(c)), 0.8f)));
             }
-            {
-                uint32_t v = cs_dot(c, x, y, 0.05f);
-                o[x] = (uint16_t)cs_16(v);
-            }
+            o[x] = (uint16_t)cs_16(cs_dot(c, x, y, 0.05f));
         }
         if (!(y & 7))
             pl_poll();
     }
+    for (i = 0; i < 240u * CS_SH; i++)
+        cs_px[i] = 0;
     for (i = 0; i < 150u; i++) {                                     /* small flowers in the grass */
         float v = cs_rnd(i * 3u + 1u);
         x = (int32_t)(cs_rnd(i * 3u) * 240.0f);
@@ -147,7 +207,7 @@ CS_FN void cs_make_wide(float dok, float solk, uint32_t temple, uint32_t gone)
     }
 }
 PL_IN uint32_t cs_wx(int32_t x) { return cs_vz == 1 ? (uint32_t)x + (uint32_t)(int32_t)cs_vx : (uint32_t)(int32_t)cs_vx + (uint32_t)x / (uint32_t)cs_vz; }
-CS_FN void cs_wide_strip(void)                                   /* lays the kept view down, as the view (cs_vx, cs_vy, cs_vz) sees it */
+CS_QK void cs_wide_strip(void)                                   /* lays the kept view down, as the view (cs_vx, cs_vy, cs_vz) sees it */
 {
     int32_t j, x;
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++) {
@@ -157,8 +217,10 @@ CS_FN void cs_wide_strip(void)                                   /* lays the kep
         if (j < cs_dy || v < 0 || v >= 194)
             continue;
         k = cs_keep(v);
-        for (x = 0; x < 240; x++)
-            p[x] = cs_565(k[cs_wx(x)]);
+        for (x = 0; x < 240; x++) {
+            uint32_t c = k[cs_wx(x)];                                /* (cs_565, a dot's 16 bits as 24) */
+            p[x] = ((c >> 11) * 1053u >> 7) << 16 | ((c >> 5 & 63u) * 1037u >> 8) << 8 | (c & 31u) * 1053u >> 7;
+        }
     }
 }
 /* the stars that go out one by one at the end of scene 6 (in the view without the far hills they are drawn live); t: seconds into that, or below 0 */
@@ -185,16 +247,19 @@ CS_FN void cs_stars(float t)
 /* the hole: a flat circle cast on the ceiling of the sky, in square cells (disc). once a picture its cells are worked out; k how big; waves: scene 5's */
 #define CS_NX 36
 #define CS_NZ 32
+PL_SUM float cs_h997(int32_t a, int32_t b)                        /* a cell's own number, 0..1, as in the scripts (out of line: felucca-bsp docs/CPU.md, 64-bit multiplies) */
+{
+    int32_t h = (int32_t)((((int64_t)a * 73856093) ^ ((int64_t)b * 19349663)) % 997);
+    return (float)(h < 0 ? h + 997 : h) * (1.0f / 997.0f);
+}
 CS_FN void cs_hole_make(float t, float k, uint32_t waves)
 {
     int32_t i, j;
     for (j = 0; j < CS_NZ; j++)
         for (i = 0; i < CS_NX; i++) {
             int32_t bx = i - CS_NX / 2, bz = j + 38;
-            int64_t hh = ((int64_t)bx * 73856093) ^ ((int64_t)bz * 19349663);
             float h, px = ((float)bx + 0.5f) * 0.075f, pz = ((float)bz + 0.5f) * 0.075f - 4.1f, d = pl_sqrt(px * px + pz * pz), r, R = 0.72f * k, v, far, a;
-            hh %= 997;
-            h = (float)(int32_t)(hh < 0 ? hh + 997 : hh) * (1.0f / 997.0f);
+            h = cs_h997(bx, bz);
             v = cs_dust(bx * 5 + 120, (bz * 21) % 194, cs_i);
             if (waves) {
                 a = pl_atan2(pz, px);
@@ -211,7 +276,7 @@ CS_FN void cs_hole_make(float t, float k, uint32_t waves)
                 cs_l.disc[j][i] = (uint16_t)(r < R + 0.11f ? 0x200u : 0u);
         }
 }
-CS_FN void cs_hole(void)
+CS_QK void cs_hole(void)
 {
     int32_t j, x;
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++) {
@@ -257,28 +322,67 @@ PL_IN float cs_pill(float x, float z, float r)
     return z <= 0.0f ? pl_abs(x) - r : pl_sqrt_i(x * x + z * z) - r;
 }
 /* the giant Key (thekey): an extruded pill seen from in front. li its light, press how far it is pushed down, yaw 0 end-on to 1 its side to us, up how far out of the ground, ox a shake; slots: which of the twelve are filled (bits) */
-CS_FN void cs_key(float li, float press, float yaw, float up, float ox, uint32_t slots)
+CS_QK void cs_key(float li, float press, float yaw, float up, float ox, uint32_t slots)
 {
+    static const float RD[8] = {0.999951f, 0.997476f, 0.990425f, 0.978166f, 0.960284f, 0.936464f, 0.906444f, 0.870000f};      /* how the edge of its top rounds off */
     float sink = (1.0f - up) * 1.5f + 0.22f * press, ca = fm_cosf(yaw * PL_PI * 0.5f), sa = fm_sinf(yaw * PL_PI * 0.5f), o = pl_min(1.0f, up * 4.0f), A = 2.752f * sa * 20.0f, yt, yb, hw, top;
     int32_t j, x, n;
+    uint32_t still;
     ca = ca < 0.0001f ? 0.0f : ca;
+    still = ca == 0.0f;                                              /* its side to us (all but the turn): each row's layers are the same from end to end, so most of the row is one sum */
     yt = 92.0f + 400.0f * (2.4f + sink) / (20.0f + 2.752f * ca);
     yb = 92.0f + 400.0f * (2.4f + sink) / (20.0f - 2.752f * ca);
     hw = (3.2f * sa + 1.06f) * 400.0f / (19.0f - 3.2f * ca) + 2.0f;
     top = 91.0f + 400.0f * (2.4f + sink) / (21.0f + 3.2f * ca);
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++) {
-        float Y = cs_vy + (float)((j - cs_dy) / cs_vz), iy, z0;
-        uint32_t *p = cs_px + (j - cs_y0) * 240;
+        float Y = cs_vy + (float)((j - cs_dy) / cs_vz), iy, z0, lz[37], mk = 0.0f, me = 0.0f, ml = 1.0f, mx = -1.0f;
+        pl_c mt = {0, 0, 0};
+        uint8_t ln[37];
+        uint32_t *p = cs_px + (j - cs_y0) * 240, shade, body, glow, nl = 0, i;
         if (j < cs_dy || Y < yt - 28.0f || Y >= 194.0f)
             continue;
         iy = 1.0f / pl_max(Y - 92.0f, 3.0f);
         z0 = 400.0f * 3.9f * iy;
+        shade = Y > 95.0f && !(still && pl_abs(z0 - 20.0f) >= 7.0f);
+        body = Y > top && Y > 95.0f;
+        glow = li > 0.0f && Y < yb;
+        for (n = 36; body && n >= 0; n--) {                          /* the layers this row can meet, from the top down */
+            float H = 1.5f * (float)n * (1.0f / 36.0f) - sink, z = 400.0f * (3.9f - H) * iy, r = n > 28 ? RD[n - 29] : 1.0f, m;
+            if (H < 0.0f)
+                break;
+            if (still) {
+                m = pl_cl(0.5f - (pl_abs(z - 20.0f) - r) * 400.0f / z);
+                if (m <= 0.0f)
+                    continue;
+                if (mx < 0.0f)
+                    mx = 2.752f * 400.0f / z;                        /* (the nearest line of sight reaches the round ends first) */
+                mx = pl_min(mx, 2.752f * 400.0f / z);
+                if (ml > 0.02f) {
+                    float f = (float)n * (1.0f / 36.0f), w = m * ml;
+                    if (n < 36) {
+                        mk += (0.40f + 0.30f * f) * w;
+                        me += li * (0.10f + 0.55f * f * f * f) * w;
+                    } else {
+                        float sl = pl_abs(z - 20.0f), q = sl - r;
+                        pl_c k = pl_mul_i(PLC_I(150, 150, 176), (0.74f + 0.16f * pl_cl(-q * 2.0f)) * (0.62f + 0.2f * li));
+                        k = pl_add_i(k, PLC_I(255, 190, 96), li * 0.75f * pl_e_i(sl * (1.0f / 0.36f)));
+                        k = pl_lerp_i(k, pl_lerp_i(PLC_I(6, 5, 10), PLC_I(255, 250, 228), li), pl_cl((0.17f - sl) * 280.0f / z + 0.5f));
+                        mt = pl_mul_i(k, w);
+                    }
+                    ml *= 1.0f - m;
+                }
+            }
+            lz[nl] = z;
+            ln[nl++] = (uint8_t)n;
+        }
+        if (!shade && !nl && !glow)
+            continue;
         for (x = 0; x < 240; x++) {
             int32_t wx = (int32_t)cs_wx(x);
-            float XX = (float)wx - 120.0f - ox, X0 = XX * (1.0f / 400.0f), q, xx, w;
+            float XX = (float)wx - 120.0f - ox, X0 = XX * (1.0f / 400.0f), aX = pl_abs(XX), q, xx, w;
             uint32_t ch = 0;
             pl_c c;
-            if (Y > 95.0f) {                           /* its shadow on the grass, and its light on it */
+            if (shade) {                                             /* its shadow on the grass, and its light on it */
                 xx = X0 * z0;
                 w = z0 - 20.0f;
                 q = pl_max(cs_pill(xx * ca + w * sa, w * ca - xx * sa, 1.0f), 0.0f);
@@ -291,44 +395,44 @@ CS_FN void cs_key(float li, float press, float yaw, float up, float ox, uint32_t
             }
             if (!ch)
                 c = cs_un(p[x]);
-            if (Y > top && pl_abs(XX) < hw && Y > 95.0f) {
-                pl_c sum = {0, 0, 0};
-                float left = 1.0f;
-                for (n = 36; n >= 0 && left > 0.02f; n--) {          /* from the top down: what is above hides what is below */
-                    float f = (float)n * (1.0f / 36.0f), H = 1.5f * f - sink, z, m, rd = 1.0f, x1, z1;
-                    pl_c k;
-                    if (H < 0.0f)
-                        break;
-                    if (f > 0.8f)
-                        rd = 1.0f - 0.13f * pl_pow((f - 0.8f) * 5.0f, 2.2f);
-                    z = 400.0f * (3.9f - H) * iy;
-                    xx = X0 * z;
-                    w = z - 20.0f;
-                    x1 = xx * ca + w * sa;
-                    z1 = w * ca - xx * sa;
-                    q = cs_pill(x1, z1, rd);
-                    m = pl_cl(0.5f - q * 400.0f / z);
-                    if (m <= 0.0f)
-                        continue;
-                    if (n < 36) {
-                        float nx = pl_max(-1.0f, pl_min(1.0f, XX * 0.025f)), kk = 0.40f + 0.30f * f, e = li * (0.10f + 0.55f * f * f * f);
-                        k = pl_mul_i(pl_add_i(pl_add_i(PLC_I(150, 152, 164), PLC_I(60, 38, 10), pl_max(-nx, 0.0f)), PLC_I(0, 30, 46), pl_max(nx, 0.0f)), kk);
-                        k = pl_add_i(k, PLC_I(255, 178, 84), e);
-                    } else {
-                        float sl = pl_abs(x1), in = pl_abs(z1) < 2.752f ? 1.0f : 0.0f;
-                        k = pl_mul_i(PLC_I(150, 150, 176), (0.74f + 0.16f * pl_cl(-q * 2.0f)) * (0.62f + 0.2f * li));
-                        k = pl_add_i(k, PLC_I(255, 190, 96), li * 0.75f * pl_e_i(sl * (1.0f / 0.36f)) * pl_e_i(pl_max(pl_abs(z1) - 2.752f, 0.0f) * (1.0f / 0.35f)));
-                        k = pl_lerp_i(k, pl_lerp_i(PLC_I(6, 5, 10), PLC_I(255, 250, 228), li), pl_cl((0.17f - sl) * 280.0f / z + 0.5f) * in);
+            if (body && aX < hw) {
+                pl_c sum = {0, 0, 0}, hue;
+                float left = 1.0f, nx = pl_max(-1.0f, pl_min(1.0f, XX * 0.025f));
+                hue = pl_add_i(pl_add_i(PLC_I(150, 152, 164), PLC_I(60, 38, 10), pl_max(-nx, 0.0f)), PLC_I(0, 30, 46), pl_max(nx, 0.0f));
+                if (aX < mx) {
+                    sum = pl_add_i(pl_add_i(mt, hue, mk), PLC_I(255, 178, 84), me);
+                    left = ml;
+                } else
+                    for (i = 0; i < nl && left > 0.02f; i++) {       /* what is above hides what is below */
+                        float f, z = lz[i], m, x1, z1;
+                        pl_c k;
+                        n = ln[i];
+                        f = (float)n * (1.0f / 36.0f);
+                        xx = X0 * z;
+                        w = z - 20.0f;
+                        x1 = xx * ca + w * sa;
+                        z1 = w * ca - xx * sa;
+                        q = cs_pill(x1, z1, n > 28 ? RD[n - 29] : 1.0f);
+                        m = pl_cl(0.5f - q * 400.0f / z);
+                        if (m <= 0.0f)
+                            continue;
+                        if (n < 36)
+                            k = pl_add_i(pl_mul_i(hue, 0.40f + 0.30f * f), PLC_I(255, 178, 84), li * (0.10f + 0.55f * f * f * f));
+                        else {
+                            float sl = pl_abs(x1), in = pl_abs(z1) < 2.752f ? 1.0f : 0.0f;
+                            k = pl_mul_i(PLC_I(150, 150, 176), (0.74f + 0.16f * pl_cl(-q * 2.0f)) * (0.62f + 0.2f * li));
+                            k = pl_add_i(k, PLC_I(255, 190, 96), li * 0.75f * pl_e_i(sl * (1.0f / 0.36f)) * pl_e_i(pl_max(pl_abs(z1) - 2.752f, 0.0f) * (1.0f / 0.35f)));
+                            k = pl_lerp_i(k, pl_lerp_i(PLC_I(6, 5, 10), PLC_I(255, 250, 228), li), pl_cl((0.17f - sl) * 280.0f / z + 0.5f) * in);
+                        }
+                        sum = pl_add_i(sum, k, m * left);
+                        left *= 1.0f - m;
                     }
-                    sum = pl_add_i(sum, k, m * left);
-                    left *= 1.0f - m;
-                }
                 c = pl_add_i(sum, c, left);
                 ch |= left < 1.0f;
                 if (sa > 0.03f) {                                    /* the twelve slots, where each line of sight meets the long side */
                     float s = (20.0f * sa - 1.0f) / (X0 * ca + sa), u = -((s - 20.0f) * ca - X0 * s * sa), h = 3.9f - s * (Y - 92.0f) * (1.0f / 400.0f) + sink;
                     if (pl_abs(u) < 3.7f && h > sink && h < 1.455f)
-                        for (n = 0; n < 12; n++) {
+                        for (n = h > 0.76f ? 7 : 0; n < (h < 0.72f ? 7 : 12); n++) {      /* (only the row of slots it is near) */
                             static const int8_t U[12] = {-6, -4, -2, 0, 2, 4, 6, -5, -3, 1, 3, 5};
                             float v = n < 7 ? 0.42f : 1.06f, du = u - 0.5f * (float)U[n], d = du * du + (h - v) * (h - v);
                             if (d < 0.33f * 0.33f)
@@ -338,8 +442,8 @@ CS_FN void cs_key(float li, float press, float yaw, float up, float ox, uint32_t
                         }
                 }
             }
-            if (li > 0.0f && Y < yb) {                               /* its light, standing up out of the sliver */
-                float g = pl_e_i(pl_max(pl_abs(XX) - A, 0.0f) * (1.0f / 9.0f)) * pl_cl((Y - (yt - 28.0f)) * (1.0f / 34.0f)) * li * 0.42f;
+            if (glow) {                                              /* its light, standing up out of the sliver */
+                float g = pl_e_i(pl_max(aX - A, 0.0f) * (1.0f / 9.0f)) * pl_cl((Y - (yt - 28.0f)) * (1.0f / 34.0f)) * li * 0.42f;
                 if (g > 0.003f) {
                     c = pl_add_i(c, PLC_I(255, 196, 116), g);
                     ch = 1;
@@ -395,7 +499,7 @@ CS_FN cs_sd cs_side_new(int32_t x0, float li)
     return s;
 }
 PL_SUM void cs_foot(cs_sd *s, int32_t x, int32_t w, int32_t y) { if (s->nf < 8u) { s->feet[s->nf][0] = (int16_t)x; s->feet[s->nf][1] = (int16_t)w; s->feet[s->nf++][2] = (int16_t)y; } }
-CS_FN void cs_side_row(const cs_sd *s, int32_t y, pl_c *o)       /* one of its 97 rows */
+CS_QK void cs_side_row(const cs_sd *s, int32_t y, pl_c *o)       /* one of its 97 rows */
 {
     float Y = (float)y, k = pl_cl(Y / 70.0f);
     int32_t x, i, x0 = s->x0, KB = s->kb, ky = s->top;
@@ -471,7 +575,7 @@ PL_SUM uint32_t cs_zapped(uint32_t c)                             /* what is beh
     return k <= 0.02f ? c : cs_to((pl_c){o.r * (1.0f + 2.0f * k) + 0.29f * k, o.g * (1.0f + 0.7f * k) + 0.039f * k, o.b * (1.0f + 1.3f * k) + 0.227f * k});
 }
 /* the close view on the screen: z times its dots, seen from (vx, vy) in the enlarged picture */
-CS_FN void cs_side(const cs_sd *s, int32_t z, int32_t vx, int32_t vy, uint32_t flip)
+CS_QK void cs_side(const cs_sd *s, int32_t z, int32_t vx, int32_t vy, uint32_t flip)
 {
     int32_t j, x, was = -1;
     uint32_t bay = 0;
@@ -638,7 +742,7 @@ CS_FN void cs_beach(float t, uint32_t after, float eat, float vx, float vy, floa
                     c = cs_to((pl_c){l, l, l});
                 if (eat > 0.0f && !whole) {                          /* the hole: the picture is missing in blocks of four */
                     int32_t bx = X / 4, by = y / 4;
-                    float h = (float)(uint32_t)((((int64_t)bx * 73856093) ^ ((int64_t)by * 19349663)) % 997) * (1.0f / 997.0f), dx = (float)(bx * 4 + 2 - CS_HX) * (1.0f / 1.15f), dy = (float)(by * 4 + 2 - CS_HY);
+                    float h = cs_h997(bx, by), dx = (float)(bx * 4 + 2 - CS_HX) * (1.0f / 1.15f), dy = (float)(by * 4 + 2 - CS_HY);
                     if (pl_sqrt_i(dx * dx + dy * dy) + h * 13.0f + 1.5f * pl_s_i(t * 1.3f + h * 6.3f) < R) {
                         float v = cs_dust(X, y, cs_i);
                         uint32_t g = (uint32_t)(26.0f + 150.0f * v * pl_sqrt_i(v));
@@ -654,9 +758,10 @@ CS_FN void cs_beach(float t, uint32_t after, float eat, float vx, float vy, floa
 CS_FN void cs_static(float s)
 {
     int32_t j, x;
+    uint32_t a = (uint32_t)((1.0f - s * 0.55f) * 256.0f);
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++)
         for (x = 0; x < 240; x++) {
-            uint32_t *p = &cs_px[(j - cs_y0) * 240 + x], g = (uint32_t)(cs_dust(x, j, cs_i) * 230.0f * s), a = (uint32_t)((1.0f - s * 0.55f) * 256.0f), c = cs_mix_i(0, *p, a), r = (c >> 16) + g, gg = (c >> 8 & 255u) + g, b = (c & 255u) + g;
+            uint32_t *p = &cs_px[(j - cs_y0) * 240 + x], g = (uint32_t)(cs_dust(x, j, cs_i) * 230.0f * s), c = cs_mix_i(0, *p, a), r = (c >> 16) + g, gg = (c >> 8 & 255u) + g, b = (c & 255u) + g;
             *p = (r > 255u ? 255u : r) << 16 | (gg > 255u ? 255u : gg) << 8 | (b > 255u ? 255u : b);
         }
 }
@@ -664,9 +769,13 @@ CS_FN void cs_static(float s)
 CS_FN void cs_gray(float k)
 {
     int32_t i;
+    uint32_t was = ~0u, now = 0;
     for (i = 0; i < 240 * CS_SH; i++) {
-        pl_c c = cs_un(cs_px[i]);
-        cs_px[i] = cs_to(pl_lerp(c, pl_mul(cs_lamp(c), 0.8f), k));
+        if (cs_px[i] != was) {                                       /* (most dots are the colour of the one before) */
+            pl_c c = cs_un(was = cs_px[i]);
+            now = cs_to(pl_lerp(c, pl_mul(cs_lamp(c), 0.8f), k));
+        }
+        cs_px[i] = now;
     }
 }
 

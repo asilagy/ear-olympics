@@ -6,13 +6,14 @@
 #pragma once
 
 static uint32_t cs_game;                                          /* the game's own screen is still there, ahead of the rainbow */
-typedef struct { void (*draw)(void); const uint16_t *len; const cs_say *say; uint8_t shots, says, title; } cs_film;
+typedef struct { void (*draw)(void); const uint16_t *len; const cs_say *say; uint8_t shots, says, title; uint32_t kept; } cs_film;      /* kept: the shots (bits) that use the kept view's memory, so their pictures can't be held there */
+#define CS_K(s) (1u << (s))
 static const cs_film CS_FILM[5] = {
-    {cs_scene2, CS2_LEN, CS2_SAY, CS2_SHOTS, CS_N(CS2_SAY), 10},
-    {cs_scene3, CS3_LEN, CS3_SAY, CS3_SHOTS, CS_N(CS3_SAY), 11},
-    {cs_scene4, CS4_LEN, CS4_SAY, CS4_SHOTS, CS_N(CS4_SAY), 0},
-    {cs_scene5, CS5_LEN, CS5_SAY, CS5_SHOTS, CS_N(CS5_SAY), 0},
-    {cs_scene6, CS6_LEN, CS6_SAY, CS6_SHOTS, CS_N(CS6_SAY), 12},
+    {cs_scene2, CS2_LEN, CS2_SAY, CS2_SHOTS, CS_N(CS2_SAY), 10, CS_K(CS2_SKIP) | CS_K(CS2_DREAM) | CS_K(CS2_AGAIN)},
+    {cs_scene3, CS3_LEN, CS3_SAY, CS3_SHOTS, CS_N(CS3_SAY), 11, 0},
+    {cs_scene4, CS4_LEN, CS4_SAY, CS4_SHOTS, CS_N(CS4_SAY), 0, CS_K(CS4_SINK) | CS_K(CS4_DO) | CS_K(CS4_SOL) | CS_K(CS4_RISE) | CS_K(CS4_KEY) | CS_K(CS4_TURN) | CS_K(CS4_DARK) | CS_K(CS4_PRESS) | CS_K(CS4_TILE)},
+    {cs_scene5, CS5_LEN, CS5_SAY, CS5_SHOTS, CS_N(CS5_SAY), 0, CS_K(CS5_VOID) | CS_K(CS5_FLOAT) | CS_K(CS5_HUM) | CS_K(CS5_END)},
+    {cs_scene6, CS6_LEN, CS6_SAY, CS6_SHOTS, CS_N(CS6_SAY), 12, CS_K(CS6_OPEN) | CS_K(CS6_R1) | CS_K(CS6_R2) | CS_K(CS6_R3) | CS_K(CS6_NAME) | CS_K(CS6_END)},
 };
 
 /* ---- the title's rainbow ---- */
@@ -129,24 +130,33 @@ PL_ONCE void cs_readout(void)
 static PLAT_RAM_CODE __attribute__((noinline)) void cs_lay(uint16_t *o, const uint32_t *p, uint32_t y)      /* the strip in the screen's 16 bits, the rest of each colour as fine dots (a colour the screen has stays as it is) */
 {
     uint32_t j, x;
-    for (j = 0; j < CS_SH; j++)
+    for (j = 0; j < CS_SH; j++) {
+        const uint8_t *r = pl_bay[(y + j) & 7u];
         for (x = 0; x < 240u; x++) {
-            uint32_t c = *p++, b = pl_bay[(y + j) & 7u][x & 7u], v = (((c >> 16 & 255u) * 31u + 31u + 3u * b) * 257u >> 16) << 11 | (((c >> 8 & 255u) * 63u + 63u + 2u * b) * 257u >> 16) << 5 | ((c & 255u) * 31u + 31u + 3u * b) * 257u >> 16;
+            uint32_t c = *p++, b = r[x & 7u], k = 31u + 3u * b, u = (c & 0xFF00FFu) * 31u + (k << 16 | k), g = (c >> 8 & 255u) * 63u + 63u + 2u * b, v;
+            u += u >> 8 & 0xFF00FFu;                                 /* (red and blue at once; q + q / 256, over 256, is q / 255) */
+            v = u >> 24 << 11 | (g + (g >> 8)) >> 8 << 5 | (u >> 8 & 31u);
             *o++ = (uint16_t)(v << 8 | v >> 8);
         }
+    }
 }
+static uint32_t cs_held, cs_spoilt;                                /* pictures that went up whole; and those of them that something wrote over */
 PL_ONCE void cs_picture(float T)
 {
     const cs_film *f = &CS_FILM[cs_on - 2u];
-    uint32_t n = 0, j, at = 0;
+    uint32_t n = 0, j, at = 0, held;
     while (n + 1u < f->shots && T * 100.0f >= (float)(at + f->len[n]))
         at += f->len[n++];
     cs_T = T;
     cs_i = (uint32_t)(T * (float)CS_FPS + 0.01f);
     cs_said = f->say;
     cs_nsaid = f->says;
+    held = !(f->kept >> n & 1u) && (n || !f->title);
+    if (held)
+        cs_back_id = 0;
     for (cs_y0 = 0; cs_y0 < 240; cs_y0 += CS_SH) {
-        uint16_t *o = cs_out[cs_y0 / CS_SH & 1];
+        uint32_t hold = held && cs_y0 < (int32_t)CS_HELD;
+        uint16_t *o = hold ? cs_keep(cs_y0) : cs_out[cs_y0 / CS_SH & 1];
         uint32_t title = !n && f->title;
         cs_shot = n;
         cs_t = pl_max(0.0f, T - (float)at * 0.01f);
@@ -170,8 +180,14 @@ PL_ONCE void cs_picture(float T)
             for (j = 0; j < CS_SH; j++)
                 if (cs_edge[j])
                     lcd_blit(0, cs_y0 + (int32_t)j, cs_edge[j], 1, o + j * 240u);
-        } else
+        } else if (!hold)
             lcd_blit(0, cs_y0, 240, CS_SH, o);
+        else if (cs_y0 + CS_SH == (int32_t)CS_HELD) {                /* the picture is finished: up it goes */
+            cs_held++;
+            cs_spoilt += cs_back_id || cs_painter;                   /* (the tests: nothing else used its memory) */
+            lcd_blit(0, 0, 240, CS_MID, cs_keep(0));
+            lcd_blit(0, CS_MID, 240, CS_HELD - CS_MID, cs_keep(CS_MID));
+        }
         pl_poll();
     }
 }
@@ -225,6 +241,8 @@ PL_ONCE void cs_enter(uint32_t n)
 }
 PL_ONCE void cs_leave(void)
 {
+    pl_run = 2;
+    cs_hush();
     pl_leave();
     cs_on = 0;
 }

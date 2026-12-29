@@ -604,21 +604,72 @@ PL_ONCE void pl_make(void)
 }
 static uint32_t cs_on;                                               /* a cutscene plays, not the prologue: which (2 to 6; eo_cs_play.h) */
 static void cs_make(void);                                           /* its block of sound (eo_cs_sound.h) */
+/* A cutscene's sound is made ahead, on the second core: while a render's worth (APP_BLOCK, 4 blocks) plays, the next is made there, and the
+ * first core draws. Without the second core it is made here, in the render, as it was. */
+#define CS_QB (APP_BLOCK / 2u / PL_B)
+static float cs_q[2][CS_QB * PL_B + 1u] PLAT_POOL;                    /* [0]: the last sample before it */
+static volatile uint32_t cs_qs;                                      /* 1: the second core has a job, or has done it */
+static uint32_t cs_qat = CS_QB * PL_B;
+static void cs_ahead(uint32_t arg)
+{
+    uint32_t b, i;
+    (void)arg;
+    for (b = 0; b < CS_QB; b++) {
+        cs_make();
+        for (i = 1; i <= PL_B; i++) {
+            cs_q[0][b * PL_B + i] = pl_o[0][i];
+            cs_q[1][b * PL_B + i] = pl_o[1][i];
+        }
+    }
+}
+PL_ONCE void cs_hush(void)                                           /* (main loop, the sound held: pl_run 2) the second core is done with the scene, and what it made is dropped */
+{
+    uint32_t t = plat_ms();
+    while (cs_qs && plat_cpu2_busy() && plat_ms() - t < 20u)
+        ;
+    cs_qs = 0;
+    cs_qat = CS_QB * PL_B;
+    cs_q[0][0] = cs_q[1][0] = 0.0f;
+}
+PL_ONCE void cs_render(int32_t *lr, uint32_t n, float gain)
+{
+    uint32_t i, c;
+    for (i = 0; i < n; i++) {
+        if (cs_qat >= CS_QB * PL_B) {
+            if (!cs_qs || plat_cpu2_wait() != 0)
+                cs_ahead(0);
+            cs_qs = 0;
+            cs_qat = 0;
+        }
+        for (c = 0; c < 2u; c++) {
+            float a = cs_q[c][cs_qat], b = cs_q[c][cs_qat + 1u];
+            lr[2u * i + c] = (int32_t)((pl_half ? b : (a + b) * 0.5f) * gain);
+        }
+        cs_qat += pl_half;
+        pl_half ^= 1u;
+    }
+    if (cs_qat >= CS_QB * PL_B) {
+        for (c = 0; c < 2u; c++)
+            cs_q[c][0] = cs_q[c][CS_QB * PL_B];                      /* (before the job writes over it) */
+        cs_qs = (uint32_t)plat_cpu2_run(cs_ahead, 0);
+    }
+}
 PL_ONCE void pl_render(int32_t *lr, uint32_t n, uint32_t master_q12)  /* (from app_render) */
 {
     float gain = (float)master_q12 * (8300000.0f / 4096.0f);
     uint32_t i;
+    if (cs_on && pl_run == 1u && eo_res_ok()) {
+        cs_render(lr, n, gain);
+        return;
+    }
     for (i = 0; i < n; i++) {
         uint32_t c;
-        if (pl_run != 1u || !eo_res_ok()) {                          /* (the score is in the region) */
+        if (cs_on || pl_run != 1u || !eo_res_ok()) {                          /* (the score is in the region) */
             lr[2u * i] = lr[2u * i + 1u] = 0;
             continue;
         }
         if (pl_at >= PL_B) {
-            if (cs_on)
-                cs_make();
-            else
-                pl_make();
+            pl_make();
             pl_at = 0;
         }
         for (c = 0; c < 2u; c++) {

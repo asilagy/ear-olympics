@@ -15868,9 +15868,15 @@ int app_expect(const char *what, int *got)
         *got = (int)cs_on;
     else if (!strcmp(what, "cs_shot"))
         *got = (int)cs_shot;
+    else if (!strcmp(what, "cs_held"))   /* pictures that went to the screen whole; and how many of those something wrote over (0) */
+        *got = (int)cs_held;
+    else if (!strcmp(what, "cs_spoilt"))
+        *got = (int)cs_spoilt;
     else if (!strncmp(what, "cs_at_", 6)) {   /* cs_at_4500: holds the cutscene at 45 seconds, to look at one picture */
-        pl_run = 2;
-        cs_sound_at((float)atoi(what + 6) * 0.01f);
+        if (cs_on) {
+            pl_run = 2;
+            cs_sound_at((float)atoi(what + 6) * 0.01f);
+        }
         *got = cs_on ? (int)pl_time() : -1;
     }
     else if (!strcmp(what, "pl_pics"))

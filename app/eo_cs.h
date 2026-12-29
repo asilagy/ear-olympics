@@ -9,7 +9,10 @@
  *
  * HOW A PICTURE IS MADE: 30 strips of 240 x 8, top to bottom. The shot's function runs once for each strip and draws everything in it; what
  * lies outside the strip is skipped early. A strip is worked out in 24-bit colour and laid down in the screen's 16 bits as fine ordered dots.
- * A wide view's sky, hills, grass and temple stand still, so they are worked out once and kept (cs_back, 240 x 194).
+ * A wide view's sky, hills, grass and temple stand still, so they are worked out once and kept (cs_back, 240 x 194). In all other shots that
+ * memory holds the picture itself: it goes to the screen when it is finished, all at once, so a cut or a moving camera shows no half-drawn picture.
+ *
+ * THE SOUND is made on the second core, a block ahead (cs_ahead in eo_prologue_sound.h), so the first one can draw.
  *
  * MEMORY: borrowed like the prologue's: the drawing canvas and Van's room (the kept view), the games' words (tables, a title's letters)
  * and their tape echo (cs_work: strips, a room). All are given back empty (pl_borrow).
@@ -22,7 +25,9 @@ typedef struct { uint8_t shot, cps; uint16_t card, at; const char *s; } cs_say; 
 #define CS_FPS 15
 #define CS_MID ((CV_MAX * 2u) / 480u)                             /* the kept view's rows in the canvas; the rest are in Van's room */
 _Static_assert(CV_MAX * 2u % 480u == 0u && sizeof van_room_ix >= (194u - CS_MID) * 480u + 240u * CS_SH * 4u, "the kept view and the strip fit");
-#define CS_PX ((uint32_t *)(void *)(van_room_ix + (194u - CS_MID) * 480u))
+#define CS_HELD (CS_MID + (sizeof van_room_ix - 240u * CS_SH * 4u) / 480u)      /* how many rows a whole picture has there, when nothing else is kept (cs_picture) */
+_Static_assert(CS_HELD % CS_SH == 0u && CS_HELD >= 194u && CS_MID % CS_SH == 0u, "a held picture ends with a strip, under the captions' line");
+#define CS_PX ((uint32_t *)(void *)(van_room_ix + (CS_HELD - CS_MID) * 480u))
 static uint32_t *cs_px;                                           /* the strip being drawn, 0xRRGGBB: CS_PX, but where the canvas ends while the prologue's own painter is at work (the dream's city) */
 #define CS_AT_0 PL_AT_SPOT                                        /* (in the words' buffer: before this are the sums' tables and the sound's waves) */
 typedef struct { uint8_t halo[2][22][60]; const char *of[2]; uint16_t disc[32][36]; uint8_t temple[1 + 95 * 4 + 192 * 76]; } cs_lent;
@@ -55,6 +60,7 @@ static float cs_T, cs_t;                                          /* the scene's
 static float cs_zk;                                               /* the lightning on whoever stands there: how bright, and from which side */
 static int32_t cs_zs;
 
+#define CS_QK static __attribute__((noinline))                    /* (these few run for every dot: quick matters more) */
 #ifdef PLAT_HOST
 #define CS_FN static
 #else
@@ -317,7 +323,7 @@ CS_FN uint32_t cs_eye(int32_t x, int32_t y, int32_t cx, int32_t lx, int32_t ly) 
     return CS_CLEAR;
 }
 enum { CSF_SHUT, CSF_LIDS, CSF_OPEN, CSF_HOLE, CSF_PEEK };        /* the crab's faces */
-CS_FN uint32_t cs_src(const cs_sp *s, int32_t x, int32_t y)      /* the colour of a character's dot, or CS_CLEAR */
+CS_QK uint32_t cs_src(const cs_sp *s, int32_t x, int32_t y)      /* the colour of a character's dot, or CS_CLEAR */
 {
     uint32_t v, c;
     if (x < s->x0 || x >= s->x1 || y < s->y0 || y >= s->y1)
@@ -444,14 +450,23 @@ CS_FN cs_sp cs_new(uint32_t kind, uint32_t idx)
     }
     return s;
 }
-CS_FN void cs_draw(const cs_sp *s)
+/* Most characters are a stored picture in 16 colours in an even light. Those (plain) take a short way: a dot's colour depends on nothing but its
+ * number and whether it is on a lit edge, so each is worked out once a strip. */
+CS_QK void cs_draw(const cs_sp *s)
 {
     uint8_t *al = cs_w.al;
-    uint32_t *col = cs_w.col;
-    int32_t W = s->kind == CS_DOG || s->kind == CS_COAT ? EO_DOG_W : 96, z = s->z, j, i, k, was = -99, x = s->x + cs_dx, y = s->y + cs_dy, y1 = y + (int32_t)s->y1 * z, h = cs_h;
-    uint32_t a = (uint32_t)(s->a * 256.0f);
-    if (y >= cs_y0 + CS_SH || y1 <= cs_y0 || !a)
+    uint32_t *col = cs_w.col, tone[2][16], done[2] = {0, 0};
+    int32_t W = s->kind == CS_DOG || s->kind == CS_COAT ? EO_DOG_W : 96, z = s->z, j, i, k, was = -99, x = s->x + cs_dx, y = s->y + cs_dy, y1 = y + (int32_t)s->y1 * z, h = cs_h, lo = x < 0 ? -x / z : 0, hi = 240 - x <= 0 ? 0 : (239 - x) / z + 1, a0, a1;
+    uint32_t a = (uint32_t)(s->a * 256.0f), edge = s->cold > 0.0f || s->fx == CSX_MELT || s->fx == CSX_BALL || s->fx == CSX_ZAP || s->fx == CSX_ZAPR;
+    uint32_t plain = !s->fx && (s->kind == CS_CAST || s->kind == CS_VAN || (s->kind == CS_CRABF && !s->idx)), rim = s->cold > 0.0f && s->rim > 0.0f;
+    int32_t sd = s->flip ? -s->side : s->side;
+    hi = hi > W ? W : hi;
+    if (y >= cs_y0 + CS_SH || y1 <= cs_y0 || !a || lo >= hi)
         return;
+    a0 = s->flip ? W - hi : lo;                                      /* the columns of it that are on the screen */
+    a1 = s->flip ? W - lo : hi;
+    a0 = a0 < s->x0 ? s->x0 : a0;
+    a1 = a1 > s->x1 ? s->x1 : a1;
     for (j = y < cs_y0 ? cs_y0 : y; j < y1 && j < cs_y0 + CS_SH && j < h; j++) {
         uint32_t *p = cs_px + (j - cs_y0) * 240;
         int32_t v = (j - y) / z;
@@ -460,16 +475,53 @@ CS_FN void cs_draw(const cs_sp *s)
         if (s->fx == CSX_MELT)                                       /* in the void she has no floor: her coat melts into the dark */
             a = (uint32_t)(256.0f * s->a * (1.0f - s->rim * pl_ease(((float)j - (196.0f - 46.0f * s->k)) * (1.0f / 40.0f))));
         if (v != was) {                                              /* a new row of its dots, coloured once */
-            for (k = -2; k <= 2; k++)
-                for (i = -8; i < 104; i++)
-                    al[(k + 2) * 112 + i + 8] = (uint8_t)(i >= 0 && i < W && v + k >= 0 && v + k < s->y1 && cs_src(s, i, v + k) != CS_CLEAR);
-            for (i = 0; i < W; i++) {
-                uint32_t c = cs_src(s, i, v);
-                col[i] = c == CS_CLEAR ? c : cs_lit(s, c, i, v, al);
-            }
+            const uint8_t *px = s->px + (uint32_t)v * 48u;
+            if (edge)                                                /* (which dots round it are solid: only some lights ask. The next row down needs one new row of them) */
+                for (k = -2; k <= 2; k++) {
+                    uint8_t *q = al + (k + 2) * 112;
+                    int32_t e0 = a0 - 8 < s->x0 ? s->x0 : a0 - 8, e1 = a1 + 8 > s->x1 ? s->x1 : a1 + 8;
+                    if (v == was + 1 && k < 2) {
+                        for (i = 0; i < 112; i++)
+                            q[i] = q[i + 112];
+                        continue;
+                    }
+                    for (i = 0; i < 112; i++)
+                        q[i] = 0;
+                    if (v + k < s->y0 || v + k >= s->y1)
+                        continue;
+                    if (plain) {
+                        const uint8_t *r = px + k * 48;
+                        for (i = e0; i < e1; i++)
+                            q[i + 8] = (i & 1 ? r[i >> 1] & 15u : r[i >> 1] >> 4) != 0u;
+                    } else
+                        for (i = e0; i < e1 && i < W; i++)
+                            q[i + 8] = cs_src(s, i, v + k) != CS_CLEAR;
+                }
+            for (i = 0; i < W; i++)
+                col[i] = CS_CLEAR;
+            for (i = a0; i < a1; i++)
+                if (plain) {
+                    uint32_t n = i & 1 ? px[i >> 1] & 15u : px[i >> 1] >> 4, e = 0;
+                    if (!n)
+                        continue;
+                    if (rim) {                                       /* (the same test as in cs_lit) */
+                        const uint8_t *q = al + 2 * 112 + 8 + i;
+                        for (k = 1; k <= 4 && !e; k++)
+                            e = !q[k * sd] || !q[k * sd - (k / 2) * 112];
+                    }
+                    if (!(done[e] >> n & 1u)) {
+                        done[e] |= 1u << n;
+                        tone[e][n] = cs_lit(s, cs_565(s->pal[n]), i, v, al);
+                    }
+                    col[i] = tone[e][n];
+                } else {
+                    uint32_t c = cs_src(s, i, v);
+                    if (c != CS_CLEAR)
+                        col[i] = cs_lit(s, c, i, v, al);
+                }
             was = v;
         }
-        for (i = 0; i < W; i++) {
+        for (i = lo; i < hi; i++) {
             uint32_t c = col[s->flip ? W - 1 - i : i];
             int32_t xx = x + i * z;
             if (c != CS_CLEAR)

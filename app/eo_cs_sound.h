@@ -265,6 +265,7 @@ PL_ONCE void cs_sound_at(float t)                                     /* silence
     const uint8_t *N = EO_CS_NOTES;
     uint32_t i, k = cs_on - 2u;
     uint8_t *z = (uint8_t *)(void *)&cs_s;
+    cs_hush();
     pl_sound_at(t);
     cs_sound_waves();
     for (i = 0; i < sizeof cs_s; i++)

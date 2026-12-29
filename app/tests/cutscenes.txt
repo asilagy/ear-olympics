@@ -158,7 +158,304 @@ expect cs_on 0
 tap HOME
 wait 300
 expect state 10
-# ---- 10. inside a game the lowest key is only a note
+# ---- 10. pictures go up whole wherever nothing else is kept in that memory, and nothing writes over them (0.55.333)
+wait 300
+expect state 10
+key 4 down
+wait 60
+key 4 up
+wait 300
+expect cs_on 6
+expect cs_at_9500 >-1
+wait 500
+expect cs_shot 17
+expect cs_held >3
+# every shot of every scene, looked at once
+tap HOME
+wait 600
+key 0 down
+wait 60
+key 0 up
+wait 200
+expect cs_on 2
+expect cs_at_320 >-1
+wait 120
+expect cs_at_780 >-1
+wait 120
+expect cs_at_1150 >-1
+wait 120
+expect cs_at_1665 >-1
+wait 120
+expect cs_at_2135 >-1
+wait 120
+expect cs_at_2630 >-1
+wait 120
+expect cs_at_3220 >-1
+wait 120
+expect cs_at_3735 >-1
+wait 120
+expect cs_at_4265 >-1
+wait 120
+expect cs_at_5226 >-1
+wait 120
+expect cs_at_6158 >-1
+wait 120
+expect cs_at_6613 >-1
+wait 120
+expect cs_at_7163 >-1
+wait 120
+expect cs_at_7913 >-1
+wait 120
+expect cs_at_8598 >-1
+wait 120
+expect cs_at_9523 >-1
+wait 120
+expect cs_at_12783 >-1
+wait 120
+expect cs_at_15493 >-1
+wait 120
+expect cs_at_15823 >-1
+wait 120
+expect cs_at_16423 >-1
+wait 120
+expect cs_at_17198 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 600
+key 1 down
+wait 60
+key 1 up
+wait 200
+expect cs_on 3
+expect cs_at_320 >-1
+wait 120
+expect cs_at_775 >-1
+wait 120
+expect cs_at_1030 >-1
+wait 120
+expect cs_at_1260 >-1
+wait 120
+expect cs_at_1465 >-1
+wait 120
+expect cs_at_1740 >-1
+wait 120
+expect cs_at_2010 >-1
+wait 120
+expect cs_at_2350 >-1
+wait 120
+expect cs_at_2910 >-1
+wait 120
+expect cs_at_3340 >-1
+wait 120
+expect cs_at_3545 >-1
+wait 120
+expect cs_at_3700 >-1
+wait 120
+expect cs_at_3835 >-1
+wait 120
+expect cs_at_3950 >-1
+wait 120
+expect cs_at_4180 >-1
+wait 120
+expect cs_at_4650 >-1
+wait 120
+expect cs_at_5200 >-1
+wait 120
+expect cs_at_5750 >-1
+wait 120
+expect cs_at_6195 >-1
+wait 120
+expect cs_at_6900 >-1
+wait 120
+expect cs_at_7740 >-1
+wait 120
+expect cs_at_8240 >-1
+wait 120
+expect cs_at_8680 >-1
+wait 120
+expect cs_at_9160 >-1
+wait 120
+expect cs_at_9640 >-1
+wait 120
+expect cs_at_10180 >-1
+wait 120
+expect cs_at_10760 >-1
+wait 120
+expect cs_at_11260 >-1
+wait 120
+expect cs_at_11850 >-1
+wait 120
+expect cs_at_12550 >-1
+wait 120
+expect cs_at_13170 >-1
+wait 120
+expect cs_at_13630 >-1
+wait 120
+expect cs_at_14220 >-1
+wait 120
+expect cs_at_14960 >-1
+wait 120
+expect cs_at_15340 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 600
+key 2 down
+wait 60
+key 2 up
+wait 200
+expect cs_on 4
+expect cs_at_300 >-1
+wait 120
+expect cs_at_825 >-1
+wait 120
+expect cs_at_1350 >-1
+wait 120
+expect cs_at_1900 >-1
+wait 120
+expect cs_at_2700 >-1
+wait 120
+expect cs_at_3480 >-1
+wait 120
+expect cs_at_3960 >-1
+wait 120
+expect cs_at_4420 >-1
+wait 120
+expect cs_at_5050 >-1
+wait 120
+expect cs_at_5770 >-1
+wait 120
+expect cs_at_6310 >-1
+wait 120
+expect cs_at_7020 >-1
+wait 120
+expect cs_at_8030 >-1
+wait 120
+expect cs_at_8900 >-1
+wait 120
+expect cs_at_9560 >-1
+wait 120
+expect cs_at_10210 >-1
+wait 120
+expect cs_at_10960 >-1
+wait 120
+expect cs_at_11820 >-1
+wait 120
+expect cs_at_12600 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 600
+key 3 down
+wait 60
+key 3 up
+wait 200
+expect cs_on 5
+expect cs_at_670 >-1
+wait 120
+expect cs_at_1670 >-1
+wait 120
+expect cs_at_2330 >-1
+wait 120
+expect cs_at_2940 >-1
+wait 120
+expect cs_at_3510 >-1
+wait 120
+expect cs_at_4020 >-1
+wait 120
+expect cs_at_4530 >-1
+wait 120
+expect cs_at_5270 >-1
+wait 120
+expect cs_at_6050 >-1
+wait 120
+expect cs_at_6800 >-1
+wait 120
+expect cs_at_7630 >-1
+wait 120
+expect cs_at_8300 >-1
+wait 120
+expect cs_at_8710 >-1
+wait 120
+expect cs_at_9040 >-1
+wait 120
+expect cs_at_9430 >-1
+wait 120
+expect cs_at_9910 >-1
+wait 120
+expect cs_at_10320 >-1
+wait 120
+expect cs_at_10690 >-1
+wait 120
+expect cs_at_11400 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 600
+key 4 down
+wait 60
+key 4 up
+wait 200
+expect cs_on 6
+expect cs_at_320 >-1
+wait 120
+expect cs_at_920 >-1
+wait 120
+expect cs_at_1640 >-1
+wait 120
+expect cs_at_2340 >-1
+wait 120
+expect cs_at_2990 >-1
+wait 120
+expect cs_at_3530 >-1
+wait 120
+expect cs_at_3860 >-1
+wait 120
+expect cs_at_4220 >-1
+wait 120
+expect cs_at_4670 >-1
+wait 120
+expect cs_at_5210 >-1
+wait 120
+expect cs_at_5650 >-1
+wait 120
+expect cs_at_5970 >-1
+wait 120
+expect cs_at_6440 >-1
+wait 120
+expect cs_at_7060 >-1
+wait 120
+expect cs_at_7530 >-1
+wait 120
+expect cs_at_7940 >-1
+wait 120
+expect cs_at_8510 >-1
+wait 120
+expect cs_at_12395 >-1
+wait 120
+expect cs_at_16290 >-1
+wait 120
+expect cs_at_17000 >-1
+wait 120
+expect cs_at_17540 >-1
+wait 120
+expect cs_at_17930 >-1
+wait 120
+expect cs_at_18630 >-1
+wait 120
+expect cs_at_19810 >-1
+wait 120
+expect cs_at_21260 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 300
+expect state 10
+expect cs_on 0
+expect pl_borrowed 0
+wait 300
+# ---- 11. inside a game the lowest key is only a note
 tap PLAY
 wait 1500
 key 0 down
