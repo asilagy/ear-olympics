@@ -718,7 +718,7 @@ static volatile uint8_t eo_rg_dub;           /* 1: reggae's bridge: the tape ech
 static volatile uint32_t eo_rg_spr_trig;     /* a spring splash: the next hit goes into the spring reverb */
 static volatile uint32_t eo_rg_td_len;       /* the tape echo's time, in samples at half rate (a dotted eighth) */
 #define TD_N 13000u
-static int16_t eo_td_buf[TD_N] PLAT_POOL;    /* the tape echo (half rate, 26 KB in the big-buffer pool) */
+static int16_t eo_td_buf[TD_N] PLAT_POOL __attribute__((aligned(4)));    /* the tape echo (half rate, 26 KB in the big-buffer pool); lent to the cutscenes (eo_cs.h cs_w) */
 #define SP_N 1500u
 static float eo_sp_buf[SP_N] PLAT_POOL, eo_sp_ap[3][128] PLAT_POOL;   /* the spring reverb: a tank and three dispersing all-passes (the "boing") */
 static volatile uint8_t eo_rg_throw;         /* 1: a dub throw: the skank and the cross-stick go into a long echo that keeps repeating */
@@ -6779,7 +6779,7 @@ static void eo_debug_tap(uint32_t new_btn, uint32_t now)   /* GLO three times in
     ui.redraw = 1;
 }
 
-static uint8_t pl_want;                  /* the highest key was pressed: the film starts at the next frame, when nothing is being drawn */
+static uint8_t pl_want;                  /* a film's key was pressed (1: the prologue; 2 to 6: that scene): it starts at the next frame, when nothing is being drawn */
 static void pl_poll(void);               /* the prologue (eo_prologue_play.h) */
 static void input(void)
 {
@@ -6798,6 +6798,10 @@ static void input(void)
         }
         if ((new_keys & (1u << (NKEYS - 1u))) && eo_res_ok()) {       /* hidden: the highest key plays the prologue */
             pl_want = 1;
+        } else if ((new_keys & 31u) && eo_res_ok()) {        /* and the five lowest the cutscenes, scene 2 on the lowest */
+            for (k = 0; !(new_keys & (1u << k)); k++)
+                ;
+            pl_want = (uint8_t)(k + 2u);
         } else if (ui.state == ST_MOVIE) {
             if (new_keys || new_btn)
                 mv_end();
@@ -14400,6 +14404,12 @@ static void sim_scene(uint32_t now)
 #include "text/eo_te_game.h"                  /* Transpose Echo: the goat */
 #include "text/eo_prologue.h"                      /* the prologue, drawn and played live */
 #include "text/eo_prologue_play.h"
+#include "text/eo_cs.h"                            /* the cutscenes, scenes 2 to 6: the same way, on the five lowest keys */
+#include "text/eo_cs_places.h"
+#include "text/eo_cs_lines.h"
+#include "text/eo_cs_scenes.h"
+#include "text/eo_cs_sound.h"
+#include "text/eo_cs_play.h"
 
 /* the games whose words are in the resource region (gen_text.py GROUPS): whose words a state shows, and whose a game on the select will
  * need (EO_TXG_*), or -1. They are unpacked when the game is opened; without the region it cannot run (the select says ART NOT INSTALLED) */
@@ -15539,14 +15549,20 @@ void app_frame(void)
             pp_exit();
         sel_enter();
     }
-    if (ui.state == ST_PROLOGUE) {           /* the film has the whole screen, all the keys and its own sound */
-        pl_frame();
+    if (ui.state == ST_PROLOGUE) {           /* a film has the whole screen, all the keys and its own sound */
+        if (cs_on)
+            cs_frame();
+        else
+            pl_frame();
         return;
     }
     input();
     if (pl_want) {
+        if (pl_want > 1u)
+            cs_enter(pl_want);
+        else
+            pl_enter();
         pl_want = 0;
-        pl_enter();
         return;
     }
     if (ui.state == ST_SIMONE)
@@ -15848,6 +15864,15 @@ int app_expect(const char *what, int *got)
         *got = ui.state;
     else if (!strcmp(what, "pl_time"))   /* the prologue: where it is, in seconds; pictures drawn; notes and voices sounding */
         *got = pl_run ? (int)pl_time() : -1;
+    else if (!strcmp(what, "cs_on"))    /* which cutscene plays (2 to 6; 0: none), and which of its shots */
+        *got = (int)cs_on;
+    else if (!strcmp(what, "cs_shot"))
+        *got = (int)cs_shot;
+    else if (!strncmp(what, "cs_at_", 6)) {   /* cs_at_4500: holds the cutscene at 45 seconds, to look at one picture */
+        pl_run = 2;
+        cs_sound_at((float)atoi(what + 6) * 0.01f);
+        *got = cs_on ? (int)pl_time() : -1;
+    }
     else if (!strcmp(what, "pl_pics"))
         *got = (int)pl_pics;
     else if (!strcmp(what, "pl_show"))

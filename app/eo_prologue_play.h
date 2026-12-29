@@ -28,6 +28,10 @@ PL_ONCE void pl_borrow(void)                                          /* the mem
     uint32_t i, j;
     for (i = 0; i < EO_PIC_SLOTS; i++)
         eo_pic_id[i] = 0;
+    for (i = 0; i < TD_N; i++)
+        eo_td_buf[i] = 0;                                            /* (the cutscenes' working memory) */
+    for (i = 0; i < 3u * KS_N; i++)
+        (&eo_ks[0][0])[i] = 0.0f;                                    /* (a cutscene's notes) */
     van_room_ix_ok = 0;
     eo_tx_have = 0;
     for (i = 0; i < EO_TX_CAP; i++)

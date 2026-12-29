@@ -279,6 +279,8 @@ PL_IN float pl_ground_(const pl_scene *q, float x, float z, float zz)   /* how h
             if (fx < 0.24f || fz < 0.24f)
                 return 0.0f;
             n = (float)pl_city[(iz & 63) * 64 + (ix & 63)] * (1.0f / 255.0f);
+            if (q->sad > 0.0f)                                       /* (in Diggie's dream, eo_cs_scenes.h: each tower goes back into the ground in its own time) */
+                return n < 0.03f ? 0.0f : (12.0f + n * 66.0f) * (1.0f - pl_ease_i((q->sad - 0.1f - n * 0.9f) * (1.0f / 1.9f)));
             return n < 0.03f ? 0.0f : (12.0f + n * 66.0f) * pl_cl((z - 430.0f) * (1.0f / 70.0f));
         }
     default:                                                         /* above the clouds */
@@ -815,6 +817,7 @@ PL_ONCE void pl_history_at(pl_scene *q)
 {
     float s = q->t, n = pl_min(s, PL_STOP), g = n - 25.0f, dr = pl_ease((s - 26.0f) * 0.2f);
     q->w = dr;
+    q->sad = 0.0f;
     q->b = n;
     q->a = s < PL_STOP ? 2.6f : 2.6f * (1.0f - 0.85f * pl_ease((s - 34.0f) / 7.0f));
     q->top = pl_mixh(PLH(66, 66, 120), PLH(52, 50, 70), dr);

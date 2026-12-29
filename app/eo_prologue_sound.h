@@ -26,6 +26,7 @@ static uint32_t pl_tp[5], pl_cp[12], pl_vp[3], pl_kp[2], pl_wp, pl_talk[5][2];
 static float pl_f[24], pl_lg, pl_hz, pl_dlz[6], pl_kd[2], pl_kq[2], pl_tk[5][4];
 static const uint16_t PL_DL[6] = {905, 1513, 1599, 1775, 1851, 1977};
 #define PL_HALL 1.6f                     /* how loud the hall is (set against the film's own) */
+static float pl_hallk = PL_HALL;          /* (and in a cutscene, less when its echo is cut) */
 #define PL_LINE(j) ((j) < 3u ? eo_rv[j] : eo_rv2[(j) - 3u])
 _Static_assert(RV_N >= 1977u, "the hall's lines fit the two reverbs' memory");
 
@@ -554,8 +555,8 @@ static PLAT_RAM_CODE __attribute__((noinline)) void pl_hall(float *l, float *r) 
             y[j] = (z + (v - z) * 0.86f) * G[j];
             sum += y[j];
         }
-        l[i] = pl_mx[i] + (y[0] - y[1] + y[2] + y[5]) * PL_HALL;
-        r[i] = pl_mx[i] + (y[3] - y[4] + y[2] - y[5]) * PL_HALL;
+        l[i] = pl_mx[i] + (y[0] - y[1] + y[2] + y[5]) * pl_hallk;
+        r[i] = pl_mx[i] + (y[3] - y[4] + y[2] - y[5]) * pl_hallk;
         sum *= 1.0f / 3.0f;
         for (j = 0; j < 6u; j++) {
             d[j][pl_dlp[j]] = y[j] - sum + (j & 1u ? -x : x);
@@ -601,6 +602,8 @@ PL_ONCE void pl_make(void)
     pl_lg = g;
     pl_n++;
 }
+static uint32_t cs_on;                                               /* a cutscene plays, not the prologue: which (2 to 6; eo_cs_play.h) */
+static void cs_make(void);                                           /* its block of sound (eo_cs_sound.h) */
 PL_ONCE void pl_render(int32_t *lr, uint32_t n, uint32_t master_q12)  /* (from app_render) */
 {
     float gain = (float)master_q12 * (8300000.0f / 4096.0f);
@@ -612,7 +615,10 @@ PL_ONCE void pl_render(int32_t *lr, uint32_t n, uint32_t master_q12)  /* (from a
             continue;
         }
         if (pl_at >= PL_B) {
-            pl_make();
+            if (cs_on)
+                cs_make();
+            else
+                pl_make();
             pl_at = 0;
         }
         for (c = 0; c < 2u; c++) {

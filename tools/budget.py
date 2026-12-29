@@ -6,8 +6,8 @@
     python3 tools/budget.py            # from the repo root
 
 Two places in the FM-1's flash hold our data:
-  the app slot (fm1.toml app_end: 630,716 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
-  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0x9F000..0xDBFFF, 249,824
+  the app slot (fm1.toml app_end: 655,292 bytes): the code, the fonts, the cat head and the game tables: what the app needs to start;
+  the resource region (app.h APP_RES_BASE, APP_RES_SECTORS; fm1.toml resources; fm1-base device/res.c): 0xA5000..0xDBFFF, 225,248
   bytes after a 32-byte header, holding the read-only art and sound. app/gen_res.py packs it from app/res/*.h and this tool asks it
   for the real sizes, so what is printed is what is built. The panel-calibration object sits at 0xDC000, where the region stops.
 

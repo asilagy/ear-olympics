@@ -12,7 +12,7 @@ cpu2 = true                    # the second core renders Pitch Please's chords, 
 cpu2_fallback = true           # if it ever fails, carry on with one core instead of restarting
 cpu2_stack = 6144              # bytes for its jobs (the band render): check plat_cpu2_stack() on the FM-1
 
-app_end = 0x9F000              # where the app's own area stops and the resource region starts (the base's is 0x93000): 48 KiB more for code. app.h APP_RES_BASE moves with it (docs/RESOURCE-REGION.md)
+app_end = 0xA5000              # where the app's own area stops and the resource region starts (the base's is 0x93000): 72 KiB more for code. app.h APP_RES_BASE moves with it (docs/RESOURCE-REGION.md)
 
 boot_pack = "upkr"             # the code and data copied to RAM at the start, stored packed (about 8 KB less flash); needs upkr: BUILDING.md
 

@@ -17,6 +17,7 @@
 #include "../../app/res/eo_van.h"
 #include "../../app/res/eo_look.h"
 #include "../../app/res/eo_prologue.h"
+#include "../../app/res/eo_cs.h"
 #include "eo_res_map.h"
 #define EO_TX_ONLY_LEN
 #include "eo_text.h"
@@ -153,6 +154,11 @@ int main(int argc, char **argv)
     check("PL_F26", EO_RES_OFF_PL_F26, EO_PL_F26, sizeof EO_PL_F26);
     check("PL_F38", EO_RES_OFF_PL_F38, EO_PL_F38, sizeof EO_PL_F38);
     check("PL_NOTES", EO_RES_OFF_PL_NOTES, EO_PL_NOTES, sizeof EO_PL_NOTES);
+    check("CS_FACE", EO_RES_OFF_CS_FACE, EO_CS_FACE, sizeof EO_CS_FACE);
+    check("CS_PICS", EO_RES_OFF_CS_PICS, EO_CS_PICS, sizeof EO_CS_PICS);
+    check("CS_BOX", EO_RES_OFF_CS_BOX, EO_CS_BOX, sizeof EO_CS_BOX);
+    check("CS_SKY", EO_RES_OFF_CS_SKY, EO_CS_SKY, sizeof EO_CS_SKY);
+    check("CS_NOTES", EO_RES_OFF_CS_NOTES, EO_CS_NOTES, sizeof EO_CS_NOTES);
     {                                            /* the games' words (app/gen_text.py), a stream a game: each unpacks, with the game's own decoder, to whole strings and to the length the game expects */
         static const uint32_t LEN[EO_TXG_N] = EO_TXG_LENS;
         static uint8_t out[EO_TX_CAP];

@@ -13,7 +13,7 @@ place on the select to eo_text_of_state and eo_text_of_sel in app.c.
 EO_TX(n) is a plain constant address in the buffer, so tables of strings work as before, but it only holds that game's words while the
 game is the one that was loaded: a game may not show another game's lines, and nothing outside a game may show its lines.
 
-PLAIN is for words that cannot use the buffer: the prologue borrows it while it plays (eo_prologue.h). They are the TEXTP item, not packed,
+PLAIN is for words that cannot use the buffer: the prologue and the cutscenes borrow it while they play (eo_prologue.h, eo_cs.h). They are the TEXTP item, not packed,
 and their strings become EO_TP(n): on the FM-1 the place in flash where the text is read directly; in the simulator a buffer that
 eo_res_refresh fills from the region, or with # when the region is missing.
 
@@ -33,7 +33,7 @@ GROUPS = [                                       # (the name in EO_TXG_*, the ga
     ("SR", ["eo_sr_game.h"]),
     ("TE", ["eo_te_game.h"]),
 ]
-PLAIN = ["eo_prologue.h", "eo_prologue_scenes.h", "eo_prologue_play.h"]
+PLAIN = ["eo_prologue.h", "eo_prologue_scenes.h", "eo_prologue_play.h", "eo_cs.h", "eo_cs_places.h", "eo_cs_lines.h", "eo_cs_scenes.h", "eo_cs_sound.h", "eo_cs_play.h"]
 ROOM = 33_536                                    # the buffer is never smaller than this (the prologue borrows it: eo_prologue.h); a game with more words makes it bigger
 TOKEN = re.compile(r"""/\*.*?\*/|//[^\n]*|^[ \t]*\#[ \t]*include[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*\"""", re.S | re.M)
 SPACE = re.compile(r"(?:\s|/\*.*?\*/|//[^\n]*)*", re.S)

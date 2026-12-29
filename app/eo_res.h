@@ -86,6 +86,12 @@ static void eo_res_refresh(void)
 #define EO_PL_F26 EO_RES_AT(EO_RES_OFF_PL_F26)
 #define EO_PL_F38 EO_RES_AT(EO_RES_OFF_PL_F38)
 #define EO_PL_NOTES EO_RES_AT(EO_RES_OFF_PL_NOTES)
+/* the cutscenes (app/eo_cs.h; made by tools/gen_cutscenes.py): bytes */
+#define EO_CS_FACE EO_RES_AT(EO_RES_OFF_CS_FACE)
+#define EO_CS_PICS EO_RES_AT(EO_RES_OFF_CS_PICS)
+#define EO_CS_BOX EO_RES_AT(EO_RES_OFF_CS_BOX)
+#define EO_CS_SKY EO_RES_AT(EO_RES_OFF_CS_SKY)
+#define EO_CS_NOTES EO_RES_AT(EO_RES_OFF_CS_NOTES)
 
 /* THE SPRITES: EO_CASTP(who, pose), EO_VANP(i), EO_MEOWXP(i) give a picture's 4-bit pixels (EO_CAST_W x EO_CAST_H, two to a byte,
  * as the arrays in app/res/ hold them); EO_DOGP(pose) gives Dogtor's rows of letters ([EO_DOG_H][EO_DOG_W + 1]). Each is unpacked the

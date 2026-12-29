@@ -49,14 +49,14 @@ check("the backup leaves out the panel's calibration", re.search(r"APP_BACKUP_OB
 # 2. the region's place in the flash
 check("the region sits in the data area, whole sectors, clear of the store, below the panel object",
       not budget.layout_errors(), "; ".join(budget.layout_errors()))
-check("the region is 0x9F000..0xDBFFF", (budget.RES_LO, budget.RES_HI) == (0x9F000, 0xDC000), f"{budget.RES_LO:#x}..{budget.RES_HI:#x}")
+check("the region is 0xA5000..0xDBFFF", (budget.RES_LO, budget.RES_HI) == (0xA5000, 0xDC000), f"{budget.RES_LO:#x}..{budget.RES_HI:#x}")
 check("the app's area ends exactly where the region starts (fm1.toml app_end, app.h APP_RES_BASE)", budget.APP_END == budget.RES_LO,
       f"{budget.APP_END:#x} and {budget.RES_LO:#x}")
-check("the app slot is 630,716 bytes, as fm1-base works it out", budget.SLOT == fm1pkg_make.app_slot(budget.APP_END) == 630_716, str(budget.SLOT))
+check("the app slot is 655,292 bytes, as fm1-base works it out", budget.SLOT == fm1pkg_make.app_slot(budget.APP_END) == 655_292, str(budget.SLOT))
 check("the saved settings and the panel calibration are where they were, above both areas", budget.store_map() == [0xFC000, 0xDC000],
       str([hex(v) for v in budget.store_map()]))
 check("the panel object is at 0xDC000 and the region ends there", 0xDC000 in budget.store_map() and budget.RES_HI == 0xDC000)
-check("the region holds 249,824 bytes after its header", budget.RES == 249_824, str(budget.RES))
+check("the region holds 225,248 bytes after its header", budget.RES == 225_248, str(budget.RES))
 
 # 3. the packer
 a, b = gen_res.build(), gen_res.build()

@@ -5,16 +5,16 @@ there, and since 0.55.299 the games' words (eight games as of 0.55.317; Pitch Pl
 
 | Where | What | Size |
 | --- | --- | --- |
-| App slot, up to 0x9EFFF (630,716 B; 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 597,808 B in 0.55.317 (94.8%): 32,908 B left |
-| Resource region, 0x9F000 to 0xDBFFF (from 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score (34,676 B), the words (91,822 B, packed to 41,428 B since 0.55.331) | 184,188 B of 249,824 B (73.7%): 65,636 B left in 0.55.331; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| App slot, up to 0xA4FFF (655,292 B; 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 649,280 B in 0.55.332 (99.1%): 6,012 B left |
+| Resource region, 0xA5000 to 0xDBFFF (from 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the prologue's art and score, the cutscenes' (docs/cutscenes_changes_0.55.332.md), the words (packed since 0.55.331) | 221,192 B of 225,248 B (98.2%): 4,056 B left in 0.55.332; after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
 
-## The wall between the two (0.55.315)
+## The wall between the two (0.55.315, moved again in 0.55.332)
 
 `app_end` in `app/fm1.toml` is where the app slot stops, and `APP_RES_BASE` in `app/app.h` is where the region starts. They are the
-same address, 0x9F000. To move the wall, change both and `APP_RES_SECTORS` (so that the region still ends at 0xDC000), on a 4 KiB
+same address, 0xA5000. To move the wall, change both and `APP_RES_SECTORS` (so that the region still ends at 0xDC000), on a 4 KiB
 (0x1000) boundary, then the numbers in `tests/res_test.py`. What one side gains, the other loses. An install writes both sides
 again, and never touches the saved settings (0xFC000) or the panel calibration (0xDC000), which sit above both.
 Changes and measurements: docs/slot_changes_0.55.315.md.
@@ -80,7 +80,7 @@ git submodule update --init --recursive
 base/.venv/bin/python base/tools/fm1_install.py app/build/earolympics.fwsc
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  184,188 B` (0.55.331), a line `res  ... at 0x9f000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  221,192 B` (0.55.332), a line `res  ... at 0xa5000`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED, run `base/.venv/bin/python base/tools/fm1_resources.py app/build/earolympics-res.bin` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.
