@@ -6,20 +6,20 @@
 #pragma once
 
 enum { CSI_STR, CSI_CHO, CSI_FLU, CSI_HARP, CSI_TUB, CSI_BELL, CSI_PING, CSI_DIE, CSI_RPLK, CSI_RBEL, CSI_KEYS, CSI_BASS, CSI_PLUCK, CSI_PZ, CSI_WPLK, CSI_BOX, CSI_RAD,
-       CSI_RADB, CSI_BACK, CSI_TALK, CSI_YELL, CSI_BUBL, CSI_BUBH, CSI_BEEP, CSI_PLOP, CSI_WOOF, CSI_SERVO, CSI_FAR, CSI_VAN, CSI_TONE, CSI_SING, CSI_SINK, CSI_RISE, CSI_SUN,
-       CSI_STRAIN, CSI_THUMP, CSI_TICK, CSI_BOOM, CSI_DOOR, CSI_TAP, CSI_SWISH, CSI_STIR, CSI_SCRATCH, CSI_NOISE, CSI_SEA, CSI_RUMBLE, CSI_RAIN, CSI_BREATH, CSI_WHOOSH, CSI_GULP,
-       CSI_HISS, CSI_ROLL, CSI_CRACK, CSI_HUM, CSI_TPT, CSI_CUT, CSI_BEND, CSI_DULL, CSI_N };
+       CSI_RADB, CSI_RIDE, CSI_BACK, CSI_TALK, CSI_YELL, CSI_BUBL, CSI_BUBH, CSI_BEEP, CSI_PLOP, CSI_WOOF, CSI_SERVO, CSI_FAR, CSI_WHIS, CSI_BLUB, CSI_TOOT, CSI_VAN,
+       CSI_TONE, CSI_SING, CSI_SINK, CSI_RISE, CSI_SUN, CSI_RING, CSI_YOD, CSI_SYL, CSI_MOOG, CSI_SAG, CSI_STRAIN, CSI_THUMP, CSI_TICK, CSI_BOOM, CSI_DOOR, CSI_TAP,
+       CSI_SWISH, CSI_STIR, CSI_SCRATCH, CSI_NOISE, CSI_SEA, CSI_RUMBLE, CSI_RAIN, CSI_BREATH, CSI_WHOOSH, CSI_GULP, CSI_HISS, CSI_ROLL, CSI_CRACK, CSI_HUM, CSI_TUNE,
+       CSI_TPT, CSI_CUT, CSI_BEND, CSI_DULL, CSI_N };
 /* what an instrument reads after its number: 1 loudness, 2 pitch, 4 length, 8 the rest */
-static const uint8_t CS_READS[CSI_N] = {15, 15, 7, 3, 3, 3, 3, 3, 3, 7, 7, 7, 7, 3, 3, 7, 7, 7, 3, 3, 7, 3, 3, 3, 3, 3, 7, 3, 15, 7, 7, 7, 7, 15, 7,
-                                         1, 1, 1, 1, 1, 5, 5, 1, 5, 15, 15, 13, 5, 5, 5, 1, 13, 1, 5, 15, 8, 12, 4};
-static const float CS_LOUD[5] = {1.6f, 1.65f, 1.9f, 1.45f, 1.9f};   /* each scene as loud as its video */
+static const uint8_t CS_READS[CSI_N] = {15, 15, 7, 3, 3, 3, 3, 3, 3, 7, 7, 7, 7, 3, 3, 7, 7, 7, 3, 3, 3, 7, 3, 3, 3, 3, 3, 7, 3, 7, 3, 7, 15, 7, 7, 7, 7, 15, 7, 7, 15, 7, 15, 7, 1, 1, 1, 1, 1, 5, 5, 1, 5, 15, 15, 13, 5, 5, 5, 1, 13, 1, 5, 12, 15, 8, 12, 4};      /* (INST in tools/gen_cutscene_notes.py) */
+static const float CS_LOUD[6] = {1.6f, 1.65f, 1.9f, 1.45f, 1.9f, 1.35f};   /* each scene as loud as its video */
 enum { CSW_TALK = PLT_C0, CSW_RPLK, CSW_YELL, CSW_SAW, CSW_N };
 _Static_assert(CSW_N <= PLT_N, "the cutscenes' waves take the place of the prologue's chord");
 
 /* plucked and struck tones: up to four of (wave, ratio in 1/100, loudness in 1/100, how fast it dies in 1/10 a second) */
 typedef struct { uint8_t w, g; uint16_t r, d; } cs_part;
 typedef struct { uint8_t n, at, len, wet; cs_part p[4]; } cs_recipe;     /* at: 1/1000 s; len: 1/20 s, 0: the note's own and it is let go over 0.2 s; wet: 1/100 */
-static const cs_recipe CS_REC[16] = {
+static const cs_recipe CS_REC[17] = {
     {2, 4, 54, 70, {{PLT_SIN, 100, 100, 22}, {PLT_HARP, 100, 100, 39}}},                                                       /* harp */
     {4, 5, 44, 75, {{PLT_SIN, 100, 100, 19}, {PLT_SIN, 45, 200, 28}, {PLT_SIN, 30, 276, 40}, {PLT_SIN, 12, 540, 70}}},         /* Simone's bell */
     {3, 6, 80, 110, {{PLT_SIN, 100, 100, 11}, {PLT_SIN, 35, 276, 32}, {PLT_SIN, 18, 540, 70}}},                                /* a bell for each light */
@@ -35,11 +35,13 @@ static const cs_recipe CS_REC[16] = {
     {4, 2, 0, 45, {{PLT_SIN, 100, 100, 26}, {PLT_SIN, 22, 200, 45}, {PLT_SIN, 10, 400, 90}, {PLT_SIN, 5, 627, 220}}},          /* a music box */
     {2, 1, 0, 5, {{PLT_SIN, 100, 100, 40}, {PLT_SIN, 30, 200, 40}}},                                                           /* Van's radio */
     {2, 1, 0, 5, {{PLT_SIN, 100, 100, 66}, {PLT_SIN, 30, 200, 66}}},
+    {4, 1, 24, 35, {{PLT_SIN, 20, 100, 22}, {PLT_SIN, 22, 143, 28}, {PLT_SIN, 24, 168, 34}, {PLT_SIN, 26, 219, 40}}},        /* a soft ride cymbal */
     {2, 20, 22, 60, {{PLT_SIN, 100, 100, 36}, {PLT_HARP, 100, 100, 46}}}};                                                     /* a plucked note backwards */
-/* short sounds that swell and go: wave, how far the pitch travels (1/100), length (1/100 s, 0: its own), the window's power, wet (1/100) */
+/* short sounds that swell and go: wave, how far the pitch travels (1/100), length (1/100 s, 0: its own), the window's power (3: struck, and dying away), wet (1/100) */
 typedef struct { uint8_t w; int8_t up; uint8_t len, pw, wet; } cs_chirp;
-static const cs_chirp CS_CHIRP[9] = {{CSW_TALK, 12, 10, 2, 15}, {CSW_YELL, 35, 0, 0, 15}, {PLT_SIN, 45, 14, 1, 35}, {PLT_SIN, 90, 7, 1, 35}, {PLT_SIN, 0, 16, 2, 25},
-                                                            {PLT_SIN, 110, 16, 2, 40}, {CSW_YELL, -46, 42, 0, 20}, {CSW_TALK, 0, 0, 1, 40}, {PLT_SIN, 12, 10, 2, 200}};
+static const cs_chirp CS_CHIRP[12] = {{CSW_TALK, 12, 10, 2, 15}, {CSW_YELL, 35, 0, 0, 15}, {PLT_SIN, 45, 14, 1, 35}, {PLT_SIN, 90, 7, 1, 35}, {PLT_SIN, 0, 16, 2, 25},
+                                                            {PLT_SIN, 110, 16, 2, 40}, {CSW_YELL, -46, 42, 0, 20}, {CSW_TALK, 0, 0, 1, 40}, {PLT_SIN, 12, 10, 2, 200},
+                                                            {CSW_TALK, 0, 0, 0, 50}, {PLT_SIN, 62, 25, 3, 40}, {CSW_RPLK, 0, 0, 0, 40}};      /* the last three: scene 7's birds */
 
 PL_SUM float cs_end(void);                                            /* (eo_cs_play.h) */
 typedef struct { float t0, len, g, hz, st[3]; uint8_t inst, x; } cs_noise;
@@ -49,6 +51,7 @@ static struct {
     float hum, hum1, humt, bend0, bendl, dull0, dulll, lp[2], grit[3], hall, echo, th[4], ths[4], fl[4], thk, thf, crack, born;       /* the Key's hum: now, where to, how long; the record's speed; the wall; thunder */
     float ta, tl, thz, tcent, te, tg, tb, tair, tleft, frm[4], frl;     /* the trumpet: this note's start and length ...; Meow's mouth */
     uint32_t tph, hp[6], ev, end, now, pit;
+    float sem, sem1, fif, fif1, semt, mg[4], mgf, mge, mga, mgt;      /* the hum's notes: how far down, how much of the Sols, where to, how long; the snail's filter, pitch, and envelopes */
     uint8_t tx, txn, up, bend, dull, cut;
     uint8_t vx[PL_NVOICE];
 } cs_s PLAT_POOL;
@@ -135,9 +138,9 @@ PL_ONCE void cs_start(uint32_t k, float t0, float g, float hz, float len, uint32
             v->p[1] = v->p[0] + 0x28000000u;                         /* (nearly together: a low one must not begin by cancelling itself) */
         }
         cs_s.vx[b] = (uint8_t)x;
-        if (k == CSI_SING)                                            /* he has one mouth: a new note takes over from the last */
+        if (k == CSI_SING || k == CSI_MOOG)                           /* he has one mouth: a new note takes over from the last */
             for (i = 0; i < PL_NVOICE; i++)
-                if (i != b && pl_vo[i].t0 >= 0.0f && pl_vo[i].inst == CSI_SING) {
+                if (i != b && pl_vo[i].t0 >= 0.0f && pl_vo[i].inst == k) {
                     v->p[0] = pl_vo[i].p[0];
                     pl_vo[i].t0 = -1.0f;
                 }
@@ -177,6 +180,7 @@ PL_ONCE void cs_start(uint32_t k, float t0, float g, float hz, float len, uint32
         }
         case CSI_CRACK: cs_s.crack = g; cs_s.born = t0; break;
         case CSI_HUM: cs_s.hum1 = g; cs_s.humt = len; break;
+        case CSI_TUNE: cs_s.sem1 = (float)(x >> 1); cs_s.fif1 = (float)(x & 1u); cs_s.semt = len; break;
         case CSI_TPT:
             cs_s.ta = t0;
             cs_s.tl = len;
@@ -247,6 +251,10 @@ PL_ONCE void cs_events(float T, uint32_t jump)                        /* what be
         if (jump) {
             if (k == CSI_HUM)
                 cs_s.hum = g;
+            if (k == CSI_TUNE) {
+                cs_s.sem = cs_s.sem1 = (float)(x >> 1);
+                cs_s.fif = cs_s.fif1 = (float)(x & 1u);
+            }
             if (k == CSI_CUT && x != 2u) {
                 cs_silence();
                 cs_s.dull = 0;
@@ -273,6 +281,7 @@ PL_ONCE void cs_sound_at(float t)                                     /* silence
     cs_silence();
     cs_s.hall = 1.0f;
     cs_s.echo = 1.0f;
+    cs_s.fif = cs_s.fif1 = 1.0f;
     i = N[4u * k] | (uint32_t)N[4u * k + 1u] << 8;
     cs_s.end = eo_inflate(N + i, (N[4u * k + 4u] | (uint32_t)N[4u * k + 5u] << 8) - i, cs_nt, sizeof eo_ks);
     cs_s.pit = 1;
@@ -313,6 +322,37 @@ PL_ONCE void cs_meow(pl_voice *v, float u)                            /* Meow's 
     }
     cs_s.frl = lv;
     v->e = lv * v->g;
+}
+PL_SUM float cs_tanh(float x) { x = pl_max(-3.0f, pl_min(3.0f, x)); return x * (27.0f + x * x) / (27.0f + 9.0f * x * x); }      /* tanh */
+PL_ONCE void cs_moog(pl_voice *v, float u)                            /* the snail (moog in score7_v8.py): saw and square through a sticky filter that snaps open on every syllable; the pitch slides from one to the next */
+{
+    float *s = cs_s.mg, e = cs_s.mga, to = u - CS_DT < v->len ? 1.0f : 0.0f, r = to > 0.0f ? 0.008f : 0.0032f, k;
+    uint32_t i, j, inc, a = v->p[0];
+    if (cs_s.mgt != v->t0) {                                         /* a new syllable */
+        if (v->t0 - cs_s.mgt > 1.0f || cs_s.mgf <= 0.0f)
+            cs_s.mgf = v->hz;
+        cs_s.mgt = v->t0;
+        cs_s.mge = 1.0f;
+    }
+    cs_s.mgf += (v->hz - cs_s.mgf) * 0.0625f;
+    cs_s.mge *= 0.9779f;
+    k = 1.0f - pl_e((180.0f + 2600.0f * cs_s.mge) * (6.2831853f / 44100.0f));
+    inc = PL_INC(cs_s.mgf);
+    for (i = 0; i < PL_B; i++) {
+        float x = (float)(int32_t)(a ^ 0x80000000u) * (0.7f / 2147483648.0f) + (a >> 31 ? -0.35f : 0.35f);
+        a += inc;
+        e += (to - e) * r;
+        for (j = 0; j < 2u; j++) {
+            s[0] += k * (cs_tanh(x - 3.3f * s[3]) - s[0]);
+            s[1] += k * (s[0] - s[1]);
+            s[2] += k * (s[1] - s[2]);
+            s[3] += k * (s[2] - s[3]);
+        }
+        pl_tmp[i] = cs_tanh(s[3] * e * 1.8f) * (1.0f / 1.8f) * v->g;
+    }
+    v->p[0] = a;
+    cs_s.mga = e;
+    v->e = v->g;
 }
 PL_ONCE void cs_voices(float T, float sp)                             /* sp: how fast the record turns */
 {
@@ -400,12 +440,19 @@ PL_ONCE void cs_voices(float T, float sp)                             /* sp: how
                 cs_fm(v->p, v->hz * (1.0f + VSW[(x & 7u) % 5u] * w), (1.3f + 1.2f * w) * (float)(x >> 3 & 3u) * (1.0f / 3.0f), s0 * s0 * v->g, (s1 * s1 - s0 * s0) * v->g * k1);
                 dry = VDRY[x >> 5];
                 wet = 1.0f;
+                if (cs_on == 7u) {                                   /* (right beside us) */
+                    dry = 1.0f;
+                    wet = 0.087f;
+                }
             } else {
                 float s0, s1;
                 up = (float)c->up * 0.01f;
                 if (c->pw == 0u) {
                     s0 = pl_cl(w * 10.0f) * pl_ease((1.0f - w) / (k == CSI_WOOF ? 0.6f : 0.35f)) * (k == CSI_WOOF ? 1.0f : 0.85f);
                     s1 = pl_cl(f * 10.0f) * pl_ease((1.0f - f) / (k == CSI_WOOF ? 0.6f : 0.35f)) * (k == CSI_WOOF ? 1.0f : 0.85f);
+                } else if (c->pw == 3u) {
+                    s0 = pl_cl(was * 250.0f) * pl_e(was * 14.0f);
+                    s1 = pl_cl(u * 250.0f) * pl_e(u * 14.0f) * pl_cl((len - u) * 50.0f);
                 } else {
                     s0 = cs_win(w);
                     s1 = cs_win(f);
@@ -424,13 +471,18 @@ PL_ONCE void cs_voices(float T, float sp)                             /* sp: how
             v->e = v->g;
         } else {                                                     /* long tones that move */
             float f = v->hz, len = v->len, at = 0.6f, rel = 1.6f, z = u / len;
-            if (u >= len + (k == CSI_SING ? 0.10f : 0.0f)) {
+            if (u >= len + (k == CSI_SING ? 0.10f : k == CSI_MOOG ? 0.35f : 0.0f)) {
                 v->t0 = -1.0f;
                 continue;
             }
             if (k == CSI_SING) {
                 cs_meow(v, u);
                 pl_mixin(pl_tmp, 1.0f, 0.45f);
+                continue;
+            }
+            if (k == CSI_MOOG) {
+                cs_moog(v, u);
+                pl_mixin(pl_tmp, 1.0f, 0.2f);
                 continue;
             }
             wet = 0.5f;
@@ -458,6 +510,41 @@ PL_ONCE void cs_voices(float T, float sp)                             /* sp: how
                 at = 0.5f;
                 rel = 0.03f;
                 wet = 0.7f;
+            } else if (k == CSI_RING) {                              /* the ringing in the ears before a bolt: it swells, then stops dead */
+                f *= 2.0f;                                           /* (too high for the notes' 16 bits) */
+                w = pl_pow(z, 2.2f);
+                at = 0.01f;
+                rel = 0.004f;
+                j = PLT_SIN;
+                wet = 0.15f;
+            } else if (k == CSI_YOD) {                               /* the goat yodels: every note flips up an octave and back; his low half is thin */
+                float q;
+                f *= (1.0f + pl_cl(0.5f + 3.0f * pl_s(9.42478f * z))) * (1.0f + 0.01f * pl_s(44.0f * u));
+                q = f * f * (1.0f / (520.0f * 520.0f));
+                q *= q;
+                w = pl_sqrt(q / (1.0f + q));
+                at = 0.02f;
+                rel = 0.03f;
+                j = CSW_TALK;
+                wet = 0.3f;
+            } else if (k == CSI_SYL) {                               /* one held syllable. x: 0 flat; 1 scooped up from below, whined, wobbling, curled down; 2 clipped and dropped; 3 stressed */
+                if (x == 1u)
+                    f *= fm_exp2f((-3.0f + 9.0f * pl_ease(z / 0.22f) + 0.5f * pl_s(44.0f * u) * pl_ease((z - 0.25f) * 5.0f) - 2.5f * pl_ease((z - 0.78f) / 0.22f)) * (1.0f / 12.0f));
+                else if (x == 2u)
+                    f *= fm_exp2f((2.0f - 3.0f * pl_ease(z / 0.6f) - 2.0f * pl_ease((z - 0.7f) / 0.3f)) * (1.0f / 12.0f));
+                else if (x == 3u)
+                    f *= 1.0f + 0.08f * pl_ease(z * 5.0f) - 0.07f * pl_ease((z - 0.55f) / 0.45f);
+                at = 0.04f;
+                rel = 0.08f;
+                j = x == 1u || x == 2u ? CSW_YELL : CSW_TALK;
+                wet = 0.15f;
+            } else if (k == CSI_SAG) {                               /* a struck note that sags. x: how far, in 1/10 of a semitone */
+                f *= fm_exp2f((float)x * (-1.0f / 120.0f) * pl_ease(u / 1.8f));
+                w = pl_e(u * (x > 20u ? 1.1f : 2.0f));
+                at = 0.005f;
+                rel = 0.1f;
+                j = PLT_SIN;
+                wet = 0.3f;
             } else {                                                 /* the goat strains */
                 f = 70.0f + 60.0f * z * z + 4.0f * pl_s(106.8f * u);
                 j = PLT_SAW;
@@ -476,18 +563,26 @@ PL_ONCE void cs_voices(float T, float sp)                             /* sp: how
 PL_ONCE void cs_key_hum(float T)                                          /* the Key's own voice: Do and Sol, low, breathing slowly, as bright as its light */
 {
     static const float H[6][2] = {{108, 1}, {108.32f, 0.5f}, {162, 0.55f}, {216.2f, 0.35f}, {324, 0.16f}, {432.9f, 0.10f}};
-    float to = cs_s.hum1, was = cs_s.hum, b = (0.85f + 0.15f * pl_s(2.827f * T)) * 0.85f;
+    float to = cs_s.hum1, was = cs_s.hum, b = (0.85f + 0.15f * pl_s(2.827f * T)) * 0.85f, k;
     uint32_t i;
     if (cs_s.humt > CS_DT) {
         to = was + (to - was) * CS_DT / cs_s.humt;
         cs_s.humt -= CS_DT;
     }
     cs_s.hum = to;
+    if (cs_s.semt > CS_DT) {
+        cs_s.sem += (cs_s.sem1 - cs_s.sem) * CS_DT / cs_s.semt;
+        cs_s.fif += (cs_s.fif1 - cs_s.fif) * CS_DT / cs_s.semt;
+        cs_s.semt -= CS_DT;
+    }
     if (was + to < 0.0001f)
         return;
     pl_clr();
-    for (i = 0; i < 6u; i++)
-        cs_s.hp[i] = PL_OSC(pl_tmp, pl_wt[PLT_SIN], cs_s.hp[i], PL_INC(H[i][0]), was * b * H[i][1], (to - was) * b * H[i][1] * (1.0f / (float)PL_B));
+    k = cs_s.sem > 0.0f ? fm_exp2f(cs_s.sem * (-1.0f / 12.0f)) : 1.0f;
+    for (i = 0; i < 6u; i++) {
+        float h = H[i][1] * (i == 2u || i == 4u ? cs_s.fif : 1.0f);
+        cs_s.hp[i] = PL_OSC(pl_tmp, pl_wt[PLT_SIN], cs_s.hp[i], PL_INC(H[i][0] * k), was * b * h, (to - was) * b * h * (1.0f / (float)PL_B));
+    }
     pl_mixin(pl_tmp, 1.0f, 0.5f);
 }
 /* a trumpet with a harmon mute, far off: a puff of air, then the lip finds the note from below; a valve between slurred notes; and most of the

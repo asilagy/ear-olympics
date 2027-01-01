@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
 /* The cutscenes' shots (eo_cs.h), one function a scene, each shot as in its locked script (scene3_v7.py, scene4_v11.py, scene5_v8.py,
- * scene6_v8.py, scene2_video_v26.py). They run once for every strip of a picture; CS_ONCE marks what is worked out only for the first. */
+ * scene6_v8.py, scene7_v8.py, scene2_video_v26.py). They run once for every strip of a picture; CS_ONCE marks what is worked out only for the first. */
 #pragma once
 
 #define CS_ONCE if (!cs_y0)
@@ -17,7 +17,7 @@ static int32_t cs_card;                                           /* the first l
 static uint32_t cs_who;                                           /* who is talking: the first two letters of the name (0: nobody) */
 static float cs_at;                                               /* and since when */
 #define CS_NAME(a, b) ((uint32_t)(a) << 8 | (uint32_t)(b))
-PL_SUM int32_t cs_len(const char *s) { int32_t n = 0; for (; *s; s++) n += *s == '|' ? 12 : 1; return n; }
+PL_SUM int32_t cs_len(const char *s) { int32_t n = 0; for (; *s; s++) n += *s == '|' ? 12 : *s == '_' ? 5 : 1; return n; }
 CS_FN void cs_listen(void)
 {
     uint32_t i, who = 0;
@@ -342,7 +342,7 @@ CS_FN void cs_wide5(float li, uint32_t slots, float g, float hole, uint32_t gone
         cs_hole_make(cs_T, hole, 1);
     }
     cs_wide_strip();
-    if (gone)
+    if (gone == 1u)
         cs_stars(cs_star_t);
     cs_hole();
     cs_key(li, 0, 1, 1, 0, slots);
@@ -350,6 +350,8 @@ CS_FN void cs_wide5(float li, uint32_t slots, float g, float hole, uint32_t gone
         cs_glow(57, 165, 9, g, CSH(255, 190, 84));
     if (slots & 4u)
         cs_glow(98, 165, 9, g, CSH(255, 190, 84));
+    if (slots & 16u)
+        cs_glow(139, 165, 9, g, CSH(255, 190, 84));
 }
 CS_FN void cs_close5(cs_sd *v, uint32_t filled, float g)         /* beside the Key in the rain, the coin in its slot */
 {
@@ -988,6 +990,301 @@ CS_FN void cs_scene6(void)
     }
     cs_dx = cs_dy = 0;
     cs_rain(1, 0, cam, cs_zk);
+    cs_words();
+}
+
+/* ==== scene 7, The First Jam (scene7_v8.py) ==== */
+/* The times below are the script's own clock, which stands still through the shot that was put in later (CS7_LOUD). */
+#define CS7_SLOTS 21u                                             /* three medallions in */
+PL_SUM float cs_T7(void) { return cs_shot > CS7_LOUD ? cs_T - 5.6f : cs_T; }
+PL_SUM float cs_hum7(void) { return 0.36f + 0.06f * pl_s(cs_T7() * 2.8f); }
+static float cs_hole7(void)                                       /* the hole grows while they play, in steps it never gives back, and breathes faster */
+{
+    float T = cs_T7(), fast = 1.0f + 2.2f * (cs_ease((T - 31.2f) / 6.0f) - cs_ease(T - 43.4f)) + 2.6f * (cs_ease((T - 69.0f) / 2.0f) - cs_ease((T - 73.4f) / 1.5f));
+    return 1.28f + 0.06f * cs_ease((T - 31.2f) / 7.0f) + 0.08f * cs_ease((T - 38.2f) / 2.6f) + 0.14f * cs_ease((T - 69.3f) / 4.4f) - 0.03f * cs_ease((T - 73.4f) / 2.0f) + 0.035f * pl_s(T * 1.5f * fast);
+}
+static void cs_wide7(float li) { cs_wide5(li, CS7_SLOTS, 0.5f + 0.1f * pl_s(cs_T7() * 2.8f), cs_hole7(), 2); }
+CS_FN int32_t cs_bob7(float p, float ph) { return pl_s(6.2831853f * (cs_T7() / p + ph)) > 0.3f ? -2 : 0; }      /* playing: each on their own beat */
+CS_FN uint32_t cs_flex(void) { return pl_frac(cs_T7() * 0.8f) < 0.5f; }
+CS_FN void cs_big7(uint32_t who, int32_t z, int32_t dy, int32_t jit, int32_t x0)      /* one of them, alone and close, on a dry night */
+{
+    static const uint8_t MID[2] = {92, 84};
+    cs_sd v = cs_side_new(x0, 0);
+    cs_sp s = cs_new(CS_CAST, who);
+    cs_side(&v, 4, 100, 0, 0);
+    s.z = (uint8_t)z;
+    s.x = (int16_t)(120 - 48 * z + jit);
+    s.y = (int16_t)(MID[z - 3] - 24 * z + dy);
+    s.cold = s.rim = 1.0f;
+    cs_draw(&s);
+}
+static int32_t cs_dy7;                                            /* how far the one being drawn has jumped */
+CS_FN void cs_bird7(uint32_t k, int32_t x)                        /* one of the three birds, cut from their one picture and off their wire */
+{
+    static const uint8_t BX[4] = {0, 33, 62, 96};
+    cs_sp s = cs_new(CS_CAST, CS_CL(CSW_BIRD, 0));
+    s.cold = s.rim = 1.0f;
+    s.fx = CSX_BIRDS;
+    s.x0 = BX[k];
+    s.x1 = BX[k + 1u];
+    s.x = (int16_t)(x - 2 * (int32_t)(k ? BX[k] + 1u : cs_bbox(&s)[0]));
+    s.y = (int16_t)(182 - 144 + cs_dy7);
+    cs_draw(&s);
+}
+/* the band along the steps: who, where (the strip's dots), when they come in (1/20 s), how long their own beat is (1/100 s), and where in it they start (sevenths) */
+enum { C7_MEOW, C7_GOAT, C7_DOG, C7_FISH, C7_HORSE, C7_VAN, C7_CRAB, C7_SIM, C7_BEAR, C7_SPK, C7_RACC, C7_HOG, C7_SNAIL, C7_N };
+static const struct { uint8_t who, play; uint16_t x; uint8_t in, beat, ph; } CS_BAND[C7_N] = {
+    {CS_CL(CSW_MEOW, 0), 1, 8, 7, 60, 5}, {CS_CL(CSW_GOAT, 0), 1, 58, 3, 30, 0}, {CS_CL(CSW_BIRD, 0), 0, 112, 34, 50, 0}, {CS_CL(CSW_BIRD, 0), 0, 140, 43, 70, 0},
+    {CS_CL(CSW_BIRD, 0), 0, 166, 51, 43, 5}, {CS_CL(CSW_VAN, 0), 1, 206, 64, 46, 6}, {CS_CL(CSW_CRAB, 0), 0, 262, 83, 50, 5}, {CS_CL(CSW_SIM, 0), 1, 318, 101, 80, 6},
+    {CS_CL(CSW_BEAR, 0), 0, 372, 119, 120, 0}, {CS_CL(CSW_SPK, 0), 1, 426, 136, 35, 0}, {CS_CL(CSW_RACC, 0), 0, 470, 151, 90, 1}, {CS_CL(CSW_HOG, 0), 0, 606, 255, 100, 0}, {CS_CL(CSW_SNAIL, 0), 0, 0, 255, 100, 0}};
+CS_FN void cs_steps7(float cam, uint32_t who, float t, float snail)      /* the steps of the temple from dot `cam` on. who: which of them are there (bits); t: how long they have been playing, or below 0; snail: where he is */
+{
+    int32_t cd = (int32_t)(cam + 0.5f), k;
+    cs_sd v = cs_side_new(200, 0);
+    v.strip = 1;
+    v.cam = cd;
+    for (k = 0; k < C7_N; k++) {
+        int32_t fx = (k == C7_SNAIL ? (int32_t)snail : CS_BAND[k].x) + 36 - cd;
+        if (who >> k & 1u && fx > -60 && fx < 180)
+            cs_foot(&v, fx, 24, 91);
+    }
+    cs_side(&v, 2, 0, 0, 0);
+    for (k = 0; k < C7_N; k++) {
+        uint32_t on = t * 20.0f >= (float)CS_BAND[k].in, w = CS_BAND[k].who;
+        int32_t x = k == C7_SNAIL ? (int32_t)((snail - (float)cd) * 2.0f) : (CS_BAND[k].x - cd) * 2;
+        cs_sp s;
+        if (!(who >> k & 1u) || x <= -200 || x >= 244)
+            continue;
+        cs_dy7 = on ? cs_bob7(k == C7_VAN ? 0.4615f : (float)CS_BAND[k].beat * 0.01f, (float)CS_BAND[k].ph * (1.0f / 7.0f)) : 0;
+        if (k >= C7_DOG && k <= C7_HORSE) {
+            cs_bird7((uint32_t)(k - C7_DOG), x);
+            continue;
+        }
+        on = on && CS_BAND[k].play && (k != C7_GOAT || cs_flex());
+        s = k == C7_VAN ? cs_new(CS_VAN, on ? CSV_LAUGH : CSV_TALK) : cs_new(CS_CAST, w + on);
+        s.cold = s.rim = 1.0f;
+        cs_place(&s, x, 182 + cs_dy7);
+        cs_draw(&s);
+    }
+}
+CS_FN void cs_walk7(uint32_t c7, uint32_t who, int32_t off)       /* Meow walks up to one of them: him on the left, them beside him */
+{
+    cs_sp s;
+    cs_steps7((float)(CS_BAND[c7].x - off), who, -1.0f, 0);
+    s = cs_new(CS_CAST, CS_CL(CSW_MEOW, 0));
+    s.cold = s.rim = 1.0f;
+    cs_place(&s, 8, 182);
+    cs_draw(&s);
+}
+CS_FN void cs_all7(float t)                                       /* the second jam, all at once, until the bolt comes down on the Key */
+{
+    static const int16_t P[8][4] = {{CSW_MEOW, 103, 147, 30}, {CSW_GOAT, -10, 193, 30}, {CSW_VAN, 16, 193, 46}, {CSW_BIRD, 40, 193, 43}, {CSW_BEAR, 64, 193, 120}, {CSW_CRAB, 150, 193, 50}, {CSW_SIM, 176, 193, 80}, {CSW_SPK, 204, 193, 35}};
+    float f = t - 4.4f, li = f < 0.0f ? 0.36f + 0.30f * pl_abs(pl_s(t * 13.0f)) * (cs_i * 7u % 5u > 1u ? 1.0f : 0.2f) : f < 0.13f ? 0.95f : 0.36f * cs_ease((f - 0.9f) / 1.6f) + 0.06f;
+    uint32_t i, on = f < 0.0f, worry = f > 0.45f;
+    cs_zk = 0.0f;
+    cs_wide7(li);
+    cs_zk = cs_spark(f);
+    cs_zs = 1;
+    if (cs_zk > 0.02f)
+        for (i = 0; i < 240u * CS_SH; i++)
+            cs_px[i] = cs_zapped(cs_px[i]);
+    if (!on && f < 1.6f) {
+        cs_bolt(f, 118, 30, 121, 152, 5, 0);
+        cs_hole();
+        cs_bolt(f, 118, 30, 121, 152, 5, 1);
+    }
+    for (i = 0; i < 8u; i++) {
+        uint32_t w = (uint32_t)P[i][0], up = on && w != CSW_BIRD && w != CSW_BEAR && w != CSW_CRAB && (w != CSW_GOAT || cs_flex());
+        cs_sp s = w == CSW_VAN ? cs_new(CS_VAN, worry ? CSV_COOKED : on ? CSV_LAUGH : CSV_TALK) : w == CSW_CRAB && worry ? cs_new(CS_CRABF, CSF_WORRY) : cs_new(CS_CAST, CS_CL(w, w == CSW_SIM || w == CSW_SPK ? 0u : up));
+        s.cold = s.rim = 1.0f;
+        if (cs_zk > 0.08f)                                           /* (only while it shows: that light is worked out dot by dot) */
+            s.fx = CSX_ZAP;
+        s.z = 1;
+        cs_place(&s, P[i][1], P[i][2] + (on ? cs_bob7((float)P[i][3] * 0.01f, 0) : 0));
+        cs_draw(&s);
+    }
+}
+CS_FN void cs_glass7(int32_t x)                                   /* the raccoon beside the Key, his magnifying glass up */
+{
+    cs_sp s = cs_new(CS_EASEL, 1);
+    s.cold = s.rim = 1.0f;
+    cs_place(&s, x, CS_FEET * 2);
+    cs_draw(&s);
+}
+/* the side of the Key through the glass */
+PL_SUM int32_t cs_sock(uint32_t j, uint32_t row) { static const int8_t U[12] = {0, 2, 4, 6, 8, 10, 12, 1, 3, 7, 9, 11}; return row ? j < 7u ? 71 : 60 : 24 + U[j] * 13 / 2; }      /* a slot's middle, in the view's dots */
+CS_FN void cs_coins7(int32_t z)                                   /* the three medallions in their slots, z times the view's dots */
+{
+    uint32_t j;
+    for (j = 0; j < 5u; j += 2u) {
+        float x = (float)(cs_sock(j, 0) * z), y = (float)(71 * z), r = (float)z;
+        cs_oval(x, y, 4.0f * r, 4.0f * r, CSH(255, 206, 84), 256);
+        cs_oval(x - r, y - r, 2.0f * r, 2.0f * r, CSH(255, 232, 150), 256);
+    }
+}
+CS_FN void cs_ghost7(uint32_t n, int32_t cx, int32_t cy, float k)   /* a faint face in an empty slot: whose medallion it waits for */
+{
+    static const uint8_t F[3][6] = {{CS_CL(CSW_BEAR, 0), 18, 0, 59, 30, 20}, {CS_CL(CSW_HOG, 0), 15, 0, 65, 30, 20}, {CS_CL(CSW_MEOW, 0), 27, 0, 42, 30, 24}};
+    const uint8_t *f = F[n];
+    cs_sp s = cs_new(CS_CAST, f[0]);
+    int32_t i, j;
+    for (j = 0; j < f[5] * 2; j++) {
+        uint32_t *p = cs_line(cy - f[5] + j + cs_dy);
+        for (i = 0; p && i < 60; i++) {
+            uint32_t c = cs_src(&s, f[1] + (2 * (i / 2) + 1) * f[3] / 60, (2 * (j / 2) + 1) * f[3] / 60), m;
+            int32_t x = cx - 30 + i + cs_dx;
+            if (c == CS_CLEAR || (uint32_t)x >= 240u)
+                continue;
+            m = c >> 16 > (c >> 8 & 255u) ? c >> 16 : c >> 8 & 255u;
+            m = m > (c & 255u) ? m : c & 255u;
+            p[x] = cs_mix(p[x], CSH(255, 200, 120), (0.35f + 0.6f * (float)m * (1.0f / 255.0f)) * k);
+        }
+    }
+}
+CS_FN void cs_lens(float t)                                       /* his glass slides from slot to slot; each step is one turn of its rim, like a knob. Inside it, twice the size */
+{
+    static const uint8_t AT[5][2] = {{6, 1}, {36, 3}, {66, 5}, {96, 6}, {114, 10}};
+    static const float R = 58.0f;
+    float px = (float)(2 * cs_sock(1, 0)), py = 142.0f, turn = 0.0f, u, w, a;
+    int32_t j, x, k, in[CS_SH][2];
+    uint32_t *keep = (uint32_t *)(void *)cs_out[0], n = 0, any = 0;      /* (the strip's middle: this strip's picture goes to the held one) */
+    cs_sd v = cs_side_new(6, 0.36f);
+    for (k = 1; k < 5; k++) {
+        u = cs_ease((t - (float)AT[k][0] * 0.1f + 0.5f) * 2.0f);
+        px += (float)(2 * (cs_sock(AT[k][1], 0) - cs_sock(AT[k - 1][1], 0))) * u;
+        py += (float)(2 * (cs_sock(AT[k][1], 1) - cs_sock(AT[k - 1][1], 1))) * u;
+        turn += u * (PL_PI / 6.0f);
+    }
+    for (j = 0; j < CS_SH; j++) {
+        w = (float)(cs_y0 + j) - py;
+        w = R * R - w * w;
+        w = w > 0.0f ? pl_sqrt(w) : -1.0f;
+        in[j][0] = w < 0.0f ? 0 : (int32_t)pl_max(0.0f, px - w + 0.5f);
+        in[j][1] = w < 0.0f ? -1 : (int32_t)pl_min(239.0f, px + w);
+        any |= w >= 0.0f;
+    }
+    if (any) {
+        cs_side(&v, 4, (int32_t)px, (int32_t)py, 0);
+        cs_dx = -(int32_t)px;
+        cs_dy = -(int32_t)py;
+        cs_coins7(4);
+        for (k = 0; k < 3; k++) {
+            float f = cs_ease((t - (float)AT[k][0] * 0.1f - 0.2f) / 0.8f);
+            if (f > 0.0f) {
+                x = cs_sock(AT[k][1], 0) * 4;
+                cs_glow((float)x, 284, 26, 0.35f * f, CSH(255, 190, 84));
+                cs_ghost7((uint32_t)k, x, 284, f);
+            }
+        }
+        cs_dx = cs_dy = 0;
+        for (j = 0; j < CS_SH; j++)
+            for (x = in[j][0]; x <= in[j][1]; x++)
+                keep[n++] = cs_px[j * 240 + x];
+    }
+    cs_side(&v, 2, 0, 0, 0);
+    cs_coins7(2);
+    for (j = 0; j < 240 * CS_SH; j++)
+        cs_px[j] = cs_mix_i(0, cs_px[j], 141);
+    for (n = 0, j = 0; j < CS_SH; j++)
+        for (x = in[j][0]; x <= in[j][1]; x++)
+            cs_px[j * 240 + x] = keep[n++];
+    for (j = cs_y0; j < cs_y0 + CS_SH; j++) {                        /* its rim: dark outside, brass inside */
+        uint32_t *p = cs_line(j);
+        for (x = 0; p && x < 240; x++) {
+            w = pl_sqrt_i(((float)x - px) * ((float)x - px) + ((float)j - py) * ((float)j - py)) - R;
+            if (w > -1.0f && w < 5.5f)
+                p[x] = w < 3.3f ? CSH(176, 124, 52) : CSH(40, 26, 12);
+        }
+    }
+    for (k = 0; k < 16; k++) {
+        a = turn + (float)k * (PL_PI / 8.0f);
+        cs_seg(px + (R + 1.0f) * pl_c0s(a), py + (R + 1.0f) * pl_s(a), px + (R + 4.0f) * pl_c0s(a), py + (R + 4.0f) * pl_s(a), 2, CSH(90, 58, 20), 256);
+    }
+    for (k = 0; k < 7; k++) {                                        /* and a glint */
+        a = 3.4907f + (float)k * 0.1247f;
+        cs_seg(px + (R - 9.0f) * pl_c0s(a), py + (R - 9.0f) * pl_s(a), px + (R - 9.0f) * pl_c0s(a + 0.1247f), py + (R - 9.0f) * pl_s(a + 0.1247f), 2, CSH(230, 240, 255), 256);
+    }
+}
+CS_FN void cs_scene7(void)
+{
+    float t = cs_t, u;
+    cs_sd v;
+    cs_sp s;
+    switch (cs_shot) {
+    case CS7_OPEN: cs_wide7(cs_hum7()); break;
+    case CS7_BEAR:
+        v = cs_side_new(62, 0);
+        cs_foot(&v, 44, 22, CS_FEET);
+        cs_side(&v, 2, 0, 0, 0);
+        s = cs_warm(CS_CAST, CS_CL(CSW_BEAR, 0), 0, 74, CS_FEET * 2, 2);
+        cs_draw(&s);
+        break;
+    case CS7_MEOW: cs_big7(CS_CL(CSW_MEOW, 0), 3, t >= 2.99f && t < 3.99f ? -3 : 0, 0, -60); break;      /* he lifts his chin while he drags out MY */
+    case CS7_COUNT: case CS7_COUNT2: {                                /* he counts in, at twice the speed, flexing on every number */
+        uint32_t p = pl_frac(t * 1.6f) < 0.5f;
+        cs_big7(CS_CL(CSW_GOAT, p), 3, p ? -2 : 0, t < 1.2f ? cs_jit() : 0, -60);
+        break;
+    }
+    case CS7_JAM1:                                                    /* the camera holds on Meow, walks along the band as each one joins, then goes on to the one at the end, who was not asked */
+        cs_steps7(t < 1.0f ? 0.0f : t < 8.2f ? 440.0f * (t - 1.0f) / 7.2f : 440.0f + 136.0f * cs_ease(t - 8.2f), (1u << C7_SNAIL) - 1u, t, 0);
+        break;
+    case CS7_VOID1:                                                   /* meanwhile, above them: the hole drinks the noise, swells, and answers */
+        u = cs_ease(t / 4.4f);
+        cs_view((float)(int32_t)(60.5f + 8.0f * u), (float)(int32_t)(0.5f + 4.0f * u), 0);
+        cs_vs = (120.0f - 16.0f * u) * (1.0f / 240.0f);
+        CS_ONCE {
+            cs_make_wide(1, 1, 1, 2);
+            cs_hole_make(cs_T, cs_hole7(), 1);
+        }
+        cs_wide_strip();
+        cs_bolt(t - 2.6f, 124, 40, 98, 190, 7, 0);
+        cs_hole();
+        cs_bolt(t - 2.6f, 124, 40, 98, 190, 7, 1);
+        cs_view(0, 0, 1);
+        break;
+    case CS7_STOP:                                                    /* he yells over all of them */
+        if (t < 0.5f)
+            cs_big7(CS_CL(CSW_MEOW, 0), 3, cs_bob7(0.6f, 0), 0, -60);
+        else
+            cs_big7(CS_CL(CSW_MEOW, 1), 4, t < 1.5f ? -4 : 0, t < 1.5f ? 2 * cs_jit() : 0, -60);
+        break;
+    case CS7_FLAT: cs_walk7(C7_BEAR, 1u << C7_BEAR, 48); break;
+    case CS7_SHARP: cs_walk7(C7_VAN, 1u << C7_VAN, 48); break;
+    case CS7_LOUD: cs_walk7(C7_CRAB, 1u << C7_CRAB, 48); break;
+    case CS7_BIRDS: cs_walk7(C7_DOG, 1u << C7_DOG | 1u << C7_FISH | 1u << C7_HORSE, 42); break;
+    case CS7_DIG:
+        v = cs_side_new(62, 0);
+        cs_side(&v, 2, 0, 0, 0);
+        s = cs_new(CS_DOG, t > 1.03f && t < 1.7f ? DOG_WORRY : DOG_LISTEN);
+        s.z = 3;
+        s.x = 40;
+        s.y = 8;
+        s.cold = s.rim = 1.0f;
+        cs_draw(&s);
+        break;
+    case CS7_JAM2: cs_all7(t); break;
+    case CS7_SNAIL: cs_steps7(596, 3u << C7_HOG, -1.0f, 736.0f - 66.0f * cs_ease(t / 7.4f)); break;      /* the snail arrives as it ends */
+    case CS7_RACC: case CS7_HOG:
+        v = cs_side_new(100, cs_hum7());
+        cs_side(&v, 2, 0, 0, 0);
+        if (cs_shot == CS7_HOG) {                                    /* he walks up behind the raccoon, who does not turn round */
+            s = cs_warm(CS_CAST, CS_CL(CSW_HOG, 0), 0, (int32_t)(-150.0f + 130.0f * cs_ease(t / 1.8f)), CS_FEET * 2 - 4 - (t < 1.8f && pl_s(PL_PI * pl_frac(t / 0.26f)) > 0.6f ? 2 : 0), 2);
+            cs_draw(&s);
+        }
+        cs_glass7(cs_shot == CS7_HOG ? 96 : 78);
+        break;
+    case CS7_LENS: cs_lens(t); break;
+    case CS7_WIPED: cs_big7(CS_CL(CSW_RACC, 0), 4, 0, t < 1.6f ? cs_jit() : 0, -30); break;
+    default:
+        cs_wide7(cs_hum7() + 0.08f);
+        cs_h = 240;
+        cs_beacon("3 of 12", cs_ease((t - 2.6f) / 0.8f), 60.0f + 120.0f * (t - 3.4f) / 1.1f, 217, 0, 0);
+        cs_fade(1.0f - cs_ease(t - 6.8f));
+        return;
+    }
+    cs_dx = cs_dy = 0;
+    cs_h = 240;
+    cs_rect(0, 194, 239, 239, 0, 256);                               /* (the flash stays out of the captions' bar) */
     cs_words();
 }
 

@@ -6,7 +6,8 @@
 
 static pl_c cs_DO, cs_SOL;
 static float cs_vx, cs_vy;                                       /* a view into a place: its left and top, and how many times larger it is shown */
-static int32_t cs_vz = 1;
+static int32_t cs_vz = 1;                                        /* (0: by a part of a whole number, each dot cs_vs of the place's) */
+static float cs_vs;
 
 /* ---- the wide view ---- */
 CS_FN float cs_noise2(const uint8_t *g, int32_t n, float x, float y)      /* fnoise: n x n numbers stretched over the picture */
@@ -101,7 +102,7 @@ CS_FN void cs_open_temple(void)                                  /* its picture,
             to[i] = to[h + i];
     }
 }
-/* the kept view: sky, hills, the makers, grass, and the temple if `temple`. gone: the far hills are not there any more. The clouds and the
+/* the kept view: sky, hills, the makers, grass, and the temple if `temple`. gone: the far hills are not there any more; 2: nor any star. The clouds and the
  * makers' light change slowly, so they are worked out at every fourth dot of every fourth row and drawn out between; the tables are in the strip, which is empty then */
 #define CS_GX 61
 CS_FN void cs_wide_grid(float *g, int32_t y)
@@ -154,7 +155,7 @@ CS_FN void cs_make_wide(float dok, float solk, uint32_t temple, uint32_t gone)
             g[i] = g0[i] + (g1[i] - g0[i]) * v;
         for (i = 0; i < 8u; i++)
             star[i] = 0;
-        for (i = gone ? st[0] : 0u; y < 70 && i < (uint32_t)st[0] + st[1]; i++)      /* (the ones that go out are drawn live, when they do) */
+        for (i = gone > 1u ? 255u : gone ? st[0] : 0u; y < 70 && i < (uint32_t)st[0] + st[1]; i++)      /* (the ones that go out are drawn live, when they do) */
             if (st[3u + 2u * i] == y)
                 star[st[2u + 2u * i] >> 5] |= 1u << (st[2u + 2u * i] & 31u);
         for (x = 0; x < 240; x++) {
@@ -206,12 +207,13 @@ CS_FN void cs_make_wide(float dok, float solk, uint32_t temple, uint32_t gone)
         }
     }
 }
-PL_IN uint32_t cs_wx(int32_t x) { return cs_vz == 1 ? (uint32_t)x + (uint32_t)(int32_t)cs_vx : (uint32_t)(int32_t)cs_vx + (uint32_t)x / (uint32_t)cs_vz; }
+PL_SUM int32_t cs_wy(int32_t j) { return (int32_t)cs_vy + (cs_vz ? (j - cs_dy) / cs_vz : (int32_t)((float)j * cs_vs)); }
+PL_IN uint32_t cs_wx(int32_t x) { return !cs_vz ? (uint32_t)(cs_vx + (float)x * cs_vs) : cs_vz == 1 ? (uint32_t)x + (uint32_t)(int32_t)cs_vx : (uint32_t)(int32_t)cs_vx + (uint32_t)x / (uint32_t)cs_vz; }
 CS_QK void cs_wide_strip(void)                                   /* lays the kept view down, as the view (cs_vx, cs_vy, cs_vz) sees it */
 {
     int32_t j, x;
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++) {
-        int32_t v = (int32_t)cs_vy + (j - cs_dy) / cs_vz;
+        int32_t v = cs_wy(j);
         uint32_t *p = cs_px + (j - cs_y0) * 240;
         const uint16_t *k;
         if (j < cs_dy || v < 0 || v >= 194)
@@ -276,11 +278,18 @@ CS_FN void cs_hole_make(float t, float k, uint32_t waves)
                 cs_l.disc[j][i] = (uint16_t)(r < R + 0.11f ? 0x200u : 0u);
         }
 }
+PL_SUM uint32_t cs_zapped(uint32_t c)                             /* what is behind them, in the same flash (zapbg) */
+{
+    pl_c o = cs_un(c);
+    float k = cs_zk;
+    return k <= 0.02f ? c : cs_to((pl_c){o.r * (1.0f + 2.0f * k) + 0.29f * k, o.g * (1.0f + 0.7f * k) + 0.039f * k, o.b * (1.0f + 1.3f * k) + 0.227f * k});
+}
 CS_QK void cs_hole(void)
 {
     int32_t j, x;
+    uint32_t lit = cs_on == 7u && cs_zk > 0.02f;                     /* (the bolt that stops the second jam) */
     for (j = cs_y0; j < cs_y0 + CS_SH && j < cs_h; j++) {
-        float Y = cs_vy + (float)((j - cs_dy) / cs_vz), e = 96.0f - Y, z;
+        float Y = (float)cs_wy(j), e = 96.0f - Y, z;
         uint32_t *p = cs_px + (j - cs_y0) * 240;
         int32_t bz;
         if (j < cs_dy || Y >= 90.0f)
@@ -293,7 +302,7 @@ CS_QK void cs_hole(void)
             float X = ((float)cs_wx(x) - 120.0f) * 1.12f / e * (1.0f / 0.075f) + 18.0f;
             uint32_t c = X >= 0.0f && X < (float)CS_NX ? cs_l.disc[bz][(uint32_t)X] : 0u;
             if (c >> 8 == 1u)
-                p[x] = cs_gry(c & 255u);
+                p[x] = lit ? cs_zapped(cs_gry(c & 255u)) : cs_gry(c & 255u);
             else if (c)
                 p[x] = cs_mix_i(0, p[x], 141);
         }
@@ -567,12 +576,6 @@ CS_QK void cs_side_row(const cs_sd *s, int32_t y, pl_c *o)       /* one of its 9
             if (pl_abs((float)(x - s->feet[i][0])) < w)
                 o[x] = pl_mul_i(o[x], 0.42f);
     }
-}
-PL_SUM uint32_t cs_zapped(uint32_t c)                             /* what is behind them, in the same flash (zapbg) */
-{
-    pl_c o = cs_un(c);
-    float k = cs_zk;
-    return k <= 0.02f ? c : cs_to((pl_c){o.r * (1.0f + 2.0f * k) + 0.29f * k, o.g * (1.0f + 0.7f * k) + 0.039f * k, o.b * (1.0f + 1.3f * k) + 0.227f * k});
 }
 /* the close view on the screen: z times its dots, seen from (vx, vy) in the enlarged picture */
 CS_QK void cs_side(const cs_sd *s, int32_t z, int32_t vx, int32_t vy, uint32_t flip)
@@ -893,8 +896,10 @@ CS_FN void cs_bolt(float f, float x0, float y0, float x1, float y1, uint32_t see
         return;
     if (!step) {
         uint32_t s = (uint32_t)(k * 0.62f * 256.0f);
-        for (i = 0; i < 240 * CS_SH; i++)
-            cs_px[i] = cs_mix_i(cs_px[i], CSH(255, 164, 235), s);
+        for (i = 0; i < 240 * CS_SH; i++) {
+            uint32_t c = cs_px[i];
+            cs_px[i] = cs_on == 7u ? (cs_mix_i(c, 0xFF0000u, s) & 0xFF0000u) | (cs_mix_i(c, 0xFF00u, s * 96u >> 8) & 0xFF00u) | (cs_mix_i(c, 0xFFu, s * 214u >> 8) & 0xFFu) : cs_mix_i(c, CSH(255, 164, 235), s);      /* (scene 7: what is bright stays bright) */
+        }
         cs_glow(x0, y0, 40.0f, k * 0.35f, CSH(255, 70, 200));
         return;
     }

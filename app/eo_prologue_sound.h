@@ -602,7 +602,7 @@ PL_ONCE void pl_make(void)
     pl_lg = g;
     pl_n++;
 }
-static uint32_t cs_on;                                               /* a cutscene plays, not the prologue: which (2 to 6; eo_cs_play.h) */
+static uint32_t cs_on;                                               /* a cutscene plays, not the prologue: which (2 to 7; eo_cs_play.h) */
 static void cs_make(void);                                           /* its block of sound (eo_cs_sound.h) */
 /* A cutscene's sound is made ahead, on the second core: while a render's worth (APP_BLOCK, 4 blocks) plays, the next is made there, and the
  * first core draws. Without the second core it is made here, in the render, as it was. */

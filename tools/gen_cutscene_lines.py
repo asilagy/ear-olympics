@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 asilagy
-"""Collect every line of the five cutscenes, with its shot and its time, from the locked scenes' own scripts: STORY_DIR/lines.json,
+"""Collect every line of the six cutscenes, with its shot and its time, from the locked scenes' own scripts: STORY_DIR/lines.json,
 which gen_cutscenes.py reads.
 
-    gen_cutscene_lines.py STORY_DIR        (it holds s2 to s6, each with the locked scene's source folder)"""
+    gen_cutscene_lines.py STORY_DIR        (it holds s2 to s7, each with the locked scene's source folder)"""
 import json
 import os
 import re
@@ -51,5 +51,12 @@ for k in (4,5,6):
             for s,a,c in rows: say.append(dict(shot=n,card=max(0,at),at=max(0,a),cps=c,text=s))
         if n in m.get('RANT',{}): say.append(dict(shot=n,card=0,at=0,cps=1,text=m['RANT'][n]))
     o.append(dict(scene=k,shots=sh,say=say))
+# scene 7: its shots in the order they play ('loud' was put in later); a '|' of its script is five letters long, which is '_' here
+m=json.load(open(W+'/s7/source/marks7_v8.json')); say=[]
+sh=sorted(((n,l,a+(m['GL'] if n!='loud' and a>=m['GAP']-1e-6 else 0)) for n,(a,l) in m['M'].items()),key=lambda q:q[2])
+for n,l,_ in sh:
+    for at,rows in m['L'].get(n,[]):
+        for s,a,c in rows: say.append(dict(shot=n,card=at,at=a,cps=c,text=s.replace('|','_')))
+o.append(dict(scene=7,shots=[(n,l) for n,l,_ in sh],say=say))
 json.dump(o,open(W+'/lines.json','w'),ensure_ascii=False,indent=1)
 print([len(x['say']) for x in o],[len(x['shots']) for x in o])

@@ -1,4 +1,4 @@
-# The cutscenes, drawn and played live (hidden): the five lowest keys play scenes 2 to 6, lowest first, on the power-on title and on the
+# The cutscenes, drawn and played live (hidden): the six lowest keys play scenes 2 to 7, lowest first, on the power-on title and on the
 # game select, like the prologue on the highest key (prologue.txt). Any key or button leaves for the select; REC shows the readout;
 # knob 1 skips five seconds; a scene that ends by itself goes to the select. What it borrows is given back empty.
 # States: 9 movie, 10 select, 20 a film.
@@ -129,6 +129,41 @@ wait 2500
 expect peak_db_min -45
 expect peak_db_max 0
 shot cs_6_ear.png
+key 12 down
+wait 60
+key 12 up
+wait 200
+expect state 10
+expect cs_on 0
+expect pl_borrowed 0
+wait 300
+# ---- 7b. from the select: key 6 from the bottom, scene 7
+key 5 down
+wait 60
+key 5 up
+wait 300
+expect state 20
+expect cs_on 7
+turn K1 6
+wait 1500
+expect pl_time >30
+expect cs_shot 5
+peakreset
+wait 2500
+expect peak_db_min -45
+expect peak_db_max 0
+shot cs_7_jam.png
+turn K1 8
+wait 1500
+expect cs_shot 14
+# (eight of them on the Key: their pictures stay unpacked from strip to strip. With room for six it was about a hundred a picture)
+expect unpacked >-1
+wait 1000
+expect unpacked <30
+turn K1 6
+wait 800
+expect cs_shot 17
+shot cs_7_lens.png
 key 12 down
 wait 60
 key 12 up
@@ -447,6 +482,60 @@ wait 120
 expect cs_at_19810 >-1
 wait 120
 expect cs_at_21260 >-1
+wait 120
+expect cs_spoilt 0
+tap HOME
+wait 600
+key 5 down
+wait 60
+key 5 up
+wait 200
+expect cs_on 7
+expect cs_at_320 >-1
+wait 120
+expect cs_at_870 >-1
+wait 120
+expect cs_at_1500 >-1
+wait 120
+expect cs_at_2180 >-1
+wait 120
+expect cs_at_2590 >-1
+wait 120
+expect cs_at_3270 >-1
+wait 120
+expect cs_at_4040 >-1
+wait 120
+expect cs_at_4450 >-1
+wait 120
+expect cs_at_4870 >-1
+wait 120
+expect cs_at_5330 >-1
+wait 120
+expect cs_at_5840 >-1
+wait 120
+expect cs_at_6460 >-1
+wait 120
+expect cs_at_7020 >-1
+wait 120
+expect cs_at_7350 >-1
+wait 120
+expect cs_at_7860 >-1
+wait 120
+expect cs_at_7905 >-1
+wait 120
+expect cs_at_8690 >-1
+wait 120
+expect cs_at_9490 >-1
+wait 120
+expect cs_at_10510 >-1
+wait 120
+expect cs_at_10561 >-1
+wait 120
+expect cs_at_11380 >-1
+wait 120
+expect cs_at_11910 >-1
+wait 120
+expect cs_at_12620 >-1
 wait 120
 expect cs_spoilt 0
 tap HOME

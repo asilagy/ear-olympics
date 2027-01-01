@@ -5,9 +5,9 @@ there, and since 0.55.299 the games' words (eight games as of 0.55.317; Pitch Pl
 
 | Where | What | Size |
 | --- | --- | --- |
-| App slot, up to 0xADFFF (692,156 B; 655,292 B before 0.55.335, 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 623,776 B in 0.55.335 (90.1%): 68,380 B left (540 B in 0.55.334) |
-| Resource region, 0xAE000 to 0xDBFFF (from 0xA5000 before 0.55.335, 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the words (packed since 0.55.331) | 127,312 B of 188,384 B (67.6%): 61,072 B left in 0.55.335 (644 B in 0.55.334); after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
-| Second art area, 0xE5000 to 0xE6FFF and 0xEA000 to 0xFBFFF (since 0.55.335; `app/eo_more.h`, `MORE` in `app/gen_res.py`) | the story: the prologue's and the cutscenes' art and scores | 7,832 of 8,192 B and 62,116 of 73,728 B. **Never use 0xE7000 to 0xE9FFF:** M-VAVE's Bluetooth calibration |
+| App slot, up to 0xADFFF (692,156 B; 655,292 B before 0.55.335, 630,716 B before 0.55.332, 581,564 B before 0.55.315) | code, fonts, cat head, game tables | image 631,028 B in 0.55.336 (91.2%): 61,128 B left (68,380 B in 0.55.335) |
+| Resource region, 0xAE000 to 0xDBFFF (from 0xA5000 before 0.55.335, 0x9F000 before 0.55.332, 0x97000 before 0.55.315) | cast sprites, title and presents art, Dogtor sprites, the words (packed since 0.55.331) | 127,968 B of 188,384 B (67.9%): 60,416 B left in 0.55.336 (61,072 B in 0.55.335); after a 32-byte header (the intro recording, 35,642 B, left in 0.55.272: the theme is played from notes) |
+| Second art area, 0xE5000 to 0xE6FFF and 0xEA000 to 0xFBFFF (since 0.55.335; `app/eo_more.h`, `MORE` in `app/gen_res.py`) | the story: the prologue's and the cutscenes' art and scores | 7,832 of 8,192 B and 68,076 of 73,728 B in 0.55.336 (6,012 B left). **Never use 0xE7000 to 0xE9FFF:** M-VAVE's Bluetooth calibration |
 | Panel calibration, 0xDC000 | the platform's; never moved | where the region stops |
 
 `python3 tools/budget.py` prints these numbers from the code (the packer's own sizes).
@@ -81,7 +81,7 @@ git submodule update --init --recursive
 base/.venv/bin/python tools/install.py
 ```
 
-1. `./build.sh` ends with a list of checks. Look for `gen_res  127,312 B` (0.55.335), a line `res  ... at 0xae000`, two lines `extra`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
+1. `./build.sh` ends with a list of checks. Look for `gen_res  127,968 B` (0.55.336), a line `res  ... at 0xae000`, two lines `extra`, and no `FAIL`. A `SRAM headroom` failure means the backup buffer did not fit.
 2. After the install (the installer may say it is writing resources), power-cycle. The movie should play exactly as before: presents card, music, cast, title.
 3. If the screen says ART NOT INSTALLED or STORY NOT INSTALLED, run `base/.venv/bin/python tools/install.py --check` (stop any sound first: skip the movie with any key).
 4. Play Copycat and Dogtor for a minute: the cat, Dogtor and Simone's art should draw with no tearing.

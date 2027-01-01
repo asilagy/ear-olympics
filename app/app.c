@@ -6803,7 +6803,7 @@ static void eo_debug_tap(uint32_t new_btn, uint32_t now)   /* GLO three times in
     ui.redraw = 1;
 }
 
-static uint8_t pl_want;                  /* a film's key was pressed (1: the prologue; 2 to 6: that scene): it starts at the next frame, when nothing is being drawn */
+static uint8_t pl_want;                  /* a film's key was pressed (1: the prologue; 2 to 7: that scene): it starts at the next frame, when nothing is being drawn */
 static uint32_t pl_gone;                 /* until then the select says STORY NOT INSTALLED: a film was asked for and its art is not here (0: not) */
 static void pl_poll(void);               /* the prologue (eo_prologue_play.h) */
 static void input(void)
@@ -6823,7 +6823,7 @@ static void input(void)
         }
         if ((new_keys & (1u << (NKEYS - 1u))) && eo_res_ok()) {       /* hidden: the highest key plays the prologue */
             pl_want = 1;
-        } else if ((new_keys & 31u) && eo_res_ok()) {        /* and the five lowest the cutscenes, scene 2 on the lowest */
+        } else if ((new_keys & 63u) && eo_res_ok()) {        /* and the six lowest the cutscenes, scene 2 on the lowest */
             for (k = 0; !(new_keys & (1u << k)); k++)
                 ;
             pl_want = (uint8_t)(k + 2u);
@@ -14430,7 +14430,7 @@ static void sim_scene(uint32_t now)
 #include "text/eo_te_game.h"                  /* Transpose Echo: the goat */
 #include "text/eo_prologue.h"                      /* the prologue, drawn and played live */
 #include "text/eo_prologue_play.h"
-#include "text/eo_cs.h"                            /* the cutscenes, scenes 2 to 6: the same way, on the five lowest keys */
+#include "text/eo_cs.h"                            /* the cutscenes, scenes 2 to 7: the same way, on the six lowest keys */
 #include "text/eo_cs_places.h"
 #include "text/eo_cs_lines.h"
 #include "text/eo_cs_scenes.h"
@@ -15901,7 +15901,7 @@ int app_expect(const char *what, int *got)
         *got = ui.state;
     else if (!strcmp(what, "pl_time"))   /* the prologue: where it is, in seconds; pictures drawn; notes and voices sounding */
         *got = pl_run ? (int)pl_time() : -1;
-    else if (!strcmp(what, "cs_on"))    /* which cutscene plays (2 to 6; 0: none), and which of its shots */
+    else if (!strcmp(what, "cs_on"))    /* which cutscene plays (2 to 7; 0: none), and which of its shots */
         *got = (int)cs_on;
     else if (!strcmp(what, "cs_shot"))
         *got = (int)cs_shot;
@@ -15911,6 +15911,11 @@ int app_expect(const char *what, int *got)
         *got = (int)cs_capsize;
     else if (!strcmp(what, "cs_spoilt"))
         *got = (int)cs_spoilt;
+    else if (!strcmp(what, "unpacked")) {    /* pictures of the cast unpacked since this was last asked */
+        static uint32_t was;
+        *got = (int)(eo_pic_unpacks - was);
+        was = eo_pic_unpacks;
+    }
     else if (!strncmp(what, "cs_at_", 6)) {   /* cs_at_4500: holds the cutscene at 45 seconds, to look at one picture */
         if (cs_on) {
             pl_run = 2;

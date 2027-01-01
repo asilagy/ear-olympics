@@ -1,19 +1,20 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
-/* The cutscenes in the game (eo_cs.h): the five lowest keys start them on the power-on title or on the game select, scene 2 on the
+/* The cutscenes in the game (eo_cs.h): the six lowest keys start them on the power-on title or on the game select, scene 2 on the
  * lowest. As in the prologue, any key or button leaves for the select, REC shows the readout and knob 1 skips five seconds.
- * Here too: the rainbow that wipes the game away and carries a title (title11.py), which opens scenes 2, 3 and 6. */
+ * Here too: the rainbow that wipes the game away and carries a title (title11.py), which opens scenes 2, 3, 6 and 7. */
 #pragma once
 
 static uint32_t cs_game;                                          /* the game's own screen is still there, ahead of the rainbow */
 typedef struct { void (*draw)(void); const uint16_t *len; const cs_say *say; uint8_t shots, says, title; uint32_t kept; } cs_film;      /* kept: the shots (bits) that use the kept view's memory, so their pictures can't be held there */
 #define CS_K(s) (1u << (s))
-static const cs_film CS_FILM[5] = {
+static const cs_film CS_FILM[6] = {
     {cs_scene2, CS2_LEN, CS2_SAY, CS2_SHOTS, CS_N(CS2_SAY), 10, CS_K(CS2_SKIP) | CS_K(CS2_DREAM) | CS_K(CS2_AGAIN)},
     {cs_scene3, CS3_LEN, CS3_SAY, CS3_SHOTS, CS_N(CS3_SAY), 11, 0},
     {cs_scene4, CS4_LEN, CS4_SAY, CS4_SHOTS, CS_N(CS4_SAY), 0, CS_K(CS4_SINK) | CS_K(CS4_DO) | CS_K(CS4_SOL) | CS_K(CS4_RISE) | CS_K(CS4_KEY) | CS_K(CS4_TURN) | CS_K(CS4_DARK) | CS_K(CS4_PRESS) | CS_K(CS4_TILE)},
     {cs_scene5, CS5_LEN, CS5_SAY, CS5_SHOTS, CS_N(CS5_SAY), 0, CS_K(CS5_VOID) | CS_K(CS5_FLOAT) | CS_K(CS5_HUM) | CS_K(CS5_END)},
     {cs_scene6, CS6_LEN, CS6_SAY, CS6_SHOTS, CS_N(CS6_SAY), 12, CS_K(CS6_OPEN) | CS_K(CS6_R1) | CS_K(CS6_R2) | CS_K(CS6_R3) | CS_K(CS6_NAME) | CS_K(CS6_END)},
+    {cs_scene7, CS7_LEN, CS7_SAY, CS7_SHOTS, CS_N(CS7_SAY), 27, CS_K(CS7_OPEN) | CS_K(CS7_VOID1) | CS_K(CS7_JAM2) | CS_K(CS7_END)},
 };
 
 /* ---- the title's rainbow ---- */
@@ -48,12 +49,13 @@ CS_FN void cs_title(float t, void (*draw)(void), uint32_t pic)
     static const uint32_t C[7] = {CSH(232, 64, 72), CSH(244, 140, 52), CSH(246, 210, 70), CSH(96, 200, 96), CSH(70, 170, 230), CSH(96, 104, 220), CSH(170, 96, 210)};
     float lead = -124.0f + 404.0f * cs_ease((t - 0.4f) / 1.6f), trail = -124.0f + 404.0f * cs_ease((t - 4.5f) / 1.6f), an = 0.25f * pl_s(t * 0.9f + 63.0f), ca, sa, z = 1.0f + 0.18f * pl_s(t * 1.7f), k = (t - 0.75f) / 1.5f, dx;
     int32_t j, x, i;
+    uint32_t stand = cs_on == 7u, al = stand ? (uint32_t)(256.0f * cs_ease((t - 1.3f) * 2.0f)) : 256u;      /* (scene 7's letters come up where they stand) */
     ca = fm_cosf(an) * z;
     sa = fm_sinf(an) * z;
     dx = -250.0f * pl_pow(1.0f - cs_ease(k), 1.3f) + (k < 1.0f ? 0.0f : (t - 2.25f) * 1.5f - 2.0f) + 270.0f * pl_pow(cs_ease((t - 4.6f) / 1.5f), 1.4f);
     CS_ONCE {
-        if (cs_on == 6u)
-            cs_make_wide(1, 1, 1, 1);                             /* (the temple's picture and the letters share their memory) */
+        if (cs_on >= 6u)
+            cs_make_wide(1, 1, 1, cs_on - 5u);                             /* (the temple's picture and the letters share their memory) */
         cs_title_mask(pic);
     }
     if (trail > -124.0f) {                                           /* behind it: the first shot, waiting */
@@ -76,7 +78,7 @@ CS_FN void cs_title(float t, void (*draw)(void), uint32_t pic)
         cs_edge[j] = (uint8_t)x1;
         for (x = x0; x < x1; x++) {
             float a = (float)x - 120.0f, b = y - 120.0f, v = b * ca - a * sa, u = a * ca + b * sa + v * 0.35f + 5.0f * pl_s_i(v * 0.05f + t * 4.0f) + t * 60.0f, sh = pl_s_i(u * 0.05f - t * 7.0f + v * 0.02f);
-            int32_t X = cs_int((float)x + rx), Y = cs_int(y + 2.0f * pl_s_i(((float)x - dx) * 0.045f + t * 3.2f) + 0.5f);
+            int32_t X = stand ? x : cs_int((float)x + rx), Y = stand ? cs_y0 + j : cs_int(y + 2.0f * pl_s_i(((float)x - dx) * 0.045f + t * 3.2f) + 0.5f);
             uint32_t c = C[((int32_t)(u * (1.0f / 16.0f) + 7000.0f)) % 7];
             if (sh > 0.0f) {
                 sh *= sh;
@@ -86,11 +88,11 @@ CS_FN void cs_title(float t, void (*draw)(void), uint32_t pic)
             if ((uint32_t)X < 240u && (uint32_t)Y < 240u) {
                 if (CS_BIT(cs_mask, X, Y)) {                         /* a glint of the rainbow runs across the letters */
                     float g = (float)x + y * 0.6f - t * 150.0f + 3300.0f, q = g - 330.0f * (float)(int32_t)(g * (1.0f / 330.0f)), w = 1.0f - pl_abs(q - 40.0f) * (1.0f / 26.0f);
-                    c = CSH(255, 250, 236);
-                    if (w > 0.0f)
+                    c = cs_mix_i(c, stand ? 0xFFFFFFu : CSH(255, 250, 236), al);
+                    if (w > 0.0f && !stand)
                         c = cs_mix_i(c, C[((int32_t)((g - 3300.0f) * (1.0f / 9.0f) + 7000.0f)) % 7], (uint32_t)(w * 192.0f));
                 } else if (CS_BIT(cs_mask + 7200, X, Y))
-                    c = CSH(34, 20, 66);
+                    c = cs_mix_i(c, CSH(34, 20, 66), al);
             }
             p[x] = c;
         }

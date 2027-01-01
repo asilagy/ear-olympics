@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 asilagy */
-/* THE CUTSCENES: scenes 2 to 6 of the story, drawn and played live, like the prologue (eo_prologue.h). The five lowest keys start them on
- * the power-on title or on the game select, lowest first: 2 The skip, 3 The Silence, 4 The Key, 5 The First Medallion, 6 Every Ear for Itself.
+/* THE CUTSCENES: scenes 2 to 7 of the story, drawn and played live, like the prologue (eo_prologue.h). The six lowest keys start them on
+ * the power-on title or on the game select, lowest first: 2 The skip, 3 The Silence, 4 The Key, 5 The First Medallion, 6 Every Ear for
+ * Itself, 7 The First Jam.
  *
  * The locked videos are 16 minutes and some 100 MB, so nothing here is video. Each shot is drawn again from the scripts that made it (the
  * project's story/locked-scene*, named in the comments), with the game's own characters. What cannot be worked out (rooms, lettering, the
@@ -211,7 +212,7 @@ PL_SUM int32_t cs_cw(const uint8_t *f, const char *s)              /* a line's w
 {
     int32_t w = 0;
     for (; *s; s++)
-        w += *s == '|' ? 0 : cs_glyph(f, *s)[0];
+        w += *s == '|' || *s == '_' ? 0 : cs_glyph(f, *s)[0];
     return w;
 }
 CS_FN void cs_letter(const uint8_t *f, char c, int32_t x, int32_t y, uint32_t col, uint32_t al)      /* al of 256 */
@@ -238,6 +239,10 @@ CS_FN void cs_caption(const char *s, int32_t n, int32_t y, uint32_t size)      /
     for (; *s && n > 0; s++) {
         if (*s == '|') {                                             /* a breath: twelve letters' time at 30 a second */
             n -= 12;
+            continue;
+        }
+        if (*s == '_') {                                             /* a short one: five letters' */
+            n -= 5;
             continue;
         }
         n--;
@@ -272,7 +277,7 @@ CS_FN int32_t cs_text(const felucca_font_t *f, const char *s, int32_t x, int32_t
 PL_SUM void cs_mtext(const felucca_font_t *f, const char *s, int32_t cx, int32_t y, uint32_t c) { cs_text(f, s, cx - text_w(f, s) / 2, y, c, 256); }
 
 /* ---- the characters ---- */
-enum { CS_CAST, CS_VAN, CS_DOG, CS_EASEL, CS_HOTDOG, CS_GRAYDOG, CS_CRABF, CS_COAT };     /* CS_HOTDOG: Van's snack with no mustard; CS_GRAYDOG: gone gray; CS_CRABF: the crab with a face (idx); CS_COAT: Diggie, her coat running on below */
+enum { CS_CAST, CS_VAN, CS_DOG, CS_EASEL, CS_HOTDOG, CS_GRAYDOG, CS_CRABF, CS_COAT };     /* CS_HOTDOG: Van's snack with no mustard; CS_GRAYDOG: gone gray; CS_EASEL 1: the raccoon with his magnifying glass; CS_CRABF: the crab with a face (idx); CS_COAT: Diggie, her coat running on below */
 typedef struct {
     uint8_t kind, idx, z, flip;
     int16_t x, y;                                                /* its picture's top left corner on the screen */
@@ -290,7 +295,7 @@ enum { CSX_NONE, CSX_ZAP, CSX_ZAPR, CSX_RED, CSX_GRAY, CSX_BIRDS, CSX_MELT, CSX_
 PL_SUM uint32_t cs_565(uint32_t v) { return ((v >> 11) * 255u / 31u) << 16 | ((v >> 5 & 63u) * 255u / 63u) << 8 | (v & 31u) * 255u / 31u; }
 PL_SUM const uint8_t *cs_bbox(const cs_sp *s)
 {
-    return EO_CS_BOX + 4u * (s->kind == CS_CAST ? s->idx : s->kind == CS_CRABF ? 8u : s->kind == CS_EASEL ? 29u : 22u + (s->kind == CS_VAN ? s->idx : 4u));
+    return EO_CS_BOX + 4u * (s->kind == CS_CAST ? s->idx : s->kind == CS_CRABF ? 8u : s->kind == CS_EASEL ? 29u + s->idx : 22u + (s->kind == CS_VAN ? s->idx : 4u));
 }
 CS_FN const uint8_t *cs_pic(uint32_t n, uint32_t *len)           /* a picture of EO_CS_PICS, still packed */
 {
@@ -299,7 +304,7 @@ CS_FN const uint8_t *cs_pic(uint32_t n, uint32_t *len)           /* a picture of
     *len = eo_le32(b + 4u * n + 4u) - a;
     return b + a;
 }
-CS_FN void cs_room(uint32_t n)                                   /* unpacks a room (0..7), or the easel (9), once */
+CS_FN void cs_room(uint32_t n)                                   /* unpacks a room (0..7), the easel (9) or the raccoon's glass (28), once */
 {
     uint32_t len;
     const uint8_t *p = cs_pic(n, &len);
@@ -324,7 +329,20 @@ CS_FN uint32_t cs_eye(int32_t x, int32_t y, int32_t cx, int32_t lx, int32_t ly) 
         return CSH(246, 206, 131);
     return CS_CLEAR;
 }
-enum { CSF_SHUT, CSF_LIDS, CSF_OPEN, CSF_HOLE, CSF_PEEK };        /* the crab's faces */
+enum { CSF_SHUT, CSF_LIDS, CSF_OPEN, CSF_HOLE, CSF_PEEK, CSF_WORRY };        /* the crab's faces */
+CS_FN uint32_t cs_worry(int32_t x, int32_t y)                    /* she is worried (worry7.py): eyes wide, brows up in the middle, a wobbly mouth */
+{
+    int32_t cx = x < 49 ? 40 : 57, dx = x - cx, dy = y - 12, m = x < 49 ? x - 36 : 61 - x;
+    if (dx >= -1 && dx <= 0 && dy >= -2 && dy <= 1)
+        return CSH(0, 4, 0);
+    if (dx * dx + dy * dy <= 18)
+        return CSH(255, 222, 164);
+    if (m >= 0 && m <= 5 && y == 6 - (2 * m + 2) / 5)
+        return CSH(0, 4, 0);
+    if (x >= 47 && x <= 57 && y == 26 - (x / 2 & 1 ? 0 : 1))
+        return CSH(57, 32, 16);
+    return x >= 46 && x <= 58 && y >= 23 && y <= 28 ? CSH(246, 113, 49) : CS_CLEAR;
+}
 CS_QK uint32_t cs_src(const cs_sp *s, int32_t x, int32_t y)      /* the colour of a character's dot, or CS_CLEAR */
 {
     uint32_t v, c;
@@ -337,7 +355,9 @@ CS_QK uint32_t cs_src(const cs_sp *s, int32_t x, int32_t y)      /* the colour o
     }
     if (s->kind == CS_CRABF && s->idx) {
         c = CS_CLEAR;
-        if (s->idx == CSF_OPEN)
+        if (s->idx == CSF_WORRY)
+            c = cs_worry(x, y);
+        else if (s->idx == CSF_OPEN)
             c = x < 49 ? cs_eye(x, y, 41, 0, 0) : cs_eye(x, y, 57, 0, 0);
         else if (s->idx == CSF_HOLE)
             c = x < 49 ? cs_eye(x, y, 41, 1, 1) : cs_eye(x, y, 57, 1, 1);
@@ -444,7 +464,7 @@ CS_FN cs_sp cs_new(uint32_t kind, uint32_t idx)
         s.px = eo_pic(EO_PIC_CAST, w);
         s.pal = EO_CAST_PAL[w / 2u];
     } else if (kind == CS_EASEL) {
-        cs_room(9);
+        cs_room(idx ? 28u : 9u);
         s.px = cs_room_px + 48;
     } else {
         s.px = EO_VANP(kind == CS_VAN ? idx : 4u);

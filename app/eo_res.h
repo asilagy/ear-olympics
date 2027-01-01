@@ -99,9 +99,9 @@ static void eo_res_refresh(void)
  * costs a few instructions (it is asked for once a pixel in a few places). */
 #define EO_DOG_PIC_BYTES ((EO_DOG_W + 1) * EO_DOG_H)
 _Static_assert(EO_DOG_PIC_BYTES <= EO_POSE_BYTES, "a slot holds a Dogtor pose too");
-#define EO_PIC_SLOTS 6
+#define EO_PIC_SLOTS 8                                            /* (eight of them play on the Key at once in scene 7: with fewer, each strip of its picture unpacked them all again) */
 enum { EO_PIC_CAST, EO_PIC_VAN, EO_PIC_MEOWX, EO_PIC_DOG, EO_PIC_KINDS };
-static uint8_t eo_pic_buf[EO_PIC_SLOTS][EO_POSE_BYTES] PLAT_POOL;   /* (20 KB, in the big-buffer pool, not the 96 KB of ordinary RAM) */
+static uint8_t eo_pic_buf[EO_PIC_SLOTS][EO_POSE_BYTES] PLAT_POOL;   /* (27 KB, in the big-buffer pool, not the 96 KB of ordinary RAM) */
 static uint16_t eo_pic_id[EO_PIC_SLOTS];                           /* what a slot holds: ((kind << 8) | picture) + 1, 0 for nothing */
 static uint32_t eo_pic_age[EO_PIC_SLOTS], eo_pic_clock, eo_pic_last;
 static const uint8_t *eo_pic_from;                                 /* the region the slots were unpacked from */

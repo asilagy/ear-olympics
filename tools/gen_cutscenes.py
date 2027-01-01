@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 asilagy
-"""The cutscenes' data (scenes 2 to 6 of the story, app/eo_cs.h), taken from the scripts that made the locked videos.
+"""The cutscenes' data (scenes 2 to 7 of the story, app/eo_cs.h), taken from the scripts that made the locked videos.
 
     python3 tools/gen_cutscenes.py STORY_DIR [NOTES.json]
 
-STORY_DIR holds copies of the five locked scenes' folders as s2 .. s6 (each with its source/ folder), and their scripts must be able to run
+STORY_DIR holds copies of the six locked scenes' folders as s2 .. s7 (each with its source/ folder), and their scripts must be able to run
 (numpy, Pillow, EO_REPO set to this repository). It writes
 
     app/res/eo_cs.h      pictures, letters and notes, for the resource region (app/gen_res.py packs them)
@@ -62,7 +62,7 @@ from van import van                                                  # noqa: E40
 # ---- the captions' letters: Barlow Semi Condensed at 19, 17 and 15 pixels (0.55.334: the videos' DejaVu Sans Bold at 11 was too small on the FM-1);
 # and at 22 for the gold lines and the raccoon's lettering
 lines = json.loads((STORY / "lines.json").read_text())               # (tools/gen_cutscene_lines.py wrote it)
-CARDS = "Seek out the Medallions 1 of 12 2 of 12 The Ear Olympics ACT 2 A Test of Sorts The trials will begin soon. They aren't ready yet."
+CARDS = "Seek out the Medallions 1 of 12 2 of 12 3 of 12 The Ear Olympics ACT 2 A Test of Sorts The trials will begin soon. They aren't ready yet."
 said = "".join(q["text"] for sc in lines for q in sc["say"])
 loud = "".join(q["text"] for sc in lines for q in sc["say"] if "^" in q["text"])
 chars = set(said) | set("abcdefghijklmnopqrstuvwxyz?'.,!: ")
@@ -73,7 +73,7 @@ for px in (19, 17, 15, 22):
     f = ImageFont.truetype(str(STORY / "s6/source/bsc600.ttf"), px)
     d0 = ImageDraw.Draw(Image.new("L", (9, 9)))
     index, bits, up = bytearray(96 * 6), b"", 5 if big else f.getmetrics()[0] - 15      # (the big ones' tops are counted from row 5, and their steps in 1/8; the captions' so that all sizes stand 15 rows down)
-    for c in sorted((set(loud + CARDS) if big else chars) - set("|^\n")):
+    for c in sorted((set(loud + CARDS) if big else chars) - set("|_^\n")):
         i = 95 if c == "é" else ord(c) - 32
         im = Image.new("L", (40, 40))
         ImageDraw.Draw(im).text((4, 2), c, font=f, fill=255)
@@ -176,16 +176,36 @@ def four(f):
 first = four(frames[0])
 pics.append(pack(bytes(order2) + bytes(np.concatenate([cols, np.zeros((16 - len(cols), 3), np.uint8)]).astype(np.uint8).tobytes()) + first.tobytes()))
 pics += [pack((four(f) ^ first).tobytes()) for f in frames[1:]]
+# scene 7's own, after all those: its title (in the captions' letters, as in its video), and the raccoon with a magnifying glass, as the easel's picture is kept
+S7 = STORY / "s7/source"
+m = Image.new("L", (240, 240)); d = ImageDraw.Draw(m)
+for s, px, y in (("THREE", 46, 70), ("MEDALLIONS", 36, 122), ("later", 28, 172)): d.text((120, y), s, font=IF.truetype(str(S7 / "bsc700.ttf"), px), fill=255, anchor="mm")
+pics.append(pack(np.packbits(np.asarray(m) > 110).tobytes()))
+text = (S7 / "scene7_v8.py").read_text()
+G7 = dict(cast=cast, RACC=3, Image=Image, ImageDraw=ImageDraw, np=np)
+exec(text[text.index("def glass():"):text.index("RLENS=glass()")], G7)
+LENS = G7["glass"]()
+g7 = np.asarray(LENS.convert("RGBA")).copy(); g7[g7[..., 3] == 0] = 0
+many = np.unique(g7.reshape(-1, 4), axis=0, return_counts=True)
+rare = sorted(range(len(many[0])), key=lambda i: many[1][i])[:max(0, len(many[0]) - 16)]           # (as for the easel)
+for i in rare:
+    c = many[0][i].astype(int); near = min((j for j in range(len(many[0])) if j not in rare and many[0][j][3]), key=lambda j: abs(many[0][j].astype(int) - c).sum())
+    print("  ", many[1][i], "dots", tuple(c[:3]), "become", tuple(many[0][near][:3])); g7[(g7 == many[0][i]).all(-1)] = many[0][near]
+cols, ix = np.unique(g7.reshape(-1, 4), axis=0, return_inverse=True)
+print("the raccoon's glass: colours", len(cols)); assert len(cols) <= 16 and cols[0][3] == 0
+p = np.zeros((16, 3), np.uint8); p[:len(cols)] = cols[:, :3]
+ix = ix.reshape(-1); pics.append(pack(p.tobytes() + bytes(x << 4 | y for x, y in zip(ix[::2], ix[1::2]))))
+print("scene 7's title and glass are pictures", len(pics) - 2, len(pics) - 1)
 print("pictures", [len(p) for p in pics])
-array("EO_CS_PICS", directory(pics), "8 rooms (16 colours, then 120 x 97 dots of 4 bits), the temple, the raccoon and his easel, 3 titles (1 bit), the coin's face: each compressed")
+array("EO_CS_PICS", directory(pics), "8 rooms (16 colours, then 120 x 97 dots of 4 bits), the temple, the raccoon and his easel, 3 titles (1 bit), the coin's face, Diggie's eyes, scene 7's title, the raccoon with his glass: each compressed")
 
 # ---- where each picture of a character begins and ends (its lit box), and what else is drawn from numbers
 box = []
 for w in range(11):
     for p in (0, 1): box += [cast(w, p).getbbox()]
 for p in range(7): box += [van(p).getbbox()]
-box += [S6.EASEL.getbbox()]
-array("EO_CS_BOX", [v for b in box for v in b], "the lit box of each picture: 11 characters x 2, Van's 7, the easel (left, top, right, bottom)")
+box += [S6.EASEL.getbbox(), LENS.getbbox()]
+array("EO_CS_BOX", [v for b in box for v in b], "the lit box of each picture: 11 characters x 2, Van's 7, the easel, the raccoon with his glass (left, top, right, bottom)")
 
 
 def grid(n, s):
@@ -202,8 +222,8 @@ dust = np.mean([K.DUST[i] for i in range(0, len(K.DUST), 7)], 0); dust = np.asar
 array("EO_CS_SKY", grid(5, 1) + grid(13, 2) + bytes([len(order)]) + bytes([len(rest)]) + die + (np.clip(dust * 255 / .8, 0, 255)).astype(np.uint8).tobytes(),
       "clouds (5 x 6 and 13 x 14), the stars (how many go out, how many do not, then x, y of each in the order they go), and the dust's 15 x 12 clouds")
 
-notes = json.loads(Path(sys.argv[2]).read_text()) if len(sys.argv) > 2 else [[0] * 8] * 5
-array("EO_CS_NOTES", directory([pack(bytes(n)) for n in notes]), "the five scores (tools/gen_cutscene_notes.py), each packed")
+notes = json.loads(Path(sys.argv[2]).read_text()) if len(sys.argv) > 2 else [[0] * 8] * len(lines)
+array("EO_CS_NOTES", directory([pack(bytes(n)) for n in notes]), "the scores (tools/gen_cutscene_notes.py), each packed")
 
 (REPO / "app/res/eo_cs.h").write_text("/* SPDX-License-Identifier: MPL-2.0\n * Copyright (C) 2026 asilagy */\n/* The cutscenes' pictures, letters and notes: generated by tools/gen_cutscenes.py from the locked scenes. Do not edit. */\n"
                                       "#pragma once\n#include <stdint.h>\n\n" + "\n".join(out))
@@ -217,9 +237,14 @@ FITS = 238 * 16
 def size(rows, first=0):
     """the largest of the three sizes these lines fit, as cs_words picks it: 0, 1 or 2; 3 when they don't fit the smallest"""
     n = max(first, 2 if len(rows) > 2 else 0)
-    while n < 3 and max(sum(wide[(19, 17, 15)[n], c] for c in r["text"] if c != "|") for r in rows) > FITS:
+    while n < 3 and max(sum(wide[(19, 17, 15)[n], c] for c in r["text"] if c not in "|_") for r in rows) > FITS:
         n += 1
     return n
+
+
+def time(s):
+    """how many letters long it is: a bar is a breath of twelve, a low line one of five"""
+    return len(s) + 11 * s.count("|") + 4 * s.count("_")
 
 
 def broken(q):
@@ -227,7 +252,7 @@ def broken(q):
     for m in re.finditer(" ", q["text"]):
         a, b = q["text"][:m.start()], q["text"][m.end():]
         if b and (not a.endswith(":") or a.endswith("):")):
-            yield dict(q, text=a), dict(q, text=b, at=q["at"] + (len(a) + 11 * a.count("|")) / q["cps"])
+            yield dict(q, text=a), dict(q, text=b, at=q["at"] + time(a) / q["cps"])
 
 
 def card(rows):
@@ -243,7 +268,7 @@ def card(rows):
 
 def said_by(q):
     """when its last letter has come, in seconds"""
-    return q["at"] + (len(q["text"]) + 11 * q["text"].count("|")) / q["cps"]
+    return q["at"] + time(q["text"]) / q["cps"]
 
 
 def cards(rows):
@@ -273,7 +298,7 @@ for sc in lines:
         sc["say"] += done
         say = say[n:]
 t = ["/* SPDX-License-Identifier: MPL-2.0\n * Copyright (C) 2026 asilagy */", "/* What is said in the cutscenes, and when: generated by tools/gen_cutscenes.py from the locked scenes. Do not edit there or here:\n"
-     " * a line changes in its scene's script. A bar in a line is a breath of 0.4 s. ^words^ are the raccoon's loud ones. */", "#pragma once", ""]
+     " * a line changes in its scene's script. A bar in a line is a breath of twelve letters, a low line one of five. ^words^ are the raccoon's loud ones. */", "#pragma once", ""]
 for sc in lines:
     n = sc["scene"]
     t.append(f"enum {{ " + ", ".join(f"CS{n}_{s.upper()}" for s, _ in sc["shots"]) + f", CS{n}_SHOTS }};")

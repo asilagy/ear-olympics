@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 asilagy
-"""Take the notes out of the five cutscenes' scores, for the FM-1 to play (app/eo_cs_sound.h).
+"""Take the notes out of the six cutscenes' scores, for the FM-1 to play (app/eo_cs_sound.h).
 
     gen_cutscene_notes.py STORY_DIR OUT.json        (then gen_cutscenes.py STORY_DIR OUT.json)
 
-STORY_DIR holds s2 to s6, each with the locked scene's source folder. The score scripts run as they are, but every instrument is
+STORY_DIR holds s2 to s7, each with the locked scene's source folder. The score scripts run as they are, but every instrument is
 swapped for one that only writes down what it was asked to play, so nothing is copied by hand. What comes out, for each scene:
 the number of pitches, the pitches (1/16 Hz, 16 bits), then the events: hundredths of a second since the last one (255: wait 2.54 s
 more), the instrument, and what that instrument reads: G loudness (1/16 octave steps), P pitch, L length (1/100 s, one byte or two),
@@ -23,13 +23,13 @@ import numpy as np
 # the same order as the enum in app/eo_cs_sound.h
 INST = dict(
     STR="GPLX", CHO="GPLX", FLU="GPL", HARP="GP", TUB="GP", BELL="GP", PING="GP", DIE="GP", RPLK="GP", RBEL="GPL", KEYS="GPL", BASS="GPL", PLUCK="GPL", PZ="GP",
-    WPLK="GP", BOX="GPL", RAD="GPL", RADB="GPL", BACK="GP", TALK="GP", YELL="GPL", BUBL="GP", BUBH="GP", BEEP="GP", PLOP="GP", WOOF="GP", SERVO="GPL", FAR="GP", VAN="GPLX",
-    TONE="GPL", SING="GPL", SINK="GPL", RISE="GPL", SUN="GPLX", STRAIN="GPL",
+    WPLK="GP", BOX="GPL", RAD="GPL", RADB="GPL", RIDE="GP", BACK="GP", TALK="GP", YELL="GPL", BUBL="GP", BUBH="GP", BEEP="GP", PLOP="GP", WOOF="GP", SERVO="GPL", FAR="GP", WHIS="GPL", BLUB="GP", TOOT="GPL", VAN="GPLX",
+    TONE="GPL", SING="GPL", SINK="GPL", RISE="GPL", SUN="GPLX", RING="GPL", YOD="GPL", SYL="GPLX", MOOG="GPL", SAG="GPLX", STRAIN="GPL",
     THUMP="G", TICK="G", BOOM="G", DOOR="G",
     TAP="G", SWISH="GL", STIR="GL", SCRATCH="G", NOISE="GL", SEA="GPLX", RUMBLE="GPLX", RAIN="GLX", BREATH="GL", WHOOSH="GL", GULP="GL", HISS="G",
-    ROLL="GLX", CRACK="G", HUM="GL", TPT="GPLX", CUT="X", BEND="LX", DULL="L")
+    ROLL="GLX", CRACK="G", HUM="GL", TUNE="LX", TPT="GPLX", CUT="X", BEND="LX", DULL="L")
 NUM = {k: i for i, k in enumerate(INST)}
-SCRIPTS = {2: "score26.py", 3: "score3j.py", 4: "score4.py", 5: "score5_v9.py", 6: "score6_v8.py"}
+SCRIPTS = {2: "score26.py", 3: "score3j.py", 4: "score4.py", 5: "score5_v9.py", 6: "score6_v8.py", 7: "score7_v8.py"}
 sm = lambda x: (lambda u: u * u * (3 - 2 * u))(np.clip(x, 0, 1))
 
 
@@ -45,9 +45,14 @@ class Tape:
     def __init__(self):
         self.ev = []
         self.k = 1.
+        self.at = lambda t: t                            # (scene 7: where a time of the script's falls, with the shot that was put in later)
+        self.fades = ()                                  # (and parts that creep in: from when, over how long)
 
     def __call__(self, inst, t, g=1., p=None, l=None, x=None):
-        if g * self.k > 2e-5 or inst in ("HUM", "CUT", "BEND", "DULL"):
+        for a, d in self.fades:
+            g *= float(sm((t - a) / d)) ** 1.6
+        t = self.at(t)
+        if g * self.k > 2e-5 or inst in ("HUM", "CUT", "BEND", "DULL", "TUNE"):
             self.ev.append([max(0., float(t)), inst, float(g) * self.k, p, l, x])
 
 
@@ -213,10 +218,73 @@ def players(E, G):
     return simple, dict(far_talk=far_talk)
 
 
-def wipe(E):
+def players7(E, G, was):
+    """scene 7's own instruments (score7_v8.py, instruments7.py)"""
+    m = lambda k: 440 * 2 ** ((k - 69) / 12)
+
+    def says(a, text, ci, cps, v, fc=3600, dryness=.65, low=1.):
+        k = len(E.ev)
+        was["says"](a, text, ci, cps, v, fc, .65, low)
+        for e in E.ev[k:]:                                             # close by: hardly any hall (eo_cs_sound.h: 7)
+            e[2], e[5] = e[2] / .6 * dryness, e[5] | 0xE0
+
+    def ha(a, note, up, v, pan=0., cents=0.):
+        E("VAN", a, .8 * v, m(note + cents / 100), .11, 1 | 3 << 3 | 0xE0)
+
+    def syl(a, l, who, curve, g=1., nasal=0.):
+        base, v = G["BASE"][who]
+        x = {0: 0, .9: 1, .6: 2}[nasal]
+        E("SYL", a, v * g * (1. if not x else 2.3), m(base - (x == 0)), l, x)
+
+    def talk_held(a, n, who, up, l, g=1.7):
+        base, v = G["BASE"][who]
+        E("SYL", a, v * g, m(base + up), l, 3)
+
+    def moog(a, sylls, v, base=36, pan=.1, fast=1.):
+        for q, k, l in sylls:
+            E("MOOG", q, v, m(base + k), l)
+
+    def rhodes_clean(a, l, v, notes, roll=.018, pan_=0.):
+        for j, s in enumerate(notes):
+            f = G["fr"](s)
+            E("KEYS", a + j * roll, .82 * v * (260 / max(f, 260)) ** .3, f, l)
+
+    def hum2(a, b, v, lv, semis, fifth):
+        real, G["REAL"][0] = G["REAL"][0], True
+        was["hum"](a, b, v, lv)
+        s, f = semis[::441], fifth[::441]                              # every 1/100 s: where it begins to glide, and where it has come to
+        i = 1
+        while i < len(s):
+            if abs(s[i] - s[i - 1]) + abs(f[i] - f[i - 1]) > 1e-4:
+                j = i
+                while j + 1 < len(s) and abs(s[j + 1] - s[j]) + abs(f[j + 1] - f[j]) > 1e-4:
+                    j += 1
+                E("TUNE", a + i / 100, l=(j - i + 1) / 100, x=int(round(-s[j])) << 1 | int(round(f[j])))
+                i = j
+            i += 1
+        G["REAL"][0] = real
+
+    def bus(fn, fc, fades=(), fx=None):
+        k, E.fades = len(E.ev), fades
+        fn()
+        E.fades = ()
+        for e in E.ev[k:]:                                             # the birds' little voices, out of a tiny speaker
+            if fx and e[1] == "TALK":
+                e[1:5] = "YELL", e[2] * 1.5, e[3] * 1.4, .10
+
+    return dict(
+        says=says, ha=ha, syl=syl, talk_held=talk_held, moog=moog, rhodes_clean=rhodes_clean, hum2=hum2, bus=bus, wipe=lambda: wipe(E, 1.6),
+        sing=lambda a, b, v, n, o, cut=False, pan=0.: was["sing"](a, b, v, n, o), yell=lambda a, n, v, up, l=.10, push=.35, base=47: was["yell"](a, n, v, up + base - 47, l, push),
+        tubular=lambda a, f, v, p: E("TUB", a, v, f), ping=lambda a, v, k, p=0.: was["ping"](a, v, k), bass=lambda a, l, v, s: E("BASS", a, .44 * v, G["fr"](s), l),
+        ring=lambda a, b, v: [E("RING", a, v * g, f / 2, b - a) for f, g in ((6912, 1.), (6919, .6), (3456.5, .25))],
+        ride=lambda a, v: E("RIDE", a, v, 3120), brush=lambda a, v, l=.22: E("SWISH", a, v, l=l), tap=lambda a, v: E("TAP", a, v),
+        yodel=lambda a, l, n, oc, v=1., pn=0.: E("YOD", a, .040 * v, 432 * G["R"][n] * 2. ** (oc - 1), l * .9),
+        whistle=lambda a, l, f, v=1., pn=0.: E("WHIS", a, .036 * v, f, l * .85), blub=lambda a, f, v=1., pn=0.: E("BLUB", a, .068 * v, .8 * f), toot=lambda a, l, f, v=1., pn=0.: E("TOOT", a, .047 * v, f, l))
+
+
+def wipe(E, v=.42 * 4.3):
     """the rainbow's music (wipemusic11.py), at the loudness every scene plays it"""
     m = lambda k: 440 * 2 ** ((k - 69) / 12)
-    v = .42 * 4.3                                                  # (what its own levelling comes to)
     for i, k in enumerate([69, 67, 69, 74, 79, 81, 86, 91, 93]):
         E("RPLK", .5 + i * .18, v * .9 * .12, m(k))
         E("RBEL", .59 + i * .18, v * .25 * .06, m(k + 12), 1.2)
@@ -237,6 +305,9 @@ def score(n, story):
     sys.path.insert(0, folder)
     E, G, seen = Tape(), {"__name__": "score", "np": np}, collections.Counter()
     simple, wrap = players(E, G)
+    if n == 7:
+        simple.update(players7(E, G, dict(simple)))
+        E.at = lambda t: G["warp"](t) if "warp" in G else t
 
     def add(a, y, g=1., send=.5, p=0.):                             # what the scripts add with no instrument of its own
         f = sys._getframe(1)
@@ -244,6 +315,13 @@ def score(n, story):
         L = y.shape[-1] / 44100
         if name != "<module>":
             seen[name] += 1
+        elif n == 7 and abs(L - .25) < .01:                          # the snail's slide
+            E("BREATH", a, g * .8, l=L)
+        elif n == 7 and abs(L - 1.2) < .01:                         # the bear's note sags
+            E("SAG", a, g, 108, L, 6)
+        elif n == 7 and abs(L - 2.6) < .01:                         # and the Key's hum
+            for w, f in ((1., 108), (.55, 162), (.35, 216)):
+                E("SAG", a, g * w, f, L, 30)
         elif a == 0 and L > 6:
             wipe(E)
         elif n == 4 and L > 1.2 and abs(L - (G["b"] - G["a"])) < .01:
@@ -275,7 +353,11 @@ def score(n, story):
         def __getitem__(self, k):
             return G[k]
     try:
-        exec(compile(open(SCRIPTS[n]).read(), SCRIPTS[n], "exec"), G, Names())
+        text = open(SCRIPTS[n]).read()
+        if n == 7:                                                  # (its two long running means, the quick way)
+            G["mean"] = lambda y, w: (lambda c: (c[w:] - c[:-w]) / w)(np.cumsum(np.pad(y, (w // 2 + 1, w - w // 2 - 1), "edge")))
+            text = text.replace("np.convolve(sem,ker,'same')", "mean(sem,wn)").replace("np.convolve(fif,ker,'same')", "mean(fif,wn)")
+        exec(compile(text, SCRIPTS[n], "exec"), G, Names())
     except Stop:
         pass
     M = G["M"]
@@ -292,7 +374,7 @@ def score(n, story):
 
 
 def pack(ev):
-    pit = sorted({round(e[3] * 16) for e in ev if e[3]})
+    pit = sorted({min(65535, round(e[3] * 16)) for e in ev if e[3]})
     while len(pit) > 256:                                           # the two closest become one
         i = min(range(1, len(pit)), key=lambda i: pit[i] / pit[i - 1])
         del pit[i]
@@ -318,9 +400,10 @@ def pack(ev):
 
 
 if __name__ == "__main__":
+    os.environ["EO_REPO"] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     story, to = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     with ProcessPoolExecutor() as ex:
-        got = sorted(ex.map(score, SCRIPTS, [story] * 5))
+        got = sorted(ex.map(score, SCRIPTS, [story] * len(SCRIPTS)))
     all_ = []
     for n, ev, seen in got:
         all_.append(pack(ev))
